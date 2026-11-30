@@ -9,7 +9,7 @@
 | 编号 | 标准 | 代码入口 | 状态 |
 |---|---|---|---|
 | A01 | [单据状态机](A01-单据状态机.md) | `common/bill/AbstractBillService` | **已批准**（2026-12-01 用户确认） |
-| A02 | [单据动作条](A02-单据动作条.md) | `BillActions.vue` / `useBillActions.js` | 初版 |
+| A02 | [单据动作条](A02-单据动作条.md) | `BillActions.vue` / `useBillActions.js` | **已核实（待批准；2 项待确认）** |
 | A03 | [行级动作](A03-行级动作.md) | `BillRowActions.vue` | 初版 |
 | A04 | [页头动作](A04-页头动作.md) | `BillHeaderActions.vue` | 初版 |
 | A05 | [批量操作](A05-批量操作.md) | `BillBatchBar.vue` / `useBillBatch.js` | 初版 |
