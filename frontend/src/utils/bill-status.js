@@ -109,8 +109,8 @@ export function canSubmit (status, closeStatus) {
 }
 export function canApprove (status, closeStatus) {
   if (isFinalized(status, closeStatus)) return false
-  const s = normalizeStatus(status)
-  return isPending(status) || s === BILL_STATUS.DRAFT
+  // 用户 2026-12-01 口径：草稿不能直接审核，必须先提交进入审批流程
+  return isPending(status)
 }
 export function canReject (status, closeStatus) {
   if (isFinalized(status, closeStatus)) return false

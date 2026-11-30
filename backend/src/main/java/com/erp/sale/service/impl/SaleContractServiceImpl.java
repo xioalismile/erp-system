@@ -727,6 +727,16 @@ public class SaleContractServiceImpl extends AbstractBillService<SaleContractMap
         approve((Object) id, approver);
     }
 
+    /**
+     * 授信联动审核：内部调用 approve 会绕过 ApprovalStrictGuardAspect（同类自调用不走代理），
+     * 仅限 CustomerCreditCallback 在授信审批通过后使用；外部入口仍只能走 approve 被严格守卫。
+     */
+    @Override
+    @Transactional
+    public void approveByCredit(Long id, String approver) {
+        approve(id, approver);
+    }
+
     /** 驳回：走统一状态机（含审批引擎防护 + 状态校验） */
     @Override
     @Transactional

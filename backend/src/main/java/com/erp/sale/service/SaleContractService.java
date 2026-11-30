@@ -37,6 +37,12 @@ public interface SaleContractService extends IService<SaleContract> {
     /** 审核: 待审核 → 已生效 */
     void approve(Long id, String approver);
 
+    /**
+     * 授信联动审核：仅用于「客户授信审批通过后自动生效挂起的首单合同」。
+     * 不对外开放，不经过“必须是任务审批人”的严格守卫；状态校验仍走统一状态机。
+     */
+    void approveByCredit(Long id, String approver);
+
     /** 取消: 草稿 → 已取消 */
     void cancel(Long id, String reason);
 

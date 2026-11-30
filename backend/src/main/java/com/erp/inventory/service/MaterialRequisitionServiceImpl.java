@@ -143,6 +143,9 @@ public class MaterialRequisitionServiceImpl extends AbstractBillService<Material
         String t = CURRENT_APPROVAL_TYPE.get();
         return (t != null) ? t : "MATERIAL_REQUISITION";
     }
+    @Override protected String approvalBillTypeOf(MaterialRequisition bill) {
+        return resolveBillApprovalType(bill);
+    }
     @Override protected String getBillNo(MaterialRequisition b) { return b.getRequisitionNo(); }
     @Override protected Object getId(MaterialRequisition b) { return b.getRequisitionId(); }
     @Override protected String getStatus(MaterialRequisition b) { return b.getStatus(); }

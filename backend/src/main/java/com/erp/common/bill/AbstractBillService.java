@@ -99,6 +99,21 @@ public abstract class AbstractBillService<M extends BaseMapper<B>, B>
      */
     protected String getApprovalBillType() { return null; }
 
+    /** 按单据实体解析审批类型（一表多身份时子类覆盖；默认取 getApprovalBillType） */
+    protected String approvalBillTypeOf(B bill) { return getApprovalBillType(); }
+
+    /** 供审批守卫切面读取：单据当前状态标签 */
+    public String getStatusLabelById(Object id) {
+        B bill = getById(((Number) id).longValue());
+        return bill == null ? null : getStatus(bill);
+    }
+
+    /** 供审批守卫切面读取：单据实际审批类型（按实体解析，避免 ThreadLocal 丢失） */
+    public String getApprovalBillTypeById(Object id) {
+        B bill = getById(((Number) id).longValue());
+        return bill == null ? null : approvalBillTypeOf(bill);
+    }
+
     /** 审批开关网关（Spring 注入到子类实例） */
     @Autowired
     protected ApprovalGateHelper approvalGateHelper;
@@ -331,14 +346,12 @@ public abstract class AbstractBillService<M extends BaseMapper<B>, B>
         B bill = getById((Long) id);
         if (bill == null) throw new BusinessException(getBillTypeLabel() + "不存在");
         int statusNum = BillStatusUtils.toNumber(getStatus(bill));
-        // 前端审核按钮在「草稿」状态也显示（bill-status.js canApprove 含草稿）：
-        // 允许从草稿直接审核 = 提交+审核一步到位，但必须先过严格校验保证数据完整
-        if (statusNum == BillStatusEnum.DRAFT.getCode()) {
-            validateStrictSubmit(bill);
-            statusNum = BillStatusEnum.PENDING.getCode();
-        }
+        // 用户 2026-12-01 口径：草稿不允许直接审核，必须先提交进入审批流程。
+        // 外部入口（单据页/批量/AI/接口）由 ApprovalStrictGuardAspect 统一拦截并转审批引擎；
+        // 本方法保留“待审核”断言，作为引擎终结任务后的回调落状态动作。
         if (statusNum != BillStatusEnum.PENDING.getCode()) {
-            throw new BusinessException("只有待审核状态可审核，当前状态: " + BillStatusUtils.toString(statusNum));
+            throw new BusinessException("只有待审核状态可审核，请先提交；当前状态: "
+                    + BillStatusUtils.toString(statusNum));
         }
         assertNotFinalized("审核", bill);
         setStatus(bill, BillStatusEnum.APPROVED.getLabel());
@@ -356,18 +369,6 @@ public abstract class AbstractBillService<M extends BaseMapper<B>, B>
     public void reject(Object id, String rejector, String reason) {
         B bill = getById((Long) id);
         if (bill == null) throw new BusinessException(getBillTypeLabel() + "不存在");
-        // 审批引擎防护：已有进行中的审批任务时禁止绕过引擎直驳。
-        // 2026-11-19 放行口径：当前用户就是该任务的审批人（当前节点指定人/any候选人）时，
-        // 直接走审批引擎驳回（任务完结、单据经回调退回草稿），不再拦截；
-        // 非审批人仍拦截，提示就一句「您不是该单据的审批人，无法驳回」（2026-11-19 用户定稿：不带引导不带审批人名）。
-        if (hasRunningApprovalTask(id)) {
-            ApprovalTask running = approvalRuntimeService.getRunningTask(getApprovalBillType(), (Long) id);
-            if (running != null && approvalRuntimeService.isTaskApprover(running, rejector)) {
-                approvalRuntimeService.reject(running.getTaskId(), rejector, reason);
-                return; // 引擎驳回已回写单据状态（退回草稿），此处无需再改
-            }
-            throw new BusinessException("您不是该单据的审批人，无法驳回");
-        }
         int statusNum = BillStatusUtils.toNumber(getStatus(bill));
         if (statusNum != BillStatusEnum.PENDING.getCode()) {
             throw new BusinessException("只有待审核状态可驳回，当前状态: " + BillStatusUtils.toString(statusNum));
