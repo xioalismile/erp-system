@@ -69,7 +69,7 @@ public class CustomerCreditCallback implements BillApprovalCallback {
                 .in("approval_status", "待审核")
                 .select("contract_id", "contract_no"));
         for (SaleContract c : pendings) {
-            saleContractService.approve(c.getContractId(), approver);
+            saleContractService.approveByCredit(c.getContractId(), approver);
             log.info("[客户授信] 授信通过，首单销售合同自动生效: {} 客户: {}", c.getContractNo(), customer.getCustomerName());
         }
         log.info("[客户授信] 审批通过: 客户 {} ({}), 审批人 {}", customer.getCustomerName(), customer.getCustomerCode(), approver);

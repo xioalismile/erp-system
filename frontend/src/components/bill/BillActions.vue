@@ -278,8 +278,8 @@ export default {
         { key: 'void', label: tt('作废'), type: 'danger', plain: true, isVisible: v.canVoid, emit: 'void', perm: this.permCode('void') },
         { key: 'unvoid', label: tt('反作废'), type: 'danger', plain: true, isVisible: v.canUnvoid, emit: 'unvoid', perm: this.permCode('unvoid') },
         { key: 'delete', label: tt('删除'), type: 'danger', plain: true, isVisible: v.canDelete, emit: 'delete', perm: this.permCode('delete') },
-        { key: 'print', label: tt('打印'), isVisible: this.showPrint, emit: 'print', perm: this.permCode('print'), pin: true },
-        { key: 'copy', label: tt('复制'), isVisible: this.showCopy, emit: 'copy', perm: '', pin: true }
+        { key: 'print', label: tt('打印'), isVisible: !this.isNew && this.showPrint, emit: 'print', perm: this.permCode('print'), pin: true },
+        { key: 'copy', label: tt('复制'), isVisible: !this.isNew && this.showCopy, emit: 'copy', perm: '', pin: true }
       ].filter(a => a.isVisible)
     },
     /** 页面专属按钮（统一 key 前缀 x_，避免与统一动作撞名） */
