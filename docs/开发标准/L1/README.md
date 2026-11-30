@@ -1,6 +1,6 @@
-# L1 通用能力标准 · A/B 组
+# L1 通用能力标准 · A/B/C 组
 
-> A 组 18 份（单据核心）+ B 组 10 份（列表与查询），按 `09-组件文档规范.md` v2（12 节）编写。
+> A 组 18 份（单据核心）+ B 组 10 份（列表与查询）+ C 组 15 份（编辑与表单），按 `09-组件文档规范.md` v2（12 节）编写。
 > 状态：**初版，待用户逐份审批**。审批通过后作为权威标准；改代码命中“代码入口”，同一 commit 必须改对应文档。
 > 最后核对 commit：65a560d
 
@@ -40,6 +40,26 @@
 | B09 | [明细报表页](B09-明细报表页.md) | `BillDetailReportPage.vue` / `report/detail` | 初版 |
 | B10 | [导出列选择](B10-导出列选择.md) | `ExportColumnDialog.vue` | 初版 |
 
+## C 组（编辑与表单）
+
+| 编号 | 标准 | 代码入口 | 状态 |
+|---|---|---|---|
+| C01 | [标准编辑页](C01-标准编辑页.md) | `BaseEdit.vue` | 初版 |
+| C02 | [单据明细表格](C02-单据明细表格.md) | `BillItemsTable.vue` | 初版 |
+| C03 | [物料选择器](C03-物料选择器.md) | `MaterialPickerDialog.vue` | 初版 |
+| C04 | [表单校验](C04-表单校验.md) | `billValidation.js` / `FieldRequiredPermissionService` | 初版 |
+| C05 | [自定义字段](C05-自定义字段.md) | `useCustomField.js` / `customfield/*` | 初版 |
+| C06 | [自定义字段搜索](C06-自定义字段搜索.md) | `CustomFieldSearchBar.vue` / `useCustomFieldSearch.js` | 初版 |
+| C07 | [字段权限](C07-字段权限.md) | `useFieldPermission.js` / `permission/*` | 初版 |
+| C08 | [附件上传](C08-附件上传.md) | `FileUploader.vue` / `FileUploadController` | 初版 |
+| C09 | [签名](C09-签名.md) | `SignatureDialog.vue` | 初版 |
+| C10 | [来源选择](C10-来源选择.md) | `SourcePicker.vue` | 初版 |
+| C11 | [下拉/字典](C11-下拉与字典.md) | `DictSelect.vue` / `useDict.js` | 初版 |
+| C12 | [含税/外币开关](C12-含税与外币开关.md) | `useCommercialSwitches.js` | 初版 |
+| C13 | [取价](C13-取价.md) | `usePriceFetch.js` | 初版 |
+| C14 | [精度/税额](C14-精度与税额.md) | `usePrecision.js` / `PrecisionUtil` / `TaxUtil` | 初版 |
+| C15 | [公式计算](C15-公式计算.md) | `formulaEvaluator.js` | 初版 |
+
 ## 审阅顺序建议
 
 1. A01 状态机（所有单据的地基）；
@@ -48,7 +68,8 @@
 4. A08–A10 复制/关系/下推；
 5. A11–A13 删除/影响/下游；
 6. A14–A18 编号/币种/单位/库存/BOM；
-7. B01–B10 列表/搜索/卡片/列设置/双视图/报表/导出。
+7. B01–B10 列表/搜索/卡片/列设置/双视图/报表/导出；
+8. C01–C15 编辑页/明细/物料/校验/自定义字段/权限/附件/签名/来源/字典/开关/取价/精度/公式。
 
 ## 维护
 
