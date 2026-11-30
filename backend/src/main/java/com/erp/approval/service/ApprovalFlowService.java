@@ -239,7 +239,21 @@ public class ApprovalFlowService extends ServiceImpl<ApprovalFlowMapper, Approva
             qw.and(w -> w.like("flow_code", keyword).or().like("flow_name", keyword));
         }
         qw.orderByDesc("create_time");
-        return list(qw);
+        List<ApprovalFlow> flows = list(qw);
+        // 列表摘要要显示节点数与条件配置情况：一次性批量统计，避免逐条查子表
+        if (!flows.isEmpty()) {
+            List<Long> flowIds = flows.stream().map(ApprovalFlow::getFlowId).filter(Objects::nonNull).collect(Collectors.toList());
+            Map<Long, Long> nodeCounts = nodeMapper.selectList(new QueryWrapper<ApprovalNode>().in("flow_id", flowIds))
+                    .stream().collect(Collectors.groupingBy(ApprovalNode::getFlowId, Collectors.counting()));
+            Set<Long> withConditions = conditionMapper.selectList(new QueryWrapper<ApprovalCondition>().in("flow_id", flowIds))
+                    .stream().map(ApprovalCondition::getFlowId).filter(Objects::nonNull).collect(Collectors.toSet());
+            for (ApprovalFlow f : flows) {
+                f.setNodeCount(nodeCounts.getOrDefault(f.getFlowId(), 0L).intValue());
+                f.setHasCondition(withConditions.contains(f.getFlowId())
+                        || (f.getConditionExpr() != null && !f.getConditionExpr().isBlank()));
+            }
+        }
+        return flows;
     }
 
     /** 新建流程（含节点和审批人） */

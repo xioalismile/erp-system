@@ -41,4 +41,7 @@ public class ApprovalFlow {
     private List<ApprovalNode> nodes;
     @TableField(exist = false)
     private Integer nodeCount;
+    /** 是否配置了条件（条件模板或流程级条件表达式）；列表摘要用，不落库 */
+    @TableField(exist = false)
+    private Boolean hasCondition;
 }
