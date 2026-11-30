@@ -1,0 +1,116 @@
+{
+  "startedAt": "2026-11-30T16:49:24.024Z",
+  "steps": [
+    {
+      "step": "开启销售订单审批",
+      "ok": true,
+      "message": "操作成功"
+    },
+    {
+      "step": "A 提交",
+      "ok": true,
+      "code": 200,
+      "message": "操作成功"
+    },
+    {
+      "step": "A 提交后应为待审核",
+      "ok": true,
+      "after": {
+        "status": "待审核",
+        "approvalStatus": "待审核",
+        "approvedBy": null,
+        "approvedAt": null,
+        "closeStatus": 0
+      }
+    },
+    {
+      "step": "A 待审核删除应失败",
+      "ok": true,
+      "code": 500,
+      "message": "待审核单据不能删除（当前状态：待审核），请先驳回"
+    },
+    {
+      "step": "A 审核通过",
+      "ok": true,
+      "code": 200,
+      "message": "操作成功"
+    },
+    {
+      "step": "A 审核后应为已生效且写审核人",
+      "ok": true,
+      "after": {
+        "status": "已生效",
+        "approvalStatus": "已生效",
+        "approvedBy": "admin",
+        "approvedAt": "2026-12-01T00:49:24.950214",
+        "closeStatus": 0
+      }
+    },
+    {
+      "step": "A 删除已生效",
+      "ok": true,
+      "code": 200,
+      "message": "操作成功"
+    },
+    {
+      "step": "B 提交",
+      "ok": true,
+      "code": 200,
+      "message": "操作成功"
+    },
+    {
+      "step": "B 提交后应为待审核",
+      "ok": true,
+      "after": {
+        "status": "待审核",
+        "approvalStatus": "待审核",
+        "approvedBy": null,
+        "approvedAt": null,
+        "closeStatus": 0
+      }
+    },
+    {
+      "step": "B 驳回",
+      "ok": false,
+      "code": 500,
+      "message": "您不是该单据的审批人，无法驳回"
+    },
+    {
+      "step": "B 驳回后应为草稿/审批状态驳回",
+      "ok": false,
+      "after": {
+        "status": "待审核",
+        "approvalStatus": "待审核",
+        "approvedBy": null,
+        "approvedAt": null,
+        "closeStatus": 0
+      }
+    },
+    {
+      "step": "B 删除草稿",
+      "ok": false,
+      "code": 500,
+      "message": "待审核单据不能删除（当前状态：待审核），请先驳回"
+    },
+    {
+      "step": "恢复审批开关为关闭",
+      "ok": true,
+      "message": "操作成功"
+    },
+    {
+      "step": "兜底清理 227",
+      "ok": true
+    }
+  ],
+  "ids": [
+    226,
+    227
+  ],
+  "switchBefore": false,
+  "switchAfter": false,
+  "finishedAt": "2026-11-30T16:49:25.263Z",
+  "summary": {
+    "steps": 14,
+    "failed": 3
+  }
+}

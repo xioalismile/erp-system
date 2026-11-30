@@ -8,7 +8,7 @@
 
 | 编号 | 标准 | 代码入口 | 状态 |
 |---|---|---|---|
-| A01 | [单据状态机](A01-单据状态机.md) | `common/bill/AbstractBillService` | 初版 |
+| A01 | [单据状态机](A01-单据状态机.md) | `common/bill/AbstractBillService` | 草案（主链路已核实；驳回未完成） |
 | A02 | [单据动作条](A02-单据动作条.md) | `BillActions.vue` / `useBillActions.js` | 初版 |
 | A03 | [行级动作](A03-行级动作.md) | `BillRowActions.vue` | 初版 |
 | A04 | [页头动作](A04-页头动作.md) | `BillHeaderActions.vue` | 初版 |
