@@ -1,0 +1,65 @@
+{
+  "startedAt": "2026-11-30T17:54:36.106Z",
+  "steps": [
+    {
+      "step": "草稿直审被拒",
+      "ok": true,
+      "message": "只有待审核状态可审核，请先提交；当前状态: 草稿"
+    },
+    {
+      "step": "提交后待审核",
+      "ok": true,
+      "after": {
+        "status": "待审核",
+        "approvalStatus": "待审核",
+        "approvedBy": null
+      }
+    },
+    {
+      "step": "存在在途审批任务",
+      "ok": true,
+      "taskId": 102,
+      "approver": "小李"
+    },
+    {
+      "step": "非审批人 admin 审核被拒",
+      "ok": true,
+      "message": "您不是该单据的审批人，无法审核"
+    },
+    {
+      "step": "非审批人 admin 驳回被拒",
+      "ok": true,
+      "message": "您不是该单据的审批人，无法驳回"
+    },
+    {
+      "step": "审批人审核走引擎成功",
+      "ok": true,
+      "message": "操作成功",
+      "after": {
+        "status": "已生效",
+        "approvalStatus": "已生效",
+        "approvedBy": "测试员工A改"
+      }
+    },
+    {
+      "step": "审批任务已完结",
+      "ok": true,
+      "taskStatus": "approved"
+    },
+    {
+      "step": "清理测试单",
+      "ok": true,
+      "message": "操作成功"
+    }
+  ],
+  "ids": [
+    291,
+    292
+  ],
+  "switchAfter": false,
+  "finishedAt": "2026-11-30T17:54:37.281Z",
+  "summary": {
+    "steps": 8,
+    "failed": 0
+  }
+}

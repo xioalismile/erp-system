@@ -1,0 +1,56 @@
+{
+  "startedAt": "2026-11-30T17:55:00.467Z",
+  "env": "local DEFAULT",
+  "feature": "客户授信审批→首单合同联动生效；授信免审直接生效",
+  "steps": [
+    {
+      "step": "创建月结测试客户",
+      "ok": true,
+      "message": "操作成功",
+      "customerId": 144
+    },
+    {
+      "step": "创建首单销售合同",
+      "ok": true,
+      "message": "操作成功",
+      "contractId": 153
+    },
+    {
+      "step": "首单提交后合同待审核",
+      "ok": true,
+      "message": "操作成功",
+      "status": "待审核"
+    },
+    {
+      "step": "客户授信进入审批中",
+      "ok": true,
+      "creditApprovalStatus": "审批中"
+    },
+    {
+      "step": "存在客户授信审批任务",
+      "ok": true,
+      "taskId": 104
+    },
+    {
+      "step": "授信通过后首单自动生效",
+      "ok": true,
+      "message": "操作成功",
+      "contractStatus": "已生效"
+    },
+    {
+      "step": "客户授信标记已通过",
+      "ok": true,
+      "creditApprovalStatus": "已通过"
+    },
+    {
+      "step": "授信免审第二单直接生效",
+      "ok": true,
+      "message": "操作成功",
+      "status": "已生效"
+    }
+  ],
+  "summary": {
+    "steps": 8,
+    "failed": 0
+  }
+}
