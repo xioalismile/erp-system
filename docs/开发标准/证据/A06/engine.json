@@ -1,0 +1,173 @@
+{
+  "startedAt": "2026-11-30T19:17:47.934Z",
+  "ids": [
+    317,
+    318,
+    319,
+    320
+  ],
+  "checks": {
+    "开关关：提交直接生效": true,
+    "开关关：提交直接生效_detail": {},
+    "开关关：不产生审批任务": true,
+    "开关关：不产生审批任务_detail": {},
+    "开关开：提交后待审核": true,
+    "开关开：提交后待审核_detail": {},
+    "开关开：生成待办任务": true,
+    "开关开：生成待办任务_detail": {},
+    "小额命中标准流程（flow16/node81）": true,
+    "小额命中标准流程（flow16/node81）_detail": {},
+    "重复提交被拦": true,
+    "重复提交被拦_detail": {
+      "message": "只有草稿状态可提交审核，当前状态: 待审核"
+    },
+    "非指定审批人被拦": true,
+    "非指定审批人被拦_detail": {
+      "message": "您不是当前节点的指定审批人"
+    },
+    "指定审批人后出现在我的待办": true,
+    "指定审批人后出现在我的待办_detail": {},
+    "审批通过：任务已通过": true,
+    "审批通过：任务已通过_detail": {
+      "message": "操作成功"
+    },
+    "审批通过：单据已生效并写审核人": true,
+    "审批通过：单据已生效并写审核人_detail": {
+      "approvedBy": "测试员工A改"
+    },
+    "审批日志含提交+通过": true,
+    "审批日志含提交+通过_detail": {},
+    "待办/结果通知已落库": true,
+    "待办/结果通知已落库_detail": {},
+    "大额命中大额流程（flow17/node41）": true,
+    "大额命中大额流程（flow17/node41）_detail": {},
+    "驳回：任务已驳回": true,
+    "驳回：任务已驳回_detail": {
+      "message": "操作成功"
+    },
+    "驳回：单据回草稿": true,
+    "驳回：单据回草稿_detail": {},
+    "驳回：日志含驳回": true,
+    "驳回：日志含驳回_detail": {},
+    "驳回后可重新提交生成新任务": true,
+    "驳回后可重新提交生成新任务_detail": {},
+    "无启用流程：提交报错": true,
+    "无启用流程：提交报错_detail": {
+      "message": "未找到SALE_ORDER的启用审批流程，请先在审批流程管理中配置"
+    },
+    "无启用流程：单据留草稿且无任务": true,
+    "无启用流程：单据留草稿且无任务_detail": {}
+  },
+  "data": {
+    "gateOff": {
+      "submit": "操作成功",
+      "status": "已生效",
+      "approvalStatus": "已生效",
+      "tasks": 0
+    },
+    "small": {
+      "totalAmount": 100,
+      "status": "待审核",
+      "approvalStatus": "待审核",
+      "submit": "操作成功",
+      "task": {
+        "taskId": 127,
+        "flowId": 16,
+        "nodeId": 81,
+        "billType": "SALE_ORDER",
+        "billId": 318,
+        "billNo": "SO-20261201-0081",
+        "taskStatus": "pending",
+        "currentApprover": "小李",
+        "assigneeIds": "[\"小李\"]",
+        "comment": null,
+        "submitBy": "测试员工A改",
+        "submitTime": "2026-12-01T03:17:48.881348",
+        "finishTime": null,
+        "nodeOrder": 1
+      },
+      "after": {
+        "status": "已生效",
+        "approvalStatus": "已生效",
+        "approvedBy": "测试员工A改",
+        "taskStatus": "approved",
+        "logs": [
+          {
+            "action": "submit",
+            "approver": "测试员工A改",
+            "nodeName": "销售经理审批"
+          },
+          {
+            "action": "approve",
+            "approver": "测试员工A改",
+            "nodeName": "销售经理审批"
+          }
+        ]
+      },
+      "notifications": 1
+    },
+    "duplicateSubmit": {
+      "code": 500,
+      "message": "只有草稿状态可提交审核，当前状态: 待审核"
+    },
+    "nonApprover": {
+      "code": 500,
+      "message": "您不是当前节点的指定审批人"
+    },
+    "big": {
+      "totalAmount": 60000,
+      "status": "待审核",
+      "submit": "操作成功",
+      "task": {
+        "taskId": 128,
+        "flowId": 17,
+        "nodeId": 41,
+        "billType": "SALE_ORDER",
+        "billId": 319,
+        "billNo": "SO-20261201-0082",
+        "taskStatus": "pending",
+        "currentApprover": "小李",
+        "assigneeIds": "[\"小李\"]",
+        "comment": null,
+        "submitBy": "测试员工A改",
+        "submitTime": "2026-12-01T03:17:49.457247",
+        "finishTime": null,
+        "nodeOrder": 1
+      },
+      "after": {
+        "status": "草稿",
+        "approvalStatus": "驳回",
+        "taskStatus": "rejected",
+        "logs": [
+          {
+            "action": "submit",
+            "approver": "测试员工A改"
+          },
+          {
+            "action": "reject",
+            "approver": "测试员工A改"
+          }
+        ]
+      }
+    },
+    "resubmit": {
+      "message": "操作成功",
+      "tasks": 2
+    },
+    "noFlow": {
+      "code": 500,
+      "message": "未找到SALE_ORDER的启用审批流程，请先在审批流程管理中配置",
+      "status": "草稿",
+      "tasks": 0
+    }
+  },
+  "flowStates": [
+    "16=1",
+    "17=1"
+  ],
+  "summary": {
+    "checks": 19,
+    "failed": 0
+  },
+  "finishedAt": "2026-11-30T19:18:00.945Z"
+}
