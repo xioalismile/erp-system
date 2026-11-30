@@ -1,0 +1,330 @@
+{
+  "startedAt": "2026-11-30T16:48:48.786Z",
+  "steps": [
+    {
+      "step": "创建草稿",
+      "ok": true,
+      "message": "操作成功"
+    },
+    {
+      "step": "初始回读",
+      "ok": true,
+      "after": {
+        "status": "草稿",
+        "approvalStatus": "草稿",
+        "closeStatus": 0,
+        "approvedBy": null,
+        "approvedAt": null,
+        "billBeforeStatus": null,
+        "voidedBy": null,
+        "voidReason": null
+      }
+    },
+    {
+      "step": "草稿结案应失败",
+      "ok": true,
+      "http": 200,
+      "code": 500,
+      "message": "只有已生效状态可结案，当前状态: 草稿",
+      "after": {
+        "status": "草稿",
+        "approvalStatus": "草稿",
+        "closeStatus": 0,
+        "approvedBy": null,
+        "approvedAt": null,
+        "billBeforeStatus": null,
+        "voidedBy": null,
+        "voidReason": null
+      },
+      "expect": "只有已生效状态可结案"
+    },
+    {
+      "step": "提交",
+      "ok": true,
+      "http": 200,
+      "code": 200,
+      "message": "操作成功",
+      "after": {
+        "status": "已生效",
+        "approvalStatus": "已生效",
+        "closeStatus": 0,
+        "approvedBy": null,
+        "approvedAt": "2026-12-01T00:48:49.646976",
+        "billBeforeStatus": null,
+        "voidedBy": null,
+        "voidReason": null
+      }
+    },
+    {
+      "step": "已生效再次提交应失败",
+      "ok": true,
+      "http": 200,
+      "code": 500,
+      "message": "只有草稿状态可提交审核，当前状态: 已生效",
+      "after": {
+        "status": "已生效",
+        "approvalStatus": "已生效",
+        "closeStatus": 0,
+        "approvedBy": null,
+        "approvedAt": "2026-12-01T00:48:49.646976",
+        "billBeforeStatus": null,
+        "voidedBy": null,
+        "voidReason": null
+      },
+      "expect": "只有草稿状态可提交审核"
+    },
+    {
+      "step": "重置草稿",
+      "ok": true,
+      "http": 200,
+      "code": 200,
+      "message": "操作成功",
+      "after": {
+        "status": "草稿",
+        "approvalStatus": "草稿",
+        "closeStatus": 0,
+        "approvedBy": null,
+        "approvedAt": null,
+        "billBeforeStatus": null,
+        "voidedBy": null,
+        "voidReason": null
+      }
+    },
+    {
+      "step": "重置后应草稿",
+      "ok": true,
+      "after": {
+        "status": "草稿",
+        "approvalStatus": "草稿",
+        "closeStatus": 0,
+        "approvedBy": null,
+        "approvedAt": null,
+        "billBeforeStatus": null,
+        "voidedBy": null,
+        "voidReason": null
+      }
+    },
+    {
+      "step": "再次提交",
+      "ok": true,
+      "http": 200,
+      "code": 200,
+      "message": "操作成功",
+      "after": {
+        "status": "已生效",
+        "approvalStatus": "已生效",
+        "closeStatus": 0,
+        "approvedBy": null,
+        "approvedAt": "2026-12-01T00:48:49.828242",
+        "billBeforeStatus": null,
+        "voidedBy": null,
+        "voidReason": null
+      }
+    },
+    {
+      "step": "结案",
+      "ok": true,
+      "http": 200,
+      "code": 200,
+      "message": "操作成功",
+      "after": {
+        "status": "已生效",
+        "approvalStatus": "已生效",
+        "closeStatus": 1,
+        "approvedBy": null,
+        "approvedAt": "2026-12-01T00:48:49.828242",
+        "billBeforeStatus": null,
+        "voidedBy": null,
+        "voidReason": null
+      }
+    },
+    {
+      "step": "结案后 closeStatus=1",
+      "ok": true,
+      "after": {
+        "status": "已生效",
+        "approvalStatus": "已生效",
+        "closeStatus": 1,
+        "approvedBy": null,
+        "approvedAt": "2026-12-01T00:48:49.828242",
+        "billBeforeStatus": null,
+        "voidedBy": null,
+        "voidReason": null
+      }
+    },
+    {
+      "step": "反结案",
+      "ok": true,
+      "http": 200,
+      "code": 200,
+      "message": "操作成功",
+      "after": {
+        "status": "已生效",
+        "approvalStatus": "已生效",
+        "closeStatus": 0,
+        "approvedBy": null,
+        "approvedAt": "2026-12-01T00:48:49.828242",
+        "billBeforeStatus": null,
+        "voidedBy": null,
+        "voidReason": null
+      }
+    },
+    {
+      "step": "反结案后 closeStatus=0",
+      "ok": true,
+      "after": {
+        "status": "已生效",
+        "approvalStatus": "已生效",
+        "closeStatus": 0,
+        "approvedBy": null,
+        "approvedAt": "2026-12-01T00:48:49.828242",
+        "billBeforeStatus": null,
+        "voidedBy": null,
+        "voidReason": null
+      }
+    },
+    {
+      "step": "作废",
+      "ok": true,
+      "http": 200,
+      "code": 200,
+      "message": "操作成功",
+      "after": {
+        "status": "已作废",
+        "approvalStatus": "已生效",
+        "closeStatus": 0,
+        "approvedBy": null,
+        "approvedAt": "2026-12-01T00:48:49.828242",
+        "billBeforeStatus": 2,
+        "voidedBy": "admin",
+        "voidReason": "A01测试作废"
+      }
+    },
+    {
+      "step": "作废后状态=已作废且记录前状态",
+      "ok": true,
+      "after": {
+        "status": "已作废",
+        "approvalStatus": "已生效",
+        "closeStatus": 0,
+        "approvedBy": null,
+        "approvedAt": "2026-12-01T00:48:49.828242",
+        "billBeforeStatus": 2,
+        "voidedBy": "admin",
+        "voidReason": "A01测试作废"
+      }
+    },
+    {
+      "step": "重复作废应失败",
+      "ok": true,
+      "http": 200,
+      "code": 500,
+      "message": "销售订单[SO-20261201-0006]已作废，不能重复作废",
+      "after": {
+        "status": "已作废",
+        "approvalStatus": "已生效",
+        "closeStatus": 0,
+        "approvedBy": null,
+        "approvedAt": "2026-12-01T00:48:49.828242",
+        "billBeforeStatus": 2,
+        "voidedBy": "admin",
+        "voidReason": "A01测试作废"
+      },
+      "expect": "已作废"
+    },
+    {
+      "step": "反作废",
+      "ok": true,
+      "http": 200,
+      "code": 200,
+      "message": "操作成功",
+      "after": {
+        "status": "已生效",
+        "approvalStatus": "已生效",
+        "closeStatus": 0,
+        "approvedBy": null,
+        "approvedAt": "2026-12-01T00:48:49.828242",
+        "billBeforeStatus": null,
+        "voidedBy": null,
+        "voidReason": null
+      }
+    },
+    {
+      "step": "反作废恢复已生效且清作废痕迹",
+      "ok": true,
+      "after": {
+        "status": "已生效",
+        "approvalStatus": "已生效",
+        "closeStatus": 0,
+        "approvedBy": null,
+        "approvedAt": "2026-12-01T00:48:49.828242",
+        "billBeforeStatus": null,
+        "voidedBy": null,
+        "voidReason": null
+      }
+    },
+    {
+      "step": "重置草稿(删除前)",
+      "ok": true,
+      "http": 200,
+      "code": 200,
+      "message": "操作成功",
+      "after": {
+        "status": "草稿",
+        "approvalStatus": "草稿",
+        "closeStatus": 0,
+        "approvedBy": null,
+        "approvedAt": null,
+        "billBeforeStatus": null,
+        "voidedBy": null,
+        "voidReason": null
+      }
+    },
+    {
+      "step": "提交(待审核分支)",
+      "ok": true,
+      "http": 200,
+      "code": 200,
+      "message": "操作成功",
+      "after": {
+        "status": "已生效",
+        "approvalStatus": "已生效",
+        "closeStatus": 0,
+        "approvedBy": null,
+        "approvedAt": "2026-12-01T00:48:50.239048",
+        "billBeforeStatus": null,
+        "voidedBy": null,
+        "voidReason": null
+      }
+    },
+    {
+      "step": "删除",
+      "ok": true,
+      "http": 200,
+      "code": 200,
+      "message": "操作成功",
+      "after": null
+    },
+    {
+      "step": "删除后查不到",
+      "ok": true,
+      "http": 200,
+      "code": 500
+    }
+  ],
+  "cleanup": null,
+  "tenant": {
+    "tenantId": 1,
+    "tenantCode": "DEFAULT"
+  },
+  "approval": {
+    "billEnabled": false,
+    "global": "true"
+  },
+  "orderId": 225,
+  "finishedAt": "2026-11-30T16:48:50.339Z",
+  "summary": {
+    "steps": 21,
+    "failed": 0
+  }
+}
