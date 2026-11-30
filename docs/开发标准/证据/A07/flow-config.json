@@ -1,0 +1,121 @@
+{
+  "startedAt": "2026-11-30T19:33:46.246Z",
+  "testData": {
+    "flow": {
+      "flowId": 61,
+      "flowCode": "STD_A07_REPAIR_1796066732683",
+      "name": "STD-A07 售后维修测试流程",
+      "reused": true,
+      "note": "测试流程保留、最终停用"
+    },
+    "flowAfter": {
+      "enabled": 0,
+      "billSwitch": false
+    }
+  },
+  "checks": {
+    "测试流程就绪（新建或复用）": true,
+    "测试流程就绪（新建或复用）_detail": {
+      "flowId": 61,
+      "created": false
+    },
+    "流程详情节点头/审批人落库": true,
+    "流程详情节点头/审批人落库_detail": {},
+    "启用/停用接口生效": true,
+    "启用/停用接口生效_detail": {},
+    "同类型第二条无条件兜底流程被拒": true,
+    "同类型第二条无条件兜底流程被拒_detail": {
+      "message": "单据类型「SALE_REPAIR」已存在无条件兜底流程「STD-A07 售后维修测试流程」（编码 STD_A07_REPAIR_1796066732683）。同一单据类型只允许一条兜底流程，请先停用/删除其中一条，或为本流程设置触发条件"
+    },
+    "条件字段接口返回数值字段": true,
+    "条件字段接口返回数值字段_detail": {},
+    "审批设置页列出售后维修单": true,
+    "审批设置页列出售后维修单_detail": {},
+    "开关开启后显示测试流程名称/编码": true,
+    "开关开启后显示测试流程名称/编码_detail": {
+      "text": "售后维修单 审批设置\n是否需要审批：\n审批流程\tSTD-A07 售后维修测试流程\t流程编码\tSTD_A07_REPAIR_1796066732683\n节点数量\t1 级\t条件模板\t未配置\n编辑审批流程"
+    },
+    "编辑弹窗显示流程编码/名称/节点/审批人": true,
+    "编辑弹窗显示流程编码/名称/节点/审批人_detail": {
+      "inputs": [
+        "STD_A07_REPAIR_1796066732683",
+        "STD-A07 售后维修测试流程",
+        "",
+        "on",
+        "A07 核实测试流程（保留，停用）",
+        "",
+        "售后主管审批",
+        ""
+      ]
+    },
+    "条件模板弹窗打开": true,
+    "条件模板弹窗打开_detail": {},
+    "条件模板保存落库（保修月数 >= 12）": true,
+    "条件模板保存落库（保修月数 >= 12）_detail": {
+      "conditions": [
+        {
+          "fieldKey": "warrantyMonths",
+          "operator": "ge",
+          "valueLow": 12,
+          "targetNodeOrder": 1
+        }
+      ]
+    },
+    "测试流程保留且停用、单据开关关闭": true,
+    "测试流程保留且停用、单据开关关闭_detail": {}
+  },
+  "data": {
+    "flowDetail": {
+      "flowId": 61,
+      "flowCode": "STD_A07_REPAIR_1796066732683",
+      "billType": "SALE_REPAIR",
+      "enabled": 0,
+      "nodeCount": 1,
+      "nodes": [
+        {
+          "nodeName": "售后主管审批",
+          "nodeOrder": 1,
+          "approverMode": "single",
+          "approvers": [
+            "小李"
+          ]
+        }
+      ]
+    },
+    "fallbackConflict": {
+      "code": 500,
+      "message": "单据类型「SALE_REPAIR」已存在无条件兜底流程「STD-A07 售后维修测试流程」（编码 STD_A07_REPAIR_1796066732683）。同一单据类型只允许一条兜底流程，请先停用/删除其中一条，或为本流程设置触发条件"
+    },
+    "panel": "售后维修单 审批设置\n是否需要审批：\n审批流程\tSTD-A07 售后维修测试流程\t流程编码\tSTD_A07_REPAIR_1796066732683\n节点数量\t1 级\t条件模板\t未配置\n编辑审批流程",
+    "defects": [],
+    "summaryNodeCount": 1,
+    "editDialog": {
+      "text": "编辑审批流程\n流程编码\n流程名称\n单据类型\n售后维修单\n启用\n描述\n审批结果通知人（抄送人）\n发起人自动接收，无需手动添加\n搜索员工，选择审批结束后要通知的同事（支持多选）\n审批节点（按顺序流转，支持无限级）\n添加节点\n1\n单人审批\n顺序: 1\n候选审批人（支持搜索，关键字可匹配姓名/工号/部门/岗位）:\n小李\n小李\n条件模板\n删除流程\n取消\n保存",
+      "inputs": [
+        "STD_A07_REPAIR_1796066732683",
+        "STD-A07 售后维修测试流程",
+        "",
+        "on",
+        "A07 核实测试流程（保留，停用）",
+        "",
+        "售后主管审批",
+        "",
+        ""
+      ]
+    },
+    "conditions": [
+      {
+        "fieldKey": "warrantyMonths",
+        "operator": "ge",
+        "valueLow": 12,
+        "targetNodeOrder": 1
+      }
+    ],
+    "panelAfterCondition": "售后维修单 审批设置\n是否需要审批：\n审批流程\tSTD-A07 售后维修测试流程\t流程编码\tSTD_A07_REPAIR_1796066732683\n节点数量\t1 级\t条件模板\t已配置\n编辑审批流程"
+  },
+  "summary": {
+    "checks": 11,
+    "failed": 0
+  },
+  "finishedAt": "2026-11-30T19:34:24.159Z"
+}
