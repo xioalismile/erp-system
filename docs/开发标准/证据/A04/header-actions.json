@@ -1,0 +1,180 @@
+{
+  "startedAt": "2026-11-30T18:59:27.035Z",
+  "sourceScan": {
+    "pageCount": 39,
+    "pages": [
+      "src/views/finance/OperationExpenseList.vue",
+      "src/views/finance/PaymentReceiptList.vue",
+      "src/views/finance/PaymentVoucherList.vue",
+      "src/views/finance/PurchasePrePaymentList.vue",
+      "src/views/finance/SalePreReceiptList.vue",
+      "src/views/freesample/FreeSampleList.vue",
+      "src/views/inventory/MaterialRequisitionList.vue",
+      "src/views/inventory/OtherIssueList.vue",
+      "src/views/inventory/OtherReceiptList.vue",
+      "src/views/inventory/StockCheckList.vue",
+      "src/views/inventory/StockTransferList.vue",
+      "src/views/production/MrpPlanList.vue",
+      "src/views/production/OperationReportList.vue",
+      "src/views/production/ProduceAssembleList.vue",
+      "src/views/production/ProduceDisassembleList.vue",
+      "src/views/production/ProductionReceiptList.vue",
+      "src/views/production/ProductionReturnList.vue",
+      "src/views/production/ProductionSupplementList.vue",
+      "src/views/production/SubcontractList.vue",
+      "src/views/production/WorkOrderList.vue",
+      "src/views/purchase/PurchaseContractList.vue",
+      "src/views/purchase/PurchaseInboundList.vue",
+      "src/views/purchase/PurchaseInvoiceList.vue",
+      "src/views/purchase/PurchaseOrderList.vue",
+      "src/views/purchase/PurchaseRequestList.vue",
+      "src/views/purchase/PurchaseReturnList.vue",
+      "src/views/sale/SaleContractList.vue",
+      "src/views/sale/SaleDeliveryList.vue",
+      "src/views/sale/SaleExchangeList.vue",
+      "src/views/sale/SaleInvoiceList.vue",
+      "src/views/sale/SaleOrderList.vue",
+      "src/views/sale/SaleQuoteList.vue",
+      "src/views/sale/SaleRepairList.vue",
+      "src/views/sale/SaleReturnList.vue",
+      "src/views/sample/SampleList.vue",
+      "src/views/subcontract/SubcontractInboundList.vue",
+      "src/views/subcontract/SubcontractPickList.vue",
+      "src/views/subcontract/SubcontractReturnList.vue",
+      "src/views/subcontract/SubcontractSupplementList.vue"
+    ],
+    "showRefreshPages": [
+      "src/views/finance/OperationExpenseList.vue"
+    ],
+    "hideExportPages": [
+      "src/views/finance/PurchasePrePaymentList.vue",
+      "src/views/finance/SalePreReceiptList.vue"
+    ],
+    "hidePrintPages": [
+      "src/views/freesample/FreeSampleList.vue",
+      "src/views/sample/SampleList.vue"
+    ],
+    "emptyPermPrefixPages": [
+      "src/views/freesample/FreeSampleList.vue",
+      "src/views/production/OperationReportList.vue",
+      "src/views/sample/SampleList.vue"
+    ]
+  },
+  "pages": {
+    "saleOrder": {
+      "key": "sale-order-list",
+      "label": "销售订单列表（默认）",
+      "url": "/sale/orders",
+      "buttons": [
+        {
+          "text": "新增订单",
+          "disabled": false
+        },
+        {
+          "text": "打印",
+          "disabled": true
+        },
+        {
+          "text": "导出",
+          "disabled": false
+        },
+        {
+          "text": "导入",
+          "disabled": false
+        }
+      ]
+    },
+    "salePreReceipt": {
+      "key": "sale-pre-receipt-list",
+      "label": "销售预收款单（show-export=false）",
+      "url": "/finance/sale-pre-receipts",
+      "buttons": [
+        {
+          "text": "新增预收款单",
+          "disabled": false
+        },
+        {
+          "text": "打印",
+          "disabled": true
+        },
+        {
+          "text": "导入",
+          "disabled": false
+        }
+      ]
+    },
+    "operationExpense": {
+      "key": "operation-expense-list",
+      "label": "费用分摊（show-refresh=true）",
+      "url": "/finance/operation-expense",
+      "buttons": [
+        {
+          "text": "新增费用",
+          "disabled": false
+        },
+        {
+          "text": "打印",
+          "disabled": true
+        },
+        {
+          "text": "导出",
+          "disabled": false
+        },
+        {
+          "text": "导入",
+          "disabled": false
+        },
+        {
+          "text": "刷新",
+          "disabled": false
+        }
+      ]
+    },
+    "freeSample": {
+      "key": "free-sample-list",
+      "label": "免费样品（show-print=false, perm-prefix=\"\"）",
+      "url": "/freesample/list",
+      "buttons": [
+        {
+          "text": "新增样品单",
+          "disabled": false
+        },
+        {
+          "text": "导出",
+          "disabled": false
+        },
+        {
+          "text": "导入",
+          "disabled": false
+        }
+      ]
+    }
+  },
+  "checks": {
+    "BillHeaderActions 被 30+ 页面使用": true,
+    "存在 show-refresh 页面": true,
+    "存在 show-export=false 页面": true,
+    "存在 show-print=false 页面": true,
+    "销售订单页头含新增/打印/导出/导入": true,
+    "销售订单默认无刷新": true,
+    "未选行时打印禁用": true,
+    "勾选行后打印启用": true,
+    "新增订单跳转正确": true,
+    "导入按钮打开弹窗": true,
+    "预收款单隐藏导出": true,
+    "费用分摊显示刷新": true,
+    "免费样品隐藏打印": true
+  },
+  "interactions": {
+    "printDisabledBeforeSelect": true,
+    "printDisabledAfterSelect": false,
+    "addUrl": "/sale/orders/new",
+    "importDialog": true,
+    "importDialogTitle": "销售订单导入"
+  },
+  "summary": {
+    "checks": 13,
+    "failed": 0
+  },
+  "finishedAt": "2026-11-30T19:00:26.995Z"
+}
