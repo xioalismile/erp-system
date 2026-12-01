@@ -652,6 +652,20 @@ public class BillLinkRegistry {
                         + " from material_requisition where source_bill_no = ?",
                 detail("material_requisition_item", "requisition_id", "line_no", "quantity", "unit_price", "amount", "source_line_no"));
 
+        // 生产领料单 → 生产退料单（退料页按工单选已生效领料单，2026-12-01 补登记）
+        target("MATERIAL_REQUISITION", "MATERIAL_RETURN", "生产退料单",
+                "select requisition_id as id, requisition_no as no, requisition_date as dt,"
+                        + " status as st, total_amount as amt"
+                        + " from material_requisition where bill_type = 'RETURN' and source_bill_no = ?",
+                detail("material_requisition_item", "requisition_id", "line_no", "quantity", "unit_price", "amount", "source_line_no"));
+
+        // 报工记录 → 生产补料单（补料页选有报废的报工记录；报工由生产工单工序操作面板写入，2026-12-01 补登记）
+        target("OPERATION_REPORT", "MATERIAL_SUPPLEMENT", "生产补料单",
+                "select requisition_id as id, requisition_no as no, requisition_date as dt,"
+                        + " status as st, total_amount as amt"
+                        + " from material_requisition where bill_type = 'SUPPLEMENT' and source_bill_no = ?",
+                detail("material_requisition_item", "requisition_id", "line_no", "quantity", "unit_price", "amount", "source_line_no"));
+
         target("PRODUCTION_ORDER", "OPERATION_REPORT", "工序汇报单",
                 "select report_id as id, report_no as no, report_date as dt, status as st, null as amt"
                         + " from operation_report where source_bill_no = ?");
