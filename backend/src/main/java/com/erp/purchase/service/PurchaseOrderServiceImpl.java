@@ -174,6 +174,10 @@ public class PurchaseOrderServiceImpl
     @Autowired private WarehouseService warehouseService;
     /** @Lazy 打破循环依赖：入库单Service构造注入 PurchaseOrderService，本类再注入它即成环 */
     @Autowired @Lazy private PurchaseInboundService purchaseInboundService;
+    /** 采购订单「超过来源单数量下单」三态策略（设置中心 purchase.order.over.qty） */
+    @Autowired private PurchaseOverQtyGuardService purchaseOverQtyGuardService;
+    /** 采购订单「超过最大库存下单」三态校验用 */
+    @Autowired private com.erp.inventory.service.InventoryService inventoryService;
 
     private static final BigDecimal HUNDRED = new BigDecimal("100");
     private static final int SCALE = 2;
@@ -316,7 +320,22 @@ public class PurchaseOrderServiceImpl
             if (qty.compareTo(BigDecimal.ZERO) <= 0) {
                 throw new BusinessException("第" + lineNo + "行物料[" + matInfo + "]数量必须大于0");
             }
+            // 设置中心「采购订单超过最大库存」三态：不检测 / 预警提示 / 不允许
+            // 口径：该仓库当前结存 + 本行下单数量 与物料档案最高库存比较（最高库存<=0 视为不限制）
+            if (item.getStockId() != null && mat.getMaxStock() != null && mat.getMaxStock().compareTo(BigDecimal.ZERO) > 0) {
+                BigDecimal onHand = BigDecimal.ZERO;
+                for (com.erp.inventory.entity.Inventory inv : inventoryService.getByMaterialAndStock(item.getMaterialId(), item.getStockId())) {
+                    if (inv != null && inv.getQuantity() != null) onHand = onHand.add(inv.getQuantity());
+                }
+                BigDecimal afterOrder = onHand.add(qty);
+                sysParamValidator.applyOverQtyPolicy("purchase.order.over.max.stock", "采购订单", lineNo,
+                        afterOrder.compareTo(mat.getMaxStock()) > 0,
+                        "下单后库存 " + afterOrder.stripTrailingZeros().toPlainString()
+                                + " 将超过物料[" + matInfo + "]最高库存 " + mat.getMaxStock().stripTrailingZeros().toPlainString());
+            }
         }
+        // 设置中心「超过来源单数量下单」三态：不控制 / 预警提示 / 不允许
+        purchaseOverQtyGuardService.validateOrder(bill, items);
         // KGW校验：复用validateOrder
         validateOrder(bill, items);
     }
@@ -960,8 +979,9 @@ public class PurchaseOrderServiceImpl
             ii.setQuantity(oi.getQuantity());
             ii.setUnitPrice(oi.getUnitPrice() != null ? oi.getUnitPrice() : BigDecimal.ZERO);
             ii.setAmount(oi.getAmount() != null ? oi.getAmount() : BigDecimal.ZERO);
-            // 说明：purchase_receipt_item 没有"仓位"列（仓位只记在表头 purchase_receipt.stock_id），
-            // 故明细不设置仓位；库存归属由表头仓库决定
+            // 明细行仓库是入库校验依据（purchase_receipt_item.stock_id NOT NULL 语义），
+            // 下推时必须随表头一起写入，否则草稿提交会报“第 N 行未选择仓库”
+            ii.setStockId(stockId);
             ii.setSourceBillNo(order.getOrderNo());
             ii.setSourceRowNo(oi.getLineNo());
             ii.setSourceId(order.getOrderId());

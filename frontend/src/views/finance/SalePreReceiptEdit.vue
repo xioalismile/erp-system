@@ -13,7 +13,7 @@
             <span class="page-title">{{ isEdit ? '销售预收款单' : '新增销售预收款单' }}</span>
             <span v-if="form.receiptNo" class="order-no">
               <el-icon><Collection /></el-icon>
-              YSK{{ form.receiptNo }}
+              {{ form.receiptNo }}
             </span>
             <el-tag size="small" :type="statusType(form.status)" effect="plain" class="status-tag">{{ $dt(statusLabel(form.status)) }}</el-tag>
           </div>
@@ -27,7 +27,7 @@
         :supported-actions="supportedActions"
           :status="form.status"
           :close-status="form.closeStatus"
-          :is-new="!form.orderId && !form.deliveryId && !form.inboundId && !form.invoiceId && !form.voucherId && !form.contractId && !form.requisitionId && !form.stockCheckId && !form.transferId && !form.bomId && !form.sampleId && !form.freeSampleId && !form.workOrderId && !form.billId && !form.id"
+          :is-new="isNew"
           @save="onSave"
           @submit="onSubmit"
           @approve="onApprove"
@@ -268,7 +268,7 @@
     <!-- 核销弹窗 -->
     <el-dialog v-model="writeOffDialog" :title="$tf('核销预收款单')" width="700px" :close-on-click-modal="false">
       <div class="write-off-info">
-        <div class="info-line"><span class="label">{{ $tt("单号：") }}</span>YSK{{ form.receiptNo }}</div>
+        <div class="info-line"><span class="label">{{ $tt("单号：") }}</span>{{ form.receiptNo }}</div>
         <div class="info-line"><span class="label">{{ $tt("客户：") }}</span>{{ form.customerName }}</div>
         <div class="info-line"><span class="label">{{ $tt("未核销金额：") }}</span><span class="remain-amount">¥{{ Number(form.remainAmount || 0).toFixed(2) }}</span></div>
       </div>
@@ -356,6 +356,7 @@
   </template>
 
 <script setup>
+import { resolveSavedId } from '@/utils/savedId'
 import { ref, reactive, computed, onMounted, watch, h} from 'vue'
 import BillLinkPanel from '@/components/bill/BillLinkPanel.vue'
 import { isBillLinkRegistered } from '@/api/billLink'
@@ -666,15 +667,15 @@ async function onSave(silent, opts = {}) {
   calcAmount()
   try {
     const res = await saveSalePreReceipt(form)
-    if (res && res.id) form.id = res.id
+    if (res && resolveSavedId(res)) form.id = resolveSavedId(res)
     if (res && res.receiptNo) form.receiptNo = res.receiptNo
     if (res && res.status !== undefined) form.status = res.status
     // 保存表头级自定义字段值
     await saveHeaderCustomFields().catch(() => {})
     triggerListRefresh('/finance/sale-prereceipts')
     if (!silent) ElMessage.success(tt('保存成功'))
-    if (!opts.skipRouteSync && res && res.id && route.params.id !== String(res.id)) {
-      router.replace(`/finance/sale-pre-receipts/edit/${res.id}`)
+    if (!opts.skipRouteSync && res && resolveSavedId(res) && route.params.id !== String(resolveSavedId(res))) {
+      router.replace(`/finance/sale-pre-receipts/edit/${resolveSavedId(res)}`)
     }
     return true
   } catch (e) {
@@ -707,7 +708,7 @@ async function onSubmit() {
     })
     // 自动滚动到第一个错误字段（headerFormRef 优先）
     try {
-      const target = headerFormRef && headerFormRef.value ? headerFormRef.value : null
+      const target = headerFormRef?.value ? headerFormRef.value : null
       if (target && typeof target.scrollToField === 'function') target.scrollToField(missing[0].prop)
     } catch(_) {}
     return
@@ -820,6 +821,7 @@ async function loadDetail() {
 
 // ===== 统一单据操作（审核/驳回/作废/删除等）=====
 const {
+  isNew,
   supportedActions,  rejectDialog, rejectReason, doReject,
   voidDialog, voidReason, doVoid,
   onApprove, handleReject, handleReverseApprove,

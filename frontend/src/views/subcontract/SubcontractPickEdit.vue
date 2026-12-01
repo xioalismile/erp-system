@@ -27,7 +27,7 @@
         <BillActions bill-type="SUBCONTRACT_DELIVERY"
           :status="form.status"
           :close-status="form.closeStatus"
-          :is-new="!form.orderId && !form.deliveryId && !form.inboundId && !form.invoiceId && !form.voucherId && !form.contractId && !form.requisitionId && !form.stockCheckId && !form.transferId && !form.bomId && !form.sampleId && !form.freeSampleId && !form.workOrderId && !form.billId && !form.id"
+          :is-new="isNew"
           :supported-actions="supportedActions"
           @save="onSave"
           @submit="onSubmit"
@@ -299,6 +299,7 @@
   </template>
 
 <script setup>
+import { resolveSavedId } from '@/utils/savedId'
 import { ref, reactive, computed, onMounted, watch, h} from 'vue'
 import BillLinkPanel from '@/components/bill/BillLinkPanel.vue'
 import { isBillLinkRegistered } from '@/api/billLink'
@@ -615,7 +616,7 @@ async function onSave(silent, opts = {}) {
       await updateSubcontractPick(form.id, payload)
     } else {
       const res = await saveSubcontractPick(payload)
-      if (res && res.id) form.id = res.id
+      if (res && resolveSavedId(res)) form.id = resolveSavedId(res)
       if (res && res.pickNo) form.pickNo = res.pickNo
       if (res && res.status !== undefined) form.status = res.status
       // 新建保存后把 id 写回地址栏（与其它单据页同款）：否则 F5 丢单、isEdit 仍为假
@@ -759,7 +760,7 @@ async function loadDetail() {
     try {
       const res = await getSubcontractPick(__detailId)
       Object.assign(form, {
-        id: res.id,
+        id: resolveSavedId(res),
         pickNo: res.pickNo || '',
         orderId: res.orderId,
         orderNo: res.orderNo || '',
@@ -790,8 +791,8 @@ async function loadDetail() {
           sourceDocId: it.sourceDocId || null
         }))
       })
-      if (headerCustomFieldMap.size > 0 && res.id) {
-        const headerValues = await loadCustomFieldValues('subcontract_pick', res.id)
+      if (headerCustomFieldMap.size > 0 && resolveSavedId(res)) {
+        const headerValues = await loadCustomFieldValues('subcontract_pick', resolveSavedId(res))
         Object.assign(form, headerValues)
       }
       if (itemCustomFields.value.length > 0 && form.items.length > 0) {
@@ -867,6 +868,7 @@ function onSourcePicked(sourceData, items) {
 
 // ===== unified bill actions - actions without backend API show a hint =====
 const {
+  isNew,
   supportedActions,
   rejectDialog, rejectReason, doReject,
   voidDialog, voidReason, doVoid,

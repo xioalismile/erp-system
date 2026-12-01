@@ -135,11 +135,17 @@ async function runLifecycle (cfg) {
     assert(d[cfg.approvedByField] == null, cfg.name + ' 重置草稿后审核人已清空',
       'approvedBy=' + d[cfg.approvedByField])
 
-    // 4. 再次审核生效
-    const ap2 = await req('POST', cfg.approveAgainPath ? cfg.approveAgainPath(id) : cfg.approvePath(id))
-    assert(ap2.code === 200, cfg.name + ' 草稿再次审核成功', brief(ap2))
+    // 4. 重置后再次生效：2026-12-01 口径草稿不允许直接审核，必须先提交；
+    //    审批关闭时 submit 直接生效，审批开启时 submit→待审核再 approve
+    const sub2 = await req('POST', cfg.submitPath(id))
+    assert(sub2.code === 200, cfg.name + ' 重置后重新提交成功', brief(sub2))
     d = await cfg.detail(id)
-    assert(statusCode(d[cfg.statusField]) === 2, cfg.name + ' 再次审核后状态=已生效', 'status=' + d[cfg.statusField])
+    if (statusCode(d[cfg.statusField]) === 1) {
+      const ap2 = await req('POST', cfg.approveAgainPath ? cfg.approveAgainPath(id) : cfg.approvePath(id))
+      assert(ap2.code === 200, cfg.name + ' 重置后审核成功', brief(ap2))
+      d = await cfg.detail(id)
+    }
+    assert(statusCode(d[cfg.statusField]) === 2, cfg.name + ' 重置后再次审核状态=已生效', 'status=' + d[cfg.statusField])
 
     // 5. 作废：记录作废人/原因/作废前状态
     const reason = TAG + '-VOID'

@@ -26,7 +26,7 @@
         <BillActions bill-type="MATERIAL_SUPPLEMENT"
           :status="form.status"
           :close-status="form.closeStatus"
-          :is-new="!form.orderId && !form.deliveryId && !form.inboundId && !form.invoiceId && !form.voucherId && !form.contractId && !form.requisitionId && !form.stockCheckId && !form.transferId && !form.bomId && !form.sampleId && !form.freeSampleId && !form.workOrderId && !form.billId && !form.id"
+          :is-new="isNew"
           :supported-actions="supportedActions"
           @save="onSave"
           @submit="onSubmit"
@@ -919,6 +919,7 @@ async function loadDetail() {
 
 // ===== 统一单据操作（审核/驳回/作废/删除等）=====
 const {
+  isNew,
   supportedActions,
   rejectDialog, rejectReason, doReject,
   voidDialog, voidReason, doVoid,

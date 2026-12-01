@@ -29,7 +29,7 @@
         <BillActions bill-type="SUBCONTRACT_ORDER"
           :status="form.status"
           :close-status="form.closeStatus"
-          :is-new="!form.orderId && !form.deliveryId && !form.inboundId && !form.invoiceId && !form.voucherId && !form.contractId && !form.requisitionId && !form.stockCheckId && !form.transferId && !form.bomId && !form.sampleId && !form.freeSampleId && !form.workOrderId && !form.billId && !form.id"
+          :is-new="isNew"
           :supported-actions="supportedActions"
           @save="onSave"
           @submit="onSubmit"
@@ -355,6 +355,7 @@
   </template>
 
 <script setup>
+import { resolveSavedId } from '@/utils/savedId'
 import { withFallbackOption } from '@/utils/labelFallback'
 import { calcTaxAmount } from '@/utils/billTax'
 import { ref, reactive, computed, onMounted, watch, h} from 'vue'
@@ -836,7 +837,7 @@ async function onSave(silent, opts = {}) {
       await updateSubcontract(form.id, payload)
     } else {
       const res = await saveSubcontract(payload)
-      if (res && res.id) form.id = res.id
+      if (res && resolveSavedId(res)) form.id = resolveSavedId(res)
       if (res && res.orderNo) form.billNo = res.orderNo
       if (res && res.status !== undefined) form.status = res.status
       // 新建保存后必须把 id 写回地址栏：否则 loadDetail() 拿不到 id → 提交/保存后页面状态不刷新（历史缺陷）
@@ -1088,7 +1089,7 @@ async function loadDetail() {
       const res = await getSubcontract(__detailId)
       // 后端字段映射到前端 form 字段
       Object.assign(form, {
-        id: res.id,
+        id: resolveSavedId(res),
         billNo: res.orderNo || res.billNo || '',
         orderDate: res.orderDate,
         materialId: res.materialId,
@@ -1132,8 +1133,8 @@ async function loadDetail() {
           sourceDocId: it.sourceDocId || null
         }))
       })
-      if (headerCustomFieldMap.size > 0 && res.id) {
-        const headerValues = await loadCustomFieldValues('subcontract_order', res.id)
+      if (headerCustomFieldMap.size > 0 && resolveSavedId(res)) {
+        const headerValues = await loadCustomFieldValues('subcontract_order', resolveSavedId(res))
         Object.assign(form, headerValues)
       }
       if (itemCustomFields.value.length > 0 && form.lines.length > 0) {
@@ -1224,6 +1225,7 @@ function onSourcePicked(sourceData, items) {
 
 // ===== unified bill actions - actions without backend API show a hint =====
 const {
+  isNew,
   supportedActions,
   rejectDialog, rejectReason, doReject,
   voidDialog, voidReason, doVoid,

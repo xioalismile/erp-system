@@ -88,9 +88,10 @@ public class SaleAutoPushServiceImpl implements SaleAutoPushService {
         order.setOrderNo(saleOrderService.generateOrderNoForSystem());
         List<SaleOrderItem> orderItems = buildOrderItems(detail, contractItems);
         saleOrderService.saveOrderWithItems(order, orderItems);
-        saleOrderService.approve(order.getOrderId(),
-                operator != null && !operator.isBlank() ? operator : AUTO_APPROVER);
-        log.info("自动下推成功：销售合同 {} 已生成销售订单 {}，状态已生效", contractNo, order.getOrderNo());
+        // 2026-12-01 口径：草稿不能直接审核，自动生成的单据同样走提交；
+        // 销售订单免审批时提交即生效，开启审批时进入待审核
+        saleOrderService.submitForApproval(order.getOrderId());
+        log.info("自动下推成功：销售合同 {} 已生成销售订单 {}，已提交", contractNo, order.getOrderNo());
     }
 
     @Override
@@ -127,9 +128,11 @@ public class SaleAutoPushServiceImpl implements SaleAutoPushService {
         contract.setContractNo(saleContractService.generateContractNoForSystem());
         List<SaleContractItem> contractItems = buildContractItems(detail, orderItems);
         saleContractService.saveContractWithItems(contract, contractItems);
-        saleContractService.approve(contract.getContractId(),
+        // 2026-12-01 口径：草稿不能直接审核，自动生成的单据同样走提交；
+        // 销售合同免审批时提交即生效，开启审批时进入待审核（提交人记操作人）
+        saleContractService.submitForApproval(contract.getContractId(),
                 operator != null && !operator.isBlank() ? operator : AUTO_APPROVER);
-        log.info("自动下推成功：销售订单 {} 已生成销售合同 {}，状态已生效", orderNo, contract.getContractNo());
+        log.info("自动下推成功：销售订单 {} 已生成销售合同 {}，已提交", orderNo, contract.getContractNo());
     }
 
     private boolean isEffective(String status) {

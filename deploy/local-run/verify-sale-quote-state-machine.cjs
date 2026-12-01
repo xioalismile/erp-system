@@ -35,16 +35,17 @@ function cleanupBySql () {
   const id = cr.data.quoteId
   assert(cr.data.status === '草稿', '新建为草稿', cr.data.status)
 
-  const ap = await req('POST', '/api/sale/quotes/' + id + '/approve')
+  // 2026-12-01 口径：草稿不能直接审核，提交即生效（报价单未开审批）
+  const ap = await req('POST', '/api/sale/quotes/' + id + '/submit')
   let cur = (await req('GET', '/api/sale/quotes/' + id)).data
-  assert(ap.code === 200 && cur.status === '已生效', '草稿直接审核生效', 'code=' + ap.code + ' status=' + cur.status)
+  assert(ap.code === 200 && cur.status === '已生效', '提交后报价单生效', 'code=' + ap.code + ' status=' + cur.status)
 
   const rev = await req('POST', '/api/sale/quotes/' + id + '/reverse-approve')
   cur = (await req('GET', '/api/sale/quotes/' + id)).data
   assert(rev.code === 200 && cur.status === '草稿', '重置草稿成功', 'code=' + rev.code + ' status=' + cur.status)
   assert(!cur.approvedBy && !cur.approvedAt, '重置后审核人/时间已清空', JSON.stringify({ by: cur.approvedBy, at: cur.approvedAt }))
 
-  await req('POST', '/api/sale/quotes/' + id + '/approve')
+  await req('POST', '/api/sale/quotes/' + id + '/submit')
   const vd = await req('POST', '/api/sale/quotes/' + id + '/void', { reason: 'quote lifecycle' })
   cur = (await req('GET', '/api/sale/quotes/' + id)).data
   assert(vd.code === 200 && cur.status === '已作废', '作废成功', cur.status)

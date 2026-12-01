@@ -1,0 +1,1110 @@
+{
+  "generatedAt": "2026-11-30T19:47:43.323Z",
+  "total": 33,
+  "ok": 33,
+  "bad": 0,
+  "failed": 0,
+  "results": [
+    {
+      "key": "sale_order",
+      "table": "sale_order",
+      "docType": "SALE_ORDER",
+      "id": "297",
+      "dbStatus": "已生效",
+      "url": "/sale/orders/297",
+      "isNew": false,
+      "pageStatus": "已生效",
+      "supportedActions": null,
+      "closeStatus": 0,
+      "expected": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "buttons": [
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "sale_quote",
+      "table": "sale_quote",
+      "docType": "SALE_QUOTE",
+      "id": "4",
+      "dbStatus": "已生效",
+      "url": "/sale/quotes/4",
+      "isNew": false,
+      "pageStatus": "已生效",
+      "supportedActions": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "closeStatus": 0,
+      "expected": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "buttons": [
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "sale_contract",
+      "table": "sale_contract",
+      "docType": "SALE_CONTRACT",
+      "id": "146",
+      "dbStatus": "已生效",
+      "url": "/sale/contracts/146",
+      "isNew": false,
+      "pageStatus": "已生效",
+      "supportedActions": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "closeStatus": null,
+      "expected": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "buttons": [
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "sale_delivery",
+      "table": "sale_delivery",
+      "docType": "SALE_DELIVERY",
+      "id": "109",
+      "dbStatus": "已生效",
+      "url": "/sale/deliveries/109",
+      "isNew": false,
+      "pageStatus": "已生效",
+      "supportedActions": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "closeStatus": 0,
+      "expected": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "buttons": [
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "sale_return",
+      "table": "sale_return",
+      "docType": "SALE_RETURN",
+      "id": "23",
+      "dbStatus": "已生效",
+      "url": "/sale/returns/23",
+      "isNew": false,
+      "pageStatus": "已生效",
+      "supportedActions": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "closeStatus": 0,
+      "expected": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "buttons": [
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "sale_invoice",
+      "table": "sale_invoice",
+      "docType": "SALE_INVOICE",
+      "id": "84",
+      "dbStatus": "已生效",
+      "url": "/sale/invoices/84",
+      "isNew": false,
+      "pageStatus": "已生效",
+      "supportedActions": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "closeStatus": 0,
+      "expected": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "buttons": [
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "purchase_request",
+      "table": "purchase_request",
+      "docType": "PURCHASE_REQUEST",
+      "id": "30",
+      "dbStatus": "已生效",
+      "url": "/purchase/requests/30",
+      "isNew": false,
+      "pageStatus": "已生效",
+      "supportedActions": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "closeStatus": 0,
+      "expected": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "buttons": [
+        "重置草稿",
+        "结案",
+        "作废",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "purchase_contract",
+      "table": "purchase_contract",
+      "docType": "PURCHASE_CONTRACT",
+      "id": "4",
+      "dbStatus": "已生效",
+      "url": "/purchase/contracts/4",
+      "isNew": false,
+      "pageStatus": "已生效",
+      "supportedActions": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "closeStatus": 0,
+      "expected": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "buttons": [
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "purchase_order",
+      "table": "purchase_order",
+      "docType": "PURCHASE_ORDER",
+      "id": "26",
+      "dbStatus": "已生效",
+      "url": "/purchase/orders/26",
+      "isNew": false,
+      "pageStatus": "已生效",
+      "supportedActions": null,
+      "closeStatus": 1,
+      "expected": [
+        "反结案"
+      ],
+      "buttons": [
+        "反结案",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "purchase_receipt",
+      "table": "purchase_receipt",
+      "docType": "PURCHASE_INBOUND",
+      "id": "59",
+      "dbStatus": "已生效",
+      "url": "/purchase/inbounds/59",
+      "isNew": false,
+      "pageStatus": "已生效",
+      "supportedActions": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "closeStatus": null,
+      "expected": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "buttons": [
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "purchase_return",
+      "table": "purchase_return",
+      "docType": "PURCHASE_RETURN",
+      "id": "13",
+      "dbStatus": "已生效",
+      "url": "/purchase/returns/13",
+      "isNew": false,
+      "pageStatus": "已生效",
+      "supportedActions": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "closeStatus": null,
+      "expected": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "buttons": [
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "purchase_invoice",
+      "table": "purchase_invoice",
+      "docType": "PURCHASE_INVOICE",
+      "id": "4",
+      "dbStatus": "已生效",
+      "url": "/purchase/invoices/4",
+      "isNew": false,
+      "pageStatus": "已生效",
+      "supportedActions": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "closeStatus": 0,
+      "expected": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "buttons": [
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "other_receipt",
+      "table": "other_receipt",
+      "docType": "OTHER_RECEIPT",
+      "id": "92",
+      "dbStatus": "已生效",
+      "url": "/inventory/other-receipts/edit/92",
+      "isNew": false,
+      "pageStatus": "已生效",
+      "supportedActions": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "closeStatus": 0,
+      "expected": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "buttons": [
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "other_issue",
+      "table": "other_issue",
+      "docType": "OTHER_ISSUE",
+      "id": "4",
+      "dbStatus": "已生效",
+      "url": "/inventory/other-issues/edit/4",
+      "isNew": false,
+      "pageStatus": "已生效",
+      "supportedActions": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "closeStatus": 0,
+      "expected": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "buttons": [
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "stock_transfer",
+      "table": "stock_transfer",
+      "docType": "STOCK_TRANSFER",
+      "id": "4",
+      "dbStatus": "已生效",
+      "url": "/inventory/stock-transfers/edit/4",
+      "isNew": false,
+      "pageStatus": "已生效",
+      "supportedActions": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "closeStatus": 0,
+      "expected": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "buttons": [
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "stock_check",
+      "table": "stock_check",
+      "docType": "STOCK_CHECK",
+      "id": "22",
+      "dbStatus": "已生效",
+      "url": "/inventory/stock-checks/edit/22",
+      "isNew": false,
+      "pageStatus": "已生效",
+      "supportedActions": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "closeStatus": 0,
+      "expected": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "buttons": [
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "material_requisition",
+      "table": "material_requisition",
+      "docType": "MATERIAL_REQUISITION",
+      "id": "30",
+      "dbStatus": "已生效",
+      "url": "/inventory/material-requisitions/edit/30",
+      "isNew": false,
+      "pageStatus": "已生效",
+      "supportedActions": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "closeStatus": 0,
+      "expected": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "buttons": [
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "production_receipt",
+      "table": "production_receipt",
+      "docType": "PRODUCTION_RECEIPT",
+      "id": "34",
+      "dbStatus": "已生效",
+      "url": "/production/receipts/edit/34",
+      "isNew": false,
+      "pageStatus": "已生效",
+      "supportedActions": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "closeStatus": 0,
+      "expected": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "buttons": [
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "production_order",
+      "table": "production_order",
+      "docType": "PRODUCTION_ORDER",
+      "id": "87",
+      "dbStatus": "已生效",
+      "url": "/production/workorders/87",
+      "isNew": false,
+      "pageStatus": "已生效",
+      "supportedActions": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "closeStatus": 1,
+      "expected": [
+        "反结案"
+      ],
+      "buttons": [
+        "反结案",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "produce_assemble",
+      "table": "produce_assemble",
+      "docType": "PRODUCE_ASSEMBLE",
+      "id": "17",
+      "dbStatus": "0",
+      "url": "/production/assemble/17",
+      "isNew": false,
+      "pageStatus": 0,
+      "supportedActions": null,
+      "closeStatus": 0,
+      "expected": [
+        "提交",
+        "作废",
+        "删除"
+      ],
+      "buttons": [
+        "保存",
+        "提交",
+        "作废",
+        "删除",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "produce_disassemble",
+      "table": "produce_disassemble",
+      "docType": "PRODUCE_DISASSEMBLE",
+      "id": "14",
+      "dbStatus": "0",
+      "url": "/production/disassemble/14",
+      "isNew": false,
+      "pageStatus": 0,
+      "supportedActions": null,
+      "closeStatus": 0,
+      "expected": [
+        "提交",
+        "作废",
+        "删除"
+      ],
+      "buttons": [
+        "保存",
+        "提交",
+        "作废",
+        "删除",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "subcontract_order",
+      "table": "subcontract_order",
+      "docType": "SUBCONTRACT_ORDER",
+      "id": "33",
+      "dbStatus": "0",
+      "url": "/subcontract/orders/33",
+      "isNew": false,
+      "pageStatus": 0,
+      "supportedActions": [
+        "approve",
+        "reverseApprove",
+        "reject",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "closeStatus": 0,
+      "expected": [
+        "作废",
+        "删除"
+      ],
+      "buttons": [
+        "保存",
+        "提交",
+        "作废",
+        "删除",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "subcontract_pick",
+      "table": "subcontract_pick",
+      "docType": "SUBCONTRACT_DELIVERY",
+      "id": "23",
+      "dbStatus": "0",
+      "url": "/subcontract/picks/23",
+      "isNew": false,
+      "pageStatus": 0,
+      "supportedActions": [
+        "approve",
+        "reverseApprove",
+        "reject",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "closeStatus": 0,
+      "expected": [
+        "作废",
+        "删除"
+      ],
+      "buttons": [
+        "保存",
+        "提交",
+        "作废",
+        "删除",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "subcontract_inbound",
+      "table": "subcontract_inbound",
+      "docType": "SUBCONTRACT_RECEIPT",
+      "id": "18",
+      "dbStatus": "0",
+      "url": "/subcontract/inbounds/18",
+      "isNew": false,
+      "pageStatus": 0,
+      "supportedActions": [
+        "approve",
+        "reverseApprove",
+        "reject",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "closeStatus": 0,
+      "expected": [
+        "作废",
+        "删除"
+      ],
+      "buttons": [
+        "保存",
+        "提交",
+        "作废",
+        "删除",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "subcontract_return",
+      "table": "subcontract_return",
+      "docType": "SUBCONTRACT_RETURN",
+      "id": "6",
+      "dbStatus": "0",
+      "url": "/subcontract/returns/6",
+      "isNew": false,
+      "pageStatus": 0,
+      "supportedActions": [
+        "approve",
+        "reverseApprove",
+        "reject",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "closeStatus": 0,
+      "expected": [
+        "作废",
+        "删除"
+      ],
+      "buttons": [
+        "保存",
+        "提交",
+        "作废",
+        "删除",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "subcontract_supplement",
+      "table": "subcontract_supplement",
+      "docType": "SUBCONTRACT_SUPPLEMENT",
+      "id": "6",
+      "dbStatus": "0",
+      "url": "/subcontract/supplements/6",
+      "isNew": false,
+      "pageStatus": 0,
+      "supportedActions": [
+        "approve",
+        "reverseApprove",
+        "reject",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "closeStatus": 0,
+      "expected": [
+        "作废",
+        "删除"
+      ],
+      "buttons": [
+        "保存",
+        "提交",
+        "作废",
+        "删除",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "sale_pre_receipt",
+      "table": "sale_pre_receipt",
+      "docType": "SALE_PRE_RECEIPT",
+      "id": "22",
+      "dbStatus": "0",
+      "url": "/finance/sale-pre-receipts/edit/22",
+      "isNew": false,
+      "pageStatus": 0,
+      "supportedActions": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "closeStatus": 0,
+      "expected": [
+        "作废",
+        "删除"
+      ],
+      "buttons": [
+        "保存",
+        "提交",
+        "作废",
+        "删除",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "purchase_pre_payment",
+      "table": "purchase_pre_payment",
+      "docType": "PURCHASE_PRE_PAYMENT",
+      "id": "13",
+      "dbStatus": "0",
+      "url": "/finance/purchase-pre-payments/edit/13",
+      "isNew": false,
+      "pageStatus": 0,
+      "supportedActions": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "closeStatus": 0,
+      "expected": [
+        "作废",
+        "删除"
+      ],
+      "buttons": [
+        "保存",
+        "提交",
+        "作废",
+        "删除",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "payment_receipt",
+      "table": "cash_receipt",
+      "docType": "PAYMENT_RECEIPT",
+      "id": "86",
+      "dbStatus": "已确认",
+      "url": "/finance/receipt/edit/86",
+      "isNew": false,
+      "pageStatus": "已确认",
+      "supportedActions": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "closeStatus": 0,
+      "expected": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "buttons": [
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "payment_voucher",
+      "table": "cash_payment",
+      "docType": "PAYMENT_VOUCHER",
+      "id": "4",
+      "dbStatus": "已确认",
+      "url": "/finance/payment/edit/4",
+      "isNew": false,
+      "pageStatus": "已确认",
+      "supportedActions": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "closeStatus": 0,
+      "expected": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "buttons": [
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "sample_order",
+      "table": "sample_order",
+      "docType": "SAMPLE_ORDER",
+      "id": "4",
+      "dbStatus": "已生效",
+      "url": "/sample/edit/4",
+      "isNew": false,
+      "pageStatus": "已生效",
+      "supportedActions": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "closeStatus": 0,
+      "expected": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "buttons": [
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "free_sample_order",
+      "table": "free_sample_order",
+      "docType": "FREE_SAMPLE",
+      "id": "14",
+      "dbStatus": "已生效",
+      "url": "/freesample/edit/14",
+      "isNew": false,
+      "pageStatus": "已生效",
+      "supportedActions": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "void",
+        "unvoid",
+        "close",
+        "reopen",
+        "delete"
+      ],
+      "closeStatus": 0,
+      "expected": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "buttons": [
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制"
+      ],
+      "missing": [],
+      "error": ""
+    },
+    {
+      "key": "bom",
+      "table": "bom",
+      "docType": "BOM",
+      "id": "37",
+      "dbStatus": "已生效",
+      "url": "/masterdata/bom/37",
+      "isNew": false,
+      "pageStatus": "已生效",
+      "supportedActions": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "closeStatus": 0,
+      "expected": [
+        "重置草稿",
+        "作废"
+      ],
+      "buttons": [
+        "重置草稿",
+        "作废",
+        "打印",
+        "复制",
+        "更多"
+      ],
+      "missing": [],
+      "error": ""
+    }
+  ]
+}

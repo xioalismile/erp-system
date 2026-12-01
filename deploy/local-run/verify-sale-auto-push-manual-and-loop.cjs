@@ -14,6 +14,7 @@ const assert = (c, n, extra) => { if (c) { pass++; console.log('PASS ' + n) } el
 const j = async r => { const t = await r.text(); try { return JSON.parse(t) } catch (e) { return { raw: t } } }
 const today = new Date().toISOString().slice(0, 10)
 let H = {}
+let HA = {}
 const created = { contracts: [], orders: [] }
 const req = async (m, p, b) => j(await fetch(API + p, { method: m, headers: b ? { ...H, 'Content-Type': 'application/json' } : H, body: b ? JSON.stringify(b) : undefined }))
 const setCfg = (k, v) => req('PUT', '/api/sys-config/' + encodeURIComponent(k), { configValue: v })
@@ -51,13 +52,20 @@ async function createOrder (tag, manualNo) {
 async function approveContract (id) {
   const d = (await req('GET', '/api/sale/contracts/' + id)).data
   if (d?.status === '已生效') return d
-  await req('POST', '/api/sale/contracts/' + id + '/approve')
+  // 2026-12-01 口径：草稿先提交；审批开启时由审批人账号审核
+  if (d?.status === '草稿') await req('POST', '/api/sale/contracts/' + id + '/submit')
+  const after = (await req('GET', '/api/sale/contracts/' + id)).data
+  if (after?.status === '已生效') return after
+  await j(await fetch(API + '/api/sale/contracts/' + id + '/approve', { method: 'POST', headers: HA }))
   return (await req('GET', '/api/sale/contracts/' + id)).data
 }
 async function approveOrder (id) {
   const d = (await req('GET', '/api/sale/orders/' + id)).data
   if (d?.status === '已生效') return d
-  await req('POST', '/api/sale/orders/' + id + '/approve')
+  if (d?.status === '草稿') await req('POST', '/api/sale/orders/' + id + '/submit')
+  const after = (await req('GET', '/api/sale/orders/' + id)).data
+  if (after?.status === '已生效') return after
+  await j(await fetch(API + '/api/sale/orders/' + id + '/approve', { method: 'POST', headers: HA }))
   return (await req('GET', '/api/sale/orders/' + id)).data
 }
 async function cleanup () {
@@ -73,6 +81,11 @@ async function cleanup () {
   const login = await j(await fetch(API + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: USER, password: PWD }) }))
   H = { Authorization: 'Bearer ' + login.data.token, 'Content-Type': 'application/json' }
   assert(!!login.data?.token, '管理员登录')
+  const approverLogin = await j(await fetch(API + '/api/auth/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: process.env.ERP_APPROVER || 'lyc123', password: process.env.ERP_APPROVER_PWD || '123456' })
+  }))
+  HA = { Authorization: 'Bearer ' + approverLogin.data.token, 'Content-Type': 'application/json' }
 
   const origOrderAuto = await setSerialAuto('SALE_ORDER', 0)
   const origContractAuto = await setSerialAuto('SALE_CONTRACT', 0)

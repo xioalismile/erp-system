@@ -81,3 +81,17 @@ export function resolveBillRoute (docType, id) {
     return null
   }
 }
+
+/**
+ * 从当前路由解析单据主键，兼容两种编辑页写法：
+ *   /xxx/edit/:id（params.id）与 /xxx/edit?id=N（query.id）。
+ * 页面不要各自只认一种——2026-11-30 免费样品单只读 query.id，
+ * 路径式 /freesample/edit/10 打开后整页空白。
+ */
+export function resolveBillIdFromRoute (route) {
+  // 注意：可选参数路由 /xxx/edit/:id? 在没有路径参数时 params.id 是空字符串，
+  // 不能用 ?? 回退（空串不是 null），否则 query.id 永远读不到。
+  const candidates = [route?.params?.id, route?.query?.id]
+  const v = candidates.find(x => x !== undefined && x !== null && x !== '' && x !== 'undefined' && x !== 'null')
+  return v ?? ''
+}

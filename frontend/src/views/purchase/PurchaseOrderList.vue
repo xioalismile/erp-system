@@ -97,17 +97,6 @@
     <AuditColumns />
   </BillListPage>
 
-    <el-dialog v-model="inbound.visible" :title="$tf('采购入库')" width="400px">
-      <el-form label-width="80px">
-        <el-form-item :label="$tf('入库仓库')"><el-input v-model="inbound.warehouse" :placeholder="$tt('主仓库')" /></el-form-item>
-      </el-form>
-      <el-alert type="success" :closable="false" style="margin:10px 0">{{ $tt("入库将自动增加库存") }}</el-alert>
-      <template #footer>
-        <el-button v-permission="perm('dlgCancel')" @click="inbound.visible=false">{{ $tt("取消") }}</el-button>
-        <el-button v-permission="perm('confirm')" type="primary" @click="doInbound">{{ $tt("确认入库") }}</el-button>
-      </template>
-    </el-dialog>
-
     <el-dialog
       v-model="importDialogVisible"
       :title="$tf('采购订单导入')"
@@ -389,7 +378,6 @@ function onHeaderFilterParams(payload) {
 
 // 明细条件参数由通用壳统一收集并合并进明细取数（lastDetailParams），页面零代码
 
-const inbound = ref({ visible: false, id: null, warehouse: '主仓库' })
 const selectedRows = ref([])
 // 统计卡片高亮（点卡片筛选列表时由 onStatClick 控制）
 const activeStatKey = ref('')
@@ -552,17 +540,6 @@ const loadData = async () => {
   } finally {
     loading.value = false
   }
-}
-
-const inboundDialog = (id) => { inbound.value = { visible: true, id, warehouse: '主仓库' } }
-
-const doInbound = async () => {
-  try {
-    await api.post(`/purchase/orders/${inbound.value.id}/inbound`, { warehouse: inbound.value.warehouse })
-    ElMessage.success(tt('入库成功，库存已增加'))
-    inbound.value.visible = false
-    loadData()
-  } catch(e) {}
 }
 
 const handleExport = async () => {

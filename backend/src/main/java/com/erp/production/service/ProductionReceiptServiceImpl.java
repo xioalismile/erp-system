@@ -38,7 +38,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @Slf4j
@@ -184,6 +186,48 @@ public class ProductionReceiptServiceImpl extends AbstractBillService<Production
             }
         }
         validateLotBatchNo(receipt.getReceiptId());
+        validateWorkOrderRemaining(receipt, items);
+    }
+
+    /**
+     * 工单待入库数量校验：本次合格入库量不得超过工单成品行「计划数量 - 已完成数量」。
+     * 生产入库可能来自工单下推、手工建单、组装/拆卸，统一在提交卡点校验，避免超计划入库。
+     */
+    private void validateWorkOrderRemaining(ProductionReceipt receipt, List<ProductionReceiptItem> items) {
+        if (receipt.getProductionOrderId() == null || items == null || items.isEmpty()) return;
+        WorkOrder workOrder = workOrderMapper.selectById(receipt.getProductionOrderId());
+        if (workOrder == null) return;
+        List<WorkOrderProduct> products = workOrderProductMapper.selectByOrderId(workOrder.getOrderId());
+        if (products == null || products.isEmpty()) return;
+
+        Map<Integer, WorkOrderProduct> byLine = new HashMap<>();
+        for (WorkOrderProduct p : products) {
+            if (p.getLineNo() != null) byLine.put(p.getLineNo(), p);
+        }
+        boolean qcOn = receipt.getQcEnabled() != null && receipt.getQcEnabled() == 1;
+        Map<Integer, BigDecimal> requested = new HashMap<>();
+        for (ProductionReceiptItem item : items) {
+            if (item.getWorkOrderLineNo() == null) continue;
+            BigDecimal q = effectiveQualified(item, qcOn);
+            if (q.compareTo(BigDecimal.ZERO) <= 0) continue;
+            requested.merge(item.getWorkOrderLineNo(), q, BigDecimal::add);
+        }
+        for (Map.Entry<Integer, BigDecimal> e : requested.entrySet()) {
+            WorkOrderProduct p = byLine.get(e.getKey());
+            if (p == null) continue;
+            BigDecimal plan = nvl(p.getQuantity());
+            BigDecimal done = nvl(p.getCompletedQuantity());
+            BigDecimal remaining = plan.subtract(done);
+            if (e.getValue().compareTo(remaining) > 0) {
+                String label = (p.getMaterialCode() == null ? "" : p.getMaterialCode() + " ")
+                        + (p.getMaterialName() == null ? "" : p.getMaterialName());
+                throw new BusinessException("工单[" + workOrder.getOrderNo() + "]成品[" + label.trim()
+                        + "]本次合格入库 " + e.getValue().stripTrailingZeros().toPlainString()
+                        + " 超过待入库数量 " + remaining.stripTrailingZeros().toPlainString()
+                        + "（计划 " + plan.stripTrailingZeros().toPlainString()
+                        + "，已入库 " + done.stripTrailingZeros().toPlainString() + "）");
+            }
+        }
     }
 
     /** 审核生效影响：刷新成本、按质检结果入库、回写工单完工数量/成品明细/自动结案 */
@@ -194,7 +238,20 @@ public class ProductionReceiptServiceImpl extends AbstractBillService<Production
         List<ProductionReceiptItem> items = itemMapper.selectList(
                 new QueryWrapper<ProductionReceiptItem>().eq("receipt_id", id).orderByAsc("line_no"));
 
-        // === 审核时冻结实际入库成本（反审按原成本红字冲回；单价为 0 时回落最新核算成本） ===
+        // 审核时再兜一道：两张在途入库单可能都通过了提交校验，审核时必须按当前已入库量复核总计划
+        if (receipt.getProductionOrderId() != null) {
+            WorkOrder checkWo = workOrderMapper.selectById(receipt.getProductionOrderId());
+            if (checkWo != null) {
+                BigDecimal plan = nvl(checkWo.getQuantity());
+                BigDecimal done = nvl(checkWo.getCompletedQuantity());
+                BigDecimal incoming = resolveQualifiedQuantity(receipt, items);
+                if (incoming.compareTo(BigDecimal.ZERO) > 0 && done.add(incoming).compareTo(plan) > 0) {
+                    throw new BusinessException("工单[" + checkWo.getOrderNo() + "]本次入库 " + incoming.stripTrailingZeros().toPlainString()
+                            + " 后将超过计划数量 " + plan.stripTrailingZeros().toPlainString()
+                            + "（已入库 " + done.stripTrailingZeros().toPlainString() + "）");
+                }
+            }
+        }
         if (items != null) {
             for (ProductionReceiptItem item : items) {
                 if (item.getMaterialId() != null) {

@@ -2,10 +2,14 @@ package com.erp.production.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.erp.common.scope.DataScopeResolver;
+import com.erp.masterdata.entity.Material;
+import com.erp.masterdata.mapper.MaterialMapper;
 import com.erp.production.entity.WorkOrder;
 import com.erp.production.entity.WorkOrderOperation;
+import com.erp.production.entity.WorkOrderProduct;
 import com.erp.production.entity.WorkOrderShare;
 import com.erp.production.mapper.WorkOrderMapper;
+import com.erp.production.mapper.WorkOrderProductMapper;
 import com.erp.production.mapper.WorkOrderShareMapper;
 import com.erp.production.service.WorkOrderOperationService;
 import com.erp.production.service.WorkOrderShareService;
@@ -48,6 +52,8 @@ public class WorkOrderShareServiceImpl implements WorkOrderShareService {
 
     private final WorkOrderShareMapper shareMapper;
     private final WorkOrderMapper workOrderMapper;
+    private final WorkOrderProductMapper workOrderProductMapper;
+    private final MaterialMapper materialMapper;
     private final WorkOrderOperationService operationService;
     private final DataScopeResolver dataScopeResolver;
     private final TenantContextResolver tenantContextResolver;
@@ -210,7 +216,6 @@ public class WorkOrderShareServiceImpl implements WorkOrderShareService {
         m.put("showAssignee", isOn(s.getShowAssignee()));
         m.put("showPlanDate", isOn(s.getShowPlanDate()));
         m.put("showMaterialCode", isOn(s.getShowMaterialCode()));
-        m.put("viewCount", s.getViewCount() == null ? 0 : s.getViewCount());
         return m;
     }
 
@@ -223,11 +228,7 @@ public class WorkOrderShareServiceImpl implements WorkOrderShareService {
         }
         m.put("specification", firstText(order.getModel(), firstSpec(ops)));
         m.put("quantity", order.getQuantity());
-        m.put("completedQuantity", order.getCompletedQuantity());
-        m.put("reportedQuantity", order.getReportedQuantity());
-        m.put("status", order.getStatus());
-        m.put("actualStartDate", dateStr(order.getActualStartDate()));
-        m.put("actualEndDate", dateStr(order.getActualEndDate()));
+        m.put("materialImage", orderMaterialImage(ops, order));
         m.put("progress", overallProgress(ops));
         if (isOn(share.getShowPlanDate())) {
             m.put("planStartDate", dateStr(order.getPlanStartDate()));
@@ -251,8 +252,7 @@ public class WorkOrderShareServiceImpl implements WorkOrderShareService {
             Map<String, Object> line = new LinkedHashMap<>();
             line.put("productName", firstText(firstOpText(lineOps, true), order.getMaterialName()));
             line.put("specification", firstText(firstSpec(lineOps), order.getModel()));
-            line.put("planQuantity", sumLeaf(lineOps, true));
-            line.put("reportedQuantity", sumLeaf(lineOps, false));
+            line.put("materialImage", materialImageOf(productIdOf(e.getKey()), order.getMaterialId()));
             line.put("progress", overallProgress(lineOps));
             List<Map<String, Object>> rows = new ArrayList<>();
             for (WorkOrderOperation op : lineOps) {
@@ -269,15 +269,7 @@ public class WorkOrderShareServiceImpl implements WorkOrderShareService {
         m.put("operationRowId", op.getId());
         m.put("parentRowId", op.getParentRowId());
         m.put("operationName", op.getOperationName());
-        m.put("operationStatus", op.getOperationStatus());
         m.put("percent", opPercent(op));
-        m.put("planQuantity", op.getPlanQuantity());
-        m.put("reportedQuantity", op.getReportedQuantity());
-        m.put("actualStartDate", dateStr(op.getActualStartDate()));
-        m.put("actualEndDate", dateStr(op.getActualEndDate()));
-        m.put("overdueDays", op.getOverdueDays() == null ? 0 : op.getOverdueDays());
-        m.put("isCritical", op.getIsCritical() != null && op.getIsCritical() == 1);
-        m.put("childCount", op.getChildCount() == null ? 0 : op.getChildCount());
         if (isOn(share.getShowAssignee())) {
             m.put("assigneeName", op.getAssigneeName());
         }
@@ -286,6 +278,42 @@ public class WorkOrderShareServiceImpl implements WorkOrderShareService {
             m.put("planEndDate", dateStr(op.getPlanEndDate()));
         }
         return m;
+    }
+
+    /** 公开页物料图片：产品行物料主图优先，回落工单整单物料；相对路径由前端补域名 */
+    private String orderMaterialImage(List<WorkOrderOperation> ops, WorkOrder order) {
+        Long productId = null;
+        if (ops != null) {
+            for (WorkOrderOperation op : ops) {
+                if (op.getOrderProductId() != null) {
+                    productId = op.getOrderProductId();
+                    break;
+                }
+            }
+        }
+        return materialImageOf(productId, order.getMaterialId());
+    }
+
+    private String materialImageOf(Long orderProductId, Long fallbackMaterialId) {
+        Long materialId = fallbackMaterialId;
+        if (orderProductId != null) {
+            WorkOrderProduct product = workOrderProductMapper.selectById(orderProductId);
+            if (product != null && product.getMaterialId() != null) {
+                materialId = product.getMaterialId();
+            }
+        }
+        if (materialId == null) return null;
+        Material material = materialMapper.selectById(materialId);
+        return material == null ? null : material.getMainImage();
+    }
+
+    private static Long productIdOf(String groupKey) {
+        if (groupKey == null || "0".equals(groupKey)) return null;
+        try {
+            return Long.parseLong(groupKey);
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     /** 该道工序完成百分比（与电脑端看板同一口径） */
@@ -334,20 +362,6 @@ public class WorkOrderShareServiceImpl implements WorkOrderShareService {
         if (leaves > 0 && leaves == finishedLeaves) return 100;
         if (planSum.compareTo(BigDecimal.ZERO) <= 0) return 0;
         return pct(reportedSum.multiply(BigDecimal.valueOf(100)).divide(planSum, 2, RoundingMode.HALF_UP));
-    }
-
-    private BigDecimal sumLeaf(List<WorkOrderOperation> ops, boolean plan) {
-        if (ops == null || ops.isEmpty()) return BigDecimal.ZERO;
-        Set<Long> parentIds = new HashSet<>();
-        for (WorkOrderOperation op : ops) {
-            if (op.getParentRowId() != null) parentIds.add(op.getParentRowId());
-        }
-        BigDecimal sum = BigDecimal.ZERO;
-        for (WorkOrderOperation op : ops) {
-            if (op.getId() != null && parentIds.contains(op.getId())) continue;
-            sum = sum.add(plan ? nvl(op.getPlanQuantity()) : nvl(op.getReportedQuantity()));
-        }
-        return sum;
     }
 
     private String firstOpText(List<WorkOrderOperation> ops, boolean name) {

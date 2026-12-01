@@ -26,7 +26,7 @@
         <BillActions
           :status="'草稿'"
           :close-status="0"
-          :is-new="!form.strategyId"
+          :is-new="isNew"
           :supported-actions="supportedActions"
           @save="onSave"
           @submit="onSubmit"
@@ -241,6 +241,7 @@
   </template>
 
 <script setup>
+import { resolveSavedId } from '@/utils/savedId'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useBaseDataRefresh } from '@/composables/useBaseDataRefresh'
 import { useRoute, useRouter } from 'vue-router'
@@ -484,8 +485,8 @@ async function onSave(silent, opts = {}) {
     } else {
       const res = await savePurchasePriceStrategy(payload)
       // 新增：后端返回落库实体（含系统自动生成的策略编码），回写页面，避免再次保存时重复建档
-      if (res && res.id) {
-        form.strategyId = res.id
+      if (res && resolveSavedId(res)) {
+        form.strategyId = resolveSavedId(res)
         form.strategyCode = res.strategyCode || form.strategyCode
       }
       if (!opts.skipRouteSync && !route.params.id && form.strategyId) {
@@ -521,7 +522,7 @@ async function loadDetail() {
   if (__detailId) {
     try {
       const res = await getPurchasePriceStrategy(__detailId)
-      form.strategyId = res.id
+      form.strategyId = resolveSavedId(res)
       form.strategyCode = res.strategyCode || ''
       form.targetType = res.targetType || 'material'
       form.priority = res.priority ?? 1
@@ -556,6 +557,7 @@ function handlePrint() {
 
 // ===== 统一单据操作（审核/驳回/作废/删除等）=====
 const {
+  isNew,
   supportedActions,
   rejectDialog, rejectReason, doReject,
   voidDialog, voidReason, doVoid,

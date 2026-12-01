@@ -27,7 +27,7 @@
           :status="form.status"
           :close-status="form.closeStatus"
           :supported-actions="supportedActions"
-          :is-new="!form.orderId && !form.deliveryId && !form.inboundId && !form.invoiceId && !form.voucherId && !form.contractId && !form.requisitionId && !form.stockCheckId && !form.transferId && !form.bomId && !form.sampleId && !form.freeSampleId && !form.workOrderId && !form.billId && !form.id"
+          :is-new="isNew"
           @save="onSave"
           @submit="onSubmit"
           @approve="onApprove"
@@ -235,6 +235,7 @@
   </template>
 
 <script setup>
+import { resolveSavedId } from '@/utils/savedId'
 import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -419,8 +420,8 @@ function rowTaxSplit(row) {
   const factor = 1 + taxRate / 100
   const noTax = method === '不计税'
   const inclusive = method === '含税价'
-  let priceWithTax = price
-  let priceWithoutTax = price
+  let priceWithTax
+  let priceWithoutTax
   if (inclusive) {
     priceWithTax = price
     priceWithoutTax = factor ? price / factor : price
@@ -549,7 +550,7 @@ async function onSave(targetStatus, silent, opts = {}) {
   try {
     const payload = { ...form, items: itemList, status: targetStatus || '草稿' }
     const res = await saveCostCalculation(payload)
-    if (res && res.id) form.id = res.id
+    if (res && resolveSavedId(res)) form.id = resolveSavedId(res)
     if (res && res.status) form.status = res.status
     // 新增态保存（草稿）后必须把新单 id 写回地址栏：否则地址栏仍停在 /new，用户按 F5 会丢掉刚保存的草稿。
     // skipRouteSync：提交链路里先跳过（写回会改变布局 keep-alive key(fullPath) → 组件实例重建），由 onSubmit 的 finally 统一写回。
@@ -653,6 +654,7 @@ async function loadDetail() {
 
 // ===== 统一单据操作（审核/驳回/作废/删除等）=====
 const {
+  isNew,
   supportedActions,
   rejectDialog, rejectReason, doReject,
   voidDialog, voidReason, doVoid,

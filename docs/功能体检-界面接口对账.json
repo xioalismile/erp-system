@@ -1,0 +1,2277 @@
+{
+  "generatedAt": "2026-11-30T13:58:38.350Z",
+  "backendBillTypes": 46,
+  "frontendBillTypes": 41,
+  "checked": 46,
+  "ok": 24,
+  "backendOnlyCount": 1,
+  "frontendOnlyCount": 20,
+  "frontendNoEndpointCount": 0,
+  "registryGapCount": 15,
+  "isNewGapCount": 0,
+  "noPageCount": 5,
+  "aliasCount": 2,
+  "frontendNoEndpoint": [],
+  "registryGaps": [
+    {
+      "billType": "BOM",
+      "label": "BOM物料清单",
+      "action": "delete"
+    },
+    {
+      "billType": "COST_CALCULATION",
+      "label": "成本核算单",
+      "action": "approve"
+    },
+    {
+      "billType": "COST_CALCULATION",
+      "label": "成本核算单",
+      "action": "delete"
+    },
+    {
+      "billType": "COST_CALCULATION",
+      "label": "成本核算单",
+      "action": "submit"
+    },
+    {
+      "billType": "MATERIAL_REQUISITION",
+      "label": "生产领料单",
+      "action": "reopen"
+    },
+    {
+      "billType": "PRODUCE_ASSEMBLE",
+      "label": "生产组装单",
+      "action": "delete"
+    },
+    {
+      "billType": "PRODUCE_DISASSEMBLE",
+      "label": "生产拆卸单",
+      "action": "delete"
+    },
+    {
+      "billType": "PRODUCTION_RECEIPT",
+      "label": "生产入库单",
+      "action": "delete"
+    },
+    {
+      "billType": "PRODUCTION_RECEIPT",
+      "label": "生产入库单",
+      "action": "submit"
+    },
+    {
+      "billType": "SAMPLE_ORDER",
+      "label": "打样单",
+      "action": "delete"
+    },
+    {
+      "billType": "SUBCONTRACT_DELIVERY",
+      "label": "委外发料单",
+      "action": "delete"
+    },
+    {
+      "billType": "SUBCONTRACT_ORDER",
+      "label": "委外订单",
+      "action": "delete"
+    },
+    {
+      "billType": "SUBCONTRACT_RECEIPT",
+      "label": "委外入库单",
+      "action": "delete"
+    },
+    {
+      "billType": "SUBCONTRACT_RETURN",
+      "label": "委外退料单",
+      "action": "delete"
+    },
+    {
+      "billType": "SUBCONTRACT_SUPPLEMENT",
+      "label": "委外补料单",
+      "action": "delete"
+    }
+  ],
+  "isNewGaps": [],
+  "results": [
+    {
+      "billType": "BOM",
+      "label": "BOM物料清单",
+      "pageFiles": [
+        "src/views/masterdata/BomEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "BOM"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "void",
+        "unvoid",
+        "enable",
+        "disable",
+        "setDefault"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "confirm",
+        "execute",
+        "enable",
+        "disable",
+        "setDefault"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "bomId",
+      "backendOnly": [],
+      "frontendOnly": [
+        "delete"
+      ],
+      "frontendOnlyDetail": [
+        {
+          "action": "delete",
+          "backendEndpoint": true
+        }
+      ],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": false
+    },
+    {
+      "billType": "COST_CALCULATION",
+      "label": "成本核算单",
+      "pageFiles": [
+        "src/views/finance/CostCalculationEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "COST_CALCULATION"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "reject",
+        "reverseApprove",
+        "void",
+        "unvoid",
+        "closeOrder",
+        "reopen"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "confirm"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "id",
+      "backendOnly": [],
+      "frontendOnly": [
+        "approve",
+        "delete",
+        "submit"
+      ],
+      "frontendOnlyDetail": [
+        {
+          "action": "approve",
+          "backendEndpoint": true
+        },
+        {
+          "action": "delete",
+          "backendEndpoint": true
+        },
+        {
+          "action": "submit",
+          "backendEndpoint": true
+        }
+      ],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": false
+    },
+    {
+      "billType": "FREE_SAMPLE",
+      "label": "免费样品单",
+      "pageFiles": [
+        "src/views/freesample/FreeSampleEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "FREE_SAMPLE"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "closeOrder",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "ship",
+        "complete"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "void",
+        "unvoid",
+        "close",
+        "reopen",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "complete",
+        "ship",
+        "confirm"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "sampleId",
+      "backendOnly": [],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": true
+    },
+    {
+      "billType": "MATERIAL_REQUISITION",
+      "label": "生产领料单",
+      "pageFiles": [
+        "src/views/inventory/MaterialRequisitionEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "MATERIAL_REQUISITION"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "confirm",
+        "enable"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "requisitionId",
+      "backendOnly": [],
+      "frontendOnly": [
+        "reopen"
+      ],
+      "frontendOnlyDetail": [
+        {
+          "action": "reopen",
+          "backendEndpoint": true
+        }
+      ],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": false
+    },
+    {
+      "billType": "MRP_PLAN",
+      "label": "MRP计划单",
+      "pageFiles": [
+        "src/views/production/MrpPlanEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "MRP_PLAN"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "execute",
+        "void",
+        "unvoid",
+        "closeOrder",
+        "reopen"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "confirm",
+        "execute"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "id",
+      "backendOnly": [],
+      "frontendOnly": [
+        "delete",
+        "submit"
+      ],
+      "frontendOnlyDetail": [
+        {
+          "action": "delete",
+          "backendEndpoint": null
+        },
+        {
+          "action": "submit",
+          "backendEndpoint": null
+        }
+      ],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": false
+    },
+    {
+      "billType": "OPERATION_EXPENSE",
+      "label": "费用分摊单",
+      "pageFiles": [
+        "src/views/finance/OperationExpenseEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "OPERATION_EXPENSE"
+      ],
+      "capabilitySources": [
+        "模板绑定事件"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "void",
+        "unvoid",
+        "closeOrder",
+        "reopen",
+        "delete"
+      ],
+      "frontendCapability": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "frontendExtraHints": [
+        "confirm",
+        "allocateCost"
+      ],
+      "isNewExpr": "!form.orderId && !form.deliveryId && !form.inboundId && !form.invoiceId && !form.voucherId && !form.contractId && !form.requisitionId && !form.stockCheckId && !form.transferId && !form.bomId && !form.sampleId && !form.freeSampleId && !form.workOrderId && !form.billId && !form.id",
+      "getIdField": "",
+      "backendOnly": [],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": true
+    },
+    {
+      "billType": "OPERATION_REPORT",
+      "label": "工序汇报单",
+      "pageFiles": [
+        "src/views/production/OperationReportEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "OPERATION_REPORT"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "void",
+        "unvoid",
+        "closeOrder",
+        "reopen"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "confirm"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "id",
+      "backendOnly": [],
+      "frontendOnly": [
+        "delete"
+      ],
+      "frontendOnlyDetail": [
+        {
+          "action": "delete",
+          "backendEndpoint": null
+        }
+      ],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": false
+    },
+    {
+      "billType": "OTHER_ISSUE",
+      "label": "其他出库单",
+      "pageFiles": [
+        "src/views/inventory/OtherIssueEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "OTHER_ISSUE"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "confirm",
+        "enable"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "issueId",
+      "backendOnly": [],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": true
+    },
+    {
+      "billType": "OTHER_RECEIPT",
+      "label": "其他入库单",
+      "pageFiles": [
+        "src/views/inventory/OtherReceiptEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "OTHER_RECEIPT"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "confirm",
+        "enable"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "receiptId",
+      "backendOnly": [],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": true
+    },
+    {
+      "billType": "PAYMENT_RECEIPT",
+      "label": "收款单",
+      "pageFiles": [
+        "src/views/finance/PaymentReceiptEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "PAYMENT_RECEIPT"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "ship",
+        "confirm",
+        "writeOff",
+        "enable"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "receiptId",
+      "backendOnly": [],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": true
+    },
+    {
+      "billType": "PAYMENT_VOUCHER",
+      "label": "付款单",
+      "pageFiles": [
+        "src/views/finance/PaymentVoucherEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "PAYMENT_VOUCHER"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "confirm",
+        "writeOff",
+        "enable"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "paymentId",
+      "backendOnly": [],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": true
+    },
+    {
+      "billType": "PRODUCE_ASSEMBLE",
+      "label": "生产组装单",
+      "pageFiles": [
+        "src/views/production/ProduceAssembleEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "PRODUCE_ASSEMBLE"
+      ],
+      "capabilitySources": [
+        "模板绑定事件"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "void",
+        "unvoid",
+        "closeOrder",
+        "reopen"
+      ],
+      "frontendCapability": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "frontendExtraHints": [
+        "confirm",
+        "enable"
+      ],
+      "isNewExpr": "!form.orderId && !form.deliveryId && !form.inboundId && !form.invoiceId && !form.voucherId && !form.contractId && !form.requisitionId && !form.stockCheckId && !form.transferId && !form.bomId && !form.sampleId && !form.freeSampleId && !form.workOrderId && !form.billId && !form.id",
+      "getIdField": "",
+      "backendOnly": [],
+      "frontendOnly": [
+        "delete"
+      ],
+      "frontendOnlyDetail": [
+        {
+          "action": "delete",
+          "backendEndpoint": true
+        }
+      ],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": false
+    },
+    {
+      "billType": "PRODUCE_DISASSEMBLE",
+      "label": "生产拆卸单",
+      "pageFiles": [
+        "src/views/production/ProduceDisassembleEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "PRODUCE_DISASSEMBLE"
+      ],
+      "capabilitySources": [
+        "模板绑定事件"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "void",
+        "unvoid",
+        "closeOrder",
+        "reopen"
+      ],
+      "frontendCapability": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "frontendExtraHints": [
+        "confirm",
+        "enable"
+      ],
+      "isNewExpr": "!form.orderId && !form.deliveryId && !form.inboundId && !form.invoiceId && !form.voucherId && !form.contractId && !form.requisitionId && !form.stockCheckId && !form.transferId && !form.bomId && !form.sampleId && !form.freeSampleId && !form.workOrderId && !form.billId && !form.id",
+      "getIdField": "",
+      "backendOnly": [],
+      "frontendOnly": [
+        "delete"
+      ],
+      "frontendOnlyDetail": [
+        {
+          "action": "delete",
+          "backendEndpoint": true
+        }
+      ],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": false
+    },
+    {
+      "billType": "PRODUCTION_ORDER",
+      "label": "生产工单",
+      "pageFiles": [
+        "src/views/production/WorkOrderEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "PRODUCTION_ORDER"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "start",
+        "complete",
+        "confirm"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "orderId",
+      "backendOnly": [],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": true
+    },
+    {
+      "billType": "PRODUCTION_RECEIPT",
+      "label": "生产入库单",
+      "pageFiles": [
+        "src/views/production/ProductionReceiptEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "PRODUCTION_RECEIPT"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "complete",
+        "confirm",
+        "enable"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "receiptId",
+      "backendOnly": [],
+      "frontendOnly": [
+        "delete",
+        "submit"
+      ],
+      "frontendOnlyDetail": [
+        {
+          "action": "delete",
+          "backendEndpoint": true
+        },
+        {
+          "action": "submit",
+          "backendEndpoint": true
+        }
+      ],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": false
+    },
+    {
+      "billType": "PRODUCTION_RETURN",
+      "label": "生产退料单",
+      "pageFiles": [
+        "src/views/production/ProductionReturnEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "MATERIAL_RETURN"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "confirm",
+        "enable"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "requisitionId",
+      "backendOnly": [],
+      "frontendOnly": [
+        "reopen"
+      ],
+      "frontendOnlyDetail": [
+        {
+          "action": "reopen",
+          "backendEndpoint": null
+        }
+      ],
+      "noPage": false,
+      "aliasUsed": true,
+      "ok": false
+    },
+    {
+      "billType": "PRODUCTION_SUPPLEMENT",
+      "label": "生产补料单",
+      "pageFiles": [
+        "src/views/production/ProductionSupplementEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "MATERIAL_SUPPLEMENT"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "confirm",
+        "enable"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "requisitionId",
+      "backendOnly": [],
+      "frontendOnly": [
+        "reopen"
+      ],
+      "frontendOnlyDetail": [
+        {
+          "action": "reopen",
+          "backendEndpoint": null
+        }
+      ],
+      "noPage": false,
+      "aliasUsed": true,
+      "ok": false
+    },
+    {
+      "billType": "PURCHASE_CONTRACT",
+      "label": "采购合同",
+      "pageFiles": [
+        "src/views/purchase/PurchaseContractEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "PURCHASE_CONTRACT"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "closeOrder",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "start",
+        "ship",
+        "confirm",
+        "enable"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "contractId",
+      "backendOnly": [],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": true
+    },
+    {
+      "billType": "PURCHASE_EXPENSE",
+      "label": "采购费用单",
+      "pageFiles": [],
+      "frontendRawTypes": [],
+      "capabilitySources": [],
+      "backendActions": [
+        "approve",
+        "void",
+        "delete",
+        "allocateCost"
+      ],
+      "frontendCapability": [],
+      "frontendExtraHints": [],
+      "isNewExpr": "",
+      "getIdField": "",
+      "backendOnly": [],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": true,
+      "aliasUsed": false,
+      "ok": false
+    },
+    {
+      "billType": "PURCHASE_INBOUND",
+      "label": "采购入库单",
+      "pageFiles": [
+        "src/views/purchase/PurchaseInboundEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "PURCHASE_INBOUND"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "closeOrder",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "confirm",
+        "enable"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "receiptId",
+      "backendOnly": [],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": true
+    },
+    {
+      "billType": "PURCHASE_INVOICE",
+      "label": "采购发票",
+      "pageFiles": [
+        "src/views/purchase/PurchaseInvoiceEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "PURCHASE_INVOICE"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "closeOrder",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "confirm",
+        "enable"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "invoiceId",
+      "backendOnly": [],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": true
+    },
+    {
+      "billType": "PURCHASE_ORDER",
+      "label": "采购订单",
+      "pageFiles": [
+        "src/views/purchase/PurchaseOrderEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "PURCHASE_ORDER"
+      ],
+      "capabilitySources": [
+        "模板绑定事件"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "closeOrder",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "frontendCapability": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "frontendExtraHints": [
+        "confirm",
+        "enable"
+      ],
+      "isNewExpr": "!form.orderId && !form.id",
+      "getIdField": "",
+      "backendOnly": [],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": true
+    },
+    {
+      "billType": "PURCHASE_PRE_PAYMENT",
+      "label": "预付款单",
+      "pageFiles": [
+        "src/views/finance/PurchasePrePaymentEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "PURCHASE_PRE_PAYMENT"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "closeOrder",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "writeOff",
+        "reverseWriteOff"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "confirm",
+        "writeOff",
+        "enable"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "id",
+      "backendOnly": [
+        "reverseWriteOff"
+      ],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": false
+    },
+    {
+      "billType": "PURCHASE_REQUEST",
+      "label": "采购申请单",
+      "pageFiles": [
+        "src/views/purchase/PurchaseRequestEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "PURCHASE_REQUEST"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "closeOrder",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "confirm"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "requestId",
+      "backendOnly": [],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": true
+    },
+    {
+      "billType": "PURCHASE_RETURN",
+      "label": "采购退货单",
+      "pageFiles": [
+        "src/views/purchase/PurchaseReturnEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "PURCHASE_RETURN"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "closeOrder",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "confirm",
+        "enable"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "returnId",
+      "backendOnly": [],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": true
+    },
+    {
+      "billType": "PURCHASE_STATEMENT",
+      "label": "供应商对账单",
+      "pageFiles": [],
+      "frontendRawTypes": [],
+      "capabilitySources": [],
+      "backendActions": [
+        "confirm",
+        "close"
+      ],
+      "frontendCapability": [],
+      "frontendExtraHints": [],
+      "isNewExpr": "",
+      "getIdField": "",
+      "backendOnly": [],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": true,
+      "aliasUsed": false,
+      "ok": false
+    },
+    {
+      "billType": "SALE_CONTRACT",
+      "label": "销售合同",
+      "pageFiles": [
+        "src/views/sale/SaleContractEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "SALE_CONTRACT"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "closeOrder",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "confirm",
+        "enable"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "contractId",
+      "backendOnly": [],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": true
+    },
+    {
+      "billType": "SALE_DELIVERY",
+      "label": "销售出库单",
+      "pageFiles": [
+        "src/views/sale/SaleDeliveryEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "SALE_DELIVERY"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "closeOrder",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "start",
+        "ship",
+        "confirm",
+        "enable"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "deliveryId",
+      "backendOnly": [],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": true
+    },
+    {
+      "billType": "SALE_EXCHANGE",
+      "label": "销售换货单",
+      "pageFiles": [
+        "src/views/sale/SaleExchangeEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "SALE_EXCHANGE"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "void",
+        "delete"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "void",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "ship",
+        "confirm"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "exchangeId",
+      "backendOnly": [],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": true
+    },
+    {
+      "billType": "SALE_EXPENSE",
+      "label": "销售费用单",
+      "pageFiles": [],
+      "frontendRawTypes": [],
+      "capabilitySources": [],
+      "backendActions": [
+        "void",
+        "allocateCost"
+      ],
+      "frontendCapability": [],
+      "frontendExtraHints": [],
+      "isNewExpr": "",
+      "getIdField": "",
+      "backendOnly": [],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": true,
+      "aliasUsed": false,
+      "ok": false
+    },
+    {
+      "billType": "SALE_INVOICE",
+      "label": "销售发票",
+      "pageFiles": [
+        "src/views/sale/SaleInvoiceEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "SALE_INVOICE"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "closeOrder",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "confirm",
+        "enable"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "invoiceId",
+      "backendOnly": [],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": true
+    },
+    {
+      "billType": "SALE_ORDER",
+      "label": "销售订单",
+      "pageFiles": [
+        "src/views/sale/SaleOrderEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "SALE_ORDER"
+      ],
+      "capabilitySources": [
+        "模板绑定事件"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "closeOrder",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "frontendCapability": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "frontendExtraHints": [
+        "ship",
+        "confirm",
+        "execute",
+        "enable"
+      ],
+      "isNewExpr": "!form.orderId",
+      "getIdField": "",
+      "backendOnly": [],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": true
+    },
+    {
+      "billType": "SALE_PRE_RECEIPT",
+      "label": "销售预收款单",
+      "pageFiles": [
+        "src/views/finance/SalePreReceiptEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "SALE_PRE_RECEIPT"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "void",
+        "unvoid",
+        "closeOrder",
+        "reopen",
+        "writeOff",
+        "delete"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "confirm",
+        "writeOff",
+        "enable"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "id",
+      "backendOnly": [],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": true
+    },
+    {
+      "billType": "SALE_QUOTE",
+      "label": "销售报价单",
+      "pageFiles": [
+        "src/views/sale/SaleQuoteEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "SALE_QUOTE"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "closeOrder",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "confirm",
+        "enable"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "quoteId",
+      "backendOnly": [],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": true
+    },
+    {
+      "billType": "SALE_REPAIR",
+      "label": "售后维修单",
+      "pageFiles": [
+        "src/views/sale/SaleRepairEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "SALE_REPAIR"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "void",
+        "delete",
+        "receiveIn",
+        "startRepair",
+        "issueParts",
+        "completeRepair",
+        "returnToCustomer",
+        "transferToExchange",
+        "transferToReturn"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "void",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "start",
+        "complete",
+        "confirm",
+        "receiveIn",
+        "startRepair",
+        "issueParts",
+        "completeRepair",
+        "returnToCustomer",
+        "transferToExchange",
+        "transferToReturn"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "repairId",
+      "backendOnly": [],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": true
+    },
+    {
+      "billType": "SALE_RETURN",
+      "label": "销售退货单",
+      "pageFiles": [
+        "src/views/sale/SaleReturnEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "SALE_RETURN"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "closeOrder",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "confirm",
+        "enable"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "returnId",
+      "backendOnly": [],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": true
+    },
+    {
+      "billType": "SALE_STATEMENT",
+      "label": "客户对账单",
+      "pageFiles": [],
+      "frontendRawTypes": [],
+      "capabilitySources": [],
+      "backendActions": [
+        "confirm",
+        "close"
+      ],
+      "frontendCapability": [],
+      "frontendExtraHints": [],
+      "isNewExpr": "",
+      "getIdField": "",
+      "backendOnly": [],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": true,
+      "aliasUsed": false,
+      "ok": false
+    },
+    {
+      "billType": "SAMPLE_ORDER",
+      "label": "打样单",
+      "pageFiles": [
+        "src/views/sample/SampleEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "SAMPLE_ORDER"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "closeOrder",
+        "reopen",
+        "void",
+        "unvoid",
+        "startSample",
+        "completeSample",
+        "confirmSample"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "start",
+        "complete",
+        "confirm",
+        "execute",
+        "startSample",
+        "completeSample",
+        "confirmSample"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "sampleId",
+      "backendOnly": [],
+      "frontendOnly": [
+        "delete"
+      ],
+      "frontendOnlyDetail": [
+        {
+          "action": "delete",
+          "backendEndpoint": true
+        }
+      ],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": false
+    },
+    {
+      "billType": "STOCK_CHECK",
+      "label": "库存盘点单",
+      "pageFiles": [
+        "src/views/inventory/StockCheckEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "STOCK_CHECK"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "startCheck",
+        "finishCheck"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "start",
+        "startCheck",
+        "finishCheck",
+        "confirm",
+        "enable"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "checkId",
+      "backendOnly": [],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": true
+    },
+    {
+      "billType": "STOCK_TRANSFER",
+      "label": "库存调拨单",
+      "pageFiles": [
+        "src/views/inventory/StockTransferEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "STOCK_TRANSFER"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "confirm",
+        "enable"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "transferId",
+      "backendOnly": [],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": true
+    },
+    {
+      "billType": "SUBCONTRACT_DELIVERY",
+      "label": "委外发料单",
+      "pageFiles": [
+        "src/views/subcontract/SubcontractPickEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "SUBCONTRACT_DELIVERY"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "void",
+        "unvoid"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reverseApprove",
+        "reject",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "release",
+        "confirm",
+        "enable"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "id",
+      "backendOnly": [],
+      "frontendOnly": [
+        "delete"
+      ],
+      "frontendOnlyDetail": [
+        {
+          "action": "delete",
+          "backendEndpoint": true
+        }
+      ],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": false
+    },
+    {
+      "billType": "SUBCONTRACT_ORDER",
+      "label": "委外订单",
+      "pageFiles": [
+        "src/views/subcontract/SubcontractOrderEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "SUBCONTRACT_ORDER"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "release",
+        "complete"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reverseApprove",
+        "reject",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "release",
+        "start",
+        "complete",
+        "confirm",
+        "execute",
+        "enable"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "id",
+      "backendOnly": [],
+      "frontendOnly": [
+        "delete"
+      ],
+      "frontendOnlyDetail": [
+        {
+          "action": "delete",
+          "backendEndpoint": true
+        }
+      ],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": false
+    },
+    {
+      "billType": "SUBCONTRACT_RECEIPT",
+      "label": "委外入库单",
+      "pageFiles": [
+        "src/views/subcontract/SubcontractInboundEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "SUBCONTRACT_RECEIPT"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "void",
+        "unvoid"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reverseApprove",
+        "reject",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "release",
+        "confirm",
+        "enable"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "id",
+      "backendOnly": [],
+      "frontendOnly": [
+        "delete"
+      ],
+      "frontendOnlyDetail": [
+        {
+          "action": "delete",
+          "backendEndpoint": true
+        }
+      ],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": false
+    },
+    {
+      "billType": "SUBCONTRACT_RETURN",
+      "label": "委外退料单",
+      "pageFiles": [
+        "src/views/subcontract/SubcontractReturnEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "SUBCONTRACT_RETURN"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "void",
+        "unvoid"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reverseApprove",
+        "reject",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "release",
+        "confirm",
+        "enable"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "id",
+      "backendOnly": [],
+      "frontendOnly": [
+        "delete"
+      ],
+      "frontendOnlyDetail": [
+        {
+          "action": "delete",
+          "backendEndpoint": true
+        }
+      ],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": false
+    },
+    {
+      "billType": "SUBCONTRACT_SUPPLEMENT",
+      "label": "委外补料单",
+      "pageFiles": [
+        "src/views/subcontract/SubcontractSupplementEdit.vue"
+      ],
+      "frontendRawTypes": [
+        "SUBCONTRACT_SUPPLEMENT"
+      ],
+      "capabilitySources": [
+        "useBillActions.api"
+      ],
+      "backendActions": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "void",
+        "unvoid"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reverseApprove",
+        "reject",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "frontendExtraHints": [
+        "release",
+        "confirm",
+        "enable"
+      ],
+      "isNewExpr": "isNew",
+      "getIdField": "id",
+      "backendOnly": [],
+      "frontendOnly": [
+        "delete"
+      ],
+      "frontendOnlyDetail": [
+        {
+          "action": "delete",
+          "backendEndpoint": true
+        }
+      ],
+      "noPage": false,
+      "aliasUsed": false,
+      "ok": false
+    },
+    {
+      "billType": "WAGE_SETTLEMENT",
+      "label": "工序工资核算单",
+      "pageFiles": [],
+      "frontendRawTypes": [],
+      "capabilitySources": [],
+      "backendActions": [
+        "submit",
+        "void",
+        "unvoid"
+      ],
+      "frontendCapability": [],
+      "frontendExtraHints": [],
+      "isNewExpr": "",
+      "getIdField": "",
+      "backendOnly": [],
+      "frontendOnly": [],
+      "frontendOnlyDetail": [],
+      "noPage": true,
+      "aliasUsed": false,
+      "ok": false
+    }
+  ]
+}

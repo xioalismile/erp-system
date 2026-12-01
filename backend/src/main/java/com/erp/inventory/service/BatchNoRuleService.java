@@ -243,7 +243,10 @@ public class BatchNoRuleService {
         if (!isLotControl(materialId) || isRepeatInboundAllowed()) return;
         Long count = inventoryBatchMapper.selectCount(new QueryWrapper<InventoryBatch>()
                 .eq("material_id", materialId)
-                .eq("batch_no", batchNo.trim()));
+                .eq("batch_no", batchNo.trim())
+                // 数量为 0 / 已用完的批次不算“重复入库”：反审会把它冲成 0，
+                // 若仍按存在即重复，同一张单重置草稿后就永远无法重新审核（2026-12-01 实测）
+                .gt("quantity", java.math.BigDecimal.ZERO));
         if (count != null && count > 0) {
             String prefix = lineLabel == null || lineLabel.isBlank() ? "" : lineLabel + " ";
             throw new BusinessException(prefix + "批次号「" + batchNo.trim()

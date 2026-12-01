@@ -194,6 +194,8 @@ export const BILLS = [
     detailUrlPattern: '\\/purchase\\/contracts\\/\\d+',
     headerSelects: ['供应商', '采购员', '币种'],
     headerDates: ['合同日期'],
+    // 设置中心关闭「采购合同自动编号」时必须手填合同号，否则保存被拦（2026-11-30 实测）
+    headerTexts: [{ label: '合同号', value: () => 'SMOKE-PC-' + Date.now() }],
     detail: { addButtonText: '添加明细', materialHeader: '商品名称', qtyHeader: '数量', qtyValues: [2, 3] },
     evidence: [
       'src/views/purchase/PurchaseContractEdit.vue L813-L818 必填 rules: contractDate/supplierId/buyerId/currencyId（warehouseId 非必填）',
@@ -544,7 +546,8 @@ export const BILLS = [
     newPath: '/subcontract/orders/new',
     detailUrlPattern: '\\/subcontract\\/orders\\/\\d+',
     codeLabel: '委外单号',
-    headerSelects: ['物料', '委外供应商'],
+    // 页面字段名被设置中心「字段名称」定制：物料 → 货品（2026-11-30 实测），用例按页面显示名定位
+    headerSelects: ['货品', '委外供应商'],
     headerDates: ['委外日期', '计划开工日期', '计划完工日期'],
     // ⚠ 明细数组是 form.lines（不是 form.items），数量列 UI 名是「应发数量」。
     // ⚠ 该页是手写明细（无 .detail-subtable-header），靠 normalizeDetailAnchor 的 ③ 分支兜底。

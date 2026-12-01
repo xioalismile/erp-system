@@ -19,7 +19,9 @@ const SHOT = (process.env.E2E_SCREENSHOT || 'only-on-failure')
 export default defineConfig({
   testDir: './tests/smoke',
   // 端到端闭环单条用例较长（新增→回读→重开→改→再回读），给足超时
-  timeout: 150000,
+  // 2026-11-30：本地开发服务器首次加载编辑页 + 逐个下拉等待，150s 会在收尾前被打断，调到 240s；
+  // 再次复跑发现库存单据保存后重建 + 基础数据重拉，单条已到 5 分钟级，240s 仍会误杀，统一放宽到 10 分钟。
+  timeout: 600000,
   expect: { timeout: 15000 },
   // 必须串行：写入用例会真实落库，并发会产生互相干扰与脏数据
   fullyParallel: false,
