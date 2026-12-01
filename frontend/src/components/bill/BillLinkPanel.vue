@@ -53,8 +53,11 @@
           <el-table-column :label="$tf('本单下推单价')" width="115" align="right">
             <template #default="{ row }">¥{{ fmtAmt(row.pushedPrice) }}</template>
           </el-table-column>
-          <el-table-column :label="$tf('已下推')" width="100" align="right">
-            <template #default="{ row }">{{ fmtQty(row.turnedTotal) }}</template>
+          <el-table-column :label="$tf('已生效数量')" width="105" align="right">
+            <template #default="{ row }">{{ fmtQty(row.effectiveQty != null ? row.effectiveQty : row.turnedTotal) }}</template>
+          </el-table-column>
+          <el-table-column :label="$tf('在途数量')" width="100" align="right">
+            <template #default="{ row }">{{ fmtQty(row.inTransitQty) }}</template>
           </el-table-column>
           <el-table-column :label="$tf('未下推')" width="100" align="right">
             <template #default="{ row }">
@@ -66,14 +69,12 @@
         <div class="sum-bar">
           <span>{{ $tt("源单数量：") }}<strong>{{ fmtQty(currentSource.total && currentSource.total.srcQty) }}</strong></span>
           <span>{{ $tt("本单下推：") }}<strong class="hl">{{ fmtQty(currentSource.total && currentSource.total.pushedQty) }}</strong></span>
-          <span>{{ $tt("累计已下推：") }}<strong>{{ fmtQty(currentSource.total && currentSource.total.turnedTotal) }}</strong></span>
+          <span>{{ $tt("已生效：") }}<strong>{{ fmtQty(currentSource.total && currentSource.total.effectiveQty != null ? currentSource.total.effectiveQty : currentSource.total && currentSource.total.turnedTotal) }}</strong></span>
+          <span>{{ $tt("在途：") }}<strong class="hl">{{ fmtQty(currentSource.total && currentSource.total.inTransitQty) }}</strong></span>
           <span>{{ $tt("未下推：") }}<strong class="remain">{{ fmtQty(currentSource.total && currentSource.total.remainQty) }}</strong></span>
           <span>{{ $tt("本单下推金额：") }}<strong class="hl">¥{{ fmtAmt(currentSource.total && currentSource.total.pushedAmount) }}</strong></span>
         </div>
 
-        <div v-if="!turnedAvailable" class="note-tip">
-          该来源单明细没有"累计已下推"回写列，上表"已下推"取的是本单下推数量；如需合同行级累计，需另行补回写字段。
-        </div>
         <div v-if="currentSource.matchedByMaterial" class="note-tip">
           来源明细与本单明细未建立行级关联（该链路下推时只记了表头来源），上表的"本单下推数量/单价"按物料编码匹配统计。
         </div>
@@ -268,11 +269,6 @@ const currentSource = computed(() => {
   if (sourceDocs.value.length === 0) return {}
   const hit = sourceDocs.value.find(d => (d.docType + '-' + d.id) === activeSourceTab.value)
   return hit || sourceDocs.value[0]
-})
-
-const turnedAvailable = computed(() => {
-  const items = (currentSource.value && currentSource.value.items) || []
-  return items.some(i => i.turnedColAvailable)
 })
 
 const targetGroups = computed(() => {
