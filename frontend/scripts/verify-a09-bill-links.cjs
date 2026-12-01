@@ -83,12 +83,12 @@ async function main() {
   for (const bt of allTypes) regResults.push({ bt, ok: (await get('/api/bill-link/registered?billType=' + bt)).data === true })
   result.data.registeredTypes = regResults
   // 无来源列也无去向的 10 类：登记了 DocDef，但 /registered 按“有关系才显示页签”返回 false
-  const noRelationTypes = ['STOCK_TRANSFER', 'STOCK_CHECK', 'PRODUCE_ASSEMBLE', 'PRODUCE_DISASSEMBLE', 'SUBCONTRACT_DELIVERY', 'SUBCONTRACT_RECEIPT', 'SUBCONTRACT_RETURN', 'SUBCONTRACT_SUPPLEMENT', 'OPERATION_EXPENSE', 'FREE_SAMPLE']
+  const noRelationTypes = ['STOCK_TRANSFER', 'STOCK_CHECK', 'PRODUCE_ASSEMBLE', 'PRODUCE_DISASSEMBLE', 'SUBCONTRACT_RECEIPT', 'SUBCONTRACT_RETURN', 'SUBCONTRACT_SUPPLEMENT', 'OPERATION_EXPENSE', 'FREE_SAMPLE']
   const relationTypes = allTypes.filter(t => !noRelationTypes.includes(t))
   const relFail = regResults.filter(x => relationTypes.includes(x.bt) && !x.ok)
   const noRelWrong = regResults.filter(x => noRelationTypes.includes(x.bt) && x.ok)
-  check('32 个有关系类型 registered=true', relFail.length === 0, { failed: relFail.map(x => x.bt) })
-  check('10 个无来源无去向类型 registered=false（不渲染页签）', noRelWrong.length === 0, { wrong: noRelWrong.map(x => x.bt) })
+  check('33 个有关系类型 registered=true', relFail.length === 0, { failed: relFail.map(x => x.bt) })
+  check('9 个无来源无去向类型 registered=false（不渲染页签）', noRelWrong.length === 0, { wrong: noRelWrong.map(x => x.bt) })
 
   const targetTypes = (targets.list || []).map(x => x.docType)
   const level2 = (targets.list || []).find(x => x.level === 2)
@@ -104,6 +104,28 @@ async function main() {
   check('采购入库来源=采购订单（明细类型列兜底）', pinSrc.some(x => x.docType === 'PURCHASE_ORDER' && x.no === 'PO-20261201-0002'), { src: pinSrc.map(x => x.no) })
   check('生产入库来源=生产工单（表头级）', prsSrc.some(x => x.docType === 'PRODUCTION_ORDER'), { src: prsSrc.map(x => x.no) })
   check('销售合同来源=销售订单（表头级）', ctSrc.some(x => x.docType === 'SALE_ORDER'), { src: ctSrc.map(x => x.no) })
+
+  // 前端下推/选单关系 vs 后端登记表：以实际按钮/选单能力为准，登记缺失算缺陷
+  const prText = fs.readFileSync(path.resolve(FE, 'src/utils/pushRelations.js'), 'utf8')
+  const frontPairs = [...prText.matchAll(/sourceType:\s*'([^']+)',\s*\n\s*targetType:\s*'([^']+)'/g)].map(m => [m[1], m[2]])
+  const keyToCode = { SaleQuote: 'SALE_QUOTE', SaleContract: 'SALE_CONTRACT', SaleOrder: 'SALE_ORDER', SaleDelivery: 'SALE_DELIVERY', SaleReturn: 'SALE_RETURN', SaleInvoice: 'SALE_INVOICE', PurchaseContract: 'PURCHASE_CONTRACT', PurchaseRequest: 'PURCHASE_REQUEST', PurchaseOrder: 'PURCHASE_ORDER', PurchaseInbound: 'PURCHASE_INBOUND', PurchaseReturn: 'PURCHASE_RETURN', PurchaseInvoice: 'PURCHASE_INVOICE', WorkOrders: 'PRODUCTION_ORDER', ProductionReceipts: 'PRODUCTION_RECEIPT', MaterialRequisitions: 'MATERIAL_REQUISITION', OperationReport: 'OPERATION_REPORT', SubcontractOrder: 'SUBCONTRACT_ORDER', SubcontractPick: 'SUBCONTRACT_DELIVERY', SubcontractInbound: 'SUBCONTRACT_RECEIPT', SubcontractReturn: 'SUBCONTRACT_RETURN', SubcontractSupplement: 'SUBCONTRACT_SUPPLEMENT', MrpPlan: 'MRP_PLAN', SampleOrder: 'SAMPLE_ORDER' }
+  const regText = fs.readFileSync(path.resolve(FE, '../backend/src/main/java/com/erp/common/bill/link/BillLinkRegistry.java'), 'utf8')
+  const regPairs = new Set([...regText.matchAll(/target\("([A-Z0-9_]+)",\s*"([A-Z0-9_]+)",/g)].map(m => m[1] + '>' + m[2]))
+  const missing = frontPairs.map(([a, b]) => (keyToCode[a] || a) + '>' + (keyToCode[b] || b)).filter(k => !regPairs.has(k))
+  result.data.pushParity = { frontendPairs: frontPairs.length, missing }
+  check('前端下推/选单 27 条关系全部已登记', missing.length === 0, { missing })
+
+  // 已存在的隐藏关系：出库单 109 已有 2 张销售退货单，登记补齐后去向接口应能看到
+  const delivery109Targets = (await get('/api/bill-link/targets?billType=SALE_DELIVERY&billId=109')).data?.list || []
+  const returns109 = delivery109Targets.filter(x => x.docType === 'SALE_RETURN')
+  check('出库单已有销售退货单在去向接口可见', returns109.length >= 2, { returns: returns109.map(x => x.no) })
+
+  // 实际按钮下推生成的采购发票，采购订单去向应可见，发票来源应回到采购订单
+  const poTargets = (await get('/api/bill-link/targets?billType=PURCHASE_ORDER&billId=35')).data?.list || []
+  const invTarget = poTargets.find(x => x.docType === 'PURCHASE_INVOICE')
+  check('采购订单去向包含下推生成的采购发票', !!invTarget, { no: invTarget?.no })
+  const invSrc = (await get('/api/bill-link/sources?billType=PURCHASE_INVOICE&billId=21')).data?.list || []
+  check('采购发票来源=采购订单', invSrc.some(x => x.docType === 'PURCHASE_ORDER'), { src: invSrc.map(x => x.no) })
 
   // ===== 浏览器 =====
   const browser = await chromium.launch({ headless: true, executablePath: PW, args: ['--no-proxy-server'] })
@@ -129,8 +151,8 @@ async function main() {
   result.data.targetPanel = targetText.slice(0, 500)
   check('去向页签显示销售出库单/单号/状态', targetText.includes('销售出库单') && targetText.includes(target?.no || 'SOUT-') && targetText.includes('草稿'), { text: targetText.slice(0, 180) })
   const targetRows = await targetPanel.locator('.el-table__body-wrapper tbody tr.el-table__row').count()
-  check('去向页签显示 3 张单（出库/采购/入库）', targetRows === 3 && targetText.includes('采购订单') && targetText.includes('PIN-20261201-0018'), { rows: targetRows })
-  check('去向页签显示 2 级与各自分组', targetText.includes('第2级') && /销售出库单 \(1\)/.test(targetText) && /采购订单 \(1\)/.test(targetText) && /采购入库单 \(1\)/.test(targetText))
+  check('去向页签显示 4 张单（出库/采购/入库/发票）', targetRows === 4 && targetText.includes('采购订单') && targetText.includes('PIN-20261201-0018') && targetText.includes('采购发票'), { rows: targetRows })
+  check('去向页签显示 2 级与各自分组', targetText.includes('第2级') && /销售出库单 \(1\)/.test(targetText) && /采购订单 \(1\)/.test(targetText) && /采购入库单 \(1\)/.test(targetText) && /采购发票 \(1\)/.test(targetText))
   await mask(page)
   await page.screenshot({ path: path.join(OUT, 'A09-order-targets.png') })
 
@@ -165,14 +187,27 @@ async function main() {
     check('查看来源单跳回销售订单', result.data.backUrl === `/sale/orders/${ORDER_ID}`)
   }
 
-  // 采购入库来源页签（异构来源）
-  await page.goto(BASE + '/purchase/inbounds/73', { waitUntil: 'domcontentloaded' }).catch(() => {})
+  // 出库单 109 去向：已有销售退货单（登记补齐后可见）
+  await page.goto(BASE + '/sale/deliveries/109', { waitUntil: 'domcontentloaded' })
+  await page.reload({ waitUntil: 'domcontentloaded' })
   await page.waitForTimeout(3000)
-  const pinSourceTab = page.locator('.el-tabs__item', { hasText: '来源单据' }).first()
-  if (await pinSourceTab.count()) { await pinSourceTab.click(); await page.waitForTimeout(1800) }
-  const pinText = await page.locator('.bill-link-panel:visible').first().innerText().catch(() => '')
+  const d109Tab = page.locator('.el-tabs__item', { hasText: '去向单据' }).first()
+  if (await d109Tab.count()) { await d109Tab.click(); await page.waitForTimeout(2200) }
+  const d109Text = await page.locator('.bill-link-panel:visible').first().innerText().catch(() => '')
+  result.data.delivery109Targets = d109Text.slice(0, 500)
+  check('出库单页签显示销售退货单', d109Text.includes('销售退货单') && /销售退货单 \(\d+\)/.test(d109Text), { text: d109Text.slice(0, 160) })
+
+  // 采购入库来源页签（异构来源）：独立上下文，避免 SPA keep-alive 复用上一页数据
+  const pinCtx = await browser.newContext({ storageState: await page.context().storageState() })
+  const pinPage = await pinCtx.newPage()
+  await pinPage.goto(BASE + '/purchase/inbounds/73', { waitUntil: 'domcontentloaded' })
+  await pinPage.waitForTimeout(3500)
+  const pinSourceTab = pinPage.locator('.el-tabs__item', { hasText: '来源单据' }).first()
+  if (await pinSourceTab.count()) { await pinSourceTab.click(); await pinPage.waitForTimeout(2000) }
+  const pinText = await pinPage.locator('.bill-link-panel:visible').first().innerText().catch(() => '')
   result.data.pinSourcePanel = pinText.slice(0, 400)
   check('采购入库编辑页来源显示采购订单', pinText.includes('采购订单') && pinText.includes('PO-20261201-0002'), { text: pinText.slice(0, 150) })
+  await pinCtx.close()
 
   // 空关系
   await page.goto(BASE + `/sale/orders/${EMPTY_ORDER_ID}`, { waitUntil: 'domcontentloaded' })
