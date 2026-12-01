@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-01T07:05:46.894Z",
+  "startedAt": "2026-12-01T07:33:41.806Z",
   "checks": {
     "登记表识别销售订单/销售出库单": true,
     "登记表识别销售订单/销售出库单_detail": {},
@@ -21,12 +21,12 @@
     "来源汇总合计正确_detail": {},
     "下推状态接口返回出库单已满": true,
     "下推状态接口返回出库单已满_detail": {},
-    "32 个有关系类型 registered=true": true,
-    "32 个有关系类型 registered=true_detail": {
+    "33 个有关系类型 registered=true": true,
+    "33 个有关系类型 registered=true_detail": {
       "failed": []
     },
-    "10 个无来源无去向类型 registered=false（不渲染页签）": true,
-    "10 个无来源无去向类型 registered=false（不渲染页签）_detail": {
+    "9 个无来源无去向类型 registered=false（不渲染页签）": true,
+    "9 个无来源无去向类型 registered=false（不渲染页签）_detail": {
       "wrong": []
     },
     "一个订单挂多种去向（出库+采购+入库）": true,
@@ -34,7 +34,8 @@
       "types": [
         "SALE_DELIVERY",
         "PURCHASE_ORDER",
-        "PURCHASE_INBOUND"
+        "PURCHASE_INBOUND",
+        "PURCHASE_INVOICE"
       ]
     },
     "多级去向 level=2 且上级为采购订单": true,
@@ -93,15 +94,36 @@
         "SO-20261130-0006"
       ]
     },
+    "前端下推/选单 27 条关系全部已登记": true,
+    "前端下推/选单 27 条关系全部已登记_detail": {
+      "missing": []
+    },
+    "出库单已有销售退货单在去向接口可见": true,
+    "出库单已有销售退货单在去向接口可见_detail": {
+      "returns": [
+        "SRT-20261128-0005",
+        "SRT-20261128-0004"
+      ]
+    },
+    "采购订单去向包含下推生成的采购发票": true,
+    "采购订单去向包含下推生成的采购发票_detail": {
+      "no": "PIV-202612-0007"
+    },
+    "采购发票来源=采购订单": true,
+    "采购发票来源=采购订单_detail": {
+      "src": [
+        "PO-20261201-0002"
+      ]
+    },
     "编辑页有「去向单据」页签": true,
     "编辑页有「去向单据」页签_detail": {},
     "去向页签显示销售出库单/单号/状态": true,
     "去向页签显示销售出库单/单号/状态_detail": {
-      "text": "全部\n销售出库单 (1)\n采购订单 (1)\n采购入库单 (1)\n\t\n#\n\t\n层级\n\t\n单据类型\n\t\n单号\n\t\n上级单据\n\t\n日期\n\t\n状态\n\t\n数量合计\n\t\n金额\n\t\n1\n\t\n直接\n\t\n销售出库单\n\t\nSOUT-20261201-0006\n\t\n销售订单：SO-20261201-0084\n\t\n2026-12-01\n\t\n草稿\n\t\n1\n\t\n¥10.00\n\n\n\t\n2"
+      "text": "全部\n销售出库单 (1)\n采购订单 (1)\n采购入库单 (1)\n采购发票 (1)\n\t\n#\n\t\n层级\n\t\n单据类型\n\t\n单号\n\t\n上级单据\n\t\n日期\n\t\n状态\n\t\n数量合计\n\t\n金额\n\t\n1\n\t\n直接\n\t\n销售出库单\n\t\nSOUT-20261201-0006\n\t\n销售订单：SO-20261201-0084\n\t\n2026-12-01\n\t\n草稿\n\t\n1\n\t\n¥10"
     },
-    "去向页签显示 3 张单（出库/采购/入库）": true,
-    "去向页签显示 3 张单（出库/采购/入库）_detail": {
-      "rows": 3
+    "去向页签显示 4 张单（出库/采购/入库/发票）": true,
+    "去向页签显示 4 张单（出库/采购/入库/发票）_detail": {
+      "rows": 4
     },
     "去向页签显示 2 级与各自分组": true,
     "去向页签显示 2 级与各自分组_detail": {},
@@ -121,6 +143,10 @@
     "来源单有「查看来源单」入口_detail": {},
     "查看来源单跳回销售订单": true,
     "查看来源单跳回销售订单_detail": {},
+    "出库单页签显示销售退货单": true,
+    "出库单页签显示销售退货单_detail": {
+      "text": "全部\n销售退货单 (2)\n销售发票 (3)\n收款单 (1)\n\t\n#\n\t\n层级\n\t\n单据类型\n\t\n单号\n\t\n上级单据\n\t\n日期\n\t\n状态\n\t\n数量合计\n\t\n金额\n\t\n1\n\t\n直接\n\t\n销售退货单\n\t\nSRT-20261128-0005\n\t\n销售出库单：SOUT-20261128-0001\n\t\n2026-11-28\n\t\n已"
+    },
     "采购入库编辑页来源显示采购订单": true,
     "采购入库编辑页来源显示采购订单_detail": {
       "text": "采购订单：\nPO-20261201-0002\n日期 2026-12-01\n状态 已生效\n查看来源单 →\n#\n\t\n行号\n\t\n物料编码\n\t\n物料名称\n\t\n规格\n\t\n源单数量\n\t\n源单单价\n\t\n本单下推数量\n\t\n本单下推单价\n\t\n已下推\n\t\n未下推\n1\n\t\n1\n\t\n0001\n\t\n小助手\n\t\n\t\n1\n\t\n¥"
@@ -193,6 +219,29 @@
               "price": 10,
               "amount": 10,
               "srcRef": 73,
+              "srcLineNo": 1,
+              "srcMaterialCode": "0001",
+              "srcQty": 1,
+              "srcRemainQty": 0
+            }
+          ]
+        },
+        {
+          "docType": "PURCHASE_INVOICE",
+          "no": "PIV-202612-0007",
+          "status": "草稿",
+          "level": 2,
+          "parentNo": "PO-20261201-0002",
+          "items": [
+            {
+              "lineNo": 1,
+              "materialCode": "0001",
+              "materialName": "小助手",
+              "spec": null,
+              "qty": 1,
+              "price": 10,
+              "amount": 10,
+              "srcRef": null,
               "srcLineNo": 1,
               "srcMaterialCode": "0001",
               "srcQty": 1,
@@ -459,7 +508,7 @@
       },
       {
         "bt": "SUBCONTRACT_DELIVERY",
-        "ok": false
+        "ok": true
       },
       {
         "bt": "SUBCONTRACT_RECEIPT",
@@ -532,15 +581,20 @@
         "SO-20261130-0006"
       ]
     },
-    "targetPanel": "全部\n销售出库单 (1)\n采购订单 (1)\n采购入库单 (1)\n\t\n#\n\t\n层级\n\t\n单据类型\n\t\n单号\n\t\n上级单据\n\t\n日期\n\t\n状态\n\t\n数量合计\n\t\n金额\n\t\n1\n\t\n直接\n\t\n销售出库单\n\t\nSOUT-20261201-0006\n\t\n销售订单：SO-20261201-0084\n\t\n2026-12-01\n\t\n草稿\n\t\n1\n\t\n¥10.00\n\n\n\t\n2\n\t\n直接\n\t\n采购订单\n\t\nPO-20261201-0002\n\t\n销售订单：SO-20261201-0084\n\t\n2026-12-01\n\t\n已生效\n\t\n1\n\t\n¥10.00\n\n\n\t\n3\n\t\n第2级\n\t\n采购入库单\n\t\nPIN-20261201-0018\n\t\n采购订单：PO-20261201-0002\n\t\n2026-12-01\n\t\n草稿\n\t\n1\n\t\n¥10.00",
+    "pushParity": {
+      "frontendPairs": 27,
+      "missing": []
+    },
+    "targetPanel": "全部\n销售出库单 (1)\n采购订单 (1)\n采购入库单 (1)\n采购发票 (1)\n\t\n#\n\t\n层级\n\t\n单据类型\n\t\n单号\n\t\n上级单据\n\t\n日期\n\t\n状态\n\t\n数量合计\n\t\n金额\n\t\n1\n\t\n直接\n\t\n销售出库单\n\t\nSOUT-20261201-0006\n\t\n销售订单：SO-20261201-0084\n\t\n2026-12-01\n\t\n草稿\n\t\n1\n\t\n¥10.00\n\n\n\t\n2\n\t\n直接\n\t\n采购订单\n\t\nPO-20261201-0002\n\t\n销售订单：SO-20261201-0084\n\t\n2026-12-01\n\t\n已生效\n\t\n1\n\t\n¥10.00\n\n\n\t\n3\n\t\n第2级\n\t\n采购入库单\n\t\nPIN-20261201-0018\n\t\n采购订单：PO-20261201-0002\n\t\n2026-12-01\n\t\n草稿\n\t\n1\n\t\n¥10.00\n\n\n\t\n4\n\t\n第2级\n\t\n采购发票\n\t\nPIV-202612-0007\n\t\n采购订单：PO-20261201-0002\n\t\n2026-12-01\n\t\n草稿\n\t\n1\n\t\n¥10.00",
     "deliveryUrl": "/sale/deliveries/118",
     "sourcePanel": "销售订单：\nSO-20261201-0084\n日期 2026-12-01\n状态 已生效\n查看来源单 →\n#\n\t\n行号\n\t\n物料编码\n\t\n物料名称\n\t\n规格\n\t\n源单数量\n\t\n源单单价\n\t\n本单下推数量\n\t\n本单下推单价\n\t\n已下推\n\t\n未下推\n1\n\t\n1\n\t\n0001\n\t\n小助手\n\t\n\t\n1\n\t\n¥10.00\n\t\n1\n\t\n¥10.00\n\t\n1\n\t\n0\n源单数量：1\n本单下推：1\n累计已下推：1\n未下推：0\n本单下推金额：¥10.00\n该来源单明细没有\"累计已下推\"回写列，上表\"已下推\"取的是本单下推数量；如需合同行级累计，需另行补回写字段。",
     "backUrl": "/sale/orders/321",
+    "delivery109Targets": "全部\n销售退货单 (2)\n销售发票 (3)\n收款单 (1)\n\t\n#\n\t\n层级\n\t\n单据类型\n\t\n单号\n\t\n上级单据\n\t\n日期\n\t\n状态\n\t\n数量合计\n\t\n金额\n\t\n1\n\t\n直接\n\t\n销售退货单\n\t\nSRT-20261128-0005\n\t\n销售出库单：SOUT-20261128-0001\n\t\n2026-11-28\n\t\n已生效\n\t\n5\n\t\n¥100.00\n\n\n\t\n2\n\t\n直接\n\t\n销售退货单\n\t\nSRT-20261128-0004\n\t\n销售出库单：SOUT-20261128-0001\n\t\n2026-11-28\n\t\n已生效\n\t\n10\n\t\n¥200.00\n\n\n\t\n3\n\t\n直接\n\t\n销售发票\n\t\nSINV-202611-0010\n\t\n销售出库单：SOUT-20261128-0001\n\t\n2026-11-28\n\t\n已生效\n\t\n70\n\t\n¥1400.00\n\n\n\t\n4\n\t\n第2级\n\t\n销售发票（红字）\n\t\nSINV-202611-0012\n\t\n销售退货单：SRT-20261128-0005\n\t\n2026-11-28\n\t\n已生效\n\t\n5\n\t\n¥100.00\n\n\n\t\n5\n\t\n第2级\n\t\n销售发票（红字）\n",
     "pinSourcePanel": "采购订单：\nPO-20261201-0002\n日期 2026-12-01\n状态 已生效\n查看来源单 →\n#\n\t\n行号\n\t\n物料编码\n\t\n物料名称\n\t\n规格\n\t\n源单数量\n\t\n源单单价\n\t\n本单下推数量\n\t\n本单下推单价\n\t\n已下推\n\t\n未下推\n1\n\t\n1\n\t\n0001\n\t\n小助手\n\t\n\t\n1\n\t\n¥10.00\n\t\n1\n\t\n¥10.00\n\t\n1\n\t\n0\n源单数量：1\n本单下推：1\n累计已下推：1\n未下推：0\n本单下推金额：¥10.00\n该来源单明细没有\"累计已下推\"回写列，上表\"已下推\"取的是本单下推数量；如需合同行级累计，需另行补回写字段。",
     "emptyPanel": "暂无下游单据"
   },
   "summary": {
-    "checks": 29,
+    "checks": 34,
     "failed": 0
   },
   "testData": {
@@ -550,5 +604,5 @@
     "deliveryNo": "SOUT-20261201-0006",
     "emptyOrderId": 326
   },
-  "finishedAt": "2026-12-01T07:06:34.976Z"
+  "finishedAt": "2026-12-01T07:34:50.335Z"
 }
