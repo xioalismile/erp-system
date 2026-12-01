@@ -1,0 +1,118 @@
+{
+  "startedAt": "2026-12-01T06:13:14.381Z",
+  "testData": {
+    "source": {
+      "orderId": 321,
+      "orderNo": "SO-20261201-0084",
+      "remark": "STD-A08 复制源单 1796105368738"
+    },
+    "copy": {
+      "orderId": 326,
+      "orderNo": "SO-20261201-0089"
+    }
+  },
+  "checks": {
+    "复用已有源单": true,
+    "复用已有源单_detail": {
+      "orderId": 321,
+      "orderNo": "SO-20261201-0084"
+    },
+    "源单就绪（含明细）": true,
+    "源单就绪（含明细）_detail": {
+      "items": 1
+    },
+    "源单自定义字段已写入": true,
+    "源单自定义字段已写入_detail": {
+      "value": "A08复制字段1796105594378"
+    },
+    "已保存单据出现复制按钮": true,
+    "已保存单据出现复制按钮_detail": {},
+    "复制跳转到新建页并带 copy 参数": true,
+    "复制跳转到新建页并带 copy 参数_detail": {},
+    "复制页单号为空": true,
+    "复制页单号为空_detail": {
+      "value": ""
+    },
+    "复制页保留客户": true,
+    "复制页保留客户_detail": {
+      "value": "深圳远大智能科技有限公司"
+    },
+    "复制页保留备注": true,
+    "复制页保留备注_detail": {
+      "value": "STD-A08 复制源单 1796105368738"
+    },
+    "复制页明细行数与源单一致": true,
+    "复制页明细行数与源单一致_detail": {
+      "value": 1,
+      "source": 1
+    },
+    "复制页自定义字段值已带入": true,
+    "复制页自定义字段值已带入_detail": {
+      "value": "A08复制字段1796105594378"
+    },
+    "新建页不再显示复制按钮": true,
+    "新建页不再显示复制按钮_detail": {},
+    "副本保存成功": true,
+    "副本保存成功_detail": {
+      "message": "操作成功",
+      "copyId": 326
+    },
+    "副本是新单（主键/单号不同）": true,
+    "副本是新单（主键/单号不同）_detail": {
+      "sourceNo": "SO-20261201-0084",
+      "copyNo": "SO-20261201-0089"
+    },
+    "副本状态为草稿": true,
+    "副本状态为草稿_detail": {},
+    "副本明细行数与源单一致且主键为新": true,
+    "副本明细行数与源单一致且主键为新_detail": {
+      "count": 1
+    },
+    "副本不继承来源链": true,
+    "副本不继承来源链_detail": {},
+    "副本保留自定义字段值": true,
+    "副本保留自定义字段值_detail": {
+      "value": "A08复制字段1796105594378"
+    },
+    "副本保留备注": true,
+    "副本保留备注_detail": {}
+  },
+  "data": {
+    "copyUrl": "/sale/orders/new?copy=321",
+    "copiedForm": {
+      "orderNo": "",
+      "customer": "深圳远大智能科技有限公司",
+      "remark": "STD-A08 复制源单 1796105368738",
+      "customField": "A08复制字段1796105594378",
+      "itemRows": 1,
+      "copyButtonsOnNew": 0
+    },
+    "copyBill": {
+      "orderId": 326,
+      "orderNo": "SO-20261201-0089",
+      "status": "草稿",
+      "approvalStatus": "草稿",
+      "closeStatus": 0,
+      "approvedBy": null,
+      "remark": "STD-A08 复制源单 1796105368738",
+      "itemCount": 1,
+      "itemIds": [
+        441
+      ],
+      "sourceBillType": null,
+      "sourceBillNo": null,
+      "itemSources": [
+        {
+          "sourceBillType": null,
+          "sourceBillNo": null
+        }
+      ],
+      "customField": "A08复制字段1796105594378"
+    }
+  },
+  "summary": {
+    "checks": 18,
+    "failed": 0
+  },
+  "finishedAt": "2026-12-01T06:13:36.631Z"
+}
