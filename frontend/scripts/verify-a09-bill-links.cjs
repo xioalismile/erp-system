@@ -72,6 +72,9 @@ async function main() {
   check('来源接口返回销售订单', !!src && src.docType === 'SALE_ORDER' && src.status === '已生效')
   check('来源明细含源单/下推数量', !!src && src.items?.[0]?.srcQty === 1 && src.items?.[0]?.pushedQty === 1, { turnedTotal: src?.items?.[0]?.turnedTotal, remain: src?.items?.[0]?.remainQty })
   check('来源汇总含源单/下推数量', src?.total?.srcQty === 1 && src?.total?.pushedQty === 1, { turnedTotal: src?.total?.turnedTotal, remain: src?.total?.remainQty })
+  check('草稿下游计入在途（出库118）', src?.items?.[0]?.effectiveQty === 0 && src?.items?.[0]?.inTransitQty === 1 && src?.items?.[0]?.remainQty === 0, { item: src?.items?.[0] })
+  const poSrcInline = (await get('/api/bill-link/sources?billType=PURCHASE_ORDER&billId=35')).data?.list?.[0]
+  check('已生效下游计入已生效（采购订单35）', poSrcInline?.items?.[0]?.effectiveQty === 1 && poSrcInline?.items?.[0]?.inTransitQty === 0, { item: poSrcInline?.items?.[0] })
 
   const pushStatus = (await get(`/api/bill-link/push-status?billType=SALE_ORDER&ids=${ORDER_ID}`)).data || {}
   result.data.pushStatus = pushStatus[ORDER_ID] || null
@@ -197,15 +200,17 @@ async function main() {
     check('查看来源单跳回销售订单', result.data.backUrl === `/sale/orders/${ORDER_ID}`)
   }
 
-  // 出库单 109 去向：已有销售退货单（登记补齐后可见）
-  await page.goto(BASE + '/sale/deliveries/109', { waitUntil: 'domcontentloaded' })
-  await page.reload({ waitUntil: 'domcontentloaded' })
-  await page.waitForTimeout(3000)
-  const d109Tab = page.locator('.el-tabs__item', { hasText: '去向单据' }).first()
-  if (await d109Tab.count()) { await d109Tab.click(); await page.waitForTimeout(2200) }
-  const d109Text = await page.locator('.bill-link-panel:visible').first().innerText().catch(() => '')
+  // 出库单 109 去向：已有销售退货单（登记补齐后可见）；独立上下文，避免 SPA 复用上一页
+  const d109Ctx = await browser.newContext({ storageState: await page.context().storageState() })
+  const d109Page = await d109Ctx.newPage()
+  await d109Page.goto(BASE + '/sale/deliveries/109', { waitUntil: 'domcontentloaded' })
+  await d109Page.waitForTimeout(3500)
+  const d109Tab = d109Page.locator('.el-tabs__item', { hasText: '去向单据' }).first()
+  if (await d109Tab.count()) { await d109Tab.click(); await d109Page.waitForTimeout(2200) }
+  const d109Text = await d109Page.locator('.bill-link-panel:visible').first().innerText().catch(() => '')
   result.data.delivery109Targets = d109Text.slice(0, 500)
   check('出库单页签显示销售退货单', d109Text.includes('销售退货单') && /销售退货单 \(\d+\)/.test(d109Text), { text: d109Text.slice(0, 160) })
+  await d109Ctx.close()
 
   // 采购入库来源页签（异构来源）：独立上下文，避免 SPA keep-alive 复用上一页数据
   const pinCtx = await browser.newContext({ storageState: await page.context().storageState() })
