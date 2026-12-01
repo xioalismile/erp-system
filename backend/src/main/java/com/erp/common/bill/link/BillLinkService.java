@@ -127,10 +127,22 @@ public class BillLinkService {
         String noCol = doc.srcRowsNoCol != null ? doc.srcRowsNoCol
                 : firstColumn(doc.srcRowsTable, "source_bill_no", "source_no");
         if (noCol == null) return out;
-        String typeCol = doc.srcRowsTypeCol != null ? doc.srcRowsTypeCol
-                : firstColumn(doc.srcRowsTable, "source_bill_type", "source_type");
+        // 类型列：不同表历史口径不一（source_bill_type / source_type），两列都存在时按行取第一个非空值，
+        // 否则会出现「采购入库明细 source_bill_type 为空、source_type 有值」→ 来源页签整体查不到来源单。
+        String typeColA = firstColumn(doc.srcRowsTable, "source_bill_type");
+        String typeColB = firstColumn(doc.srcRowsTable, "source_type");
+        String typeExpr = null;
+        if (doc.srcRowsTypeCol != null) {
+            typeExpr = doc.srcRowsTypeCol;
+        } else if (typeColA != null && typeColB != null) {
+            typeExpr = "coalesce(nullif(" + typeColA + ", ''), nullif(" + typeColB + ", ''))";
+        } else if (typeColA != null) {
+            typeExpr = typeColA;
+        } else if (typeColB != null) {
+            typeExpr = typeColB;
+        }
         StringBuilder sql = new StringBuilder("select distinct ").append(noCol).append(" as no")
-                .append(typeCol != null ? ", " + typeCol + " as tp" : "")
+                .append(typeExpr != null ? ", " + typeExpr + " as tp" : "")
                 .append(" from ").append(doc.srcRowsTable)
                 .append(" where ").append(doc.srcRowsFkCol).append(" = ?")
                 .append(" and ").append(noCol).append(" is not null and ").append(noCol).append(" <> ''");
@@ -569,6 +581,12 @@ public class BillLinkService {
         if (n.startsWith("SOUT")) return "SALE_DELIVERY";
         if (n.startsWith("SINV")) return "SALE_INVOICE";
         if (n.startsWith("SRT")) return "SALE_RETURN";
+        // 采购链路：部分明细只写 source_type，类型列缺失时按单号前缀兜底
+        if (n.startsWith("PO-")) return "PURCHASE_ORDER";
+        if (n.startsWith("PIN-")) return "PURCHASE_INBOUND";
+        if (n.startsWith("PRT-")) return "PURCHASE_RETURN";
+        if (n.startsWith("PC-")) return "PURCHASE_CONTRACT";
+        if (n.startsWith("PR-")) return "PURCHASE_REQUEST";
         // 生产链路（退料/补料表头没有 source_bill_type 时按单号前缀反查来源单据）
         if (n.startsWith("WO-")) return "PRODUCTION_ORDER";
         if (n.startsWith("MR-")) return "MATERIAL_REQUISITION";
