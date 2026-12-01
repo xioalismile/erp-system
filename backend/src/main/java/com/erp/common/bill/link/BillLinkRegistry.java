@@ -473,6 +473,12 @@ public class BillLinkRegistry {
                         + " from sale_delivery where source_bill_no = ?",
                 detail("sale_delivery_item", "delivery_id", "line_no", "quantity", "unit_price", "amount", "source_item_id"));
 
+        // 销售出库单 → 销售退货单（前端下推/选单已支持，2026-12-01 补登记）
+        target("SALE_DELIVERY", "SALE_RETURN", "销售退货单",
+                "select return_id as id, return_no as no, return_date as dt, status as st, net_amount as amt"
+                        + " from sale_return where source_bill_no = ?",
+                detail("sale_return_item", "return_id", "line_no", "quantity", "unit_price", "amount", "source_item_id"));
+
         // 销售订单 → 销售换货单（2026-11-17 替换货）：订单「去向单据」可看到换货单并点击进入
         // 2026-11-18 修正：sale_exchange.source_id 是订单主键（bigint），而通用去向查询按"来源单号"绑定参数，
         // 原 where source_id = ? 会把订单号当 bigint 比较直接报错 → 订单去向里永远看不到换货单。
@@ -580,6 +586,14 @@ public class BillLinkRegistry {
                         + " from purchase_order where source_bill_no = ?",
                 detail("purchase_order_item", "order_id", "line_no", "quantity", "unit_price", "amount", "source_item_id"));
 
+        // 采购申请单 → 采购合同（前端下推/选单已支持，2026-12-01 补登记；合同表头无来源列，按明细反查）
+        target("PURCHASE_REQUEST", "PURCHASE_CONTRACT", "采购合同",
+                "select distinct pc.contract_id as id, pc.contract_no as no, pc.contract_date as dt,"
+                        + " pc.status as st, pc.net_amount as amt"
+                        + " from purchase_contract pc join purchase_contract_item pci on pci.contract_id = pc.contract_id"
+                        + " where pci.source_bill_no = ?",
+                detail("purchase_contract_item", "contract_id", "line_no", "quantity", "unit_price", "amount"));
+
         target("PURCHASE_CONTRACT", "PURCHASE_ORDER", "采购订单",
                 "select order_id as id, order_no as no, order_date as dt, status as st, net_amount as amt"
                         + " from purchase_order where source_bill_no = ?",
@@ -590,11 +604,29 @@ public class BillLinkRegistry {
                         + " from purchase_receipt where source_bill_no = ?",
                 detail("purchase_receipt_item", "receipt_id", "line_no", "quantity", "unit_price", "amount", "source_item_id"));
 
+        // 采购订单 → 采购发票（前端下推/选单已支持，2026-12-01 补登记）
+        target("PURCHASE_ORDER", "PURCHASE_INVOICE", "采购发票",
+                "select invoice_id as id, invoice_no as no, invoice_date as dt, status as st, net_amount as amt"
+                        + " from purchase_invoice where source_bill_no = ?",
+                detail("purchase_invoice_item", "invoice_id", "line_no", "quantity", "unit_price", "amount", "source_row_no"));
+
         target("PURCHASE_ORDER", "ACCOUNT_PAYABLE", "应付单",
                 "select ap_id as id, ap_no as no, ap_date as dt, status as st, total_amount as amt"
                         + " from account_payable where source_bill_no = ?");
 
         target("PURCHASE_INBOUND", "PURCHASE_INVOICE", "采购发票",
+                "select invoice_id as id, invoice_no as no, invoice_date as dt, status as st, net_amount as amt"
+                        + " from purchase_invoice where source_bill_no = ?",
+                detail("purchase_invoice_item", "invoice_id", "line_no", "quantity", "unit_price", "amount", "source_row_no"));
+
+        // 采购入库单 → 采购退货单（前端下推/选单已支持，2026-12-01 补登记）
+        target("PURCHASE_INBOUND", "PURCHASE_RETURN", "采购退货单",
+                "select return_id as id, return_no as no, return_date as dt, status as st, total_amount as amt"
+                        + " from purchase_return where source_bill_no = ?",
+                detail("purchase_return_item", "return_id", "line_no", "quantity", "unit_price", "amount", "source_item_id"));
+
+        // 采购退货单 → 采购发票（前端下推/选单已支持，2026-12-01 补登记）
+        target("PURCHASE_RETURN", "PURCHASE_INVOICE", "采购发票",
                 "select invoice_id as id, invoice_no as no, invoice_date as dt, status as st, net_amount as amt"
                         + " from purchase_invoice where source_bill_no = ?",
                 detail("purchase_invoice_item", "invoice_id", "line_no", "quantity", "unit_price", "amount", "source_row_no"));
@@ -666,6 +698,16 @@ public class BillLinkRegistry {
                         + " from subcontract_inbound where order_id in (select id from subcontract_order where order_no = ?)",
                 detail("subcontract_inbound_item", "inbound_id", null, "quantity", null, "processing_fee", "order_item_id"));
 
+        // 委外发料单 → 委外退料单 / 补料单（前端下推/选单已支持，2026-12-01 补登记）
+        target("SUBCONTRACT_DELIVERY", "SUBCONTRACT_RETURN", "委外退料单",
+                "select id as id, return_no as no, return_date as dt, status as st, null as amt"
+                        + " from subcontract_return where source_bill_no = ?",
+                detail("subcontract_return_item", "return_id", null, "quantity", null, null));
+        target("SUBCONTRACT_DELIVERY", "SUBCONTRACT_SUPPLEMENT", "委外补料单",
+                "select id as id, supplement_no as no, supplement_date as dt, status as st, null as amt"
+                        + " from subcontract_supplement where source_bill_no = ?",
+                detail("subcontract_supplement_item", "supplement_id", null, "quantity", null, null));
+
         target("SUBCONTRACT_INBOUND", "ACCOUNT_PAYABLE", "应付单",
                 "select ap_id as id, ap_no as no, ap_date as dt, status as st, total_amount as amt"
                         + " from account_payable where source_bill_no = ?");
@@ -680,6 +722,12 @@ public class BillLinkRegistry {
                 "select receipt_id as id, receipt_no as no, receipt_date as dt, status as st, total_amount as amt"
                         + " from production_receipt where source_bill_no = ?",
                 detail("production_receipt_item", "receipt_id", "line_no", "quantity", "unit_price", "amount"));
+
+        // 打样单 → 销售订单（前端下推/选单已支持，2026-12-01 补登记）
+        target("SAMPLE_ORDER", "SALE_ORDER", "销售订单",
+                "select order_id as id, order_no as no, order_date as dt, status as st, net_amount as amt"
+                        + " from sale_order where source_bill_no = ?",
+                detail("sale_order_item", "order_id", "line_no", "quantity", "unit_price", "amount", "source_item_id"));
     }
 
     // ==================================================================================
