@@ -11,6 +11,9 @@ public interface ProductionReceiptService extends IService<ProductionReceipt> {
 
     void saveReceiptWithItems(ProductionReceipt receipt, List<ProductionReceiptItem> items);
 
+    /** 提交：草稿 → 待审核（审批关闭时提交即生效；生效前执行质检卡点） */
+    void submit(Long id, String submitter);
+
     /** 分页查询（统一入参：startDate/endDate 为入库日期区间、employeeId 为经手人）；数据权限按角色 data_scope（统一数据权限） */
     PageResult<ProductionReceipt> pageQuery(int current, int size, String keyword, String status,
                                             String startDate, String endDate, String employeeId,

@@ -714,6 +714,18 @@ public class ProductionReceiptServiceImpl extends AbstractBillService<Production
         approve((Object) id, approver);
     }
 
+    @Override
+    @Transactional
+    public void submit(Long id, String submitter) {
+        ProductionReceipt receipt = getById(id);
+        if (receipt == null) throw new BusinessException("生产入库单不存在");
+        // 免审批时提交即生效：生效前必须过质检卡点（与审核入口同口径）
+        if (!needApprovalNow()) {
+            inboundQcService.assertInspectionComplete(com.erp.qc.service.InboundQcService.BILL_PRODUCTION, id);
+        }
+        submitForApproval(receipt, submitter != null && !submitter.isBlank() ? submitter : null);
+    }
+
     /**
      * 把本次入库合格数量回写到工单成品明细(work_order_product.completed_quantity)，按工单行号匹配
      * @param direction 1=审核正向累加；-1=重置草稿逆向回退（与审核同口径取反，保证一正一反回到原值）

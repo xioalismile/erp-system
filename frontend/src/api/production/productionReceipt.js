@@ -29,6 +29,9 @@ export function updateProductionReceipt(id, data) {
 export function deleteProductionReceipt(id) {
   return request.delete(`${BASE}/${id}`)
 }
+export function submitProductionReceipt(id) {
+  return request.post(`${BASE}/${id}/submit`)
+}
 export function approveProductionReceipt(id, approver) {
   return request.post(`${BASE}/${id}/approve`, null, { params: { approver } })
 }

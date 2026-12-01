@@ -449,7 +449,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowLeft, Document, Collection, Plus, Grid, Printer, ArrowRight, Check, ArrowDown, CircleCheck, CircleClose, Close, Clock, Memo } from '@element-plus/icons-vue'
 import {
   getProductionReceipt, saveProductionReceipt, updateProductionReceipt,
-  deleteProductionReceipt, approveProductionReceipt,
+  deleteProductionReceipt, submitProductionReceipt, approveProductionReceipt,
   closeProductionReceipt, cancelProductionReceipt,
   rejectProductionReceipt, reverseApproveProductionReceipt,
   unvoidProductionReceipt, reopenProductionReceipt
@@ -1081,7 +1081,7 @@ async function onSubmit() {
   if (!saved || !form.receiptId) return
   try {
     const needApproval = await confirmSubmit({ billType: 'PRODUCTION_RECEIPT', billLabel: '生产入库单' })
-    await approveProductionReceipt(form.receiptId)
+    await submitProductionReceipt(form.receiptId)
     ElMessage.success(submitSuccessMessage(needApproval))
     triggerListRefresh('/production/receipts')
     await loadDetail()
