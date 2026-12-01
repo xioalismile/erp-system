@@ -709,6 +709,8 @@ public class PurchaseInboundServiceImpl extends AbstractBillService<PurchaseInbo
     /** 审核通过影响：刷新成本、按质检结果拆库存、回写采购订单已入库/勾稽数量、生成质检退货草稿 */
     @Override
     public void onApproved(PurchaseInbound inbound) {
+        // 质检卡点放在生效钩子：覆盖「提交即生效」与审批回调两条路径（审核入口另有一道前置校验）
+        inboundQcService.assertInspectionComplete(InboundQcService.BILL_PURCHASE, inbound.getReceiptId());
         applyInboundImpact(inbound, true);
     }
 

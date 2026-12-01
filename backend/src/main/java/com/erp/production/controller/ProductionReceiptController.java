@@ -115,7 +115,14 @@ public class ProductionReceiptController {
         return Result.success();
     }
 
-    /** 审核: 草稿 → 已生效 */
+    /** 提交: 草稿 → 待审核（审批关闭时提交即生效） */
+    @PostMapping("/{id}/submit")
+    public Result<Void> submit(@PathVariable Long id, HttpServletRequest req) {
+        productionReceiptService.submit(id, (String) req.getAttribute("currentUsername"));
+        return Result.success();
+    }
+
+    /** 审核: 待审核 → 已生效 */
     @PostMapping("/{id}/approve")
     public Result<Void> approve(@PathVariable Long id, HttpServletRequest req) {
         productionReceiptService.approve(id, (String) req.getAttribute("currentUsername"));

@@ -4,7 +4,7 @@
 // 约束：只在本地造数，remark 统一带唯一标记，脚本结束按标记清理；不碰 121 生产。
 const { execFileSync } = require('child_process')
 
-const API = 'http://localhost:8080'
+const API = process.argv[2] || 'http://localhost:8080'
 const USER = process.env.ERP_USER || 'admin'
 const PWD = process.env.ERP_PWD || 'admin123'
 const TAG = 'SM-LIFECYCLE-' + Date.now()
