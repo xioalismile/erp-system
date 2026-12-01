@@ -1,5 +1,6 @@
 package com.erp.common.bill.link;
 
+import com.erp.common.bill.BillStatusUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -239,6 +240,42 @@ public class BillLinkService {
         }
         boolean matchedByMaterial = pushedQtyBySrcItem.isEmpty() && !pushedQtyByMaterial.isEmpty();
 
+        // 2026-12-01 大厂口径：来源面板的"已下推"要区分「已生效」与「在途（草稿/待审核）」。
+        // 从本来源单的去向里聚合同类型直接下游（含草稿），按行/物料归集；未下推 = 源数量 − 已生效 − 在途。
+        Map<String, BigDecimal> effectiveByLine = new HashMap<>();
+        Map<String, BigDecimal> inTransitByLine = new HashMap<>();
+        boolean hasTargetRows = false;
+        try {
+            Map<String, Object> tRes = targets(src.docType, srcId);
+            Object listObj = tRes.get("list");
+            if (listObj instanceof List<?> tList) {
+                for (Object o : tList) {
+                    if (!(o instanceof Map<?, ?>)) continue;
+                    Map<?, ?> tr = (Map<?, ?>) o;
+                    if (!billType.equals(str(tr.get("docType")))) continue;
+                    if (toLong(tr.get("level")) != 1L) continue;
+                    String st = str(tr.get("status"));
+                    if (BillStatusUtils.isVoided(st)) continue;
+                    hasTargetRows = true;
+                    boolean effective = BillStatusUtils.isApprovedClass(st);
+                    Object itemsObj = tr.get("items");
+                    if (!(itemsObj instanceof List<?> tItems)) continue;
+                    for (Object io : tItems) {
+                        if (!(io instanceof Map<?, ?>)) continue;
+                        Map<?, ?> it = (Map<?, ?>) io;
+                        String key = it.get("srcLineNo") != null ? "L:" + it.get("srcLineNo")
+                                : (it.get("srcMaterialCode") != null ? "M:" + it.get("srcMaterialCode") : null);
+                        if (key == null) continue;
+                        BigDecimal q = toDec(it.get("qty"));
+                        if (effective) effectiveByLine.merge(key, q, BigDecimal::add);
+                        else inTransitByLine.merge(key, q, BigDecimal::add);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("聚合来源在途数量失败 billType={} src={} err={}", billType, srcId, e.getMessage());
+        }
+
         Map<String, Object> docMap = new LinkedHashMap<>();
         docMap.put("docType", src.docType);
         docMap.put("docName", src.name);
@@ -251,7 +288,8 @@ public class BillLinkService {
 
         List<Map<String, Object>> rows = new ArrayList<>();
         BigDecimal sumQty = BigDecimal.ZERO, sumPushedCur = BigDecimal.ZERO,
-                sumTurned = BigDecimal.ZERO, sumRemain = BigDecimal.ZERO, sumAmount = BigDecimal.ZERO;
+                sumTurned = BigDecimal.ZERO, sumTransit = BigDecimal.ZERO,
+                sumRemain = BigDecimal.ZERO, sumAmount = BigDecimal.ZERO;
         for (Map<String, Object> it : sItems) {
             Long itemId = toLong(it.get("itemId"));
             String materialCode = str(it.get("materialCode"));
@@ -266,9 +304,18 @@ public class BillLinkService {
                 pushedCur = pushedQtyBySrcItem.getOrDefault(itemId, BigDecimal.ZERO);
                 pushedPrice = pushedPriceBySrcItem.get(itemId);
             }
+            String lineKey = it.get("lineNo") != null ? "L:" + it.get("lineNo")
+                    : (materialCode != null ? "M:" + materialCode : null);
+            BigDecimal effectiveAgg = lineKey == null ? BigDecimal.ZERO
+                    : effectiveByLine.getOrDefault(lineKey, BigDecimal.ZERO);
+            BigDecimal transitAgg = lineKey == null ? BigDecimal.ZERO
+                    : inTransitByLine.getOrDefault(lineKey, BigDecimal.ZERO);
             BigDecimal turned = it.get("turnedTotal") == null ? null : toDec(it.get("turnedTotal"));
-            BigDecimal turnedTotal = turned != null ? turned : pushedCur;
-            BigDecimal remain = srcQty.subtract(turnedTotal);
+            // 有下游单据时以"下游状态聚合"为准（含草稿占用）；没有下游时回退当前单/回写列
+            BigDecimal effective = hasTargetRows ? effectiveAgg
+                    : (turned != null ? turned : pushedCur);
+            BigDecimal occupied = effective.add(transitAgg);
+            BigDecimal remain = srcQty.subtract(occupied);
             if (remain.compareTo(BigDecimal.ZERO) < 0) remain = BigDecimal.ZERO;
             BigDecimal pushedAmount = pushedCur.multiply(pushedPrice != null ? pushedPrice : srcPrice);
 
@@ -283,14 +330,18 @@ public class BillLinkService {
             row.put("pushedQty", pushedCur);
             row.put("pushedPrice", pushedPrice != null ? pushedPrice : srcPrice);
             row.put("pushedAmount", pushedAmount);
-            row.put("turnedTotal", turnedTotal);
+            row.put("effectiveQty", effective);
+            row.put("inTransitQty", transitAgg);
+            row.put("occupiedQty", occupied);
+            row.put("turnedTotal", effective);
             row.put("remainQty", remain);
             row.put("turnedColAvailable", turned != null);
             rows.add(row);
 
             sumQty = sumQty.add(srcQty);
             sumPushedCur = sumPushedCur.add(pushedCur);
-            sumTurned = sumTurned.add(turnedTotal);
+            sumTurned = sumTurned.add(effective);
+            sumTransit = sumTransit.add(transitAgg);
             sumRemain = sumRemain.add(remain);
             sumAmount = sumAmount.add(pushedAmount);
         }
@@ -299,6 +350,9 @@ public class BillLinkService {
         Map<String, Object> total = new LinkedHashMap<>();
         total.put("srcQty", sumQty);
         total.put("pushedQty", sumPushedCur);
+        total.put("effectiveQty", sumTurned);
+        total.put("inTransitQty", sumTransit);
+        total.put("occupiedQty", sumTurned.add(sumTransit));
         total.put("turnedTotal", sumTurned);
         total.put("remainQty", sumRemain);
         total.put("pushedAmount", sumAmount);
