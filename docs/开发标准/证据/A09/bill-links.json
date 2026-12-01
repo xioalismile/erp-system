@@ -1,0 +1,241 @@
+{
+  "startedAt": "2026-12-01T06:32:30.626Z",
+  "checks": {
+    "登记表识别销售订单/销售出库单": true,
+    "登记表识别销售订单/销售出库单_detail": {},
+    "未登记类型返回 false": true,
+    "未登记类型返回 false_detail": {},
+    "去向接口返回销售出库单": true,
+    "去向接口返回销售出库单_detail": {
+      "no": "SOUT-20261201-0006"
+    },
+    "去向行带上级单号与物料明细": true,
+    "去向行带上级单号与物料明细_detail": {
+      "parentNo": "SO-20261201-0084"
+    },
+    "来源接口返回销售订单": true,
+    "来源接口返回销售订单_detail": {},
+    "来源明细含源单/下推/未下推数量": true,
+    "来源明细含源单/下推/未下推数量_detail": {},
+    "来源汇总合计正确": true,
+    "来源汇总合计正确_detail": {},
+    "下推状态接口返回出库单已满": true,
+    "下推状态接口返回出库单已满_detail": {},
+    "编辑页有「去向单据」页签": true,
+    "编辑页有「去向单据」页签_detail": {},
+    "去向页签显示销售出库单/单号/状态": true,
+    "去向页签显示销售出库单/单号/状态_detail": {
+      "text": "全部\n销售出库单 (1)\n\t\n#\n\t\n层级\n\t\n单据类型\n\t\n单号\n\t\n上级单据\n\t\n日期\n\t\n状态\n\t\n数量合计\n\t\n金额\n\t\n1\n\t\n直接\n\t\n销售出库单\n\t\nSOUT-20261201-0006\n\t\n销售订单：SO-20261201-0084\n\t\n2026-12-01\n\t\n草稿\n\t\n1\n\t\n¥10.00"
+    },
+    "去向单号可点击": true,
+    "去向单号可点击_detail": {},
+    "点去向单号打开销售出库单": true,
+    "点去向单号打开销售出库单_detail": {},
+    "出库单编辑页有「来源单据」页签": true,
+    "出库单编辑页有「来源单据」页签_detail": {},
+    "来源页签显示销售订单/源单号/状态": true,
+    "来源页签显示销售订单/源单号/状态_detail": {
+      "text": "销售订单：\nSO-20261201-0084\n日期 2026-12-01\n状态 已生效\n查看来源单 →\n#\n\t\n行号\n\t\n物料编码\n\t\n物料名称\n\t\n规格\n\t\n源单数量\n\t\n源单单价\n\t\n本单下推数量\n\t\n本单下推单价\n\t\n已下推\n\t\n未下推\n1\n\t\n1\n\t\n0001\n\t\n小助手\n\t\n\t\n1\n\t\n¥10.00\n\t\n1\n\t\n¥10.00\n\t\n1\n\t\n0\n源单数"
+    },
+    "来源汇总显示源单1/下推1/未下推0": true,
+    "来源汇总显示源单1/下推1/未下推0_detail": {},
+    "来源单有「查看来源单」入口": true,
+    "来源单有「查看来源单」入口_detail": {},
+    "查看来源单跳回销售订单": true,
+    "查看来源单跳回销售订单_detail": {},
+    "无下游时显示空态": true,
+    "无下游时显示空态_detail": {}
+  },
+  "data": {
+    "targets": {
+      "list": [
+        {
+          "docType": "SALE_DELIVERY",
+          "no": "SOUT-20261201-0006",
+          "status": "草稿",
+          "level": 1,
+          "parentNo": "SO-20261201-0084",
+          "items": [
+            {
+              "lineNo": 1,
+              "materialCode": "0001",
+              "materialName": "小助手",
+              "spec": null,
+              "qty": 1,
+              "price": 10,
+              "amount": 10,
+              "srcRef": 436,
+              "srcLineNo": 1,
+              "srcMaterialCode": "0001",
+              "srcQty": 1,
+              "srcRemainQty": 0
+            }
+          ]
+        }
+      ]
+    },
+    "sources": {
+      "list": [
+        {
+          "docType": "SALE_ORDER",
+          "no": "SO-20261201-0084",
+          "status": "已生效",
+          "items": [
+            {
+              "itemId": 436,
+              "lineNo": 1,
+              "materialCode": "0001",
+              "materialName": "小助手",
+              "spec": null,
+              "srcQty": 1,
+              "srcPrice": 10,
+              "pushedQty": 1,
+              "pushedPrice": 10,
+              "pushedAmount": 10,
+              "turnedTotal": 1,
+              "remainQty": 0,
+              "turnedColAvailable": false
+            }
+          ],
+          "total": {
+            "srcQty": 1,
+            "pushedQty": 1,
+            "turnedTotal": 1,
+            "remainQty": 0,
+            "pushedAmount": 10
+          }
+        }
+      ]
+    },
+    "pushStatus": {
+      "delivery": {
+        "state": "PARTIAL",
+        "billCount": 1,
+        "pendingCount": 1,
+        "effectiveQty": 0,
+        "orderQty": 1
+      },
+      "invoice": {
+        "state": "NONE",
+        "billCount": 0,
+        "pendingCount": 0,
+        "effectiveQty": 0,
+        "orderQty": 1
+      },
+      "production": {
+        "state": "NONE",
+        "billCount": 0,
+        "doneCount": 0
+      },
+      "targets": {
+        "SALE_CONTRACT": {
+          "state": "NONE",
+          "billCount": 0,
+          "effectiveQty": 0,
+          "draftQty": 0,
+          "sourceQty": 1,
+          "remainingQty": 1,
+          "name": "销售合同"
+        },
+        "SALE_DELIVERY": {
+          "state": "FULL",
+          "billCount": 1,
+          "effectiveQty": 0,
+          "draftQty": 1,
+          "sourceQty": 1,
+          "remainingQty": 0,
+          "name": "销售出库单"
+        },
+        "SALE_EXCHANGE": {
+          "state": "NONE",
+          "billCount": 0,
+          "effectiveQty": 0,
+          "draftQty": 0,
+          "sourceQty": 1,
+          "remainingQty": 1,
+          "name": "销售换货单"
+        },
+        "SALE_REPAIR": {
+          "state": "NONE",
+          "billCount": 0,
+          "effectiveQty": 0,
+          "draftQty": 0,
+          "sourceQty": 1,
+          "remainingQty": 1,
+          "name": "售后维修单"
+        },
+        "SALE_INVOICE": {
+          "state": "NONE",
+          "billCount": 0,
+          "effectiveQty": 0,
+          "draftQty": 0,
+          "sourceQty": 1,
+          "remainingQty": 1,
+          "name": "销售发票"
+        },
+        "PURCHASE_ORDER": {
+          "state": "NONE",
+          "billCount": 0,
+          "effectiveQty": 0,
+          "draftQty": 0,
+          "sourceQty": 1,
+          "remainingQty": 1,
+          "name": "采购订单"
+        },
+        "ACCOUNT_RECEIVABLE": {
+          "state": "NONE",
+          "billCount": 0,
+          "effectiveQty": 0,
+          "draftQty": 0,
+          "sourceQty": 1,
+          "remainingQty": 1,
+          "name": "应收单"
+        },
+        "PRODUCTION_ORDER": {
+          "state": "NONE",
+          "billCount": 0,
+          "effectiveQty": 0,
+          "draftQty": 0,
+          "sourceQty": 1,
+          "remainingQty": 1,
+          "name": "生产订单"
+        },
+        "MRP_PLAN": {
+          "state": "NONE",
+          "billCount": 0,
+          "effectiveQty": 0,
+          "draftQty": 0,
+          "sourceQty": 1,
+          "remainingQty": 1,
+          "name": "MRP计划"
+        },
+        "PAYMENT_RECEIPT": {
+          "state": "NONE",
+          "billCount": 0,
+          "effectiveQty": 0,
+          "draftQty": 0,
+          "sourceQty": 1,
+          "remainingQty": 1,
+          "name": "收款单"
+        }
+      }
+    },
+    "targetPanel": "全部\n销售出库单 (1)\n\t\n#\n\t\n层级\n\t\n单据类型\n\t\n单号\n\t\n上级单据\n\t\n日期\n\t\n状态\n\t\n数量合计\n\t\n金额\n\t\n1\n\t\n直接\n\t\n销售出库单\n\t\nSOUT-20261201-0006\n\t\n销售订单：SO-20261201-0084\n\t\n2026-12-01\n\t\n草稿\n\t\n1\n\t\n¥10.00",
+    "deliveryUrl": "/sale/deliveries/118",
+    "sourcePanel": "销售订单：\nSO-20261201-0084\n日期 2026-12-01\n状态 已生效\n查看来源单 →\n#\n\t\n行号\n\t\n物料编码\n\t\n物料名称\n\t\n规格\n\t\n源单数量\n\t\n源单单价\n\t\n本单下推数量\n\t\n本单下推单价\n\t\n已下推\n\t\n未下推\n1\n\t\n1\n\t\n0001\n\t\n小助手\n\t\n\t\n1\n\t\n¥10.00\n\t\n1\n\t\n¥10.00\n\t\n1\n\t\n0\n源单数量：1\n本单下推：1\n累计已下推：1\n未下推：0\n本单下推金额：¥10.00\n该来源单明细没有\"累计已下推\"回写列，上表\"已下推\"取的是本单下推数量；如需合同行级累计，需另行补回写字段。",
+    "backUrl": "/sale/orders/321",
+    "emptyPanel": "暂无下游单据"
+  },
+  "summary": {
+    "checks": 18,
+    "failed": 0
+  },
+  "testData": {
+    "orderId": 321,
+    "orderNo": "SO-20261201-0084",
+    "deliveryId": 118,
+    "deliveryNo": "SOUT-20261201-0006",
+    "emptyOrderId": 326
+  },
+  "finishedAt": "2026-12-01T06:33:00.820Z"
+}
