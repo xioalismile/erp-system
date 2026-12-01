@@ -1,0 +1,146 @@
+{
+  "startedAt": "2026-12-01T09:10:43.267Z",
+  "checks": {
+    "测试源单已生效": true,
+    "测试源单已生效_detail": {
+      "status": "已生效",
+      "orderNo": "SO-20261201-0104"
+    },
+    "服务端下推生成销售出库草稿": true,
+    "服务端下推生成销售出库草稿_detail": {
+      "no": "SOUT-20261201-0015",
+      "status": "草稿"
+    },
+    "后端 PushGuard 拦截已 FULL 目标": true,
+    "后端 PushGuard 拦截已 FULL 目标_detail": {
+      "message": "该单据的「销售出库单」已全部下推（生效+草稿），不能重复下推"
+    },
+    "下推菜单显示未完成目标（发票/生产/采购）": true,
+    "下推菜单显示未完成目标（发票/生产/采购）_detail": {
+      "menu": [
+        "下推生成销售发票",
+        "下推生成生产工单",
+        "下推生成采购订单"
+      ]
+    },
+    "FULL 目标从菜单隐藏（销售出库）": true,
+    "FULL 目标从菜单隐藏（销售出库）_detail": {
+      "menu": [
+        "下推生成销售发票",
+        "下推生成生产工单",
+        "下推生成采购订单"
+      ]
+    },
+    "下推跳转销售发票新建页并带 srcType/srcId": true,
+    "下推跳转销售发票新建页并带 srcType/srcId_detail": {
+      "url": "/sale/invoices/new?srcType=SaleOrder&srcId=341"
+    },
+    "下推目标页带入来源明细": true,
+    "下推目标页带入来源明细_detail": {
+      "rows": 1
+    },
+    "下推目标页带入客户": true,
+    "下推目标页带入客户_detail": {
+      "text": "客户\n深圳远大智能科技有限公司"
+    },
+    "下推保存成功并生成销售发票": true,
+    "下推保存成功并生成销售发票_detail": {
+      "message": "操作成功",
+      "invoiceId": 94,
+      "invoiceNo": "SINV-202612-0009"
+    },
+    "下推生成的是草稿": true,
+    "下推生成的是草稿_detail": {
+      "status": "草稿"
+    },
+    "来源单号/行号回写": true,
+    "来源单号/行号回写_detail": {
+      "source": "SO-20261201-0104",
+      "items": [
+        {
+          "lineNo": 1,
+          "sourceBillNo": "SO-20261201-0104",
+          "sourceLineNo": 1,
+          "sourceItemId": 456,
+          "quantity": 1
+        }
+      ]
+    },
+    "下推完成后该目标从菜单隐藏": true,
+    "下推完成后该目标从菜单隐藏_detail": {
+      "menu": []
+    },
+    "发票目标下推状态为 FULL": true,
+    "发票目标下推状态为 FULL_detail": {
+      "state": "FULL"
+    },
+    "草稿源单不显示下推按钮": true,
+    "草稿源单不显示下推按钮_detail": {
+      "menu": null
+    }
+  },
+  "data": {
+    "guard": {
+      "code": 500,
+      "message": "该单据的「销售出库单」已全部下推（生效+草稿），不能重复下推"
+    },
+    "menuBefore": [
+      "下推生成销售发票",
+      "下推生成生产工单",
+      "下推生成采购订单"
+    ],
+    "pushUrl": "/sale/invoices/new?srcType=SaleOrder&srcId=341",
+    "prefill": {
+      "rows": 1,
+      "customer": "客户\n深圳远大智能科技有限公司"
+    },
+    "invoice": {
+      "status": "草稿",
+      "sourceBillNo": "SO-20261201-0104",
+      "items": [
+        {
+          "lineNo": 1,
+          "sourceBillNo": "SO-20261201-0104",
+          "sourceLineNo": 1,
+          "sourceItemId": 456,
+          "quantity": 1
+        }
+      ]
+    },
+    "menuAfter": [],
+    "invoiceTargetAfter": {
+      "state": "FULL",
+      "billCount": 1,
+      "effectiveQty": 0,
+      "draftQty": 1,
+      "sourceQty": 1,
+      "remainingQty": 0,
+      "name": "销售发票"
+    },
+    "draftMenu": null
+  },
+  "testData": {
+    "source": {
+      "orderId": 341,
+      "orderNo": "SO-20261201-0104",
+      "status": "已生效"
+    },
+    "delivery": {
+      "id": 127,
+      "no": "SOUT-20261201-0015",
+      "status": "草稿"
+    },
+    "draft": {
+      "orderId": 342
+    },
+    "invoice": {
+      "invoiceId": 94,
+      "invoiceNo": "SINV-202612-0009"
+    }
+  },
+  "summary": {
+    "checks": 14,
+    "failed": 0
+  },
+  "finishedAt": "2026-12-01T09:11:32.293Z"
+}
