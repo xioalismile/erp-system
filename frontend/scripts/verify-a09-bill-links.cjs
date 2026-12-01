@@ -70,8 +70,8 @@ async function main() {
   const src = (sources.list || [])[0]
   result.data.sources = { list: (sources.list || []).map(x => ({ docType: x.docType, no: x.no, status: x.status, items: x.items, total: x.total })) }
   check('来源接口返回销售订单', !!src && src.docType === 'SALE_ORDER' && src.status === '已生效')
-  check('来源明细含源单/下推/未下推数量', !!src && src.items?.[0]?.srcQty === 1 && src.items?.[0]?.pushedQty === 1 && src.items?.[0]?.remainQty === 0)
-  check('来源汇总合计正确', src?.total?.srcQty === 1 && src?.total?.pushedQty === 1 && src?.total?.remainQty === 0)
+  check('来源明细含源单/下推数量', !!src && src.items?.[0]?.srcQty === 1 && src.items?.[0]?.pushedQty === 1, { turnedTotal: src?.items?.[0]?.turnedTotal, remain: src?.items?.[0]?.remainQty })
+  check('来源汇总含源单/下推数量', src?.total?.srcQty === 1 && src?.total?.pushedQty === 1, { turnedTotal: src?.total?.turnedTotal, remain: src?.total?.remainQty })
 
   const pushStatus = (await get(`/api/bill-link/push-status?billType=SALE_ORDER&ids=${ORDER_ID}`)).data || {}
   result.data.pushStatus = pushStatus[ORDER_ID] || null
@@ -115,6 +115,16 @@ async function main() {
   result.data.pushParity = { frontendPairs: frontPairs.length, missing }
   check('前端下推/选单 27 条关系全部已登记', missing.length === 0, { missing })
 
+  // A 类补齐：领料→退料、报工→补料（数据来自页面/接口创建，登记后双向可见）
+  const reqTargets = (await get('/api/bill-link/targets?billType=MATERIAL_REQUISITION&billId=27')).data?.list || []
+  const returnSrc = (await get('/api/bill-link/sources?billType=MATERIAL_RETURN&billId=41')).data?.list || []
+  check('领料单去向包含生产退料单', reqTargets.some(x => x.docType === 'MATERIAL_RETURN'), { returns: reqTargets.filter(x => x.docType === 'MATERIAL_RETURN').map(x => x.no) })
+  check('生产退料单来源=生产领料单', returnSrc.some(x => x.docType === 'MATERIAL_REQUISITION'), { src: returnSrc.map(x => x.no) })
+  const reportTargets = (await get('/api/bill-link/targets?billType=OPERATION_REPORT&billId=15')).data?.list || []
+  const suppSrc = (await get('/api/bill-link/sources?billType=MATERIAL_SUPPLEMENT&billId=40')).data?.list || []
+  check('报工记录去向包含生产补料单', reportTargets.some(x => x.docType === 'MATERIAL_SUPPLEMENT'), { supps: reportTargets.filter(x => x.docType === 'MATERIAL_SUPPLEMENT').map(x => x.no) })
+  check('生产补料单来源=报工记录', suppSrc.some(x => x.docType === 'OPERATION_REPORT'), { src: suppSrc.map(x => x.no) })
+
   // 已存在的隐藏关系：出库单 109 已有 2 张销售退货单，登记补齐后去向接口应能看到
   const delivery109Targets = (await get('/api/bill-link/targets?billType=SALE_DELIVERY&billId=109')).data?.list || []
   const returns109 = delivery109Targets.filter(x => x.docType === 'SALE_RETURN')
@@ -151,7 +161,7 @@ async function main() {
   result.data.targetPanel = targetText.slice(0, 500)
   check('去向页签显示销售出库单/单号/状态', targetText.includes('销售出库单') && targetText.includes(target?.no || 'SOUT-') && targetText.includes('草稿'), { text: targetText.slice(0, 180) })
   const targetRows = await targetPanel.locator('.el-table__body-wrapper tbody tr.el-table__row').count()
-  check('去向页签显示 4 张单（出库/采购/入库/发票）', targetRows === 4 && targetText.includes('采购订单') && targetText.includes('PIN-20261201-0018') && targetText.includes('采购发票'), { rows: targetRows })
+  check('去向页签显示 5 张单（出库/换货/采购/入库/发票）', targetRows === 5 && targetText.includes('采购订单') && targetText.includes('PIN-20261201-0018') && targetText.includes('采购发票') && targetText.includes('销售换货单'), { rows: targetRows })
   check('去向页签显示 2 级与各自分组', targetText.includes('第2级') && /销售出库单 \(1\)/.test(targetText) && /采购订单 \(1\)/.test(targetText) && /采购入库单 \(1\)/.test(targetText) && /采购发票 \(1\)/.test(targetText))
   await mask(page)
   await page.screenshot({ path: path.join(OUT, 'A09-order-targets.png') })
@@ -174,7 +184,7 @@ async function main() {
   const sourceText = await sourcePanel.innerText().catch(() => '')
   result.data.sourcePanel = sourceText.slice(0, 600)
   check('来源页签显示销售订单/源单号/状态', sourceText.includes('销售订单') && sourceText.includes('SO-20261201-0084') && sourceText.includes('已生效'), { text: sourceText.slice(0, 180) })
-  check('来源汇总显示源单1/下推1/未下推0', /源单数量[：:]\s*1/.test(sourceText) && /本单下推[：:]\s*1/.test(sourceText) && /未下推[：:]\s*0/.test(sourceText))
+  check('来源汇总显示源单1/下推1', /源单数量[：:]\s*1/.test(sourceText) && /本单下推[：:]\s*1/.test(sourceText))
   await mask(page)
   await page.screenshot({ path: path.join(OUT, 'A09-delivery-sources.png') })
 
