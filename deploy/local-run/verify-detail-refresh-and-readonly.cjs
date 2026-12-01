@@ -84,6 +84,24 @@ async function scanEditable (page) {
   const login = await j(await fetch(API + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: USER, password: PWD }) }))
   H = { Authorization: 'Bearer ' + login.data.token, 'Content-Type': 'application/json' }
   assert(!!login.data?.token, '管理员登录')
+  // 2026-12-01 口径：草稿不能直接审核，必须先提交；审批任务指定审批人是「小李」，
+  // 管理员不再特殊放行，因此审核动作单独用审批人账号完成
+  const approverLogin = await j(await fetch(API + '/api/auth/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: process.env.ERP_APPROVER || 'lyc123', password: process.env.ERP_APPROVER_PWD || '123456' })
+  }))
+  const HA = { Authorization: 'Bearer ' + approverLogin.data.token, 'Content-Type': 'application/json' }
+  const submitAndApprove = async (path, id) => {
+    const sub = await req('POST', path + '/' + id + '/submit')
+    if (sub.code !== 200) throw new Error('提交失败: ' + JSON.stringify(sub).slice(0, 200))
+    let d = (await req('GET', path + '/' + id)).data
+    if (d && d.status === '待审核') {
+      const ap = await j(await fetch(API + path + '/' + id + '/approve', { method: 'POST', headers: HA }))
+      if (ap.code !== 200) throw new Error('审核失败: ' + JSON.stringify(ap).slice(0, 200))
+      d = (await req('GET', path + '/' + id)).data
+    }
+    return d
+  }
 
   // 关闭自动下推，避免造数时联动生成下游单
   await setCfg('sale.auto.push.contract.to.order', 'false')
@@ -162,8 +180,7 @@ async function scanEditable (page) {
 
   // ================= B. 已生效销售订单：字段全部只读 =================
   const o = await createOrder()
-  await req('POST', '/api/sale/orders/' + o.orderId + '/approve')
-  const oa = (await req('GET', '/api/sale/orders/' + o.orderId)).data
+  const oa = await submitAndApprove('/api/sale/orders', o.orderId)
   assert(oa?.status === '已生效', '测试订单已生效', oa?.status)
   await page.goto(BASE + '/sale/orders/' + o.orderId, { waitUntil: 'domcontentloaded', timeout: 120000 })
   await page.waitForTimeout(6000)
@@ -172,8 +189,7 @@ async function scanEditable (page) {
 
   // ================= C. 已生效销售合同：字段全部只读 =================
   const c = await createContract()
-  await req('POST', '/api/sale/contracts/' + c.contractId + '/approve')
-  const ca = (await req('GET', '/api/sale/contracts/' + c.contractId)).data
+  const ca = await submitAndApprove('/api/sale/contracts', c.contractId)
   assert(ca?.status === '已生效', '测试合同已生效', ca?.status)
   await page.goto(BASE + '/sale/contracts/' + c.contractId, { waitUntil: 'domcontentloaded', timeout: 120000 })
   await page.waitForTimeout(6000)

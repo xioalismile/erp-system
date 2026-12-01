@@ -23,7 +23,7 @@
         <BillActions bill-type="BOM"
           :status="form.status"
           :close-status="form.closeStatus"
-          :is-new="!form.bomId"
+          :is-new="isNew"
           :supported-actions="supportedActions"
           collapse
           :extra-actions="extraActions"
@@ -421,6 +421,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Collection, Plus, Refresh, List, Clock, CaretBottom, Loading, Connection } from '@element-plus/icons-vue'
 import { api } from '@/api'
+import { setDefaultBom } from '@/api/basedata/bom'
 import { listAllMaterial } from '@/api/basedata/material'
 import { listAllUnit } from '@/api/basedata/unit'
 import { listAllEmployee } from '@/api/basedata/employee'
@@ -657,7 +658,8 @@ const extraActions = computed(() => [
   { key: 'changeRecord', label: tt('操作日志'), icon: Clock, perm: perm('view'), handler: () => { changeRecordVisible.value = true } },
   { key: 'bomExpand', label: tt('BOM展开'), icon: Connection, perm: perm('view'), show: !!form.materialCode, loading: treeLoading.value, handler: loadBomTree },
   { key: 'disable', label: tt('停用'), perm: perm('disable'), show: form.status === '已生效', handler: confirmDisable },
-  { key: 'enable', label: tt('启用'), type: 'primary', perm: perm('enable'), show: form.status === '已停用', handler: confirmEnable }
+  { key: 'enable', label: tt('启用'), type: 'primary', perm: perm('enable'), show: form.status === '已停用', handler: confirmEnable },
+  { key: 'setDefault', label: tt('设为默认'), type: 'primary', perm: perm('setDefault'), show: !!form.bomId && form.status === '已生效' && form.isDefault !== 1, handler: confirmSetDefault }
 ])
 
 function formatDateTime(val) {
@@ -861,6 +863,22 @@ async function confirmEnable() {
   }
 }
 
+async function confirmSetDefault() {
+  if (!form.bomId) return
+  try {
+    await ElMessageBox.confirm(tt('确认将该BOM设为默认？同一母件只会保留一个默认BOM'), tt('设为默认'), {
+      confirmButtonText: tt('确定'),
+      cancelButtonText: tt('取消'),
+      type: 'warning'
+    })
+    await setDefaultBom(form.bomId)
+    ElMessage.success(tt('已设为默认'))
+    loadDetail()
+  } catch (e) {
+    if (e !== 'cancel') ElMessage.error(e.message || tt('设为默认失败'))
+  }
+}
+
 function goBack() {
   router.push('/masterdata/bom')
 }
@@ -980,6 +998,7 @@ function handlePrint() {
 }
 
 const {
+  isNew,
   supportedActions,
   rejectDialog, rejectReason, doReject,
   voidDialog, voidReason, doVoid,

@@ -20,13 +20,13 @@
         </div>
       </div>
       <div class="header-right">
-        <el-button v-permission="perm('view')" v-if="!(!form.orderId && !form.deliveryId && !form.inboundId && !form.invoiceId && !form.voucherId && !form.contractId && !form.requisitionId && !form.stockCheckId && !form.transferId && !form.bomId && !form.sampleId && !form.freeSampleId && !form.workOrderId && !form.billId && !form.id)" @click="changeRecordVisible = true">
+        <el-button v-permission="perm('view')" v-if="!isNew" @click="changeRecordVisible = true">
           <el-icon><Memo /></el-icon>{{ $tt('操作日志') }}
         </el-button>
         <BillActions bill-type="PRODUCE_ASSEMBLE"
           :status="form.status"
           :close-status="form.close_status"
-          :is-new="!form.orderId && !form.deliveryId && !form.inboundId && !form.invoiceId && !form.voucherId && !form.contractId && !form.requisitionId && !form.stockCheckId && !form.transferId && !form.bomId && !form.sampleId && !form.freeSampleId && !form.workOrderId && !form.billId && !form.id"
+          :is-new="isNew"
           @save="onSave"
           @submit="onSubmit"
           @approve="onApprove"
@@ -117,7 +117,8 @@
           </div>
 
           <!-- 自定义字段分区 -->
-          <div class="info-section" v-for="section in headerCustomSections" :key="section.title" v-if="headerCustomSections.length > 0">
+          <template v-if="headerCustomSections.length > 0">
+          <div class="info-section" v-for="section in headerCustomSections" :key="section.title">
             <div class="section-title">
               <span class="section-bar"></span>{{ section.title }}
             </div>
@@ -182,6 +183,7 @@
               </el-form-item>
             </div>
           </div>
+          </template>
 
           <!-- 单据信息（创建/修改） -->
           <div class="info-section">
@@ -383,6 +385,7 @@
   </template>
 
 <script setup>
+import { resolveSavedId } from '@/utils/savedId'
 import { ref, reactive, computed, onMounted, watch, h} from 'vue'
 import { withFallbackOption } from '@/utils/labelFallback'
 import { useBaseDataRefresh } from '@/composables/useBaseDataRefresh'
@@ -432,6 +435,7 @@ import { useAutoDocCode } from '@/composables/useAutoDocCode'
 
 import * as BillStatus from '@/utils/bill-status'
 import BillActions from '@/components/bill/BillActions.vue'
+import { useBillActions } from '@/composables/useBillActions'
 import { validateBillRequiredFields } from '@/utils/billValidation'
 import { useFieldPermission } from '@/composables/useFieldPermission'
 import { useFieldRequiredMark } from '@/utils/fieldRequiredMark'
@@ -1037,9 +1041,8 @@ async function handleSubmit() {
     })
     // 自动滚动到第一个错误字段（headerFormRef 优先）
     try {
-      const target = (formRef && formRef.value) ? formRef.value : null
-      if (target && typeof target.scrollToField === 'function') target.scrollToField(missing[0].prop)
-    } catch(_) {}
+      const target = formRef?.value ? formRef.value : null
+      if (target && typeof target.scrollToField === 'function') target.scrollToField(missing[0].prop)    } catch(_) {}
     return
   }
 
@@ -1151,9 +1154,9 @@ async function handleCopy() {
       type: 'info'
     })
     const res = await copyProduceAssemble(form.id)
-    if (res && res.id) {
+    if (res && resolveSavedId(res)) {
       ElMessage.success(tt('复制成功'))
-      router.push(`/production/assemble/${res.id}?edit=1`)
+      router.push(`/production/assemble/${resolveSavedId(res)}?edit=1`)
     }
   } catch (e) {
     if (e !== 'cancel') ElMessage.error(e.message || tt('复制失败'))
@@ -1297,11 +1300,29 @@ useBaseDataRefresh(loadBaseData)
         || form.bomId || form.sampleId || form.freeSampleId || form.workOrderId || form.billId || form.id
   })
 
-  // 弹窗与 reason
-  const rejectDialog = ref(false)
-  const rejectReason = ref('')
-  const voidDialog = ref(false)
-  const voidReason = ref('')
+  // 统一单据动作：驳回/重置草稿/结案/反结案/作废/反作废 + isNew
+  // （删除/复制保留本页自定义实现：删除后跳列表、复制调用后端 copy 接口）
+  const {
+    isNew, rejectDialog, rejectReason, doReject,
+    voidDialog, voidReason, doVoid,
+    handleReject, handleReverseApprove, handleClose, handleReopen,
+    handleVoid, handleUnvoid
+  } = useBillActions({
+    form,
+    getId: () => billId.value,
+    api: {
+      approve: approveProduceAssemble,
+      reject: (id, reason) => rejectProduceAssemble(id, { reason }),
+      reverseApprove: reverseApproveProduceAssemble,
+      close: closeOrderProduceAssemble,
+      reopen: reopenProduceAssemble,
+      void: cancelProduceAssemble,
+      unvoid: unvoidProduceAssemble
+    },
+    reload: load,
+    router,
+    billLabel: '生产组装单'
+  })
 
   /** 单据日期是「日期+时间」列的双向映射：日期控件只产出 YYYY-MM-DD，后端要 ISO 的 yyyy-MM-ddTHH:mm:ss（实测：空格分隔会被后端拒绝） */
   function normalizeBillDate(v) {
@@ -1373,60 +1394,6 @@ useBaseDataRefresh(loadBaseData)
       ElMessage.success(tt('审核成功'))
       await load()
     } catch (e) { if (e !== 'cancel') ElMessage.error(e.message || tt('审核失败')) }
-  }
-
-  function handleReject() { rejectReason.value = ''; rejectDialog.value = true }
-  async function doReject() {
-    try {
-      await rejectProduceAssemble(billId.value, { reason: rejectReason.value })
-      ElMessage.success(tt('已驳回')); rejectDialog.value = false
-      await load()
-    } catch (e) { ElMessage.error(e.message || tt('驳回失败')) }
-  }
-
-  async function handleReverseApprove() {
-    try {
-      await ElMessageBox.confirm(tt('确认重置草稿？重置草稿后单据回到草稿态可修改，需下游未生效'), tt('提示'), { confirmButtonText: tt('确定'), cancelButtonText: tt('取消'), type: 'warning' })
-      await reverseApproveProduceAssemble(billId.value)
-      ElMessage.success(tt('重置草稿成功'))
-      await load()
-    } catch (e) { if (e !== 'cancel') ElMessage.error(e.message || tt('重置草稿失败')) }
-  }
-
-  async function handleClose() {
-    try {
-      await ElMessageBox.confirm(tt('确认结案？结案后进入完结态不可修改'), tt('提示'), { confirmButtonText: tt('确定'), cancelButtonText: tt('取消'), type: 'warning' })
-      await closeOrderProduceAssemble(billId.value)
-      ElMessage.success(tt('已结案'))
-      await load()
-    } catch (e) { if (e !== 'cancel') ElMessage.error(e.message || tt('结案失败')) }
-  }
-
-  async function handleReopen() {
-    try {
-      await ElMessageBox.confirm(tt('确认反结案？反结案后返回已生效态'), tt('提示'), { confirmButtonText: tt('确定'), cancelButtonText: tt('取消'), type: 'warning' })
-      await reopenProduceAssemble(billId.value)
-      ElMessage.success(tt('反结案成功'))
-      await load()
-    } catch (e) { if (e !== 'cancel') ElMessage.error(e.message || tt('反结案失败')) }
-  }
-
-  function handleVoid() { voidReason.value = ''; voidDialog.value = true }
-  async function doVoid() {
-    try {
-      await cancelProduceAssemble(billId.value, voidReason.value)
-      ElMessage.success(tt('已作废')); voidDialog.value = false
-      await load()
-    } catch (e) { ElMessage.error(e.message || tt('作废失败')) }
-  }
-
-  async function handleUnvoid() {
-    try {
-      await ElMessageBox.confirm(tt('确认反作废？将恢复到作废前状态'), tt('提示'), { confirmButtonText: tt('确定'), cancelButtonText: tt('取消'), type: 'warning' })
-      await unvoidProduceAssemble(billId.value)
-      ElMessage.success(tt('反作废成功'))
-      await load()
-    } catch (e) { if (e !== 'cancel') ElMessage.error(e.message || tt('反作废失败')) }
   }
 
   // ======== 状态流转 END ========

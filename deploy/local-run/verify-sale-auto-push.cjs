@@ -9,6 +9,7 @@ const assert = (c, n, extra) => { if (c) { pass++; console.log('PASS ' + n) } el
 const today = new Date().toISOString().slice(0, 10)
 const plusDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10) }
 let H = {}
+let HA = {}
 const j = async r => { const t = await r.text(); try { return JSON.parse(t) } catch (e) { return { raw: t } } }
 const req = async (method, path, body) => j(await fetch(API + path, {
   method,
@@ -30,7 +31,8 @@ async function approveContract(id) {
   }
   const after = await req('GET', '/api/sale/contracts/' + id)
   if (after.data?.status === '已生效') return after.data
-  await req('POST', '/api/sale/contracts/' + id + '/approve')
+  // 2026-12-01 口径：管理员不能代审，由审批人账号完成
+  await j(await fetch(API + '/api/sale/contracts/' + id + '/approve', { method: 'POST', headers: HA }))
   return (await req('GET', '/api/sale/contracts/' + id)).data
 }
 
@@ -45,7 +47,8 @@ async function approveOrder(id) {
   }
   const after = await req('GET', '/api/sale/orders/' + id)
   if (after.data?.status === '已生效') return after.data
-  await req('POST', '/api/sale/orders/' + id + '/approve')
+  // 2026-12-01 口径：管理员不能代审，由审批人账号完成
+  await j(await fetch(API + '/api/sale/orders/' + id + '/approve', { method: 'POST', headers: HA }))
   return (await req('GET', '/api/sale/orders/' + id)).data
 }
 
@@ -112,6 +115,11 @@ async function cleanup() {
   }))
   H = { Authorization: 'Bearer ' + login.data.token, 'Content-Type': 'application/json' }
   assert(!!login.data?.token, '管理员登录')
+  const approverLogin = await j(await fetch(API + '/api/auth/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: process.env.ERP_APPROVER || 'lyc123', password: process.env.ERP_APPROVER_PWD || '123456' })
+  }))
+  HA = { Authorization: 'Bearer ' + approverLogin.data.token, 'Content-Type': 'application/json' }
 
   // 1) 开关默认关闭 + 双向持久化
   await setCfg(CFG_C2O, 'false')
@@ -193,7 +201,7 @@ async function cleanup() {
   if (autoOrder) {
     await req('POST', '/api/sale/orders/' + autoOrder.orderId + '/reverse-approve')
     await req('POST', '/api/sale/contracts/' + c1.contractId + '/reverse-approve')
-    await req('POST', '/api/sale/contracts/' + c1.contractId + '/approve')
+    await approveContract(c1.contractId)
     const orderList3 = await req('GET', '/api/sale/orders?current=1&size=500')
     const sameSource = (orderList3.data?.records || []).filter(o => o.sourceBillNo === c1.contractNo)
     assert(sameSource.length === 1, '同一合同重复生效不会生成第二张订单', '实际=' + sameSource.length)

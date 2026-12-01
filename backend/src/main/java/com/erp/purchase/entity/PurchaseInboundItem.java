@@ -56,8 +56,8 @@ public class PurchaseInboundItem extends com.erp.common.bill.BillItemUnitFields 
     @TableField("avg_cost")
     private BigDecimal avgCost;
 
-    /** 已退货数量(由采购退货单回写, 不可编辑, 非数据库字段) */
-    @TableField(exist = false)
+    /** 已退货数量(由采购退货单回写, 不可编辑; 落库列 returned_quantity) */
+    @TableField("returned_quantity")
     private BigDecimal returnedQuantity;
 
     /** 批次号 FLotNo, 批次管理物料必填 (映射现有 batch_no 列) */

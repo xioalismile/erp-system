@@ -42,6 +42,13 @@ function cleanupBySql () {
   const login = await j(await fetch(API + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: USER, password: PWD }) }))
   H = { Authorization: 'Bearer ' + login.data.token, 'Content-Type': 'application/json' }
   assert(!!login.data?.token, '管理员登录')
+  // 2026-12-01 口径：管理员不再代审；审批人「小李」完成审核节点
+  const approverLogin = await j(await fetch(API + '/api/auth/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: process.env.ERP_APPROVER || 'lyc123', password: process.env.ERP_APPROVER_PWD || '123456' })
+  }))
+  const HA = { Authorization: 'Bearer ' + approverLogin.data.token, 'Content-Type': 'application/json' }
+  const approveByApprover = async (path, id) => j(await fetch(API + path + '/' + id + '/approve', { method: 'POST', headers: HA }))
   await setCfg('sale.auto.push.contract.to.order', 'false')
   await setCfg('sale.auto.push.order.to.contract', 'false')
 
@@ -53,7 +60,7 @@ function cleanupBySql () {
   assert(sub.code === 200, '提交接口成功', JSON.stringify(sub).slice(0, 200))
   let cur = await getContract(c.contractId)
   if (cur.status === '待审核') {
-    const ap = await req('POST', '/api/sale/contracts/' + c.contractId + '/approve')
+    const ap = await approveByApprover('/api/sale/contracts', c.contractId)
     assert(ap.code === 200, '待审核状态审核成功', JSON.stringify(ap).slice(0, 200))
     cur = await getContract(c.contractId)
   }
@@ -73,10 +80,14 @@ function cleanupBySql () {
   assert(rev.code === 200 && cur.status === '草稿', '重置草稿成功', 'code=' + rev.code + ' status=' + cur.status)
   assert(!cur.approvedBy && !cur.approvedAt, '重置草稿后审核人/审核时间已清空', JSON.stringify({ by: cur.approvedBy, at: cur.approvedAt }))
 
-  // 再次审核生效
-  const ap2 = await req('POST', '/api/sale/contracts/' + c.contractId + '/approve')
+  // 重置后再次生效：草稿必须先提交，审批开启时再由审批人审核
+  const sub2 = await req('POST', '/api/sale/contracts/' + c.contractId + '/submit')
   cur = await getContract(c.contractId)
-  assert(ap2.code === 200 && cur.status === '已生效', '草稿再次审核生效', cur.status)
+  if (cur.status === '待审核') {
+    await approveByApprover('/api/sale/contracts', c.contractId)
+    cur = await getContract(c.contractId)
+  }
+  assert(sub2.code === 200 && cur.status === '已生效', '重置后重新提交生效', cur.status)
 
   // 作废：记录作废前状态，反作废恢复
   const vd = await req('POST', '/api/sale/contracts/' + c.contractId + '/void', { reason: 'lifecycle test' })
@@ -95,7 +106,9 @@ function cleanupBySql () {
     items: [{ materialId: 1683, materialCode: '0001', materialName: '小助手', quantity: 1, unitPrice: 100, taxRate: 13, discountRate: 0 }]
   })
   if (o.code === 200) {
-    await req('POST', '/api/sale/orders/' + o.data.orderId + '/approve')
+    await req('POST', '/api/sale/orders/' + o.data.orderId + '/submit')
+    const oCur = (await req('GET', '/api/sale/orders/' + o.data.orderId)).data
+    if (oCur && oCur.status === '待审核') await approveByApprover('/api/sale/orders', o.data.orderId)
     const revBlocked = await req('POST', '/api/sale/contracts/' + c.contractId + '/reverse-approve')
     assert(revBlocked.code !== 200 && String(revBlocked.message || '').includes('下游'),
       '存在已生效下游时重置草稿被拦截', JSON.stringify(revBlocked).slice(0, 200))

@@ -7561,10 +7561,14 @@ public class ExcelServiceImpl implements ExcelService {
         Field[] fields = entityClass.getDeclaredFields();
         // 字段权限（角色必填）叠加：与实体静态必填取并集，保证"界面必填 = 模板星号 = 导入必填"
         Set<String> permRequiredLabels = roleRequiredLabelsOfPage(pageKeyOf(entityClass));
+        // 字段权限（不可见）同样要挡住：否则受限角色的导入模板字段清单会把隐藏字段列出来，
+        // 用户勾选后模板/导入就能碰到界面上看不到的字段（2026-11-30 权限体检发现）
+        Set<String> hiddenFields = hiddenKeysOf(entityClass);
 
         for (Field field : fields) {
             ExportField annotation = field.getAnnotation(ExportField.class);
             if (annotation != null && !annotation.hidden()) {
+                if (isHiddenField(hiddenFields, field.getName())) continue;
                 // 必填字段在标签后加 * 标记；自动编码开启时编码列除外
                 String label = annotation.label();
                 boolean required = annotation.required() || permRequiredLabels.contains(label);

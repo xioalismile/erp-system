@@ -266,7 +266,9 @@ public class SalePriceStrategyServiceImpl extends AbstractBillService<SalePriceS
         } else if (BillStatusUtils.isVoided(strategy.getStatus())) {
             throw new BusinessException("销售价格策略已作废，不能启用或禁用");
         } else {
-            approve((Object) id, operator);
+            // 「启用」走统一状态机：草稿不允许直接审核（2026-12-01 口径），
+            // 免审批时提交即生效，开启审批时进入待审核并生成审批任务
+            submitForApproval(strategy, operator);
         }
         log.info("切换销售价格策略状态: {} 原状态: {}", strategy.getStrategyCode(), BillStatusUtils.toString(code));
     }

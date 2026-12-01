@@ -16,7 +16,7 @@
             :status="form.status"
             :close-status="form.closeStatus"
             :supported-actions="supportedActions"
-            :is-new="!form.orderId && !form.deliveryId && !form.inboundId && !form.invoiceId && !form.voucherId && !form.contractId && !form.requisitionId && !form.stockCheckId && !form.transferId && !form.bomId && !form.sampleId && !form.freeSampleId && !form.workOrderId && !form.billId && !form.id"
+            :is-new="isNew"
             @save="onSave"
             @submit="onSubmit"
             @approve="onApprove"
@@ -288,6 +288,7 @@ import ApprovalFlowTimeline from '@/components/bill/ApprovalFlowTimeline.vue'
 import { isBillLinkRegistered } from '@/api/billLink'
 import { useBaseDataRefresh } from '@/composables/useBaseDataRefresh'
 import { useRoute, useRouter } from 'vue-router'
+import { resolveBillIdFromRoute } from '@/utils/billRoute'
 import { ElMessage, ElMessageBox, ElNotification} from 'element-plus'
 import { Clock, Memo, ArrowRight } from '@element-plus/icons-vue'
 import {
@@ -415,7 +416,7 @@ function materialFilterMethod(val, row) {
   row._filteredMaterials = filterMaterials(materialOptions.value, val, mcf.valueMap.value, materialSearchableFields.value)
 }
 
-const isEdit = computed(() => !!route.query.id)
+const isEdit = computed(() => !!resolveBillIdFromRoute(route))
 
 // 仅草稿态允许编辑（单号/业务字段/自定义字段）；已生效/待审批等只读
 const editable = computed(() => form.status === '草稿' || !form.status)
@@ -521,7 +522,7 @@ function calcTotal() {
 
 // 加载详情
 async function loadDetail() {
-  const id = route.query.id
+  const id = resolveBillIdFromRoute(route)
   if (!id || id === 'undefined') {
     autoFillDocCodeOnCreate(form, 'sampleNo')
     return
@@ -606,7 +607,7 @@ async function onSave(silent, opts = {}) {
         // 后端实体字段为 orderId/orderNo，前端统一映射为 sampleId/sampleNo
         form.sampleId = res.orderId || res.sampleId || res.id
         form.sampleNo = res.orderNo || res.sampleNo || form.sampleNo
-        if (!opts.skipRouteSync && !route.query.id && form.sampleId) {
+        if (!opts.skipRouteSync && !resolveBillIdFromRoute(route) && form.sampleId) {
           try { await router.replace({ query: { ...route.query, id: String(form.sampleId) } }) } catch (_) {}
         }
       }
@@ -695,7 +696,7 @@ async function onSubmit() {
     if (e !== 'cancel') ElMessage.error(e.message || tt('提交失败'))
   } finally {
     // 提交（或用户取消）后再把新单 id 写回地址栏：此时重建实例无副作用，新实例挂载时会重新拉取最新状态
-    if (!route.query.id && form.sampleId) {
+    if (!resolveBillIdFromRoute(route) && form.sampleId) {
       try { await router.replace({ query: { ...route.query, id: String(form.sampleId) } }) } catch (_) {}
     }
   }
@@ -756,6 +757,7 @@ function handlePrint() {
 }
 
 const {
+  isNew,
   supportedActions,
   rejectDialog, rejectReason, doReject,
   voidDialog, voidReason, doVoid,
@@ -764,7 +766,7 @@ const {
   handleDelete, handleCopy
 } = useBillActions({
   form,
-  getId: () => form.sampleId || route.query.id || route.params.id,
+  getId: () => form.sampleId || resolveBillIdFromRoute(route),
   api: {
     approve: approveFreeSample,
     reject: rejectFreeSample,

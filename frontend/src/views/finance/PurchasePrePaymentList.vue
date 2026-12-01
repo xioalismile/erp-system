@@ -70,7 +70,7 @@
             <template v-if="col.type" #default="{ row }">
               <div v-if="col.type === 'billNo'" class="order-no-cell">
                 <span class="order-no-text" @click="$router.push(`/finance/purchase-pre-payments/edit/${row.id}`)">
-                  {{ row[col.prop] ? 'YFK' + row[col.prop] : row[col.prop] }}
+                  {{ row[col.prop] }}
                 </span>
                 <el-icon class="link-icon"><Link /></el-icon>
               </div>

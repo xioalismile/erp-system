@@ -25,7 +25,7 @@
           :status="form.status"
           :close-status="form.closeStatus"
           :supported-actions="supportedActions"
-          :is-new="!form.orderId && !form.deliveryId && !form.inboundId && !form.invoiceId && !form.voucherId && !form.contractId && !form.requisitionId && !form.stockCheckId && !form.transferId && !form.bomId && !form.sampleId && !form.freeSampleId && !form.workOrderId && !form.billId && !form.id"
+          :is-new="isNew"
           @save="onSave"
           @submit="onSubmit"
           @approve="onApprove"
@@ -1167,6 +1167,7 @@ function handlePrint() {
 }
 
 const {
+  isNew,
   supportedActions,
   rejectDialog, rejectReason, doReject,
   voidDialog, voidReason, doVoid,

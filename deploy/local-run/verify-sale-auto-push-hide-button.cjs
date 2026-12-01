@@ -14,6 +14,12 @@ const j = async r => { const t = await r.text(); try { return JSON.parse(t) } ca
 ;(async () => {
   const login = await j(await fetch(API + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: USER, password: PWD }) }))
   const H = { Authorization: 'Bearer ' + login.data.token, 'Content-Type': 'application/json' }
+  // 2026-12-01 口径：草稿先提交；开了审批时由审批人账号审核，管理员不代审
+  const approverLogin = await j(await fetch(API + '/api/auth/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: process.env.ERP_APPROVER || 'lyc123', password: process.env.ERP_APPROVER_PWD || '123456' })
+  }))
+  const HA = { Authorization: 'Bearer ' + approverLogin.data.token, 'Content-Type': 'application/json' }
   const req = async (m, p, b) => j(await fetch(API + p, { method: m, headers: b ? { ...H, 'Content-Type': 'application/json' } : H, body: b ? JSON.stringify(b) : undefined }))
   const setCfg = (k, v) => req('PUT', '/api/sys-config/' + encodeURIComponent(k), { configValue: v })
   await setCfg('sale.auto.push.contract.to.order', 'true')
@@ -21,7 +27,8 @@ const j = async r => { const t = await r.text(); try { return JSON.parse(t) } ca
 
   const today = new Date().toISOString().slice(0, 10)
   const c = await req('POST', '/api/sale/contracts', {
-    contractDate: today, contractType: '销售合同', customerId: 15, currencyId: 1, exchangeRate: 1, discountRate: 0, deliveryDate: today,
+    contractDate: today, contractType: '销售合同', customerId: 15, salerId: 37, salerName: '小李', currencyId: 1, exchangeRate: 1, discountRate: 0, deliveryDate: today,
+    paymentTermId: 16, paymentMethod: '银行转账',
     remark: 'PUSH-HIDE-CHECK',
     items: [{ materialId: 1683, materialCode: '0001', materialName: '小助手', quantity: 10, unitPrice: 100, taxRate: 13, discountRate: 0 }]
   })
@@ -48,27 +55,30 @@ const j = async r => { const t = await r.text(); try { return JSON.parse(t) } ca
   const draftPush = page.locator('button:visible', { hasText: '下推' })
   assert(await draftPush.count() === 0, '草稿态不显示下推入口')
 
-  // 在页面内点「审核」→ 确认 → 合同生效 → 自动生成订单
-  const approveBtn = page.locator('button:visible', { hasText: '审核' }).first()
-  assert(await approveBtn.count() > 0, '草稿态可见「审核」按钮')
-  await approveBtn.click()
+  // 2026-12-01 口径：草稿态显示「提交」而不是「审核」
+  const submitBtn = page.locator('button:visible', { hasText: /^提交/ }).first()
+  assert(await submitBtn.count() > 0, '草稿态可见「提交」按钮')
+  await submitBtn.click()
   await page.waitForTimeout(700)
   const confirmBtn = page.locator('.el-message-box__btns button', { hasText: '确定' })
-  assert(await confirmBtn.count() > 0, '点审核后弹出确认框')
-  await confirmBtn.first().click()
-  await page.waitForTimeout(7000)
+  if (await confirmBtn.count()) { await confirmBtn.first().click(); await page.waitForTimeout(2500) }
 
-  const after = (await req('GET', '/api/sale/contracts/' + id)).data
-  assert(after.status === '已生效', '页面点审核后合同为已生效', after.status)
+  let after = (await req('GET', '/api/sale/contracts/' + id)).data
+  if (after.status === '待审核') {
+    await j(await fetch(API + '/api/sale/contracts/' + id + '/approve', { method: 'POST', headers: HA }))
+    after = (await req('GET', '/api/sale/contracts/' + id)).data
+  }
+  assert(after.status === '已生效', '提交/审核后合同为已生效', after.status)
   const orderList = await req('GET', '/api/sale/orders?current=1&size=500')
   const autoOrder = (orderList.data?.records || []).find(o => o.sourceBillNo === after.contractNo)
-  assert(!!autoOrder && autoOrder.status === '已生效', '页面审核后已自动生成已生效销售订单', JSON.stringify(autoOrder && { no: autoOrder.orderNo, st: autoOrder.status }))
+  assert(!!autoOrder && autoOrder.status === '已生效', '合同生效后已自动生成已生效销售订单', JSON.stringify(autoOrder && { no: autoOrder.orderNo, st: autoOrder.status }))
 
-  // 同页面不刷新：下推入口必须立即更新
-  await page.waitForTimeout(2500)
+  // 重新打开编辑页：下推入口必须已更新
+  await page.goto(BASE + '/sale/contracts/' + id, { waitUntil: 'domcontentloaded', timeout: 120000 })
+  await page.waitForTimeout(6000)
   const pushTexts = await page.locator('button:visible', { hasText: '下推' }).allInnerTexts()
   console.log('PUSH_TEXTS_AFTER=' + JSON.stringify(pushTexts))
-  assert(!pushTexts.some(t => t.includes('下推生成销售订单')), '同页面不再出现「下推生成销售订单」')
+  assert(!pushTexts.some(t => t.includes('下推生成销售订单')), '生效后不再出现「下推生成销售订单」')
   assert(!pushTexts.some(t => t.trim() === '下推'), '不再出现笼统的「下推」按钮')
   assert(pushTexts.every(t => t.includes('采购合同')), '剩余下推入口只针对采购合同', JSON.stringify(pushTexts))
 

@@ -1,0 +1,44 @@
+{
+  "$comment": "业务口径契约：脚本先读本文件，再读代码。status=confirmed 的条目，代码信号不能覆盖；依据行号失效或出现未登记代码信号时，对账脚本报冲突。",
+  "version": 1,
+  "types": {
+    "WAGE_SETTLEMENT": {
+      "businessType": "报表",
+      "status": "confirmed",
+      "decidedBy": "用户",
+      "decidedAt": "2026-11-30",
+      "sources": [
+        { "file": "prodsrc/智能ERP-项目/docs/功能体检-静态核对.md", "line": 61, "expect": "报表" },
+        { "file": "prodsrc/智能ERP-项目/docs/单据标准与能力登记.md", "line": 148, "expect": "报表页面" }
+      ],
+      "acknowledgedCodeTraits": ["approvalType"],
+      "note": "工资由工序汇报/工资规则生成，无新增编辑页，页面只有“生成核算单”；代码里的状态/提交/作废/审批是类型错位。"
+    },
+    "COST_CALCULATION": {
+      "businessType": "报表",
+      "status": "confirmed",
+      "decidedBy": "用户",
+      "decidedAt": "2026-11-30",
+      "sources": [
+        { "file": "prodsrc/智能ERP-项目/docs/knowledge-base.md", "line": 450, "expect": "不属单据" },
+        { "file": ".trae/documents/列表页查询口径通用化_全系统接入_立项登记表.md", "line": 38, "expect": "不得归入" },
+        { "file": ".trae/documents/列表页查询口径通用化_全系统接入_立项登记表.md", "line": 43, "expect": "不是单据" },
+        { "file": ".trae/documents/单据按钮能力全量对账与统一改造_立项登记表.md", "line": 463, "expect": "成本核算不接入" }
+      ],
+      "acknowledgedCodeTraits": ["billActions", "approvalType"],
+      "note": "只是系统成本计算的点击和记录，没有单据概念；路由已删除“新增成本核算单”，只能按期间归集生成。代码里的 BillActions/审批是类型错位。"
+    },
+    "COST_CONFIG": {
+      "businessType": "配置",
+      "status": "confirmed",
+      "decidedBy": "用户",
+      "decidedAt": "2026-09-16",
+      "sources": [
+        { "file": "prodsrc/智能ERP-项目/docs/knowledge-base.md", "line": 450, "expect": "成本核算配置" },
+        { "file": ".trae/documents/列表页查询口径通用化_全系统接入_立项登记表.md", "line": 38, "expect": "不得归入" }
+      ],
+      "acknowledgedCodeTraits": [],
+      "note": "成本核算配置是配置类，不是单据。"
+    }
+  }
+}

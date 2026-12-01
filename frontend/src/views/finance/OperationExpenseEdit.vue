@@ -20,13 +20,13 @@
         </div>
       </div>
       <div class="header-right">
-        <el-button v-permission="perm('view')" v-if="!(!form.orderId && !form.deliveryId && !form.inboundId && !form.invoiceId && !form.voucherId && !form.contractId && !form.requisitionId && !form.stockCheckId && !form.transferId && !form.bomId && !form.sampleId && !form.freeSampleId && !form.workOrderId && !form.billId && !form.id)" @click="changeRecordVisible = true">
+        <el-button v-permission="perm('view')" v-if="!isNew" @click="changeRecordVisible = true">
           <el-icon><Memo /></el-icon>{{ $tt('操作日志') }}
         </el-button>
         <BillActions bill-type="OPERATION_EXPENSE"
           :status="form.status"
           :close-status="form.closeStatus"
-          :is-new="!form.orderId && !form.deliveryId && !form.inboundId && !form.invoiceId && !form.voucherId && !form.contractId && !form.requisitionId && !form.stockCheckId && !form.transferId && !form.bomId && !form.sampleId && !form.freeSampleId && !form.workOrderId && !form.billId && !form.id"
+          :is-new="isNew"
           @save="onSave"
           @submit="onSubmit"
           @approve="onApprove"
@@ -231,6 +231,7 @@
   </template>
 
 <script setup>
+import { resolveSavedId } from '@/utils/savedId'
 import { ref, reactive, computed, onMounted, watch, h} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox, ElNotification} from 'element-plus'
@@ -265,6 +266,7 @@ import { useAutoDocCode } from '@/composables/useAutoDocCode'
 import * as BillStatus from '@/utils/bill-status'
 import { confirmSubmit, submitSuccessMessage } from '@/utils/submit-confirm'
 import BillActions from '@/components/bill/BillActions.vue'
+import { useBillActions } from '@/composables/useBillActions'
 import { validateBillRequiredFields } from '@/utils/billValidation'
 import { useFieldRequiredMark } from '@/utils/fieldRequiredMark'
 import { triggerListRefresh } from '@/composables/useAutoRefresh'
@@ -644,7 +646,8 @@ async function handleSave() {
       await updateExpense(form.id, { ...form })
     } else {
       const res = await saveExpense({ ...form })
-      if (res && res.id) form.id = res.id
+      const savedId = resolveSavedId(res, 'expenseId')
+      if (savedId) form.id = savedId
       if (res && res.expenseNo) form.expenseNo = res.expenseNo
       if (res && res.status) form.status = res.status
     }
@@ -676,7 +679,7 @@ async function handleSubmit() {
     })
     // 自动滚动到第一个错误字段（headerFormRef 优先）
     try {
-      const target = headerFormRef && headerFormRef.value ? headerFormRef.value : null
+      const target = headerFormRef?.value ? headerFormRef.value : null
       if (target && typeof target.scrollToField === 'function') target.scrollToField(missing[0].prop)
     } catch(_) {}
     return
@@ -750,7 +753,7 @@ async function loadDetail() {
       Object.assign(form, {
         // 接口主键字段是 expenseId（无 id）→ 必须兼容映射，否则 billId 恒空：
         // 表现为复制提示"请先保存"、保存变成新建重复单、提交/审批按钮不可用（2026-09-28 实测）
-        id: res.id || res.expenseId,
+        id: resolveSavedId(res, 'expenseId'),
         expenseNo: res.expenseNo || '',
         expenseType: res.expenseType || '',
         expenseDate: res.expenseDate,
@@ -829,11 +832,31 @@ onMounted(async () => {
         || form.bomId || form.sampleId || form.freeSampleId || form.workOrderId || form.billId || form.id || form.expenseId
   })
 
-  // 弹窗与 reason
-  const rejectDialog = ref(false)
-  const rejectReason = ref('')
-  const voidDialog = ref(false)
-  const voidReason = ref('')
+  // 统一单据动作：驳回/重置草稿/结案/反结案/作废/反作废/删除/复制 + isNew
+  const {
+    isNew, rejectDialog, rejectReason, doReject,
+    voidDialog, voidReason, doVoid,
+    handleReject, handleReverseApprove, handleClose, handleReopen,
+    handleVoid, handleUnvoid, handleDelete, handleCopy
+  } = useBillActions({
+    form,
+    getId: () => billId.value,
+    api: {
+      approve: approveExpense,
+      reject: rejectExpense,
+      reverseApprove: reverseApproveExpense,
+      close: closeOrderExpense,
+      reopen: reopenExpense,
+      void: voidExpense,
+      unvoid: unvoidExpense,
+      delete: deleteExpense
+    },
+    reload: loadDetail,
+    router,
+    listPath: '/finance/operation-expense',
+    newPath: '/finance/operation-expense/new',
+    billLabel: '费用分摊单'
+  })
 
   async function onSave(silent, opts = {}) {
     if (form.status && !isDraft.value) { ElMessage.warning(`${tt("当前状态为「")}${form.status}${tt("」, 不可修改")}`); return false }
@@ -892,75 +915,6 @@ onMounted(async () => {
     }
   }
 
-  function handleReject() { rejectReason.value = ''; rejectDialog.value = true }
-  async function doReject() {
-    try {
-      await rejectExpense(billId.value, rejectReason.value)
-      ElMessage.success(tt('已驳回')); rejectDialog.value = false
-      if (typeof loadDetail === 'function') await loadDetail()
-    } catch (e) { ElMessage.error(e.message || tt('驳回失败')) }
-  }
-
-  async function handleReverseApprove() {
-    try {
-      await ElMessageBox.confirm(tt('确认重置草稿？重置草稿后单据回到草稿态可修改，需下游未生效'), tt('提示'), { confirmButtonText: tt('确定'), cancelButtonText: tt('取消'), type: 'warning' })
-      await reverseApproveExpense(billId.value)
-      ElMessage.success(tt('重置草稿成功'))
-      if (typeof loadDetail === 'function') await loadDetail()
-    } catch (e) { if (e !== 'cancel') ElMessage.error(e.message || tt('重置草稿失败')) }
-  }
-
-  async function handleClose() {
-    try {
-      await ElMessageBox.confirm(tt('确认结案？结案后进入完结态不可修改'), tt('提示'), { confirmButtonText: tt('确定'), cancelButtonText: tt('取消'), type: 'warning' })
-      await closeOrderExpense(billId.value)
-      ElMessage.success(tt('已结案'))
-      if (typeof loadDetail === 'function') await loadDetail()
-    } catch (e) { if (e !== 'cancel') ElMessage.error(e.message || tt('结案失败')) }
-  }
-
-  async function handleReopen() {
-    try {
-      await ElMessageBox.confirm(tt('确认反结案？反结案后返回已生效态'), tt('提示'), { confirmButtonText: tt('确定'), cancelButtonText: tt('取消'), type: 'warning' })
-      await reopenExpense(billId.value)
-      ElMessage.success(tt('反结案成功'))
-      if (typeof loadDetail === 'function') await loadDetail()
-    } catch (e) { if (e !== 'cancel') ElMessage.error(e.message || tt('反结案失败')) }
-  }
-
-  function handleVoid() { voidReason.value = ''; voidDialog.value = true }
-  async function doVoid() {
-    try {
-      await voidExpense(billId.value, voidReason.value)
-      ElMessage.success(tt('已作废')); voidDialog.value = false
-      if (typeof loadDetail === 'function') await loadDetail()
-    } catch (e) { ElMessage.error(e.message || tt('作废失败')) }
-  }
-
-  async function handleUnvoid() {
-    try {
-      await ElMessageBox.confirm(tt('确认反作废？将恢复到作废前状态'), tt('提示'), { confirmButtonText: tt('确定'), cancelButtonText: tt('取消'), type: 'warning' })
-      await unvoidExpense(billId.value)
-      ElMessage.success(tt('反作废成功'))
-      if (typeof loadDetail === 'function') await loadDetail()
-    } catch (e) { if (e !== 'cancel') ElMessage.error(e.message || tt('反作废失败')) }
-  }
-
-  async function handleDelete() {
-    try {
-      await ElMessageBox.confirm(tt('确认删除？删除后不可恢复'), tt('警告'), { confirmButtonText: tt('删除'), cancelButtonText: tt('取消'), type: 'error' })
-      await deleteExpense(billId.value)
-      ElMessage.success(tt('删除成功'))
-      if (typeof router !== 'undefined' && router.back) router.back()
-    } catch (e) { if (e !== 'cancel') ElMessage.error(e.message || tt('删除失败')) }
-  }
-
-  function handleCopy() {
-    // 全站统一口径：跳到本单据「新增」页并带上源单，由新增页自动装入源单数据成新草稿
-    const id = billId.value
-    if (!id) { ElMessage.warning(tt('请先保存单据再复制')); return }
-    router.push({ path: '/finance/operation-expense/new', query: { copy: id } })
-  }
   // ======== 状态流转 END ========
 
 </script>

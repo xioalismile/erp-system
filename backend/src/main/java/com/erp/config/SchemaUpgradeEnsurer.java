@@ -459,6 +459,8 @@ public class SchemaUpgradeEnsurer {
         new String[]{"purchase_contract_item", "price_without_tax", "NUMERIC(18,6)"},
         new String[]{"purchase_receipt_item", "price_with_tax", "NUMERIC(18,6)"},
         new String[]{"purchase_receipt_item", "price_without_tax", "NUMERIC(18,6)"},
+        // 采购入库行「已退货数量」：退货单审核/反审回写（2026-12-01 修复：此前实体标 exist=false 导致回写丢失）
+        new String[]{"purchase_receipt_item", "returned_quantity", "NUMERIC(18,4) DEFAULT 0"},
         new String[]{"purchase_return_item", "price_with_tax", "NUMERIC(18,6)"},
         new String[]{"purchase_return_item", "price_without_tax", "NUMERIC(18,6)"},
         new String[]{"purchase_invoice_item", "price_with_tax", "NUMERIC(18,6)"},

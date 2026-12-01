@@ -70,9 +70,12 @@ const j = async r => { const t = await r.text(); try { return JSON.parse(t) } ca
     const dlg = page.locator('.el-dialog').filter({ hasText: '选择来源单' }).first()
     assert(await dlg.count() > 0, '选单弹窗打开')
     assert(await dlg.locator('.el-dialog__footer').count() === 0, '弹窗底部无按钮（按钮全在标题栏右侧）')
-    // 四个页签独立一行（el-tabs），不与搜索框同行
-    const tabCount = await dlg.locator('.el-tabs__item').count()
-    assert(tabCount === 4, '类型页签共 4 个（全部/销售订单/销售出库单/销售发票）', '实际 ' + tabCount)
+    // 页签独立一行（el-tabs），不与搜索框同行；售后维修单未隐藏时会多第 5 个页签
+    const tabTexts = (await dlg.locator('.el-tabs__item').allInnerTexts()).map(t => t.trim())
+    const requiredTabs = ['全部', '销售订单', '销售出库单', '销售发票']
+    const hasRequiredTabs = requiredTabs.every(x => tabTexts.some(t => t.includes(x)))
+    const validCount = tabTexts.length === 4 || (tabTexts.length === 5 && tabTexts.some(t => t.includes('售后维修单')))
+    assert(hasRequiredTabs && validCount, '类型页签包含全部/销售订单/销售出库单/销售发票（可含售后维修单）', tabTexts.join('/'))
     const dlgText = await dlg.innerText()
     assert(!dlgText.includes('仅显示未收完'), '弹窗无「仅显示未收完…」说明')
     const heads = await dlg.locator('thead').innerText()

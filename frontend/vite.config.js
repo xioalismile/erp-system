@@ -59,6 +59,36 @@ export default defineConfig({
     // 绑 '::' 后 Node 默认双栈（IPv4-mapped 仍可访问），::1 直接命中，connect 降到 <1ms。
     host: '::',
     strictPort: false,
+    // 冒烟用例把 trace/截图/HTML 快照写到 tests/smoke/.out（位于 Vite 根目录内）。
+    // 不排除时，每写一个快照 Vite 就整套整页 reload，正在跑的 Playwright 导航会被打断（2026-11-30 实测）。
+    watch: {
+      ignored: [
+        '**/tests/smoke/.out/**',
+        '**/test-report-smoke/**',
+        '**/playwright-report/**'
+      ]
+    },
+    proxy: {
+      '/api/capture': {
+        target: 'http://localhost:3005',
+        changeOrigin: true,
+        rewrite: (path) => path
+      },
+      '/api': {
+        target: 'http://localhost:8080',
+        changeOrigin: true
+      },
+      '/uploads': {
+        target: 'http://localhost:8080',
+        changeOrigin: true
+      }
+    }
+  },
+  // 生产构建预览：用于验证只在生产模式生效的菜单/按钮权限守卫。
+  // dev 模式按设计跳过权限校验，不能用 3000 端口验证权限。
+  preview: {
+    port: 4173,
+    host: '::',
     proxy: {
       '/api/capture': {
         target: 'http://localhost:3005',

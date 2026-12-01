@@ -34,7 +34,7 @@
  *     billLabel: '收款单'                    // 提示文案中的单据名
  *   })
  */
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import * as BillStatus from '@/utils/bill-status'
 import { tt, tf } from '@/i18n'
@@ -69,6 +69,21 @@ export function useBillActions(opts) {
    * 供 BillActions 决定按钮是否渲染：能力缺失 → 按钮不出现，杜绝"点了才说不支持"。
    */
   const supportedActions = Object.keys(api).filter(k => typeof api[k] === 'function')
+
+  /**
+   * 是否「新建（尚未保存）」：以 getId() 是否返回主键为唯一口径。
+   * 页面统一绑 `:is-new="isNew"`，不要再各自拼一长串 `!form.aId && !form.bId...`——
+   * 2026-11-30 生产入库单/采购退货单就是因为漏了自己的 receiptId/returnId，
+   * 保存后仍被当成新建，审核/重置草稿/作废/结案/删除全部不渲染。
+   */
+  const isNew = computed(() => {
+    try {
+      const id = getId()
+      return id === undefined || id === null || id === ''
+    } catch (_) {
+      return true
+    }
+  })
 
   const unsupported = (action) =>
     ElMessage.info(`${tt('当前单据不支持')}“${actionLabel(action)}”${tt('操作')}`)
@@ -224,6 +239,7 @@ export function useBillActions(opts) {
 
   return {
     supportedActions,
+    isNew,
     rejectDialog, rejectReason, doReject,
     voidDialog, voidReason, doVoid,
     onApprove, handleReject, handleReverseApprove,

@@ -535,6 +535,14 @@ test.describe('03 端到端闭环', () => {
 
       // ================= L1 新增保存 =================
       await page.goto(bill.newPath, { waitUntil: 'domcontentloaded' })
+      // 2026-11-30：冷启动（Vite 首次编译编辑页 + 下拉接口）时 1.2s 内页面尚未渲染，
+      // 早于此的检查会把"还没画出来"误判为"按钮/字段不存在"。先显式等动作条出现。
+      await page.locator('button:has-text("保存")').first()
+        .waitFor({ state: 'visible', timeout: 30000 })
+        .catch(() => {})
+      // 动作条出现不代表表单/明细已渲染完；先等首个表单项和表格出现，避免把“还在加载”误判成控件缺失
+      await page.locator('.el-form-item').first().waitFor({ state: 'visible', timeout: 20000 }).catch(() => {})
+      await page.locator('.el-table').first().waitFor({ state: 'visible', timeout: 20000 }).catch(() => {})
       await page.waitForTimeout(1200)
       // 归一化明细表锚点（各页 DOM 形态不同，见 normalizeDetailAnchor 注释）。
       // 必须在"点添加明细按钮"之前完成，否则后续 DT_ROWS/DT_HEADS 全部定位不到。
@@ -614,17 +622,18 @@ test.describe('03 端到端闭环', () => {
       // 必填"文本框"表头（如采购退货单的「退货原因」returnReason）：
       // 这类字段不是下拉也不是日期，只填 select/date 会被必填校验拦住保存。
       for (const ht of (bill.headerTexts || [])) {
+        const val = typeof ht.value === 'function' ? ht.value() : ht.value
         const item = formItem(page, ht.label)
         if ((await item.count()) === 0) {
-          problems.push(`L1 找不到表单项「${ht.label}」（需填 ${ht.value}）`)
+          problems.push(`L1 找不到表单项「${ht.label}」（需填 ${val}）`)
           continue
         }
         const input = item.locator('textarea, input').first()
         const cur = clean(await input.inputValue().catch(() => ''))
         if (!cur) {
-          await input.fill(ht.value)
+          await input.fill(val)
           await page.waitForTimeout(200)
-          rec.steps[`headerText_${ht.label}`] = ht.value
+          rec.steps[`headerText_${ht.label}`] = val
         } else {
           rec.steps[`headerText_${ht.label}`] = cur
         }
@@ -662,6 +671,9 @@ test.describe('03 端到端闭环', () => {
             break
           }
           await page.waitForTimeout(700)
+          // 行/行内控件是异步渲染的；等目标行数真正出现，避免下一行还没画出来就填（BOM/委外实测）
+          await waitForDetailRows(page, i + 1, 8000).catch(() => {})
+          await page.waitForTimeout(300)
           perClick.push({ click: i + 1, rows: await detailRowCount(page) })
         }
         rec.steps.diagRowsPerClick = perClick
@@ -676,7 +688,7 @@ test.describe('03 端到端闭环', () => {
           problems.push(`L1 加明细后行数 ${rows} ≠ 期望 ${d.qtyValues.length + preRows}` + (preRows ? `（页面自带 ${preRows} 行）` : ''))
         }
 
-        const qtyIdx = await headerIndex(page, d.qtyHeader)
+        let qtyIdx = await headerIndex(page, d.qtyHeader)
         // 部分单据的明细里**没有"物料"列**（2026-09-20 扩口径时实测）：
         //   · 工序转移单：明细是工序维度（转出/转入工序号、转移数量），唯一的下拉是"转移类型"
         //   · 财务单据（预收/预付/收付款）：明细是账户/金额维度，唯一的可填列是"账户"+"金额"
@@ -717,11 +729,26 @@ test.describe('03 端到端闭环', () => {
         rec.steps.diagRow0Cells = cellDump
 
         for (let i = preRows; i < rows; i++) {
+          // 行内控件可能比行本身晚渲染：先等该行的物料下拉/数量输入框出现，再填
+          const rowEl = rowLoc(page, i)
+          if (needMaterial) {
+            await rowEl.locator('.el-select').first().waitFor({ state: 'visible', timeout: 8000 }).catch(() => {})
+          }
+          if (qtyIdx >= 0) {
+            await rowEl.locator('td').nth(qtyIdx).locator('input').first()
+              .waitFor({ state: 'visible', timeout: 8000 }).catch(() => {})
+          }
           // 无物料列的单据（skipMaterialFill）跳过物料填充，直接填数量/金额列
           let m = { ok: true, code: '', label: '' }
           if (needMaterial) {
             m = await fillRowMaterial(page, i, matIdx)
             if (!m.ok) { problems.push(`L1 ${m.reason}`); continue }
+            // 选物料可能动态插入/重排列（BOM 子件行会新增一列，用量从 15 移到 16），必须重算列索引
+            qtyIdx = await headerIndex(page, d.qtyHeader)
+            if (qtyIdx < 0) { problems.push(`L1 明细表选料后找不到「${d.qtyHeader}」列`); continue }
+            await rowLoc(page, i).locator('td').nth(qtyIdx).locator('input').first()
+              .waitFor({ state: 'visible', timeout: 8000 }).catch(() => {})
+            await page.waitForTimeout(300)
           }
           let qtyActual = null
           if (qtyIdx >= 0) {
@@ -765,7 +792,7 @@ test.describe('03 端到端闭环', () => {
             }
             if (filledTexts.length) textsFilled.push({ row: i + 1, values: filledTexts })
           }
-          filledRows.push({ row: i + 1, code: m.code, label: m.label, qty: d.qtyValues[i], qtyActual })
+          filledRows.push({ row: i + 1, code: m.code, label: m.label, qty: d.qtyValues[i - preRows], qtyActual })
         }
         rec.steps.filledRows = filledRows
         rec.steps.numbersFilled = numbersFilled
@@ -784,6 +811,15 @@ test.describe('03 端到端闭环', () => {
         const errs = fb.toasts.filter(t => t.kind === 'error')
         rec.steps.saveToasts = fb.toasts
         if (errs.length) problems.push(`L1 保存报错: ${errs.map(e => e.text).join(' | ')}`)
+      }
+
+      // 2026-11-30：保存后 URL 可能先回写，但页面还在重建并重拉基础数据，此时单号仍为空。
+      // 以“单号出现”为准等最多 20s，不能一看到 URL 变化就继续（否则会把重载中的空白页误判成没落库）。
+      let codeNow = await readDocCode(page, bill)
+      const waitDeadline = Date.now() + 20000
+      while (!codeNow && Date.now() < waitDeadline) {
+        await page.waitForTimeout(300)
+        codeNow = await readDocCode(page, bill)
       }
 
       // 保存后页面可能仍在过渡态（跳转中/重渲染），此时读到的是"旧内容"——

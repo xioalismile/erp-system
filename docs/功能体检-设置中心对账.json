@@ -1,0 +1,823 @@
+{
+  "generatedAt": "2026-11-30T15:01:43.418Z",
+  "approval": {
+    "settingsSwitchCount": 41,
+    "serviceApprovalCount": 46,
+    "liveBillActionCount": 40,
+    "bothCount": 38,
+    "missingSwitch": [
+      "COST_CALCULATION",
+      "OPERATION_REPORT",
+      "PURCHASE_PRICE_STRATEGY",
+      "RELEASE_ORDER",
+      "SALE_EXPENSE",
+      "SALE_PRICE_STRATEGY"
+    ],
+    "missingSwitchGap": [
+      "OPERATION_REPORT",
+      "PURCHASE_PRICE_STRATEGY",
+      "RELEASE_ORDER",
+      "SALE_EXPENSE",
+      "SALE_PRICE_STRATEGY"
+    ],
+    "missingSwitchReport": [
+      "COST_CALCULATION"
+    ],
+    "deadSwitch": [
+      "CUSTOMER_CREDIT"
+    ],
+    "approvalOnly": [
+      {
+        "code": "PURCHASE_EXPENSE",
+        "name": "采购费用单"
+      },
+      {
+        "code": "WAGE_SETTLEMENT",
+        "name": "工序工资核算"
+      },
+      {
+        "code": "CUSTOMER_CREDIT",
+        "name": "客户授信（月结一次性审批）"
+      }
+    ],
+    "uiOnly": [
+      {
+        "code": "COST_CALCULATION",
+        "kind": "policy",
+        "note": "报表（用户 2026-11-30 口径）：成本核算是系统计算和记录，不是单据，审批不适用；代码里声明了 COST_CALCULATION 审批类型、页面有单据式动作，属类型错位",
+        "files": [
+          "frontend/src/views/finance/CostCalculationEdit.vue"
+        ]
+      },
+      {
+        "code": "MRP_PLAN",
+        "kind": "policy",
+        "note": "不适用：MRP 提交即审核生效，后端服务未声明审批类型（依据：MrpPlanEdit 提交逻辑与后端服务）",
+        "files": [
+          "frontend/src/views/production/MrpPlanEdit.vue"
+        ]
+      }
+    ],
+    "deadBillActionFiles": [
+      {
+        "file": "frontend/src/views/production/OperationReportEdit.vue",
+        "code": "OPERATION_REPORT"
+      }
+    ],
+    "kgwApprovalCount": 41,
+    "kgwOnly": [],
+    "backendNotKgw": []
+  },
+  "customField": {
+    "backendEntityCount": 80,
+    "frontendListCount": 37,
+    "frontendUsageEntityCount": 79,
+    "frontendNotBackend": [],
+    "backendHeaderUnused": [
+      {
+        "entity": "operation_report",
+        "table": "operation_report"
+      }
+    ],
+    "backendItemUnused": [],
+    "listWithoutEditUsage": [],
+    "billEditWithoutList": [],
+    "billNoEntity": [
+      {
+        "code": "COST_CALCULATION",
+        "name": "成本核算单",
+        "bizType": "报表",
+        "entity": "cost_calculation",
+        "backend": false,
+        "list": false,
+        "listViaCrud": false,
+        "deadList": false,
+        "edit": false,
+        "note": "报表（用户 2026-11-30 口径）：成本核算是系统计算和记录，不是单据；报表不需要自定义字段。代码里有单据式状态/提交/作废/审批，是类型错位"
+      },
+      {
+        "code": "MRP_PLAN",
+        "name": "MRP计划",
+        "bizType": "单据",
+        "entity": "mrp_plan",
+        "backend": false,
+        "list": false,
+        "listViaCrud": false,
+        "deadList": false,
+        "edit": false,
+        "note": "用户 2026-11-27 口径：MRP 计划不定义自己的自定义字段，随明细带物料档案字段（类型仍是单据，只是该项豁免）"
+      },
+      {
+        "code": "OPERATION_EXPENSE",
+        "name": "费用分摊",
+        "bizType": "单据",
+        "entity": "operation_expense",
+        "backend": false,
+        "list": false,
+        "listViaCrud": false,
+        "deadList": false,
+        "edit": false,
+        "note": "用户 2026-11-27 口径：费用分摊不定义自己的自定义字段，随明细带物料档案字段（类型仍是单据）"
+      },
+      {
+        "code": "PURCHASE_EXPENSE",
+        "name": "采购费用单",
+        "bizType": "单据",
+        "entity": "purchase_expense",
+        "backend": false,
+        "list": false,
+        "listViaCrud": false,
+        "deadList": false,
+        "edit": false,
+        "note": "无 live 单据页面（仅打印模板/帮助文案提到）；先定是否废弃，再谈自定义字段"
+      },
+      {
+        "code": "PURCHASE_PRICE_STRATEGY",
+        "name": "采购价格策略",
+        "bizType": "单据",
+        "entity": "purchase_price_strategy",
+        "backend": false,
+        "list": false,
+        "listViaCrud": false,
+        "deadList": false,
+        "edit": false,
+        "note": "**疑似缺口**：同销售价格策略，后端无映射"
+      },
+      {
+        "code": "RELEASE_ORDER",
+        "name": "放行单",
+        "bizType": "单据",
+        "entity": "release_order",
+        "backend": false,
+        "list": false,
+        "listViaCrud": false,
+        "deadList": false,
+        "edit": false,
+        "note": "放行单是批次模块单据；是否需要配自定义字段待确认"
+      },
+      {
+        "code": "SALE_EXPENSE",
+        "name": "销售费用单",
+        "bizType": "单据",
+        "entity": "sale_expense",
+        "backend": false,
+        "list": false,
+        "listViaCrud": false,
+        "deadList": false,
+        "edit": false,
+        "note": "销售费用单：后端有实体和审批类型，但没有 live 页面"
+      },
+      {
+        "code": "SALE_PRICE_STRATEGY",
+        "name": "销售价格策略",
+        "bizType": "单据",
+        "entity": "sale_price_strategy",
+        "backend": false,
+        "list": false,
+        "listViaCrud": false,
+        "deadList": false,
+        "edit": false,
+        "note": "**疑似缺口**：价格策略是带明细的基础资料，F13 默认应可配；后端无映射"
+      },
+      {
+        "code": "WAGE_SETTLEMENT",
+        "name": "工序工资核算",
+        "bizType": "报表",
+        "entity": "wage_settlement",
+        "backend": false,
+        "list": false,
+        "listViaCrud": false,
+        "deadList": false,
+        "edit": false,
+        "note": "报表（用户 2026-11-30 口径）：报表按口径不需要自定义字段；代码里却继承 AbstractBillService、有状态/提交/作废/审批，是类型错位，不是“缺自定义字段”"
+      }
+    ],
+    "billNoList": [
+      {
+        "code": "OPERATION_REPORT",
+        "name": "工序汇报单（界面已下线）",
+        "bizType": "单据",
+        "entity": "operation_report",
+        "backend": true,
+        "list": false,
+        "listViaCrud": false,
+        "deadList": true,
+        "edit": false,
+        "note": "列表登记在已下线页面"
+      }
+    ],
+    "reportNoEntity": [
+      {
+        "code": "COST_CALCULATION",
+        "name": "成本核算单",
+        "bizType": "报表",
+        "entity": "cost_calculation",
+        "backend": false,
+        "list": false,
+        "listViaCrud": false,
+        "deadList": false,
+        "edit": false,
+        "note": "报表（用户 2026-11-30 口径）：成本核算是系统计算和记录，不是单据；报表不需要自定义字段。代码里有单据式状态/提交/作废/审批，是类型错位"
+      },
+      {
+        "code": "WAGE_SETTLEMENT",
+        "name": "工序工资核算",
+        "bizType": "报表",
+        "entity": "wage_settlement",
+        "backend": false,
+        "list": false,
+        "listViaCrud": false,
+        "deadList": false,
+        "edit": false,
+        "note": "报表（用户 2026-11-30 口径）：报表按口径不需要自定义字段；代码里却继承 AbstractBillService、有状态/提交/作废/审批，是类型错位，不是“缺自定义字段”"
+      }
+    ],
+    "deadListEntities": [
+      {
+        "page": "OperationReportList",
+        "entity": "operation_report",
+        "idKey": "reportId",
+        "live": false
+      }
+    ],
+    "billEntityRows": [
+      {
+        "code": "BOM",
+        "name": "BOM",
+        "bizType": "单据",
+        "entity": "bom",
+        "backend": true,
+        "list": false,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "COST_CALCULATION",
+        "name": "成本核算单",
+        "bizType": "报表",
+        "entity": "cost_calculation",
+        "backend": false,
+        "list": false,
+        "listViaCrud": false,
+        "deadList": false,
+        "edit": false,
+        "note": "报表（用户 2026-11-30 口径）：成本核算是系统计算和记录，不是单据；报表不需要自定义字段。代码里有单据式状态/提交/作废/审批，是类型错位"
+      },
+      {
+        "code": "CUSTOMER_CREDIT",
+        "name": "客户授信（月结一次性审批）",
+        "bizType": "单据",
+        "entity": "",
+        "backend": false,
+        "list": false,
+        "listViaCrud": false,
+        "deadList": false,
+        "edit": false,
+        "note": "无表头实体（特殊入口或非表）"
+      },
+      {
+        "code": "FREE_SAMPLE",
+        "name": "免费样品订单",
+        "bizType": "单据",
+        "entity": "free_sample_order",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "MATERIAL_REQUISITION",
+        "name": "生产领料单",
+        "bizType": "单据",
+        "entity": "material_requisition",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "MATERIAL_RETURN",
+        "name": "生产退料单",
+        "bizType": "单据",
+        "entity": "material_requisition",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "MATERIAL_SUPPLEMENT",
+        "name": "生产补料单",
+        "bizType": "单据",
+        "entity": "material_requisition",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "MRP_PLAN",
+        "name": "MRP计划",
+        "bizType": "单据",
+        "entity": "mrp_plan",
+        "backend": false,
+        "list": false,
+        "listViaCrud": false,
+        "deadList": false,
+        "edit": false,
+        "note": "用户 2026-11-27 口径：MRP 计划不定义自己的自定义字段，随明细带物料档案字段（类型仍是单据，只是该项豁免）"
+      },
+      {
+        "code": "OPERATION_EXPENSE",
+        "name": "费用分摊",
+        "bizType": "单据",
+        "entity": "operation_expense",
+        "backend": false,
+        "list": false,
+        "listViaCrud": false,
+        "deadList": false,
+        "edit": false,
+        "note": "用户 2026-11-27 口径：费用分摊不定义自己的自定义字段，随明细带物料档案字段（类型仍是单据）"
+      },
+      {
+        "code": "OPERATION_REPORT",
+        "name": "工序汇报单（界面已下线）",
+        "bizType": "单据",
+        "entity": "operation_report",
+        "backend": true,
+        "list": false,
+        "listViaCrud": false,
+        "deadList": true,
+        "edit": false,
+        "note": "列表登记在已下线页面"
+      },
+      {
+        "code": "OTHER_ISSUE",
+        "name": "其他出库单",
+        "bizType": "单据",
+        "entity": "other_issue",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "OTHER_RECEIPT",
+        "name": "其他入库单",
+        "bizType": "单据",
+        "entity": "other_receipt",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "PAYMENT_RECEIPT",
+        "name": "收款单",
+        "bizType": "单据",
+        "entity": "cash_receipt",
+        "backend": true,
+        "list": true,
+        "listViaCrud": false,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "PAYMENT_VOUCHER",
+        "name": "付款单",
+        "bizType": "单据",
+        "entity": "cash_payment",
+        "backend": true,
+        "list": true,
+        "listViaCrud": false,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "PRODUCE_ASSEMBLE",
+        "name": "生产组装单",
+        "bizType": "单据",
+        "entity": "produce_assemble",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "PRODUCE_DISASSEMBLE",
+        "name": "生产拆卸单",
+        "bizType": "单据",
+        "entity": "produce_disassemble",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "PRODUCTION_ORDER",
+        "name": "生产工单",
+        "bizType": "单据",
+        "entity": "production_order",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "PRODUCTION_RECEIPT",
+        "name": "生产入库单",
+        "bizType": "单据",
+        "entity": "production_receipt",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "PURCHASE_CONTRACT",
+        "name": "采购合同",
+        "bizType": "单据",
+        "entity": "purchase_contract",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "PURCHASE_EXPENSE",
+        "name": "采购费用单",
+        "bizType": "单据",
+        "entity": "purchase_expense",
+        "backend": false,
+        "list": false,
+        "listViaCrud": false,
+        "deadList": false,
+        "edit": false,
+        "note": "无 live 单据页面（仅打印模板/帮助文案提到）；先定是否废弃，再谈自定义字段"
+      },
+      {
+        "code": "PURCHASE_INBOUND",
+        "name": "采购入库单",
+        "bizType": "单据",
+        "entity": "purchase_inbound",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "PURCHASE_INVOICE",
+        "name": "采购发票",
+        "bizType": "单据",
+        "entity": "purchase_invoice",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "PURCHASE_ORDER",
+        "name": "采购订单",
+        "bizType": "单据",
+        "entity": "purchase_order",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "PURCHASE_PRE_PAYMENT",
+        "name": "预付款单",
+        "bizType": "单据",
+        "entity": "purchase_pre_payment",
+        "backend": true,
+        "list": true,
+        "listViaCrud": false,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "PURCHASE_PRICE_STRATEGY",
+        "name": "采购价格策略",
+        "bizType": "单据",
+        "entity": "purchase_price_strategy",
+        "backend": false,
+        "list": false,
+        "listViaCrud": false,
+        "deadList": false,
+        "edit": false,
+        "note": "**疑似缺口**：同销售价格策略，后端无映射"
+      },
+      {
+        "code": "PURCHASE_REQUEST",
+        "name": "采购申请单",
+        "bizType": "单据",
+        "entity": "purchase_request",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "PURCHASE_RETURN",
+        "name": "采购退货单",
+        "bizType": "单据",
+        "entity": "purchase_return",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "RELEASE_ORDER",
+        "name": "放行单",
+        "bizType": "单据",
+        "entity": "release_order",
+        "backend": false,
+        "list": false,
+        "listViaCrud": false,
+        "deadList": false,
+        "edit": false,
+        "note": "放行单是批次模块单据；是否需要配自定义字段待确认"
+      },
+      {
+        "code": "SALE_CONTRACT",
+        "name": "销售合同",
+        "bizType": "单据",
+        "entity": "sale_contract",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "SALE_DELIVERY",
+        "name": "销售出库单",
+        "bizType": "单据",
+        "entity": "sale_delivery",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "SALE_EXCHANGE",
+        "name": "销售换货单",
+        "bizType": "单据",
+        "entity": "sale_exchange",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "SALE_EXPENSE",
+        "name": "销售费用单",
+        "bizType": "单据",
+        "entity": "sale_expense",
+        "backend": false,
+        "list": false,
+        "listViaCrud": false,
+        "deadList": false,
+        "edit": false,
+        "note": "销售费用单：后端有实体和审批类型，但没有 live 页面"
+      },
+      {
+        "code": "SALE_INVOICE",
+        "name": "销售发票",
+        "bizType": "单据",
+        "entity": "sale_invoice",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "SALE_ORDER",
+        "name": "销售订单",
+        "bizType": "单据",
+        "entity": "sale_order",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "SALE_PRE_RECEIPT",
+        "name": "销售预收款单",
+        "bizType": "单据",
+        "entity": "sale_pre_receipt",
+        "backend": true,
+        "list": true,
+        "listViaCrud": false,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "SALE_PRICE_STRATEGY",
+        "name": "销售价格策略",
+        "bizType": "单据",
+        "entity": "sale_price_strategy",
+        "backend": false,
+        "list": false,
+        "listViaCrud": false,
+        "deadList": false,
+        "edit": false,
+        "note": "**疑似缺口**：价格策略是带明细的基础资料，F13 默认应可配；后端无映射"
+      },
+      {
+        "code": "SALE_QUOTE",
+        "name": "销售报价单",
+        "bizType": "单据",
+        "entity": "sale_quote",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "SALE_REPAIR",
+        "name": "售后维修单",
+        "bizType": "单据",
+        "entity": "sale_repair",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "SALE_RETURN",
+        "name": "销售退货",
+        "bizType": "单据",
+        "entity": "sale_return",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "SAMPLE_ORDER",
+        "name": "打样单",
+        "bizType": "单据",
+        "entity": "sample_order",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "STOCK_CHECK",
+        "name": "库存盘点单",
+        "bizType": "单据",
+        "entity": "stock_check",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "STOCK_TRANSFER",
+        "name": "库存调拨单",
+        "bizType": "单据",
+        "entity": "stock_transfer",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "SUBCONTRACT_DELIVERY",
+        "name": "委外发料单",
+        "bizType": "单据",
+        "entity": "subcontract_pick",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "SUBCONTRACT_ORDER",
+        "name": "委外加工单",
+        "bizType": "单据",
+        "entity": "subcontract_order",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "SUBCONTRACT_RECEIPT",
+        "name": "委外入库单",
+        "bizType": "单据",
+        "entity": "subcontract_inbound",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "SUBCONTRACT_RETURN",
+        "name": "委外退料单",
+        "bizType": "单据",
+        "entity": "subcontract_return",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "SUBCONTRACT_SUPPLEMENT",
+        "name": "委外补料单",
+        "bizType": "单据",
+        "entity": "subcontract_supplement",
+        "backend": true,
+        "list": true,
+        "listViaCrud": true,
+        "deadList": false,
+        "edit": true,
+        "note": ""
+      },
+      {
+        "code": "WAGE_SETTLEMENT",
+        "name": "工序工资核算",
+        "bizType": "报表",
+        "entity": "wage_settlement",
+        "backend": false,
+        "list": false,
+        "listViaCrud": false,
+        "deadList": false,
+        "edit": false,
+        "note": "报表（用户 2026-11-30 口径）：报表按口径不需要自定义字段；代码里却继承 AbstractBillService、有状态/提交/作废/审批，是类型错位，不是“缺自定义字段”"
+      }
+    ]
+  },
+  "hardErrors": []
+}

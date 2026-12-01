@@ -1,0 +1,1202 @@
+{
+  "generatedAt": "2026-11-30T13:34:02.494Z",
+  "baseUrl": "http://localhost:3000",
+  "total": 28,
+  "ok": 16,
+  "bad": 12,
+  "failed": 0,
+  "results": [
+    {
+      "bill": "bom",
+      "name": "BOM",
+      "billType": "BOM",
+      "detailUrl": "http://localhost:3000/masterdata/bom/33",
+      "module": "basedata",
+      "status": "已生效",
+      "closeStatus": 0,
+      "visibleButtons": [
+        "新手引导",
+        "重置草稿",
+        "作废",
+        "打印",
+        "复制",
+        "更多",
+        "从物料库选择",
+        "添加子件",
+        "删除",
+        "BOM展开",
+        "扁平化视图"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "expectedLabels": [
+        "重置草稿",
+        "作废"
+      ],
+      "missing": [],
+      "unexpected": [],
+      "error": ""
+    },
+    {
+      "bill": "free_sample_order",
+      "name": "免费样品单",
+      "billType": "FREE_SAMPLE",
+      "detailUrl": "http://localhost:3000/freesample/edit/10",
+      "module": "sample",
+      "status": "已生效",
+      "closeStatus": 0,
+      "visibleButtons": [
+        "◀ 返回列表",
+        "保存",
+        "提交",
+        "打印",
+        "复制",
+        "+ 添加行",
+        "扫码加行",
+        "上传附件"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "void",
+        "unvoid",
+        "close",
+        "reopen",
+        "delete",
+        "submit"
+      ],
+      "expectedLabels": [
+        "重置草稿",
+        "作废",
+        "结案"
+      ],
+      "missing": [
+        "重置草稿",
+        "作废",
+        "结案"
+      ],
+      "unexpected": [],
+      "error": ""
+    },
+    {
+      "bill": "other_issue",
+      "name": "其他出库单",
+      "billType": "OTHER_ISSUE",
+      "detailUrl": "http://localhost:3000/inventory/other-issues/edit/40",
+      "module": "inventory",
+      "status": "已生效",
+      "closeStatus": 0,
+      "visibleButtons": [
+        "新手引导",
+        "操作日志",
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制",
+        "从物料库选择",
+        "添加明细"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "expectedLabels": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "missing": [],
+      "unexpected": [],
+      "error": ""
+    },
+    {
+      "bill": "payment_receipt",
+      "name": "收款单",
+      "billType": "PAYMENT_RECEIPT",
+      "detailUrl": "http://localhost:3000/finance/receipt/edit/84",
+      "module": "finance",
+      "status": "已确认",
+      "closeStatus": 0,
+      "visibleButtons": [
+        "新手引导",
+        "操作日志",
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制",
+        "预收冲抵",
+        "添加明细",
+        "删除明细",
+        "选择来源单",
+        "上传附件"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "expectedLabels": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "missing": [],
+      "unexpected": [],
+      "error": ""
+    },
+    {
+      "bill": "payment_voucher",
+      "name": "付款单",
+      "billType": "PAYMENT_VOUCHER",
+      "detailUrl": "http://localhost:3000/finance/payment/edit/10",
+      "module": "finance",
+      "status": "已确认",
+      "closeStatus": 0,
+      "visibleButtons": [
+        "新手引导",
+        "操作日志",
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制",
+        "预付冲抵",
+        "添加明细",
+        "删除明细",
+        "选择应付单",
+        "上传附件"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "expectedLabels": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "missing": [],
+      "unexpected": [],
+      "error": ""
+    },
+    {
+      "bill": "produce_assemble",
+      "name": "组装单",
+      "billType": "PRODUCE_ASSEMBLE",
+      "detailUrl": "http://localhost:3000/production/assemble/13",
+      "module": "production",
+      "status": "草稿",
+      "closeStatus": 0,
+      "visibleButtons": [
+        "新手引导",
+        "操作日志",
+        "保存",
+        "提交",
+        "作废",
+        "删除",
+        "打印",
+        "复制",
+        "从物料库选择",
+        "添加成品",
+        "扫码加行",
+        "添加原料",
+        "上传附件"
+      ],
+      "frontendCapability": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "expectedLabels": [
+        "提交",
+        "审核",
+        "作废",
+        "删除"
+      ],
+      "missing": [
+        "审核"
+      ],
+      "unexpected": [],
+      "error": ""
+    },
+    {
+      "bill": "produce_disassemble",
+      "name": "拆卸单",
+      "billType": "PRODUCE_DISASSEMBLE",
+      "detailUrl": "http://localhost:3000/production/disassemble/13",
+      "module": "production",
+      "status": "草稿",
+      "closeStatus": 0,
+      "visibleButtons": [
+        "新手引导",
+        "操作日志",
+        "保存",
+        "提交",
+        "作废",
+        "删除",
+        "打印",
+        "复制",
+        "从物料库选择",
+        "添加成品",
+        "扫码加行",
+        "添加原料",
+        "上传附件"
+      ],
+      "frontendCapability": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "expectedLabels": [
+        "提交",
+        "审核",
+        "作废",
+        "删除"
+      ],
+      "missing": [
+        "审核"
+      ],
+      "unexpected": [],
+      "error": ""
+    },
+    {
+      "bill": "production_order",
+      "name": "生产工单",
+      "billType": "PRODUCTION_ORDER",
+      "detailUrl": "http://localhost:3000/production/workorders/88",
+      "module": "production",
+      "status": "草稿",
+      "closeStatus": 0,
+      "visibleButtons": [
+        "新手引导",
+        "操作日志",
+        "保存",
+        "提交",
+        "作废",
+        "删除",
+        "打印",
+        "复制",
+        "选单",
+        "扫码带出",
+        "刷新",
+        "添加成品",
+        "从物料库选择",
+        "扫码加行",
+        "共 0 道",
+        "添加原料"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "expectedLabels": [
+        "审核",
+        "作废",
+        "删除",
+        "提交"
+      ],
+      "missing": [
+        "审核"
+      ],
+      "unexpected": [],
+      "error": ""
+    },
+    {
+      "bill": "production_receipt",
+      "name": "生产入库单",
+      "billType": "PRODUCTION_RECEIPT",
+      "detailUrl": "http://localhost:3000/production/receipts/edit/33",
+      "module": "production",
+      "status": "已生效",
+      "closeStatus": 0,
+      "visibleButtons": [
+        "新手引导",
+        "打印",
+        "复制",
+        "填写质检",
+        "选单",
+        "扫码带出",
+        "从物料库选择",
+        "添加明细",
+        "上传附件"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "expectedLabels": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "missing": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "unexpected": [],
+      "error": ""
+    },
+    {
+      "bill": "purchase_contract",
+      "name": "采购合同",
+      "billType": "PURCHASE_CONTRACT",
+      "detailUrl": "http://localhost:3000/purchase/contracts/10",
+      "module": "purchase",
+      "status": "已生效",
+      "closeStatus": 0,
+      "visibleButtons": [
+        "新手引导",
+        "操作日志",
+        "下推",
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制",
+        "选单",
+        "扫码带出",
+        "从物料库选择",
+        "添加明细"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "expectedLabels": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "missing": [],
+      "unexpected": [],
+      "error": ""
+    },
+    {
+      "bill": "purchase_invoice",
+      "name": "采购发票",
+      "billType": "PURCHASE_INVOICE",
+      "detailUrl": "http://localhost:3000/purchase/invoices/14",
+      "module": "purchase",
+      "status": "已生效",
+      "closeStatus": 0,
+      "visibleButtons": [
+        "新手引导",
+        "操作日志",
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制",
+        "选单",
+        "扫码带出",
+        "从物料库选择",
+        "添加明细"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "expectedLabels": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "missing": [],
+      "unexpected": [],
+      "error": ""
+    },
+    {
+      "bill": "purchase_order",
+      "name": "采购订单",
+      "billType": "PURCHASE_ORDER",
+      "detailUrl": "http://localhost:3000/purchase/orders/21",
+      "module": "purchase",
+      "status": "草稿",
+      "closeStatus": 0,
+      "visibleButtons": [
+        "新手引导",
+        "操作日志",
+        "保存",
+        "提交",
+        "审核",
+        "作废",
+        "删除",
+        "打印",
+        "复制",
+        "选单",
+        "扫码带出",
+        "从销售订单导入",
+        "从物料库选择",
+        "添加明细",
+        "扫码加行"
+      ],
+      "frontendCapability": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "expectedLabels": [
+        "提交",
+        "审核",
+        "作废",
+        "删除"
+      ],
+      "missing": [],
+      "unexpected": [],
+      "error": ""
+    },
+    {
+      "bill": "purchase_receipt",
+      "name": "采购入库单",
+      "billType": "PURCHASE_INBOUND",
+      "detailUrl": "http://localhost:3000/purchase/inbounds/55",
+      "module": "purchase",
+      "status": "已生效",
+      "closeStatus": 0,
+      "visibleButtons": [
+        "新手引导",
+        "操作日志",
+        "下推",
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制",
+        "填写质检",
+        "选单",
+        "扫码带出",
+        "从物料库选择",
+        "添加明细"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "expectedLabels": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "missing": [],
+      "unexpected": [],
+      "error": ""
+    },
+    {
+      "bill": "purchase_request",
+      "name": "采购申请单",
+      "billType": "PURCHASE_REQUEST",
+      "detailUrl": "http://localhost:3000/purchase/requests/22",
+      "module": "purchase",
+      "status": "已生效",
+      "closeStatus": 0,
+      "visibleButtons": [
+        "新手引导",
+        "操作日志",
+        "下推",
+        "重置草稿",
+        "结案",
+        "作废",
+        "复制",
+        "从物料库选择",
+        "添加明细"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "expectedLabels": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "missing": [],
+      "unexpected": [],
+      "error": ""
+    },
+    {
+      "bill": "purchase_return",
+      "name": "采购退货单",
+      "billType": "PURCHASE_RETURN",
+      "detailUrl": "http://localhost:3000/purchase/returns/12",
+      "module": "purchase",
+      "status": "已生效",
+      "closeStatus": 0,
+      "visibleButtons": [
+        "新手引导",
+        "下推",
+        "打印",
+        "复制",
+        "选单",
+        "扫码带出",
+        "从物料库选择",
+        "添加明细"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "expectedLabels": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "missing": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "unexpected": [],
+      "error": ""
+    },
+    {
+      "bill": "sale_contract",
+      "name": "销售合同",
+      "billType": "SALE_CONTRACT",
+      "detailUrl": "http://localhost:3000/sale/contracts/96",
+      "module": "sale",
+      "status": "已生效",
+      "closeStatus": 0,
+      "visibleButtons": [
+        "新手引导",
+        "操作日志",
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制",
+        "选单",
+        "扫码带出",
+        "从物料库选择",
+        "添加明细"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "expectedLabels": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "missing": [],
+      "unexpected": [],
+      "error": ""
+    },
+    {
+      "bill": "sale_delivery",
+      "name": "销售出库单",
+      "billType": "SALE_DELIVERY",
+      "detailUrl": "http://localhost:3000/sale/deliveries/112",
+      "module": "sale",
+      "status": "已生效",
+      "closeStatus": 0,
+      "visibleButtons": [
+        "新手引导",
+        "操作日志",
+        "售后报修",
+        "下推",
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制",
+        "查询物流",
+        "选单",
+        "扫码带出",
+        "从物料库选择",
+        "添加明细"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "expectedLabels": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "missing": [],
+      "unexpected": [],
+      "error": ""
+    },
+    {
+      "bill": "sale_invoice",
+      "name": "销售发票",
+      "billType": "SALE_INVOICE",
+      "detailUrl": "http://localhost:3000/sale/invoices/85",
+      "module": "sale",
+      "status": "已生效",
+      "closeStatus": 0,
+      "visibleButtons": [
+        "新手引导",
+        "操作日志",
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制",
+        "选单",
+        "扫码带出",
+        "从物料库选择",
+        "添加明细"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "expectedLabels": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "missing": [],
+      "unexpected": [],
+      "error": ""
+    },
+    {
+      "bill": "sale_order",
+      "name": "销售订单",
+      "billType": "SALE_ORDER",
+      "detailUrl": "http://localhost:3000/sale/orders/215",
+      "module": "sale",
+      "status": "已生效",
+      "closeStatus": 0,
+      "visibleButtons": [
+        "新手引导",
+        "操作日志",
+        "售后报修",
+        "下推",
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制",
+        "选单",
+        "扫码带出",
+        "从物料库选择",
+        "添加明细",
+        "替换发货"
+      ],
+      "frontendCapability": [
+        "submit",
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete"
+      ],
+      "expectedLabels": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "missing": [],
+      "unexpected": [],
+      "error": ""
+    },
+    {
+      "bill": "sale_quote",
+      "name": "销售报价单",
+      "billType": "SALE_QUOTE",
+      "detailUrl": "http://localhost:3000/sale/quotes/14",
+      "module": "sale",
+      "status": "已生效",
+      "closeStatus": 0,
+      "visibleButtons": [
+        "新手引导",
+        "操作日志",
+        "下推",
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制",
+        "从物料库选择",
+        "添加明细"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "expectedLabels": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "missing": [],
+      "unexpected": [],
+      "error": ""
+    },
+    {
+      "bill": "sale_return",
+      "name": "销售退货",
+      "billType": "SALE_RETURN",
+      "detailUrl": "http://localhost:3000/sale/returns/25",
+      "module": "sale",
+      "status": "草稿",
+      "closeStatus": 0,
+      "visibleButtons": [
+        "新手引导",
+        "操作日志",
+        "保存",
+        "提交",
+        "作废",
+        "删除",
+        "打印",
+        "复制",
+        "选单",
+        "扫码带出",
+        "从物料库选择",
+        "添加明细",
+        "扫码加行"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "expectedLabels": [
+        "审核",
+        "作废",
+        "删除",
+        "提交"
+      ],
+      "missing": [
+        "审核"
+      ],
+      "unexpected": [],
+      "error": ""
+    },
+    {
+      "bill": "sample_order",
+      "name": "打样单",
+      "billType": "SAMPLE_ORDER",
+      "detailUrl": "http://localhost:3000/sample/edit/19",
+      "module": "sample",
+      "status": "草稿",
+      "closeStatus": 0,
+      "visibleButtons": [
+        "保存",
+        "提交",
+        "作废",
+        "删除",
+        "打印",
+        "复制",
+        "从物料库选择",
+        "添加子件",
+        "扫码加行",
+        "上传附件"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "expectedLabels": [
+        "审核",
+        "作废",
+        "删除",
+        "提交"
+      ],
+      "missing": [
+        "审核"
+      ],
+      "unexpected": [],
+      "error": ""
+    },
+    {
+      "bill": "stock_transfer",
+      "name": "调拨单",
+      "billType": "STOCK_TRANSFER",
+      "detailUrl": "http://localhost:3000/inventory/stock-transfers/edit/29",
+      "module": "inventory",
+      "status": "已生效",
+      "closeStatus": 0,
+      "visibleButtons": [
+        "新手引导",
+        "操作日志",
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制",
+        "从物料库选择",
+        "添加明细"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reject",
+        "reverseApprove",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "expectedLabels": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "missing": [],
+      "unexpected": [],
+      "error": ""
+    },
+    {
+      "bill": "subcontract",
+      "name": "委外加工单",
+      "billType": "SUBCONTRACT_ORDER",
+      "detailUrl": "http://localhost:3000/subcontract/orders/22",
+      "module": "subcontract",
+      "status": "已下达",
+      "closeStatus": 0,
+      "visibleButtons": [
+        "新手引导",
+        "操作日志",
+        "下推",
+        "重置草稿",
+        "结案",
+        "作废",
+        "打印",
+        "复制",
+        "选单",
+        "扫码带出",
+        "添加明细"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reverseApprove",
+        "reject",
+        "close",
+        "reopen",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "expectedLabels": [
+        "重置草稿",
+        "结案",
+        "作废"
+      ],
+      "missing": [],
+      "unexpected": [],
+      "error": ""
+    },
+    {
+      "bill": "subcontract_inbound",
+      "name": "委外入库单",
+      "billType": "SUBCONTRACT_RECEIPT",
+      "detailUrl": "http://localhost:3000/subcontract/inbounds/16",
+      "module": "subcontract",
+      "status": "草稿",
+      "closeStatus": 0,
+      "visibleButtons": [
+        "新手引导",
+        "操作日志",
+        "保存",
+        "提交",
+        "作废",
+        "删除",
+        "打印",
+        "复制",
+        "填写质检",
+        "选单",
+        "扫码带出",
+        "添加明细",
+        "扫码加行"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reverseApprove",
+        "reject",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "expectedLabels": [
+        "审核",
+        "作废",
+        "删除",
+        "提交"
+      ],
+      "missing": [
+        "审核"
+      ],
+      "unexpected": [],
+      "error": ""
+    },
+    {
+      "bill": "subcontract_pick",
+      "name": "委外发料单",
+      "billType": "SUBCONTRACT_DELIVERY",
+      "detailUrl": "http://localhost:3000/subcontract/picks/21",
+      "module": "subcontract",
+      "status": "草稿",
+      "closeStatus": 0,
+      "visibleButtons": [
+        "新手引导",
+        "操作日志",
+        "保存",
+        "提交",
+        "作废",
+        "删除",
+        "打印",
+        "复制",
+        "选单",
+        "扫码带出",
+        "添加明细",
+        "扫码加行"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reverseApprove",
+        "reject",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "expectedLabels": [
+        "审核",
+        "作废",
+        "删除",
+        "提交"
+      ],
+      "missing": [
+        "审核"
+      ],
+      "unexpected": [],
+      "error": ""
+    },
+    {
+      "bill": "subcontract_return",
+      "name": "委外退料单",
+      "billType": "SUBCONTRACT_RETURN",
+      "detailUrl": "http://localhost:3000/subcontract/returns/13",
+      "module": "subcontract",
+      "status": "草稿",
+      "closeStatus": 0,
+      "visibleButtons": [
+        "新手引导",
+        "操作日志",
+        "保存",
+        "提交",
+        "作废",
+        "删除",
+        "打印",
+        "复制",
+        "选单",
+        "扫码带出",
+        "添加明细",
+        "扫码加行"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reverseApprove",
+        "reject",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "expectedLabels": [
+        "审核",
+        "作废",
+        "删除",
+        "提交"
+      ],
+      "missing": [
+        "审核"
+      ],
+      "unexpected": [],
+      "error": ""
+    },
+    {
+      "bill": "subcontract_supplement",
+      "name": "委外补料单",
+      "billType": "SUBCONTRACT_SUPPLEMENT",
+      "detailUrl": "http://localhost:3000/subcontract/supplements/12",
+      "module": "subcontract",
+      "status": "草稿",
+      "closeStatus": 0,
+      "visibleButtons": [
+        "新手引导",
+        "操作日志",
+        "保存",
+        "提交",
+        "作废",
+        "删除",
+        "打印",
+        "复制",
+        "选单",
+        "扫码带出",
+        "添加明细",
+        "扫码加行"
+      ],
+      "frontendCapability": [
+        "approve",
+        "reverseApprove",
+        "reject",
+        "void",
+        "unvoid",
+        "delete",
+        "submit"
+      ],
+      "expectedLabels": [
+        "审核",
+        "作废",
+        "删除",
+        "提交"
+      ],
+      "missing": [
+        "审核"
+      ],
+      "unexpected": [],
+      "error": ""
+    }
+  ]
+}

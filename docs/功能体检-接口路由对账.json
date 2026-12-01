@@ -1,0 +1,668 @@
+{
+  "generatedAt": "2026-11-30T13:51:04.889Z",
+  "backendRoutes": 1963,
+  "frontendCalls": 1462,
+  "skippedCalls": 6,
+  "missingRouteCount": 0,
+  "backendActionRoutes": 578,
+  "uncalledActionCount": 59,
+  "uncalledBillActionCount": 15,
+  "uncalledOtherActionCount": 44,
+  "registryMismatchCount": 55,
+  "missingRoutes": [],
+  "uncalledBillActions": [
+    {
+      "route": "PUT /api/cost-calculation/{}/reverse-confirm",
+      "method": "PUT",
+      "path": "/api/cost-calculation/{}/reverse-confirm",
+      "controller": "com/erp/finance/cost/calculation/controller/CostCalculationController.java",
+      "billType": "COST_CALCULATION"
+    },
+    {
+      "route": "POST /api/produce/assemble/{}/void",
+      "method": "POST",
+      "path": "/api/produce/assemble/{}/void",
+      "controller": "com/erp/produce/assemble/controller/ProduceAssembleController.java",
+      "billType": "PRODUCE_ASSEMBLE"
+    },
+    {
+      "route": "POST /api/produce/disassemble/{}/void",
+      "method": "POST",
+      "path": "/api/produce/disassemble/{}/void",
+      "controller": "com/erp/produce/assemble/controller/ProduceDisassembleController.java",
+      "billType": "PRODUCE_DISASSEMBLE"
+    },
+    {
+      "route": "POST /api/production/receipts/{}/void",
+      "method": "POST",
+      "path": "/api/production/receipts/{}/void",
+      "controller": "com/erp/production/controller/ProductionReceiptController.java",
+      "billType": "PRODUCTION_RECEIPT"
+    },
+    {
+      "route": "POST /api/purchase/inbounds/{}/push-to-invoice",
+      "method": "POST",
+      "path": "/api/purchase/inbounds/{}/push-to-invoice",
+      "controller": "com/erp/purchase/controller/PurchaseInboundController.java",
+      "billType": "PURCHASE_INBOUND"
+    },
+    {
+      "route": "POST /api/purchase/orders/{}/push-to-inbound",
+      "method": "POST",
+      "path": "/api/purchase/orders/{}/push-to-inbound",
+      "controller": "com/erp/purchase/controller/PurchaseOrderController.java",
+      "billType": "PURCHASE_ORDER"
+    },
+    {
+      "route": "POST /api/purchase/requests/{}/push-to-order",
+      "method": "POST",
+      "path": "/api/purchase/requests/{}/push-to-order",
+      "controller": "com/erp/purchase/controller/PurchaseRequestController.java",
+      "billType": "PURCHASE_REQUEST"
+    },
+    {
+      "route": "POST /api/sale/contracts/{}/close",
+      "method": "POST",
+      "path": "/api/sale/contracts/{}/close",
+      "controller": "com/erp/sale/controller/SaleContractController.java",
+      "billType": "SALE_CONTRACT"
+    },
+    {
+      "route": "POST /api/sale/deliveries/{}/push-to-invoice",
+      "method": "POST",
+      "path": "/api/sale/deliveries/{}/push-to-invoice",
+      "controller": "com/erp/sale/controller/SaleDeliveryController.java",
+      "billType": "SALE_DELIVERY"
+    },
+    {
+      "route": "POST /api/sale/orders/{}/push-to-delivery",
+      "method": "POST",
+      "path": "/api/sale/orders/{}/push-to-delivery",
+      "controller": "com/erp/sale/controller/SaleOrderController.java",
+      "billType": "SALE_ORDER"
+    },
+    {
+      "route": "POST /api/sale/quotes/{}/close",
+      "method": "POST",
+      "path": "/api/sale/quotes/{}/close",
+      "controller": "com/erp/sale/controller/SaleQuoteController.java",
+      "billType": "SALE_QUOTE"
+    },
+    {
+      "route": "POST /api/sale/quotes/{}/push-to-order",
+      "method": "POST",
+      "path": "/api/sale/quotes/{}/push-to-order",
+      "controller": "com/erp/sale/controller/SaleQuoteController.java",
+      "billType": "SALE_QUOTE"
+    },
+    {
+      "route": "POST /api/subcontract/orders/{}/submit",
+      "method": "POST",
+      "path": "/api/subcontract/orders/{}/submit",
+      "controller": "com/erp/subcontract/order/controller/SubcontractOrderController.java",
+      "billType": "SUBCONTRACT_ORDER"
+    },
+    {
+      "route": "POST /api/subcontract/orders/{}/unclose",
+      "method": "POST",
+      "path": "/api/subcontract/orders/{}/unclose",
+      "controller": "com/erp/subcontract/order/controller/SubcontractOrderController.java",
+      "billType": "SUBCONTRACT_ORDER"
+    },
+    {
+      "route": "POST /api/subcontract/orders/{}/cancel",
+      "method": "POST",
+      "path": "/api/subcontract/orders/{}/cancel",
+      "controller": "com/erp/subcontract/order/controller/SubcontractOrderController.java",
+      "billType": "SUBCONTRACT_ORDER"
+    }
+  ],
+  "uncalledOtherActions": [
+    {
+      "route": "POST /api/ai/confirm",
+      "controller": "com/erp/ai/controller/AiGatewayController.java"
+    },
+    {
+      "route": "POST /api/export/material/import/confirm",
+      "controller": "com/erp/export/controller/ExportController.java"
+    },
+    {
+      "route": "POST /api/export/bom/import/confirm",
+      "controller": "com/erp/export/controller/ExportController.java"
+    },
+    {
+      "route": "PUT /api/purchase-expense/{}/audit",
+      "controller": "com/erp/finance/expense/purchase/controller/PurchaseExpenseController.java"
+    },
+    {
+      "route": "PUT /api/purchase-expense/{}/void",
+      "controller": "com/erp/finance/expense/purchase/controller/PurchaseExpenseController.java"
+    },
+    {
+      "route": "DELETE /api/purchase-expense/{}",
+      "controller": "com/erp/finance/expense/purchase/controller/PurchaseExpenseController.java"
+    },
+    {
+      "route": "PUT /api/sale-expense/{}/audit",
+      "controller": "com/erp/finance/expense/sale/controller/SaleExpenseController.java"
+    },
+    {
+      "route": "PUT /api/sale-expense/{}/void",
+      "controller": "com/erp/finance/expense/sale/controller/SaleExpenseController.java"
+    },
+    {
+      "route": "DELETE /api/sale-expense/{}",
+      "controller": "com/erp/finance/expense/sale/controller/SaleExpenseController.java"
+    },
+    {
+      "route": "DELETE /api/expense-type/{}",
+      "controller": "com/erp/finance/expense/type/controller/ExpenseTypeController.java"
+    },
+    {
+      "route": "PUT /api/purchase-statement/{}/confirm",
+      "controller": "com/erp/finance/purchasebill/controller/PurchaseStatementController.java"
+    },
+    {
+      "route": "PUT /api/purchase-statement/{}/close",
+      "controller": "com/erp/finance/purchasebill/controller/PurchaseStatementController.java"
+    },
+    {
+      "route": "DELETE /api/purchase-statement/{}",
+      "controller": "com/erp/finance/purchasebill/controller/PurchaseStatementController.java"
+    },
+    {
+      "route": "PUT /api/sale-statement/{}/confirm",
+      "controller": "com/erp/finance/salebill/controller/SaleStatementController.java"
+    },
+    {
+      "route": "PUT /api/sale-statement/{}/close",
+      "controller": "com/erp/finance/salebill/controller/SaleStatementController.java"
+    },
+    {
+      "route": "DELETE /api/sale-statement/{}",
+      "controller": "com/erp/finance/salebill/controller/SaleStatementController.java"
+    },
+    {
+      "route": "DELETE /api/inventory/batch/{}",
+      "controller": "com/erp/inventory/controller/InventoryBatchController.java"
+    },
+    {
+      "route": "DELETE /api/location/{}",
+      "controller": "com/erp/inventory/controller/LocationController.java"
+    },
+    {
+      "route": "DELETE /api/warehouse/{}",
+      "controller": "com/erp/inventory/controller/WarehouseController.java"
+    },
+    {
+      "route": "DELETE /api/kai-standalone/admin/builtin-models/{}",
+      "controller": "com/erp/kai/controller/KaiAdminController.java"
+    },
+    {
+      "route": "DELETE /api/kai-standalone/admin/pay/packages/{}",
+      "controller": "com/erp/kai/controller/KaiAdminController.java"
+    },
+    {
+      "route": "POST /api/kai-standalone/chat/confirm",
+      "controller": "com/erp/kai/controller/KaiAgentController.java"
+    },
+    {
+      "route": "POST /api/kai-standalone/chat/cancel",
+      "controller": "com/erp/kai/controller/KaiAgentController.java"
+    },
+    {
+      "route": "DELETE /api/kai-standalone/sessions/{}",
+      "controller": "com/erp/kai/controller/KaiAgentController.java"
+    },
+    {
+      "route": "DELETE /api/kai-standalone/skills/{}",
+      "controller": "com/erp/kai/controller/KaiCapabilityController.java"
+    },
+    {
+      "route": "DELETE /api/kai-standalone/kb/bases/{}",
+      "controller": "com/erp/kai/controller/KaiCapabilityController.java"
+    },
+    {
+      "route": "DELETE /api/kai-standalone/kb/docs/{}",
+      "controller": "com/erp/kai/controller/KaiCapabilityController.java"
+    },
+    {
+      "route": "DELETE /api/kai-standalone/mcp/servers/{}",
+      "controller": "com/erp/kai/controller/KaiCapabilityController.java"
+    },
+    {
+      "route": "DELETE /api/kai-standalone/connections/{}",
+      "controller": "com/erp/kai/controller/KaiConnectionController.java"
+    },
+    {
+      "route": "DELETE /api/kai-standalone/settings/model-providers/{}",
+      "controller": "com/erp/kai/controller/KaiSettingsController.java"
+    },
+    {
+      "route": "DELETE /api/kai-standalone/settings/auto-tasks/{}",
+      "controller": "com/erp/kai/controller/KaiSettingsController.java"
+    },
+    {
+      "route": "DELETE /api/kai-standalone/settings/plugins/{}",
+      "controller": "com/erp/kai/controller/KaiSettingsController.java"
+    },
+    {
+      "route": "DELETE /api/masterdata/customers/{}",
+      "controller": "com/erp/masterdata/controller/MasterDataController.java"
+    },
+    {
+      "route": "DELETE /api/masterdata/materials/{}",
+      "controller": "com/erp/masterdata/controller/MasterDataController.java"
+    },
+    {
+      "route": "DELETE /api/material-substitutes/{}",
+      "controller": "com/erp/masterdata/controller/MaterialSubstituteController.java"
+    },
+    {
+      "route": "PUT /api/production/mrp-plan/{}/confirm",
+      "controller": "com/erp/produce/mrp/controller/MrpController.java"
+    },
+    {
+      "route": "POST /api/production/release-orders/{}/reject",
+      "controller": "com/erp/production/controller/ReleaseOrderController.java"
+    },
+    {
+      "route": "POST /api/production/release-orders/{}/unvoid",
+      "controller": "com/erp/production/controller/ReleaseOrderController.java"
+    },
+    {
+      "route": "POST /api/production/routings/{}/approve",
+      "controller": "com/erp/production/controller/RoutingController.java"
+    },
+    {
+      "route": "POST /api/production/work-center/{}/enable",
+      "controller": "com/erp/production/controller/WorkCenterController.java"
+    },
+    {
+      "route": "POST /api/production/work-center/{}/disable",
+      "controller": "com/erp/production/controller/WorkCenterController.java"
+    },
+    {
+      "route": "POST /api/production/work-order-share/{}/revoke",
+      "controller": "com/erp/production/controller/WorkOrderShareController.java"
+    },
+    {
+      "route": "POST /api/system/field-permission/copy",
+      "controller": "com/erp/system/controller/FieldPermissionController.java"
+    },
+    {
+      "route": "DELETE /api/system/menu/{}",
+      "controller": "com/erp/system/controller/SysMenuController.java"
+    }
+  ],
+  "registryMismatch": [
+    {
+      "billType": "PURCHASE_PRE_PAYMENT",
+      "label": "预付款单",
+      "action": "reverseWriteOff",
+      "kind": "矩阵有、真实路由没有"
+    },
+    {
+      "billType": "COST_CALCULATION",
+      "label": "成本核算单",
+      "action": "PUT /{}/confirm",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "COST_CALCULATION",
+      "label": "成本核算单",
+      "action": "DELETE /{}",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "MATERIAL_REQUISITION",
+      "label": "生产领料单",
+      "action": "POST /{}/reopen",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "MATERIAL_REQUISITION",
+      "label": "生产领料单",
+      "action": "POST /{}/cancel",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "STOCK_CHECK",
+      "label": "库存盘点单",
+      "action": "POST /{}/cancel",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "STOCK_TRANSFER",
+      "label": "库存调拨单",
+      "action": "POST /{}/cancel",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "BOM",
+      "label": "BOM物料清单",
+      "action": "DELETE /{}",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "BOM",
+      "label": "BOM物料清单",
+      "action": "POST /batch-submit",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "BOM",
+      "label": "BOM物料清单",
+      "action": "POST /batch-approve",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "PRODUCE_ASSEMBLE",
+      "label": "生产组装单",
+      "action": "POST /{}/revoke",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "PRODUCE_ASSEMBLE",
+      "label": "生产组装单",
+      "action": "POST /{}/cancel",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "PRODUCE_ASSEMBLE",
+      "label": "生产组装单",
+      "action": "POST /{}/reset",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "PRODUCE_ASSEMBLE",
+      "label": "生产组装单",
+      "action": "DELETE /{}",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "PRODUCE_ASSEMBLE",
+      "label": "生产组装单",
+      "action": "POST /{}/copy",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "PRODUCE_DISASSEMBLE",
+      "label": "生产拆卸单",
+      "action": "POST /{}/revoke",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "PRODUCE_DISASSEMBLE",
+      "label": "生产拆卸单",
+      "action": "POST /{}/cancel",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "PRODUCE_DISASSEMBLE",
+      "label": "生产拆卸单",
+      "action": "POST /{}/reset",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "PRODUCE_DISASSEMBLE",
+      "label": "生产拆卸单",
+      "action": "DELETE /{}",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "PRODUCE_DISASSEMBLE",
+      "label": "生产拆卸单",
+      "action": "POST /{}/copy",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "PRODUCTION_ORDER",
+      "label": "生产工单",
+      "action": "POST /{}/push-material-requisition",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "PRODUCTION_ORDER",
+      "label": "生产工单",
+      "action": "POST /{}/push-production-receipt",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "PRODUCTION_RECEIPT",
+      "label": "生产入库单",
+      "action": "DELETE /{}",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "PRODUCTION_RECEIPT",
+      "label": "生产入库单",
+      "action": "POST /{}/cancel",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "PURCHASE_CONTRACT",
+      "label": "采购合同",
+      "action": "POST /{}/cancel",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "PURCHASE_INBOUND",
+      "label": "采购入库单",
+      "action": "POST /{}/cancel",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "PURCHASE_INBOUND",
+      "label": "采购入库单",
+      "action": "POST /{}/push-to-invoice",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "PURCHASE_INVOICE",
+      "label": "采购发票",
+      "action": "POST /{}/cancel",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "PURCHASE_ORDER",
+      "label": "采购订单",
+      "action": "POST /{}/cancel",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "PURCHASE_ORDER",
+      "label": "采购订单",
+      "action": "POST /{}/push-to-inbound",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "PURCHASE_REQUEST",
+      "label": "采购申请单",
+      "action": "POST /{}/cancel",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "PURCHASE_REQUEST",
+      "label": "采购申请单",
+      "action": "POST /{}/push-to-order",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "PURCHASE_RETURN",
+      "label": "采购退货单",
+      "action": "POST /{}/cancel",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "SALE_CONTRACT",
+      "label": "销售合同",
+      "action": "POST /{}/cancel",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "SALE_CONTRACT",
+      "label": "销售合同",
+      "action": "POST /{}/close",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "SALE_DELIVERY",
+      "label": "销售出库单",
+      "action": "POST /{}/cancel",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "SALE_DELIVERY",
+      "label": "销售出库单",
+      "action": "POST /{}/push-to-invoice",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "SALE_INVOICE",
+      "label": "销售发票",
+      "action": "POST /{}/cancel",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "SALE_ORDER",
+      "label": "销售订单",
+      "action": "POST /{}/cancel",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "SALE_ORDER",
+      "label": "销售订单",
+      "action": "POST /{}/push-to-delivery",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "SALE_ORDER",
+      "label": "销售订单",
+      "action": "POST /{}/push-to-purchase",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "SALE_QUOTE",
+      "label": "销售报价单",
+      "action": "POST /{}/cancel",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "SALE_QUOTE",
+      "label": "销售报价单",
+      "action": "POST /{}/push-to-order",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "SALE_RETURN",
+      "label": "销售退货单",
+      "action": "POST /{}/cancel",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "SAMPLE_ORDER",
+      "label": "打样单",
+      "action": "DELETE /{}",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "SAMPLE_ORDER",
+      "label": "打样单",
+      "action": "POST /{}/cancel",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "SAMPLE_ORDER",
+      "label": "打样单",
+      "action": "POST /{}/convert-to-bom",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "SUBCONTRACT_RECEIPT",
+      "label": "委外入库单",
+      "action": "DELETE /{}",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "SUBCONTRACT_ORDER",
+      "label": "委外订单",
+      "action": "DELETE /{}",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "SUBCONTRACT_ORDER",
+      "label": "委外订单",
+      "action": "POST /{}/cancel",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "SUBCONTRACT_ORDER",
+      "label": "委外订单",
+      "action": "POST /{}/push-pick",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "SUBCONTRACT_ORDER",
+      "label": "委外订单",
+      "action": "POST /{}/push-inbound",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "SUBCONTRACT_DELIVERY",
+      "label": "委外发料单",
+      "action": "DELETE /{}",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "SUBCONTRACT_RETURN",
+      "label": "委外退料单",
+      "action": "DELETE /{}",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "SUBCONTRACT_SUPPLEMENT",
+      "label": "委外补料单",
+      "action": "DELETE /{}",
+      "kind": "真实路由有、矩阵未登记"
+    }
+  ],
+  "skipped": [
+    {
+      "file": "src/api/finance/purchasePrePayment.js",
+      "fn": "",
+      "method": "GET",
+      "expr": "BASE + '/dashboard'"
+    },
+    {
+      "file": "src/api/report/billDetailReport.js",
+      "fn": "",
+      "method": "GET",
+      "expr": "base + '/columns'"
+    },
+    {
+      "file": "src/api/report/billDetailReport.js",
+      "fn": "",
+      "method": "GET",
+      "expr": "base"
+    },
+    {
+      "file": "src/api/report/billDetailReport.js",
+      "fn": "",
+      "method": "GET",
+      "expr": "base + '/export'"
+    },
+    {
+      "file": "src/views/admin/DeployManage.vue",
+      "fn": "",
+      "method": "GET",
+      "expr": "currentLogUrl + currentLogId"
+    },
+    {
+      "file": "src/views/system/DataMaintain.vue",
+      "fn": "",
+      "method": "POST",
+      "expr": "url"
+    }
+  ]
+}

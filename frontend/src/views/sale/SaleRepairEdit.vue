@@ -28,7 +28,7 @@
           :supported-actions="supportedActions"
           :status="form.status"
           :close-status="form.closeStatus"
-          :is-new="!form.repairId"
+          :is-new="isNew"
           :show-copy="false"
           :extra-actions="extraActions"
           @save="onSave"
@@ -1186,6 +1186,7 @@ async function load() {
 
 // ===== 统一单据操作（审核/驳回/重置草稿/作废/删除）=====
 const {
+  isNew,
   supportedActions, rejectDialog, rejectReason, doReject,
   voidDialog, voidReason, doVoid,
   onApprove, handleReject, handleReverseApprove, handleVoid, handleDelete

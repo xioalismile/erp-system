@@ -219,7 +219,7 @@ public class ApprovalRuntimeService extends ServiceImpl<ApprovalTaskMapper, Appr
         task.setAssigneeIds(buildAssigneeIds(startNode.getApprovers()));
         // single 模式自动指定第一个；any/sequence 模式由审批人选择
         if ("single".equals(startNode.getApproverMode()) && startNode.getApprovers() != null && !startNode.getApprovers().isEmpty()) {
-            task.setCurrentApprover(startNode.getApprovers().get(0).getApproverName());
+            task.setCurrentApprover(resolveApproverName(startNode.getApprovers().get(0)));
         } else {
             task.setCurrentApprover(null); // 待选择
         }
@@ -255,7 +255,7 @@ public class ApprovalRuntimeService extends ServiceImpl<ApprovalTaskMapper, Appr
         t.setNodeOrder(node.getNodeOrder());
         t.setAssigneeIds(buildAssigneeIds(node.getApprovers()));
         if ("single".equals(node.getApproverMode()) && node.getApprovers() != null && !node.getApprovers().isEmpty()) {
-            t.setCurrentApprover(node.getApprovers().get(0).getApproverName());
+            t.setCurrentApprover(resolveApproverName(node.getApprovers().get(0)));
         }
         return t;
     }
@@ -655,9 +655,48 @@ public class ApprovalRuntimeService extends ServiceImpl<ApprovalTaskMapper, Appr
 
     private String buildAssigneeIds(List<ApprovalNodeApprover> approvers) {
         if (approvers == null || approvers.isEmpty()) return "[]";
-        return approvers.stream().map(ApprovalNodeApprover::getApproverName)
+        return approvers.stream().map(this::resolveApproverName)
                 .collect(Collectors.joining(",", "[", "]")).replaceAll(",", "\",\"")
                 .replace("[", "[\"").replace("]", "\"]");
+    }
+
+    /**
+     * 取审批人的当前有效姓名：以节点绑定的账号/员工为准，流程里保存的姓名只作兜底。
+     * 员工改名后旧姓名会与登录账号解析出的姓名对不上，导致待办对审批人不可见、无法审核。
+     */
+    private String resolveApproverName(ApprovalNodeApprover a) {
+        if (a == null) return null;
+        if (a.getUserId() != null) {
+            String name = displayNameOfUserId(a.getUserId());
+            if (name != null && !name.isBlank()) return name;
+        }
+        if (a.getEmployeeId() != null) {
+            Employee emp = employeeMapper.selectById(a.getEmployeeId());
+            if (emp != null) {
+                if (emp.getUserId() != null) {
+                    String name = displayNameOfUserId(emp.getUserId());
+                    if (name != null && !name.isBlank()) return name;
+                }
+                if (emp.getEmployeeName() != null && !emp.getEmployeeName().isBlank()) {
+                    return emp.getEmployeeName();
+                }
+            }
+        }
+        return a.getApproverName();
+    }
+
+    /** 账号ID → 员工姓名（无员工档案时用真实姓名/登录名兜底） */
+    private String displayNameOfUserId(Long userId) {
+        if (userId == null) return null;
+        Employee emp = employeeMapper.selectOne(new QueryWrapper<Employee>()
+                .eq("user_id", userId).last("LIMIT 1"));
+        if (emp != null && emp.getEmployeeName() != null && !emp.getEmployeeName().isBlank()) {
+            return emp.getEmployeeName();
+        }
+        com.erp.system.entity.SysUser user = sysUserMapper.selectById(userId);
+        if (user == null) return null;
+        if (user.getRealName() != null && !user.getRealName().isBlank()) return user.getRealName();
+        return user.getUsername();
     }
 
     private void writeLog(ApprovalTask task, ApprovalFlow flow, ApprovalNode node, String approver, String action, String comment) {

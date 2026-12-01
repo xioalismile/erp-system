@@ -379,22 +379,6 @@
     <!-- 审核流转（真实审批进度，通用组件） -->
     <ApprovalFlowTimeline bill-type="PURCHASE_ORDER" :bill-id="form.orderId" :status="form.status" />
 
-    <!-- 入库弹窗 -->
-    <el-dialog v-model="inboundDialogVisible" :title="$tf('采购入库')" width="420px">
-      <el-form label-width="80px">
-        <el-form-item :label="$tf('入库仓库')">
-          <el-select v-model="inboundWarehouse" filterable :placeholder="$tt('请选择仓库')" style="width:100%">
-            <el-option v-for="w in warehouseOptions" :key="w.stockId" :label="w.stockName" :value="w.stockName" />
-          </el-select>
-        </el-form-item>
-      </el-form>
-      <el-alert type="success" :closable="false" style="margin:10px 0">{{ $tt("入库将自动增加库存") }}</el-alert>
-      <template #footer>
-        <el-button v-permission="perm('dlgCancel')" @click="inboundDialogVisible=false">{{ $tt("取消") }}</el-button>
-        <el-button v-permission="perm('confirm')" type="primary" @click="confirmInbound">{{ $tt("确认入库") }}</el-button>
-      </template>
-    </el-dialog>
-
     <!-- 取消弹窗 -->
     <el-dialog v-model="cancelDialog" :title="$tf('取消订单')" width="420px">
       <el-form label-width="80px">
@@ -756,8 +740,6 @@ watch(() => collapsed.items, () => saveCollapsed())
 
 const suppliers = ref([])
 const materials = ref([])
-const inboundDialogVisible = ref(false)
-const inboundWarehouse = ref('主仓库')
 const cancelDialog = ref(false)
 const cancelReason = ref('')
 const printVisible = ref(false)
@@ -1283,8 +1265,6 @@ const confirmSaleOrderImport = async () => {
 }
 
 const doApprove = async () => { try { await api.post(`/purchase/orders/${route.params.id}/approve`); ElMessage.success(tt('审核成功')); load() } catch(e) {} }
-const doInbound = () => { inboundDialogVisible.value = true }
-const confirmInbound = async () => { try { await api.post(`/purchase/orders/${route.params.id}/inbound`, { warehouse: inboundWarehouse.value }); ElMessage.success(tt('入库成功')); inboundDialogVisible.value=false; load() } catch(e) {} }
 const doCancel = async () => { try { await api.post(`/purchase/orders/${route.params.id}/cancel`, { reason: cancelReason.value }); ElMessage.success(tt('已取消')); cancelDialog.value=false; load() } catch(e) {} }
 const doCloseOrder = async () => { try { await ElMessageBox.confirm(tt('确认结案? 结案后可反结案'), tt('提示'), { confirmButtonText:tt('确定'), cancelButtonText:tt('取消'), type:'warning' }); await api.post(`/purchase/orders/${route.params.id}/close-order`); ElMessage.success(tt('结案成功')); load() } catch(e) { if(e !== 'cancel') ElMessage.error(e.message || tt('结案失败')) } }
 const doReopenOrder = async () => { try { await ElMessageBox.confirm(tt('确认反结案?'), tt('提示'), { confirmButtonText:tt('确定'), cancelButtonText:tt('取消'), type:'warning' }); await api.post(`/purchase/orders/${route.params.id}/reopen`); ElMessage.success(tt('反结案成功')); load() } catch(e) { if(e !== 'cancel') ElMessage.error(e.message || tt('反结案失败')) } }

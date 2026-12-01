@@ -26,8 +26,9 @@
         <BillActions bill-type="STOCK_CHECK"
           :status="form.status"
           :close-status="form.closeStatus"
-          :is-new="!form.checkId"
+          :is-new="isNew"
           :supported-actions="supportedActions"
+          :extra-actions="extraActions"
           @save="onSave"
           @submit="onSubmit"
           @approve="onApprove"
@@ -392,6 +393,7 @@ import { ArrowLeft, Document, Collection, Plus, Grid, Printer, Link, ArrowRight,
 import {
   getStockCheck, saveStockCheck, updateStockCheck, deleteStockCheck,
   approveStockCheck, submitStockCheck, closeStockCheck, cancelStockCheck,
+  startStockCheck, finishStockCheck,
   rejectStockCheck, reverseApproveStockCheck, reopenStockCheck, voidStockCheck, unvoidStockCheck
 } from '@/api/inventory/stockCheck'
 import { listAllMaterial } from '@/api/basedata/material'
@@ -1133,6 +1135,7 @@ async function loadDetail() {
 
 // ===== 统一单据操作（审核/驳回/作废/删除等）=====
 const {
+  isNew,
   supportedActions,
   rejectDialog, rejectReason, doReject,
   voidDialog, voidReason, doVoid,
@@ -1157,6 +1160,40 @@ const {
   listPath: '/inventory/stock-checks',
   newPath: '/inventory/stock-checks/edit',
   billLabel: '盘点单'
+})
+
+/**
+ * 盘点单专属过程动作：开始盘点（草稿→盘点中）、完成盘点（盘点中→已盘点）。
+ * 走 BillActions 的 extra-actions 统一动作条，不另起按钮区；权限码与设置中心按钮权限同源。
+ */
+async function onStartCheck() {
+  if (!form.checkId) return
+  try {
+    await ElMessageBox.confirm(tt('确认开始盘点？开始后状态变为「盘点中」'), tt('提示'), { type: 'warning' })
+    await startStockCheck(form.checkId)
+    ElMessage.success(tt('已开始盘点'))
+    await loadDetail()
+  } catch (e) {
+    if (e !== 'cancel') ElMessage.error(e.message || tt('开始盘点失败'))
+  }
+}
+async function onFinishCheck() {
+  if (!form.checkId) return
+  try {
+    await ElMessageBox.confirm(tt('确认完成盘点？完成后状态变为「已盘点」，可提交审核'), tt('提示'), { type: 'warning' })
+    await finishStockCheck(form.checkId)
+    ElMessage.success(tt('已完成盘点'))
+    await loadDetail()
+  } catch (e) {
+    if (e !== 'cancel') ElMessage.error(e.message || tt('完成盘点失败'))
+  }
+}
+const extraActions = computed(() => {
+  const items = []
+  if (!form.checkId) return items
+  if (form.status === '草稿') items.push({ key: 'startCheck', label: tt('开始盘点'), type: 'primary', perm: perm('startCheck'), handler: onStartCheck })
+  if (form.status === '盘点中') items.push({ key: 'finishCheck', label: tt('完成盘点'), type: 'success', perm: perm('finishCheck'), handler: onFinishCheck })
+  return items
 })
 
 // 复制：URL 带 ?copy=id 打开时自动把源单填入当前表单（复制按钮 handleCopy 由 useBillActions 负责跳到该地址）

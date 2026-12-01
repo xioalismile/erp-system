@@ -18,6 +18,12 @@
       print-bill-type="BOM"
     >
       <template #toolbar-extra>
+        <el-button v-permission="perm('submit')" type="primary" plain :disabled="selectedCount === 0" @click="batchSubmit">
+          批量提交
+        </el-button>
+        <el-button v-permission="perm('audit')" type="success" plain :disabled="selectedCount === 0" @click="batchApprove">
+          批量审核
+        </el-button>
         <el-button v-permission="perm('import')" type="warning" @click="showBomImportDialog">
           <el-icon><Upload /></el-icon> BOM导入
         </el-button>
@@ -48,16 +54,48 @@ import { useAutoRefresh } from '@/composables/useAutoRefresh'
 useAutoRefresh(() => crudTableRef.value?.loadData?.())
 import CrudTable from '@/components/CrudTable.vue'
 import BomImportDialog from '@/components/BomImportDialog.vue'
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Upload } from '@element-plus/icons-vue'
 import { api } from '@/api'
-import { batchDeleteBom } from '@/api/basedata/bom'
+import { batchDeleteBom, batchSubmitBom, batchApproveBom } from '@/api/basedata/bom'
 import { usePagePerm } from '@/utils/pagePerm'
+import { tt } from '@/i18n'
 
 const perm = usePagePerm('masterdata:bom')
 
 const bomImportVisible = ref(false)
 const crudTableRef = ref()
+const selectedCount = computed(() => (crudTableRef.value?.selectedRows || []).length)
+
+/**
+ * 批量提交 / 批量审核：使用后端已有的 /batch-submit、/batch-approve，
+ * 选中行由 CrudTable 已有的 selectedRows 暴露，不新增列表组件能力。
+ */
+async function batchSubmit() {
+  const rows = crudTableRef.value?.selectedRows || []
+  if (!rows.length) return ElMessage.warning(tt('请先勾选BOM'))
+  try {
+    await ElMessageBox.confirm(tt('确认提交选中的 ') + rows.length + tt(' 张BOM？'), tt('批量提交'), { type: 'warning' })
+    await batchSubmitBom(rows.map(r => r.bomId))
+    ElMessage.success(tt('已提交'))
+    refreshTable()
+  } catch (e) {
+    if (e !== 'cancel') ElMessage.error(e.message || tt('批量提交失败'))
+  }
+}
+async function batchApprove() {
+  const rows = crudTableRef.value?.selectedRows || []
+  if (!rows.length) return ElMessage.warning(tt('请先勾选BOM'))
+  try {
+    await ElMessageBox.confirm(tt('确认审核选中的 ') + rows.length + tt(' 张BOM？'), tt('批量审核'), { type: 'warning' })
+    await batchApproveBom(rows.map(r => r.bomId))
+    ElMessage.success(tt('已审核'))
+    refreshTable()
+  } catch (e) {
+    if (e !== 'cancel') ElMessage.error(e.message || tt('批量审核失败'))
+  }
+}
 
 function showBomImportDialog() {
   bomImportVisible.value = true

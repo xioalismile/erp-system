@@ -421,20 +421,28 @@ public class PurchaseInboundServiceImpl extends AbstractBillService<PurchaseInbo
                     }
                 }
             }
-            // 校验可入库数量并带出源单单价
-            if (sourceOrder != null && item.getSourceRowNo() != null) {
+            // 校验可入库数量并带出源单单价（来源单优先取表头，行级来源兜底）
+            String sourceNoForLine = (inbound.getSourceBillNo() != null && !inbound.getSourceBillNo().isBlank())
+                    ? inbound.getSourceBillNo() : item.getSourceBillNo();
+            PurchaseOrder orderForLine = sourceOrder;
+            if (orderForLine == null && sourceNoForLine != null && !sourceNoForLine.isBlank()) {
+                orderForLine = purchaseOrderMapper.selectOne(new QueryWrapper<PurchaseOrder>()
+                        .eq("order_no", sourceNoForLine).last("LIMIT 1"));
+            }
+            if (orderForLine != null && item.getSourceRowNo() != null) {
                 PurchaseOrderItem orderItem = purchaseOrderItemMapper.selectOne(
                         new QueryWrapper<PurchaseOrderItem>()
-                                .eq("order_id", sourceOrder.getOrderId())
+                                .eq("order_id", orderForLine.getOrderId())
                                 .eq("line_no", item.getSourceRowNo())
                                 .last("LIMIT 1"));
                 if (orderItem != null) {
                     BigDecimal orderQty = orderItem.getQuantity() != null ? orderItem.getQuantity() : BigDecimal.ZERO;
                     BigDecimal received = orderItem.getReceivedQuantity() != null ? orderItem.getReceivedQuantity() : BigDecimal.ZERO;
                     BigDecimal canInbound = orderQty.subtract(received);
-                    if (item.getQuantity().compareTo(canInbound) > 0) {
-                        throw new BusinessException("第" + (i + 1) + "行入库数量超过可入库数量，最大可入库: " + canInbound);
-                    }
+                    // 设置中心「超过来源单数量入库」三态：不控制 / 预警提示（放行+预警）/ 不允许（阻断）
+                    sysParamValidator.applyOverQtyPolicy("purchase.inbound.over.qty", "采购入库单", i + 1,
+                            item.getQuantity().compareTo(canInbound) > 0,
+                            "入库数量超过可入库数量，最大可入库: " + canInbound + "，本次: " + item.getQuantity());
                     // 入库单价取源单(采购订单)单价
                     if (item.getUnitPrice() == null) {
                         item.setUnitPrice(orderItem.getUnitPrice());
@@ -644,6 +652,19 @@ public class PurchaseInboundServiceImpl extends AbstractBillService<PurchaseInbo
             BigDecimal qty = item.getQuantity() != null ? item.getQuantity() : BigDecimal.ZERO;
             if (qty.compareTo(BigDecimal.ZERO) <= 0) {
                 throw new BusinessException("第" + lineNo + "行物料[" + matInfo + "]入库数量必须大于0");
+            }
+            // 设置中心「采购入库超过最大库存」三态：不检测 / 预警提示 / 不允许
+            // 口径：该仓库当前结存 + 本次入库数量 与物料档案最高库存比较（最高库存<=0 视为不限制）
+            if (mat.getMaxStock() != null && mat.getMaxStock().compareTo(BigDecimal.ZERO) > 0) {
+                BigDecimal onHand = BigDecimal.ZERO;
+                for (com.erp.inventory.entity.Inventory inv : inventoryService.getByMaterialAndStock(item.getMaterialId(), item.getStockId())) {
+                    if (inv != null && inv.getQuantity() != null) onHand = onHand.add(inv.getQuantity());
+                }
+                BigDecimal afterInbound = onHand.add(qty);
+                sysParamValidator.applyOverQtyPolicy("purchase.inbound.over.max.stock", "采购入库单", lineNo,
+                        afterInbound.compareTo(mat.getMaxStock()) > 0,
+                        "入库后库存 " + afterInbound.stripTrailingZeros().toPlainString()
+                                + " 将超过物料[" + matInfo + "]最高库存 " + mat.getMaxStock().stripTrailingZeros().toPlainString());
             }
         }
 

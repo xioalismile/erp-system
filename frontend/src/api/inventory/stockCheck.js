@@ -34,6 +34,14 @@ export function approveStockCheck(id, approver) {
 export function submitStockCheck(id) {
   return request({ url: `/inventory/stock-checks/${id}/submit`, method: 'post' })
 }
+/** 开始盘点：草稿 → 盘点中（后端 StockCheckController: /{id}/start-check） */
+export function startStockCheck(id) {
+  return request({ url: `/inventory/stock-checks/${id}/start-check`, method: 'post' })
+}
+/** 完成盘点：盘点中 → 已盘点（后端 StockCheckController: /{id}/finish-check） */
+export function finishStockCheck(id) {
+  return request({ url: `/inventory/stock-checks/${id}/finish-check`, method: 'post' })
+}
 export function closeStockCheck(id, reason) {
   return request({ url: `/inventory/stock-checks/${id}/close`, method: 'post', params: { reason } })
 }

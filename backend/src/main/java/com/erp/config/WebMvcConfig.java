@@ -5,10 +5,16 @@ import com.erp.tenant.TenantInterceptor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.io.Resource;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.springframework.web.servlet.resource.PathResourceResolver;
+
+import java.io.IOException;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 
 @Configuration
 @RequiredArgsConstructor
@@ -54,8 +60,27 @@ public class WebMvcConfig implements WebMvcConfigurer {
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
         // 将 /uploads/** 映射到本地文件目录, 使上传的文件可通过URL访问
+        // 【2026-12-01】中文文件名修复：静态资源匹配拿到的路径仍带 URL 编码（如 %E5%BE%AE...），
+        // 直接落盘找不到文件（物料主图多为"微信图片_xxx.jpg"）。解析前按 UTF-8 解码一次；
+        // 只处理含 % 的路径，避免把文件名里合法的 '+' 误转成空格。
         registry.addResourceHandler("/uploads/**")
-                .addResourceLocations("file:" + uploadPath + "/");
+                .addResourceLocations("file:" + uploadPath + "/")
+                .resourceChain(false)
+                .addResolver(new PathResourceResolver() {
+                    @Override
+                    protected Resource getResource(String resourcePath, Resource location) throws IOException {
+                        String path = resourcePath;
+                        if (path != null && path.indexOf('%') >= 0) {
+                            try {
+                                // 先把 '+' 转义，避免 URLDecoder 把文件名里的加号变成空格
+                                path = URLDecoder.decode(path.replace("+", "%2B"), StandardCharsets.UTF_8);
+                            } catch (IllegalArgumentException ignore) {
+                                // 非法编码保持原样，交给默认解析器处理
+                            }
+                        }
+                        return super.getResource(path, location);
+                    }
+                });
     }
 
     @Override

@@ -27,7 +27,7 @@
         :supported-actions="supportedActions"
           :status="form.status"
           :close-status="form.closeStatus"
-          :is-new="!form.paymentId"
+          :is-new="isNew"
           @save="onSave"
           @submit="onSubmit"
           @approve="onApprove"
@@ -1266,6 +1266,7 @@ async function loadDetail() {
 
 // ===== 统一单据操作（审核/驳回/作废/删除等）=====
 const {
+  isNew,
   supportedActions,  rejectDialog, rejectReason, doReject,
   voidDialog, voidReason, doVoid,
   onApprove, handleReject, handleReverseApprove,
