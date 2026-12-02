@@ -12,6 +12,8 @@
     "lint": "eslint \"src/**/*.{js,vue}\"",
     "check:dropdown": "node scripts/check-dropdown-fields.cjs",
     "check:relations": "node scripts/check-push-relations.cjs",
+    "check:std-coverage": "node scripts/check-std-coverage.cjs",
+    "verify:index": "node scripts/list-verify-scripts.cjs",
     "check:capabilities": "node scripts/check-bill-capabilities.cjs",
     "check:permissions": "node scripts/check-permissions.cjs",
     "check:lowlevel": "node scripts/check-lowlevel.cjs",

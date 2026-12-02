@@ -1,10 +1,10 @@
 {
-  "startedAt": "2026-11-30T19:17:47.934Z",
+  "startedAt": "2026-12-02T10:30:34.465Z",
   "ids": [
-    317,
-    318,
-    319,
-    320
+    366,
+    367,
+    368,
+    369
   ],
   "checks": {
     "开关关：提交直接生效": true,
@@ -71,18 +71,18 @@
       "approvalStatus": "待审核",
       "submit": "操作成功",
       "task": {
-        "taskId": 127,
+        "taskId": 137,
         "flowId": 16,
         "nodeId": 81,
         "billType": "SALE_ORDER",
-        "billId": 318,
-        "billNo": "SO-20261201-0081",
+        "billId": 367,
+        "billNo": "SO-20261202-0016",
         "taskStatus": "pending",
         "currentApprover": "小李",
         "assigneeIds": "[\"小李\"]",
         "comment": null,
         "submitBy": "测试员工A改",
-        "submitTime": "2026-12-01T03:17:48.881348",
+        "submitTime": "2026-12-02T18:30:35.747743",
         "finishTime": null,
         "nodeOrder": 1
       },
@@ -119,18 +119,18 @@
       "status": "待审核",
       "submit": "操作成功",
       "task": {
-        "taskId": 128,
+        "taskId": 138,
         "flowId": 17,
         "nodeId": 41,
         "billType": "SALE_ORDER",
-        "billId": 319,
-        "billNo": "SO-20261201-0082",
+        "billId": 368,
+        "billNo": "SO-20261202-0017",
         "taskStatus": "pending",
         "currentApprover": "小李",
         "assigneeIds": "[\"小李\"]",
         "comment": null,
         "submitBy": "测试员工A改",
-        "submitTime": "2026-12-01T03:17:49.457247",
+        "submitTime": "2026-12-02T18:30:36.425929",
         "finishTime": null,
         "nodeOrder": 1
       },
@@ -169,5 +169,5 @@
     "checks": 19,
     "failed": 0
   },
-  "finishedAt": "2026-11-30T19:18:00.945Z"
+  "finishedAt": "2026-12-02T10:30:52.006Z"
 }

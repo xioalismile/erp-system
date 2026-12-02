@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-11-30T17:17:30.341Z",
+  "startedAt": "2026-12-02T10:20:17.054Z",
   "states": [
     {
       "key": "new",
@@ -15,8 +15,8 @@
     {
       "key": "draft_off",
       "label": "草稿（审批关）",
-      "url": "/sale/orders/259",
-      "orderNo": "SO-20261201-0039",
+      "url": "/sale/orders/358",
+      "orderNo": "SO-20261202-0007",
       "buttons": [
         "保存",
         "提交",
@@ -30,8 +30,8 @@
     {
       "key": "approved",
       "label": "已生效",
-      "url": "/sale/orders/260",
-      "orderNo": "SO-20261201-0040",
+      "url": "/sale/orders/359",
+      "orderNo": "SO-20261202-0008",
       "buttons": [
         "重置草稿",
         "结案",
@@ -44,8 +44,8 @@
     {
       "key": "closed",
       "label": "已结案",
-      "url": "/sale/orders/261",
-      "orderNo": "SO-20261201-0041",
+      "url": "/sale/orders/360",
+      "orderNo": "SO-20261202-0009",
       "buttons": [
         "反结案",
         "打印",
@@ -56,8 +56,8 @@
     {
       "key": "voided",
       "label": "已作废",
-      "url": "/sale/orders/262",
-      "orderNo": "SO-20261201-0042",
+      "url": "/sale/orders/361",
+      "orderNo": "SO-20261202-0010",
       "buttons": [
         "反作废",
         "打印",
@@ -68,8 +68,8 @@
     {
       "key": "draft_on",
       "label": "草稿（审批开）",
-      "url": "/sale/orders/263",
-      "orderNo": "SO-20261201-0043",
+      "url": "/sale/orders/362",
+      "orderNo": "SO-20261202-0011",
       "buttons": [
         "保存",
         "提交",
@@ -83,8 +83,8 @@
     {
       "key": "pending",
       "label": "待审核（审批开）",
-      "url": "/sale/orders/264",
-      "orderNo": "SO-20261201-0044",
+      "url": "/sale/orders/363",
+      "orderNo": "SO-20261202-0012",
       "buttons": [
         "作废",
         "打印",
@@ -94,47 +94,45 @@
     }
   ],
   "ids": [
-    259,
-    260,
-    261,
-    262,
-    263,
-    264
+    358,
+    359,
+    360,
+    361,
+    362,
+    363
   ],
   "cleanup": [
     {
-      "id": 259,
+      "id": 358,
       "deleteCode": 200,
       "message": "操作成功"
     },
     {
-      "id": 260,
+      "id": 359,
       "deleteCode": 200,
       "message": "操作成功"
     },
     {
-      "id": 261,
+      "id": 360,
       "deleteCode": 200,
       "message": "操作成功"
     },
     {
-      "id": 262,
+      "id": 361,
       "deleteCode": 200,
       "message": "操作成功"
     },
     {
-      "id": 263,
+      "id": 362,
       "deleteCode": 200,
       "message": "操作成功"
     },
     {
-      "id": 264,
-      "deleteCode": 200,
-      "message": "手动清理：任务审批人临时改为 admin → 引擎审核 → 删除",
-      "manual": true
+      "id": 363,
+      "deleteCode": 500,
+      "message": "待审核单据不能删除（当前状态：待审核），请先驳回"
     }
   ],
   "switchAfter": false,
-  "finishedAt": "2026-11-30T17:18:46.535Z",
-  "note": "264 待审核单据不能直接删除；按 A02 13.2 手动处理：任务审批人临时改为 admin 走引擎审核后删除。"
+  "finishedAt": "2026-12-02T10:21:11.485Z"
 }
