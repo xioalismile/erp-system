@@ -1,0 +1,110 @@
+{
+  "startedAt": "2026-12-02T10:07:18.345Z",
+  "checks": {
+    "创建草稿订单并写自定义字段": true,
+    "创建草稿订单并写自定义字段_detail": {
+      "id": 352
+    },
+    "UI 删除草稿订单：主表已删除": true,
+    "UI 删除草稿订单：主表已删除_detail": {
+      "code": 500
+    },
+    "订单明细级联清理": true,
+    "订单明细级联清理_detail": {
+      "items": 0
+    },
+    "自定义字段值级联清理": true,
+    "自定义字段值级联清理_detail": {
+      "customValues": 0
+    },
+    "已生效无下游订单可删除": true,
+    "已生效无下游订单可删除_detail": {
+      "message": "操作成功"
+    },
+    "待审核订单删除被拒": true,
+    "待审核订单删除被拒_detail": {
+      "message": "待审核单据不能删除（当前状态：待审核），请先驳回"
+    },
+    "已作废订单删除被拒": true,
+    "已作废订单删除被拒_detail": {
+      "message": "已作废单据不能删除（当前状态：已作废）"
+    },
+    "有下游引用的订单删除被拒": true,
+    "有下游引用的订单删除被拒_detail": {
+      "message": "销售订单[SO-20261201-0084]已被下游引用，不能删除"
+    },
+    "过账单据删除清理库存流水": true,
+    "过账单据删除清理库存流水_detail": {
+      "before": 1,
+      "after": 0,
+      "message": "操作成功"
+    },
+    "删除后无孤儿明细": true,
+    "删除后无孤儿明细_detail": {
+      "orphan": 0
+    }
+  },
+  "data": {
+    "deleteDialog": "提示\n\n确认删除该订单？删除后不可恢复\n\n取消\n确定删除",
+    "draftAfter": {
+      "code": 500,
+      "data": null,
+      "items": 0,
+      "customValues": 0
+    },
+    "downstream": {
+      "code": 500,
+      "message": "销售订单[SO-20261201-0084]已被下游引用，不能删除"
+    },
+    "ledger": {
+      "before": 1,
+      "after": 0
+    },
+    "orphan": 0
+  },
+  "testData": {
+    "draft": {
+      "orderId": 352
+    },
+    "effective": {
+      "orderId": 353
+    },
+    "pending": {
+      "orderId": 354
+    },
+    "voided": {
+      "orderId": 355
+    },
+    "delivery": {
+      "deliveryId": 130,
+      "deliveryNo": "SOUT-20261202-0001"
+    }
+  },
+  "deleted": [
+    {
+      "id": 352,
+      "type": "sale_order"
+    },
+    {
+      "id": 353,
+      "type": "sale_order"
+    },
+    {
+      "id": 130,
+      "type": "sale_delivery"
+    },
+    {
+      "id": 354,
+      "type": "sale_order"
+    },
+    {
+      "id": 355,
+      "type": "sale_order"
+    }
+  ],
+  "summary": {
+    "checks": 10,
+    "failed": 0
+  },
+  "finishedAt": "2026-12-02T10:07:51.112Z"
+}
