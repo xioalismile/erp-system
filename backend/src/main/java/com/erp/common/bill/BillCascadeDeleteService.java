@@ -220,8 +220,14 @@ public class BillCascadeDeleteService {
             }
         }
         int total = 0;
+        // 自定义字段值属于单据数据，删除主表/明细时必须一并清理（2026-12-01 用户“整单删干净”口径）
+        deleteCustomValues(mainTable, billId, null, null);
         for (Child ch : main.children()) {
             try {
+                String childPk = resolvePkColumn(ch.table());
+                if (childPk != null && !childPk.isBlank()) {
+                    deleteCustomValues(ch.table(), null, ch, childPk);
+                }
                 int rows = (ch.discColumn() == null)
                         ? jdbcTemplate.update("DELETE FROM " + ch.table() + " WHERE " + ch.fkColumn() + " = ?", billId)
                         : jdbcTemplate.update("DELETE FROM " + ch.table() + " WHERE " + ch.fkColumn() + " = ? AND "
@@ -242,6 +248,29 @@ public class BillCascadeDeleteService {
     /** 该主表是否已登记从表 */
     public boolean isRegistered(String mainTable) {
         return REGISTRY.containsKey(mainTable);
+    }
+
+    /**
+     * 删除自定义字段值：主表按 entity_id 直删；从表按子查询（子表主键）删。
+     * 表不存在/无自定义字段数据时静默跳过，不影响主流程。
+     */
+    private void deleteCustomValues(String entityType, Object entityId, Child child, String childPk) {
+        try {
+            if (child == null) {
+                jdbcTemplate.update("DELETE FROM sys_custom_field_value WHERE entity_type = ? AND entity_id = ?", entityType, entityId);
+            } else {
+                String sql = "DELETE FROM sys_custom_field_value WHERE entity_type = ? AND entity_id IN (SELECT "
+                        + childPk + " FROM " + child.table() + " WHERE " + child.fkColumn() + " = ?"
+                        + (child.discColumn() == null ? "" : " AND " + child.discColumn() + " = ?") + ")";
+                if (child.discColumn() == null) {
+                    jdbcTemplate.update(sql, entityType, entityId);
+                } else {
+                    jdbcTemplate.update(sql, entityType, entityId, child.discValue());
+                }
+            }
+        } catch (Exception e) {
+            log.debug("[整单删除] 清理自定义字段值跳过 {}: {}", entityType, e.getMessage());
+        }
     }
 
     /** 已登记的主表清单（排障/体检用） */
