@@ -116,6 +116,9 @@ const apDetail = async id => (await req('GET', '/api/finance/ap/' + id)).data
     apNow = await apDetail(ap.apId)
     assert(n(apNow.paidAmount) <= QTY * PRICE + 0.001, 'F03-2', '超付不会把已付推过应付金额', String(apNow?.paidAmount))
     assert(n(apNow.balanceAmount) >= -0.001 && apNow.status === '已结清', 'F03-3', '超付按余额封顶并结清', JSON.stringify({ p: apNow?.paidAmount, b: apNow?.balanceAmount, s: apNow?.status }))
+    const pp = await req('GET', '/api/purchase-pre-payment?current=1&size=5')
+    const ppRows = pp.data?.records || []
+    assert(ppRows.some(x => Math.abs(n(x.amount) - 5) < 0.01), 'F03-4', '多付 5 自动转采购预付款草稿', JSON.stringify(ppRows.slice(0, 2).map(x => ({ no: x.paymentNo, a: x.amount, u: x.usedAmount }))))
 
     const v2r = await req('POST', '/api/finance/vouchers/' + v2id + '/reverse-approve')
     apNow = await apDetail(ap.apId)
