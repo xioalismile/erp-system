@@ -745,13 +745,15 @@ public class MaterialRequisitionServiceImpl extends AbstractBillService<Material
                             BigDecimal newIssued = currentIssued.add(qty);
                             wom.setIssuedQuantity(newIssued);
                             // 【2026-09-11 材料成本归集】累计该工单用料的材料成本并重算加权单位成本。
-                            //   原实现只回写数量，unit_cost/total_cost 全库无任何写入点（恒 NULL），
-                            //   导致生产入库时取不到产成品材料成本。
+                            // 2026-12-02：工单创建时可能带了标准成本（total_cost 初始值），首次领料必须用
+                            // 实际出库成本替换，否则“标准成本 + 实际成本”会重复计算，生产入库成本虚高。
                             BigDecimal lineAmount = item.getAmount() != null
                                     ? item.getAmount()
                                     : (item.getUnitPrice() != null ? qty.multiply(item.getUnitPrice()) : BigDecimal.ZERO);
-                            BigDecimal newTotal = (wom.getTotalCost() != null ? wom.getTotalCost() : BigDecimal.ZERO)
-                                    .add(lineAmount);
+                            BigDecimal currentTotal = wom.getTotalCost() != null ? wom.getTotalCost() : BigDecimal.ZERO;
+                            BigDecimal newTotal = currentIssued.compareTo(BigDecimal.ZERO) == 0
+                                    ? lineAmount
+                                    : currentTotal.add(lineAmount);
                             wom.setTotalCost(newTotal);
                             if (newIssued.compareTo(BigDecimal.ZERO) > 0) {
                                 wom.setUnitCost(newTotal.divide(newIssued, 4, java.math.RoundingMode.HALF_UP));

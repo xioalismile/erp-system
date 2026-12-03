@@ -578,13 +578,14 @@ public class SaleDeliveryServiceImpl extends AbstractBillService<SaleDeliveryMap
                 }
             }
             if (checkedOrderItems.add(item.getSourceItemId())) {
+                // 净发口径与超量校验统一：所有未作废/未取消出库（含换货替换出库）- 已生效退货 ≤ 订购数量。
+                // 只排除换货出库会把"替换货已发又被退回"的额度重复释放，导致仓库替代超发（2026-12-03）。
                 BigDecimal used = jdbcTemplate.queryForObject(
                         "SELECT COALESCE(SUM(di.quantity),0) FROM sale_delivery_item di "
                                 + "JOIN sale_delivery dh ON dh.delivery_id = di.delivery_id "
-                                + "WHERE di.source_item_id = ? AND dh.status NOT IN ('已作废','已取消') "
-                                + "AND (dh.source_bill_type IS NULL OR dh.source_bill_type NOT LIKE '%销售换货单%')",
+                                + "WHERE di.source_item_id = ? AND dh.status NOT IN ('已作废','已取消')",
                         BigDecimal.class, item.getSourceItemId());
-                BigDecimal returned = nvlBig(oi.getTurnedReturnQuantity());
+                BigDecimal returned = saleOrderService.sumApprovedReturnedQty(item.getSourceItemId());
                 if (nvlBig(used).subtract(returned).compareTo(nvlBig(oi.getQuantity())) > 0) {
                     throw new BusinessException("第" + item.getLineNo() + "行所在订单行净发超过订购数量 "
                             + nvlBig(oi.getQuantity()).stripTrailingZeros().toPlainString()
@@ -708,15 +709,9 @@ public class SaleDeliveryServiceImpl extends AbstractBillService<SaleDeliveryMap
                 priorDelivered = priorDelivered.add(nvl(prior.getQuantity()));
             }
 
-            BigDecimal returned = BigDecimal.ZERO;
-            for (SaleReturnItem returnItem : saleReturnItemMapper.selectList(
-                    new QueryWrapper<SaleReturnItem>().eq("source_item_id", orderItemId))) {
-                SaleReturn returnHead = saleReturnMapper.selectById(returnItem.getReturnId());
-                if (returnHead == null || BillStatusUtils.isVoided(returnHead.getStatus())
-                        || "已取消".equals(returnHead.getStatus())) continue;
-                if (!BillStatusUtils.isApprovedClass(returnHead.getStatus())) continue;
-                returned = returned.add(nvl(returnItem.getQuantity()));
-            }
+            // 已生效退货：出库单下推的退货 source_item_id 是出库明细ID，必须统一经订单服务溯源汇总；
+            // 直接按订单明细ID查 sale_return_item 会漏掉，退货后再发货会被误判超发。
+            BigDecimal returned = saleOrderService.sumApprovedReturnedQty(orderItemId);
 
             BigDecimal total = priorDelivered.subtract(returned).add(entry.getValue());
             if (total.compareTo(maxQty) > 0) {
@@ -917,10 +912,13 @@ public class SaleDeliveryServiceImpl extends AbstractBillService<SaleDeliveryMap
                     orderAmount, receivedAmount, orderAmount.subtract(receivedAmount)));
             }
         } else if ("quota".equalsIgnoreCase(controlMode)) {
-            // 收多少款发多少货：累计已发货（不含本次，排除已作废）+ 本次发货净额 不超过 已收款+容差
+            // 收多少款发多少货：累计已发货（不含本次，排除已作废）- 已生效退货 + 本次发货净额 不超过 已收款+容差
+            // 退货冲减发货额度：否则退货补发会被重复计入"已发货"，已收款足够也发不出去（2026-12-03）
             BigDecimal deliveredAmount = getDeliveredAmount(order.getOrderNo(), delivery.getDeliveryId());
+            BigDecimal returnedAmount = getReturnedAmount(order.getOrderNo());
+            BigDecimal netDelivered = deliveredAmount.subtract(returnedAmount).max(BigDecimal.ZERO);
             BigDecimal currentAmount = delivery.getNetAmount() == null ? BigDecimal.ZERO : delivery.getNetAmount();
-            BigDecimal totalDeliver = deliveredAmount.add(currentAmount);
+            BigDecimal totalDeliver = netDelivered.add(currentAmount);
             if (totalDeliver.compareTo(receivedAmount.add(tolerance)) > 0) {
                 throw new BusinessException(String.format(
                     "【收款管控】收多少款发多少货。订单金额: %.2f，已收款: %.2f，已发货(含本次): %.2f，超出可发额度: %.2f",
@@ -962,6 +960,37 @@ public class SaleDeliveryServiceImpl extends AbstractBillService<SaleDeliveryMap
             if (d != null && d.getNetAmount() != null) {
                 total = total.add(d.getNetAmount());
             }
+        }
+        return total;
+    }
+
+    /**
+     * 查询订单已生效退货净额（价税合计），用于收款管控「已发货」净口径。
+     * 覆盖：订单直退（来源单号=订单号）+ 由该订单的出库单下推的退货（来源单号=出库单号）。
+     * 草稿/待审核/作废/取消不计。
+     */
+    private BigDecimal getReturnedAmount(String orderNo) {
+        List<String> deliveryNos = new java.util.ArrayList<>();
+        for (SaleDelivery d : list(new QueryWrapper<SaleDelivery>()
+                .select("delivery_no")
+                .eq("source_bill_no", orderNo)
+                .in("source_bill_type", "sale_order", "销售订单"))) {
+            if (d != null && d.getDeliveryNo() != null && !d.getDeliveryNo().isBlank()) {
+                deliveryNos.add(d.getDeliveryNo());
+            }
+        }
+        QueryWrapper<SaleReturn> qw = new QueryWrapper<SaleReturn>().select("net_amount", "status")
+                .and(w -> {
+                    w.eq("source_bill_type", "销售订单").eq("source_bill_no", orderNo);
+                    if (!deliveryNos.isEmpty()) {
+                        w.or().in("source_bill_type", "销售出库单", "销售出库")
+                                .in("source_bill_no", deliveryNos);
+                    }
+                });
+        BigDecimal total = BigDecimal.ZERO;
+        for (SaleReturn r : saleReturnMapper.selectList(qw)) {
+            if (r == null || !BillStatusUtils.isApprovedClass(r.getStatus())) continue;
+            if (r.getNetAmount() != null) total = total.add(r.getNetAmount());
         }
         return total;
     }

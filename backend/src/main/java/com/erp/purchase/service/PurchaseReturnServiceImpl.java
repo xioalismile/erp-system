@@ -30,11 +30,15 @@ import com.erp.basedata.service.WarehouseService;
 import com.erp.purchase.entity.PurchaseInbound;
 import com.erp.purchase.entity.PurchaseInboundItem;
 import com.erp.purchase.entity.PurchaseInvoice;
+import com.erp.purchase.entity.PurchaseOrder;
+import com.erp.purchase.entity.PurchaseOrderItem;
 import com.erp.purchase.entity.PurchaseReturn;
 import com.erp.purchase.entity.PurchaseReturnItem;
 import com.erp.purchase.mapper.PurchaseInboundItemMapper;
 import com.erp.purchase.mapper.PurchaseInboundMapper;
 import com.erp.purchase.mapper.PurchaseInvoiceMapper;
+import com.erp.purchase.mapper.PurchaseOrderMapper;
+import com.erp.purchase.mapper.PurchaseOrderItemMapper;
 import com.erp.purchase.mapper.PurchaseReturnItemMapper;
 import com.erp.purchase.mapper.PurchaseReturnMapper;
 import lombok.RequiredArgsConstructor;
@@ -151,6 +155,9 @@ public class PurchaseReturnServiceImpl extends AbstractBillService<PurchaseRetur
     private final PurchaseInboundMapper purchaseInboundMapper;
     private final PurchaseInboundItemMapper purchaseInboundItemMapper;
     private final PurchaseInvoiceMapper purchaseInvoiceMapper;
+    private final PurchaseOrderMapper purchaseOrderMapper;
+    private final PurchaseOrderItemMapper purchaseOrderItemMapper;
+    private final PurchaseOrderService purchaseOrderService;
     private final InventoryService inventoryService;
     private final SysParamValidator sysParamValidator;
     private final SysSerialNoConfigService sysSerialNoConfigService;
@@ -668,6 +675,7 @@ public class PurchaseReturnServiceImpl extends AbstractBillService<PurchaseRetur
                 }
                 writebackReceiptReturnedQty(sourceNo(returnBill.getSourceBillNo(), item.getSourceBillNo()),
                         item.getSourceRowNo(), qty, true);
+                writebackOrderReturnedQty(item, qty, true);
             } else {
                 if (stockEffect && stockId != null && materialId != null) {
                     // 回冲按审核时冻结的实际出库成本加回，避免用单据单价改写库存金额
@@ -682,6 +690,7 @@ public class PurchaseReturnServiceImpl extends AbstractBillService<PurchaseRetur
                 }
                 writebackReceiptReturnedQty(sourceNo(returnBill.getSourceBillNo(), item.getSourceBillNo()),
                         item.getSourceRowNo(), qty, false);
+                writebackOrderReturnedQty(item, qty, false);
             }
         }
         log.info("采购退货单{}影响: {} 操作人: {}", increase ? "生效" : "冲回", returnBill.getReturnNo(), operator);
@@ -726,6 +735,46 @@ public class PurchaseReturnServiceImpl extends AbstractBillService<PurchaseRetur
     /** 来源单号：表头优先，缺失时取明细行来源单号（手动选来源单只写明细的场景） */
     private static String sourceNo(String headNo, String itemNo) {
         return (headNo != null && !headNo.isBlank()) ? headNo : itemNo;
+    }
+
+    /**
+     * 回写采购订单行「已退货数量」（2026-12-04）：
+     * 退货来源是入库明细 → 经入库单明细的 source_row_no 找源订单行；净入库与订单结案都依赖这个字段。
+     */
+    private void writebackOrderReturnedQty(PurchaseReturnItem item, BigDecimal qty, boolean increase) {
+        if (qty == null || qty.signum() <= 0) return;
+        try {
+            PurchaseInbound receipt = null;
+            if (item.getSourceId() != null) {
+                receipt = purchaseInboundMapper.selectById(item.getSourceId());
+            }
+            if (receipt == null && item.getSourceBillNo() != null && !item.getSourceBillNo().isBlank()) {
+                receipt = purchaseInboundMapper.selectOne(new QueryWrapper<PurchaseInbound>()
+                        .eq("receipt_no", item.getSourceBillNo()).last("LIMIT 1"));
+            }
+            if (receipt == null || receipt.getSourceBillNo() == null || receipt.getSourceBillNo().isBlank()) return;
+            PurchaseInboundItem receiptItem = null;
+            if (item.getSourceItemId() != null) {
+                receiptItem = purchaseInboundItemMapper.selectById(item.getSourceItemId());
+            }
+            if (receiptItem == null && item.getSourceRowNo() != null) {
+                receiptItem = purchaseInboundItemMapper.selectOne(new QueryWrapper<PurchaseInboundItem>()
+                        .eq("receipt_id", receipt.getReceiptId())
+                        .eq("line_no", item.getSourceRowNo()).last("LIMIT 1"));
+            }
+            if (receiptItem == null || receiptItem.getSourceRowNo() == null) return;
+            PurchaseOrder order = purchaseOrderMapper.selectOne(new QueryWrapper<PurchaseOrder>()
+                    .eq("order_no", receipt.getSourceBillNo()).last("LIMIT 1"));
+            if (order == null) return;
+            PurchaseOrderItem orderItem = purchaseOrderItemMapper.selectOne(new QueryWrapper<PurchaseOrderItem>()
+                    .eq("order_id", order.getOrderId())
+                    .eq("line_no", receiptItem.getSourceRowNo()).last("LIMIT 1"));
+            if (orderItem == null) return;
+            purchaseOrderService.updateTurnedQuantity(order.getOrderId(), orderItem.getOrderItemId(),
+                    increase ? qty : qty.negate(), "return");
+        } catch (Exception e) {
+            log.warn("回写采购订单已退货数量失败: 退货行={} 数量={} err={}", item.getReturnItemId(), qty, e.getMessage());
+        }
     }
 
     /** 回写采购入库单已退货数量 (increase=true 增加, false 减少) */

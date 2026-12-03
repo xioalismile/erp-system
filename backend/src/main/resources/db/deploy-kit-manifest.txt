@@ -670,3 +670,8 @@ field_permission_schema.sql
 --      存量单物料自动迁入关联表、存量工序补稳定标识；全部 IF NOT EXISTS / 幂等。
 --      同内容文件另存 deploy/sql/199_routing_material_and_operation_fields.sql（守则04 编号体系）。
 199_routing_material_and_operation_fields.sql
+
+-- 202：版本划分模块级同步（2026-12-03）：按 route_path 模块归属重刷 STANDARD/CRM/ULTIMATE/通用，
+--      并补齐版本管理员菜单授权；179 批记录中心菜单补 ULTIMATE。
+--      121 不执行；只用于多租户主库/模板/租户库。
+202_version_module_sync.sql

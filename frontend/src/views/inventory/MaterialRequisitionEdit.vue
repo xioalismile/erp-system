@@ -114,7 +114,7 @@
           </div>
 
           <!-- 金额信息 -->
-          <div class="info-section">
+          <div class="info-section" v-if="isFieldVisible('totalAmount')">
             <div class="section-title">
               <span class="section-bar"></span>金额信息
             </div>
@@ -212,6 +212,7 @@
       v-model:collapsed="collapsed.items"
       :items="form.items"
       page-key="MaterialRequisitionEdit_items"
+      field-perm-key="material_requisition_item"
       title="领料明细"
       col-setting-title="领料明细列设置"
       :columns="shownDetailColumns"
@@ -564,9 +565,9 @@ const detailColumns = [
 // 批次号列显隐由通用组件按明细物料统一判断（批次管理物料才出现）
 const shownDetailColumns = computed(() => detailColumns)
 // 汇总区（通用组件按此渲染；「合计数量：」行由组件按 totalQty 渲染）
-const summaryItems = computed(() => [
-  { label: '合计金额：', value: `¥${Number(form.totalAmount || 0).toFixed(2)}`, total: true }
-])
+const summaryItems = computed(() => isFieldVisible('totalAmount')
+  ? [{ label: '合计金额：', value: `¥${Number(form.totalAmount || 0).toFixed(2)}`, total: true }]
+  : [])
 useBillLineStock(() => form.items)
 // 批次字段联动：按物料批次管理显隐，规则控制只读
 const { loadBatchSetting, batchVisible, batchDisabled } = useBatchField()
@@ -1220,7 +1221,7 @@ const { applyCopy } = useCopyBill({
 const topTab = ref('doc')
 const billLinkRegistered = ref(false)
 
-const { isFieldRequired } = useFieldPermission('material_requisition')
+const { isFieldVisible, isFieldRequired } = useFieldPermission('material_requisition')
 useFieldRequiredMark('material_requisition', '.material-requisition-edit')
 
 onMounted(async () => {

@@ -193,16 +193,17 @@ import { useColumnSetting } from '@/composables/useColumnSetting'
 import { stdDefs, fld, detailFilterDefsOf } from '@/config/billFilterDefs'
 import { createBillDetailReportApi } from '@/api/report/billDetailReport'
 import { tt } from '@/i18n'
+import { exportReportAsSeen } from '@/utils/csvExport'
 
 // 汇总列定义（列设置 + 动态渲染），每列都有值，不得空列
 const columns = [
   { prop: 'period', label: '期间', width: 100 },
   { prop: 'deptName', label: '部门', minWidth: 120 },
   { prop: 'employeeName', label: '员工', minWidth: 120 },
-  { prop: 'qualifiedQuantity', label: '合格数量', width: 120, align: 'right', type: 'num4' },
-  { prop: 'pieceAmount', label: '计件工资', width: 120, align: 'right', type: 'money' },
-  { prop: 'timeAmount', label: '计时工资', width: 120, align: 'right', type: 'money' },
-  { prop: 'totalAmount', label: '合计', width: 140, align: 'right', type: 'money' }
+  { prop: 'qualifiedQuantity', label: '合格数量', width: 120, align: 'right', type: 'num4', exportValue: (row) => formatNum(row.qualifiedQuantity, 4) },
+  { prop: 'pieceAmount', label: '计件工资', width: 120, align: 'right', type: 'money', exportValue: (row) => formatNum(row.pieceAmount, 2) },
+  { prop: 'timeAmount', label: '计时工资', width: 120, align: 'right', type: 'money', exportValue: (row) => formatNum(row.timeAmount, 2) },
+  { prop: 'totalAmount', label: '合计', width: 140, align: 'right', type: 'money', exportValue: (row) => formatNum(row.totalAmount, 2) }
 ]
 const { columnSettingVisible, isColVisible, configVersion, sortedColumns } = useColumnSetting('WageSettlementList', columns)
 const visibleSortedColumns = computed(() => sortedColumns.value.filter(col => isColVisible(col.prop)))
@@ -411,7 +412,7 @@ async function handleSubmit(row) {
 }
 
 async function handleVoid(row) {
-  let reason = ''
+  let reason
   try {
     const { value } = await ElMessageBox.prompt(`${tt('请输入作废原因（单号 ')}${row.settlementNo}${tt('）')}`, tt('作废确认'), {
       type: 'warning',
@@ -466,31 +467,21 @@ function handleExport() {
     ElMessage.warning(tt('没有可导出的汇总数据'))
     return
   }
-  const headers = ['期间', '部门', '员工', '合格数量', '计件工资', '计时工资', '合计']
-  const rows = summaryRows.value.map(r => [
-    r.period || '',
-    r.deptName || '',
-    r.employeeName || '',
-    formatNum(r.qualifiedQuantity, 4),
-    formatNum(r.pieceAmount, 2),
-    formatNum(r.timeAmount, 2),
-    formatNum(r.totalAmount, 2)
-  ].join(','))
-  const totalRow = [
-    '合计', '', `${summaryRows.value.length} 人`,
-    formatNum(summaryRows.value.reduce((s, r) => s + Number(r.qualifiedQuantity || 0), 0), 4),
-    formatNum(summaryRows.value.reduce((s, r) => s + Number(r.pieceAmount || 0), 0), 2),
-    formatNum(summaryRows.value.reduce((s, r) => s + Number(r.timeAmount || 0), 0), 2),
-    formatNum(summaryRows.value.reduce((s, r) => s + Number(r.totalAmount || 0), 0), 2)
-  ].join(',')
-  const bom = '\uFEFF'
-  const csvContent = bom + [headers.join(','), ...rows, totalRow].join('\n')
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(blob)
-  link.download = `工序工资核算_${search.period}.csv`
-  link.click()
-  URL.revokeObjectURL(link.href)
+  const sum = (key) => summaryRows.value.reduce((s, r) => s + Number(r[key] || 0), 0)
+  exportReportAsSeen({
+    columns: visibleSortedColumns.value,
+    rows: summaryRows.value,
+    fileName: `工序工资核算_${search.period || ''}`,
+    summary: {
+      period: tt('合计'),
+      deptName: '',
+      employeeName: `${summaryRows.value.length} ${tt('人')}`,
+      qualifiedQuantity: sum('qualifiedQuantity'),
+      pieceAmount: sum('pieceAmount'),
+      timeAmount: sum('timeAmount'),
+      totalAmount: sum('totalAmount')
+    }
+  })
   ElMessage.success(tt('导出成功'))
 }
 

@@ -20,6 +20,7 @@
     :loading="loading"
     :pagination="page"
     storage-key="MaterialRequisitionList"
+    field-perm-key="material_requisition_item"
     :columns="columns"
     :table-key="configVersion"
     bill-type="MATERIAL_REQUISITION"

@@ -73,6 +73,13 @@ public class SysRoleFieldPermissionController {
         if (SecurityUtils.hasAnyRole(request, "ADMIN", "MANAGER", "SUPER_ADMIN")
                 || SecurityUtils.hasVersionAdminRole(request)) {
             permissionMap = roleFieldPermissionService.getAllRolesFieldPermissionMap(pageKey);
+            // 管理员业务页面保持全量可见：后端响应过滤对管理员本就短路（FieldVisiblePermissionService），
+            // 若这里沿用"任一角色隐藏即隐藏"的并集，会给生产角色配了成本隐藏后管理员也看不到成本。
+            // 配置效果仍在字段权限配置页按角色查看。
+            permissionMap.values().forEach(p -> {
+                p.setVisible(1);
+                p.setEditable(1);
+            });
         } else {
             List<Long> roleIds = getUserRoleIds(userId);
             permissionMap = roleFieldPermissionService.getFieldPermissionMap(roleIds, pageKey);

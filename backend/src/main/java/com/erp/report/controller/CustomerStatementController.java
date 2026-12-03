@@ -310,8 +310,9 @@ public class CustomerStatementController {
         boolean hasName = customerName != null && !customerName.trim().isEmpty();
         if (!hasCode && !hasName) return ids;
         List<Customer> list = customerMapper.selectList(new LambdaQueryWrapper<Customer>()
-                .like(hasCode, Customer::getCustomerCode, customerCode.trim())
-                .like(hasName, Customer::getCustomerName, customerName.trim()));
+                // 参数是 eager 求值：只传编号/名称其中之一时，另一个为 null 会在 trim() 抛 NPE
+                .like(hasCode, Customer::getCustomerCode, hasCode ? customerCode.trim() : null)
+                .like(hasName, Customer::getCustomerName, hasName ? customerName.trim() : null));
         for (Customer c : list) {
             if (c.getCustomerId() != null) ids.add(c.getCustomerId());
         }
@@ -600,22 +601,26 @@ public class CustomerStatementController {
             HttpServletResponse response,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
-            @RequestParam(required = false) String keyword) {
-        List<Map<String, Object>> all = buildCustomerStatementRecords(startDate, endDate, keyword);
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String customerCode,
+            @RequestParam(required = false) String customerName) {
+        List<Map<String, Object>> all = buildCustomerStatementRecords(startDate, endDate, keyword, customerCode, customerName);
         StandardExcelUtil.export(response, "客户对账单", CUSTOMER_STATEMENT_HEADERS, all);
     }
 
-    private List<Map<String, Object>> buildCustomerStatementRecords(LocalDate start, LocalDate end, String keyword) {
+    private List<Map<String, Object>> buildCustomerStatementRecords(
+            LocalDate start, LocalDate end, String keyword, String customerCode, String customerNameParam) {
         // 【2026-10-19 设计图 v3】系统无应收单：对账单汇总改按销售订单口径
         // （应收总额=订单价税合计、已收总额=订单累计已收、余额=价税合计−已收），不再读应收单表。
+        Set<Long> targetCust = resolveCustomerIds(customerCode, customerNameParam);
         com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<com.erp.sale.entity.SaleOrder> qw =
                 new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<>();
         qw.eq("status", "已生效");
         if (start != null) qw.ge("order_date", start);
         if (end != null) qw.le("order_date", end);
-        if (keyword != null && !keyword.isEmpty()) {
-            qw.like("customer_name", keyword);
-        }
+        // 与汇总端点同口径：关键词命中订单号，客户编号/名称按客户主档解析
+        if (keyword != null && !keyword.isEmpty()) qw.like("order_no", keyword);
+        qw.in(!targetCust.isEmpty(), "customer_id", targetCust);
         // 数据权限：与销售订单列表同口径（saler_id）；报表页与导出共用本方法 → 两边同时生效
         dataScopeResolver.applyIfLimited(qw, "saler_id", "created_by");
         qw.orderByDesc("order_date");
@@ -625,6 +630,15 @@ public class CustomerStatementController {
         Map<Long, List<com.erp.sale.entity.SaleOrder>> byCustomer = soList.stream()
                 .filter(o -> o.getCustomerId() != null)
                 .collect(Collectors.groupingBy(com.erp.sale.entity.SaleOrder::getCustomerId));
+
+        // 客户编号/名称取客户主档（sale_order 只存 customer_id，实体上的 customerName 是展示字段，
+        // 通用查询不会回填 → 原先导出「客户名称」整列为空）
+        Map<Long, Customer> customerMap = new HashMap<>();
+        if (!byCustomer.isEmpty()) {
+            customerMapper.selectList(new LambdaQueryWrapper<Customer>()
+                            .in(Customer::getCustomerId, byCustomer.keySet()))
+                    .forEach(c -> customerMap.put(c.getCustomerId(), c));
+        }
 
         List<Map<String, Object>> records = new ArrayList<>();
         for (Map.Entry<Long, List<com.erp.sale.entity.SaleOrder>> e : byCustomer.entrySet()) {
@@ -641,7 +655,10 @@ public class CustomerStatementController {
                     .filter(Objects::nonNull)
                     .max(java.util.Comparator.naturalOrder())
                     .orElse(null);
-            String customerName = list.stream()
+            Customer c = customerMap.get(e.getKey());
+            String customerName = c != null && c.getCustomerName() != null && !c.getCustomerName().isBlank()
+                    ? c.getCustomerName()
+                    : list.stream()
                     .map(com.erp.sale.entity.SaleOrder::getCustomerName)
                     .filter(Objects::nonNull)
                     .filter(s -> !s.isBlank())
@@ -649,6 +666,7 @@ public class CustomerStatementController {
                     .orElse("");
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("customerId", e.getKey());
+            m.put("customerCode", c != null && c.getCustomerCode() != null ? c.getCustomerCode() : "");
             m.put("customerName", customerName);
             m.put("totalReceivable", totalReceivable);
             m.put("totalPaid", totalPaid);
@@ -664,6 +682,7 @@ public class CustomerStatementController {
 
     private static final List<String[]> CUSTOMER_STATEMENT_HEADERS = List.of(
             new String[]{"客户ID", "customerId"},
+            new String[]{"客户编号", "customerCode"},
             new String[]{"客户名称", "customerName"},
             new String[]{"应收总额", "totalReceivable"},
             new String[]{"已收总额", "totalPaid"},

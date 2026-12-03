@@ -114,6 +114,14 @@ public class ProduceAssembleBom extends BillItemUnitFields {
     @TableField("sort_order")
     private Integer sortOrder;
 
+    /** 审核时冻结的出库单位成本（2026-12-02，反审按此回冲） */
+    @TableField("avg_cost")
+    private BigDecimal avgCost;
+
+    /** 审核时冻结的出库成本金额 */
+    @TableField("cost_amount")
+    private BigDecimal costAmount;
+
     /** 旧的主单位数量(用于撤销时恢复) */
     @TableField(exist = false)
     private BigDecimal oldBasicQuantity;

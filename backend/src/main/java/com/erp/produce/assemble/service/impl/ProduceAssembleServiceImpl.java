@@ -133,6 +133,7 @@ public class ProduceAssembleServiceImpl extends AbstractBillService<ProduceAssem
 
     private final ProduceAssembleDetailMapper detailMapper;
     private final ProduceAssembleBomMapper bomMapper;
+    private final com.erp.inventory.mapper.InventoryTransactionMapper inventoryTransactionMapper;
     private final InventoryService inventoryService;
     private final SysSerialNoConfigService sysSerialNoConfigService;
     private final MaterialService materialService;
@@ -224,6 +225,9 @@ public class ProduceAssembleServiceImpl extends AbstractBillService<ProduceAssem
                 throw new BusinessException("成品明细第" + lineNo + "行数量必须大于0");
             }
         }
+        if (assemble.getAssemblyFee() != null && assemble.getAssemblyFee().compareTo(BigDecimal.ZERO) < 0) {
+            throw new BusinessException("组装费用不能为负数");
+        }
         boolean negativeAllowed = sysConfigService.getBooleanValue("inventory.negative.allowed", false);
         for (int i = 0; i < boms.size(); i++) {
             ProduceAssembleBom b = boms.get(i);
@@ -249,6 +253,14 @@ public class ProduceAssembleServiceImpl extends AbstractBillService<ProduceAssem
             if (qty.compareTo(BigDecimal.ZERO) <= 0) {
                 throw new BusinessException("BOM原料第" + lineNo + "行数量必须大于0");
             }
+            // 成本关（2026-12-02）：子件无成本会导致成品成本为 0，按金蝶/用友口径在提交前拦截
+            BigDecimal outCost = resolveOutUnitCost(b.getWhId(), b.getStorageId(), b.getProductId());
+            if (outCost == null || outCost.compareTo(BigDecimal.ZERO) <= 0) {
+                String matLabel = (m.getMaterialCode() != null ? m.getMaterialCode() : "")
+                        + " " + (m.getMaterialName() != null ? m.getMaterialName() : "");
+                throw new BusinessException("BOM原料第" + lineNo + "行物料[" + matLabel.trim()
+                        + "]无可用成本，无法结转成品成本；请先完成出库成本核算或维护物料成本");
+            }
             if (!negativeAllowed) {
                 List<com.erp.inventory.entity.Inventory> invList = inventoryService.getByMaterialAndStock(b.getProductId(), b.getWhId());
                 BigDecimal available = BigDecimal.ZERO;
@@ -268,60 +280,246 @@ public class ProduceAssembleServiceImpl extends AbstractBillService<ProduceAssem
         }
     }
 
-    /** 审核生效影响：成品入库 + BOM原料出库 */
+    /** 审核生效影响（2026-12-02 按金蝶/用友口径）：成品入库成本 = Σ子件出库成本 + 组装费用 */
     @Override
     public void onApproved(ProduceAssemble assemble) {
         String operator = assemble.getFlowOperator();
         List<ProduceAssembleDetail> details = detailMapper.selectList(
                 new QueryWrapper<ProduceAssembleDetail>().eq("assemble_id", assemble.getId()));
-        for (ProduceAssembleDetail detail : details) {
-            if (detail.getProductId() != null && detail.getWhId() != null) {
-                inventoryService.addStock(detail.getWhId(), detail.getStorageId(), detail.getProductId(), null,
-                        detail.getBasicQuantity() != null ? detail.getBasicQuantity() : detail.getQuantity(),
-                        detail.getPrice(), assemble.getSerialNo(), "ASSEMBLE_IN", "produce_assemble",
-                        assemble.getSerialNo(), operator);
-            }
-        }
         List<ProduceAssembleBom> boms = bomMapper.selectList(
                 new QueryWrapper<ProduceAssembleBom>().eq("assemble_id", assemble.getId()));
-        for (ProduceAssembleBom bom : boms) {
-            if (bom.getProductId() != null && bom.getWhId() != null) {
-                inventoryService.deductStock(bom.getWhId(), bom.getStorageId(), bom.getProductId(), null,
-                        bom.getBasicQuantity() != null ? bom.getBasicQuantity() : bom.getQuantity(),
-                        assemble.getSerialNo(), "ASSEMBLE_BOM_OUT", "produce_assemble",
-                        assemble.getSerialNo(), operator);
+        if (details == null || details.isEmpty()) throw new BusinessException("组装单没有成品明细，无法审核");
+        if (boms == null || boms.isEmpty()) throw new BusinessException("组装单没有BOM原料明细，无法审核");
+
+        // 1) 子件按实际出库成本冻结，形成组装总成本
+        BigDecimal totalComponentCost = BigDecimal.ZERO;
+        for (int i = 0; i < boms.size(); i++) {
+            ProduceAssembleBom bom = boms.get(i);
+            BigDecimal qty = qtyOf(bom.getBasicQuantity(), bom.getQuantity());
+            if (qty.compareTo(BigDecimal.ZERO) <= 0) continue;
+            BigDecimal outCost = resolveOutUnitCost(bom.getWhId(), bom.getStorageId(), bom.getProductId());
+            if (outCost == null || outCost.compareTo(BigDecimal.ZERO) <= 0) {
+                throw new BusinessException("组装单BOM第" + (i + 1) + "行[" + labelOf(bom.getProductCode(), bom.getProductName())
+                        + "]无可用成本，无法结转成品成本；请先完成出库成本核算或维护物料成本");
             }
+            BigDecimal lineCost = qty.multiply(outCost).setScale(6, RoundingMode.HALF_UP);
+            bom.setAvgCost(outCost);
+            bom.setCostAmount(lineCost);
+            bomMapper.updateById(bom);
+            totalComponentCost = totalComponentCost.add(lineCost);
         }
-        log.info("组装单审批通过(库存已释放): {} 审批人: {}", assemble.getSerialNo(), operator);
+        BigDecimal fee = assemble.getAssemblyFee() != null ? assemble.getAssemblyFee() : BigDecimal.ZERO;
+        if (fee.compareTo(BigDecimal.ZERO) < 0) throw new BusinessException("组装费用不能为负数");
+
+        // 2) 成品按“子件成本 + 组装费用”入库；多成品按成品数量比例分摊，尾差落最后一行（用友口径：费用由父件承担）
+        BigDecimal totalQty = BigDecimal.ZERO;
+        for (ProduceAssembleDetail d : details) totalQty = totalQty.add(qtyOf(d.getBasicQuantity(), d.getQuantity()));
+        BigDecimal allocatedCost = BigDecimal.ZERO;
+        BigDecimal allocatedFee = BigDecimal.ZERO;
+        for (int i = 0; i < details.size(); i++) {
+            ProduceAssembleDetail detail = details.get(i);
+            BigDecimal qty = qtyOf(detail.getBasicQuantity(), detail.getQuantity());
+            if (qty.compareTo(BigDecimal.ZERO) <= 0) continue;
+            BigDecimal lineCost;
+            BigDecimal lineFee;
+            if (i == details.size() - 1) {
+                lineCost = totalComponentCost.subtract(allocatedCost);
+                lineFee = fee.subtract(allocatedFee);
+            } else {
+                BigDecimal ratio = totalQty.signum() == 0 ? BigDecimal.ZERO : qty.divide(totalQty, 12, RoundingMode.HALF_UP);
+                lineCost = totalComponentCost.multiply(ratio).setScale(6, RoundingMode.HALF_UP);
+                lineFee = fee.multiply(ratio).setScale(6, RoundingMode.HALF_UP);
+                allocatedCost = allocatedCost.add(lineCost);
+                allocatedFee = allocatedFee.add(lineFee);
+            }
+            BigDecimal lineTotal = lineCost.add(lineFee).setScale(6, RoundingMode.HALF_UP);
+            BigDecimal unitCost = lineTotal.divide(qty, 6, RoundingMode.HALF_UP);
+            detail.setAvgCost(unitCost);
+            detail.setCostAmount(lineTotal);
+            detail.setFeeAmount(lineFee);
+            detailMapper.updateById(detail);
+            inventoryService.addStock(detail.getWhId(), detail.getStorageId(), detail.getProductId(), null,
+                    qty, unitCost, assemble.getSerialNo(), "ASSEMBLE_IN", "produce_assemble",
+                    assemble.getSerialNo(), operator);
+        }
+
+        // 3) 子件按冻结出库成本扣减，保证“入库金额 = 出库金额 + 费用”
+        for (ProduceAssembleBom bom : boms) {
+            BigDecimal qty = qtyOf(bom.getBasicQuantity(), bom.getQuantity());
+            if (qty.compareTo(BigDecimal.ZERO) <= 0) continue;
+            inventoryService.deductStockAtCost(bom.getWhId(), bom.getStorageId(), bom.getProductId(), null,
+                    qty, bom.getAvgCost(), assemble.getSerialNo(), "ASSEMBLE_BOM_OUT", "produce_assemble",
+                    assemble.getSerialNo(), operator);
+        }
+        log.info("组装单审批通过(成本结转): {} 子件成本={} 组装费={} 审批人: {}",
+                assemble.getSerialNo(), totalComponentCost, fee, operator);
     }
 
-    /** 重置草稿冲回：撤销成品入库 + 撤销原料出库（与 onApproved 严格镜像） */
+    /** 重置草稿冲回：按审核时冻结的成本严格镜像 */
     @Override
     public void onReverseApproved(ProduceAssemble assemble) {
         reverseInventory(assemble);
     }
 
-    /** 作废冲回：按 onApproved 的反向口径撤销库存影响 */
+    /** 作废冲回：按冻结成本镜像（已生效禁止作废，此钩子为防御性实现） */
     @Override
     public void onVoided(ProduceAssemble assemble) {
         reverseInventory(assemble);
     }
 
-    /** 反作废恢复：恢复为已生效时，重新释放库存影响 */
+    /** 反作废恢复：按冻结成本重新过账（仅草稿作废可达，此钩子为防御性实现） */
     @Override
     public void onUnvoided(ProduceAssemble assemble) {
-        onApproved(assemble);
+        reapplyFrozenInventory(assemble);
     }
 
+    private BigDecimal qtyOf(BigDecimal baseQty, BigDecimal qty) {
+        return baseQty != null ? baseQty : (qty != null ? qty : BigDecimal.ZERO);
+    }
+
+    private String labelOf(String code, String name) {
+        return ((code == null ? "" : code) + " " + (name == null ? "" : name)).trim();
+    }
+
+    /**
+     * 取物料在仓库的实际出库成本（2026-12-02）：
+     * 先按无批次取价；取不到时按该仓库现有批次的单位成本加权平均；再退回物料均价/采购价。
+     * 组装/拆卸单没有批次字段，不能只依赖 batchNo=null 的单条库存记录。
+     */
+    private BigDecimal resolveOutUnitCost(Long whId, Long storageId, Long materialId) {
+        List<com.erp.inventory.entity.Inventory> rows = inventoryService.getByMaterialAndStock(materialId, whId);
+        BigDecimal qtySum = BigDecimal.ZERO;
+        BigDecimal valueSum = BigDecimal.ZERO;
+        for (com.erp.inventory.entity.Inventory inv : rows) {
+            if (inv == null || inv.getQuantity() == null || inv.getQuantity().compareTo(BigDecimal.ZERO) <= 0) continue;
+            BigDecimal unit = inv.getUnitCost();
+            if ((unit == null || unit.compareTo(BigDecimal.ZERO) <= 0)
+                    && inv.getTotalCost() != null && inv.getTotalCost().compareTo(BigDecimal.ZERO) > 0) {
+                unit = inv.getTotalCost().divide(inv.getQuantity(), 6, RoundingMode.HALF_UP);
+            }
+            if (unit == null || unit.compareTo(BigDecimal.ZERO) <= 0) continue;
+            qtySum = qtySum.add(inv.getQuantity());
+            valueSum = valueSum.add(unit.multiply(inv.getQuantity()));
+        }
+        if (qtySum.compareTo(BigDecimal.ZERO) > 0 && valueSum.compareTo(BigDecimal.ZERO) > 0) {
+            return valueSum.divide(qtySum, 6, RoundingMode.HALF_UP);
+        }
+        Material m = materialService.getById(materialId);
+        if (m != null) {
+            if (m.getAvgCost() != null && m.getAvgCost().compareTo(BigDecimal.ZERO) > 0) return m.getAvgCost();
+            if (m.getPurchasePrice() != null && m.getPurchasePrice().compareTo(BigDecimal.ZERO) > 0) return m.getPurchasePrice();
+        }
+        return BigDecimal.ZERO;
+    }
+
+    /** 冻结成本优先；历史单据没有冻结值时按当前出库成本兜底 */
+    private BigDecimal frozenCost(BigDecimal frozen, Long whId, Long storageId, Long productId) {
+        if (frozen != null && frozen.compareTo(BigDecimal.ZERO) > 0) return frozen;
+        BigDecimal current = resolveOutUnitCost(whId, storageId, productId);
+        return current != null ? current : BigDecimal.ZERO;
+    }
+
+    /** 历史单据无流水时按行冻结成本兜底；有流水时按原流水批次净额逐批回冲 */
     private void reverseInventory(ProduceAssemble assemble) {
+        String operator = assemble.getFlowOperator();
+        String serial = assemble.getSerialNo();
+        boolean handledIn = reversePair(serial, "ASSEMBLE_IN", "ASSEMBLE_IN_CANCEL", true, "produce_assemble", operator);
+        boolean handledBom = reversePair(serial, "ASSEMBLE_BOM_OUT", "ASSEMBLE_BOM_OUT_CANCEL", false, "produce_assemble", operator);
+        if (!handledIn && !handledBom) {
+            List<ProduceAssembleDetail> details = detailMapper.selectList(
+                    new QueryWrapper<ProduceAssembleDetail>().eq("assemble_id", assemble.getId()));
+            for (ProduceAssembleDetail detail : details) {
+                if (detail.getProductId() != null && detail.getWhId() != null) {
+                    BigDecimal qty = qtyOf(detail.getBasicQuantity(), detail.getQuantity());
+                    if (qty.compareTo(BigDecimal.ZERO) <= 0) continue;
+                    BigDecimal cost = frozenCost(detail.getAvgCost(), detail.getWhId(), detail.getStorageId(), detail.getProductId());
+                    inventoryService.deductStockAtCost(detail.getWhId(), detail.getStorageId(), detail.getProductId(), null,
+                            qty, cost, serial, "ASSEMBLE_IN_CANCEL", "produce_assemble", serial, operator);
+                }
+            }
+            List<ProduceAssembleBom> boms = bomMapper.selectList(
+                    new QueryWrapper<ProduceAssembleBom>().eq("assemble_id", assemble.getId()));
+            for (ProduceAssembleBom bom : boms) {
+                if (bom.getProductId() != null && bom.getWhId() != null) {
+                    BigDecimal qty = qtyOf(bom.getBasicQuantity(), bom.getQuantity());
+                    if (qty.compareTo(BigDecimal.ZERO) <= 0) continue;
+                    BigDecimal cost = frozenCost(bom.getAvgCost(), bom.getWhId(), bom.getStorageId(), bom.getProductId());
+                    inventoryService.addStock(bom.getWhId(), bom.getStorageId(), bom.getProductId(), null,
+                            qty, cost, serial, "ASSEMBLE_BOM_OUT_CANCEL", "produce_assemble", serial, operator);
+                }
+            }
+        }
+        log.info("组装单库存已按冻结成本冲回: {} 操作人: {}", serial, operator);
+    }
+
+    /**
+     * 按原流水净额逐批次回冲（2026-12-02）：
+     * 正向为入库 → 反审按同一批次扣回；正向为出库 → 反审按同一批次加回。
+     * 净额 = 正向数量/金额 − 已冲回数量/金额，支持反复生效/反审而不重复冲回。
+     */
+    private boolean reversePair(String serial, String forwardType, String cancelType, boolean forwardIsIn,
+                                String sourceBillType, String operator) {
+        List<com.erp.inventory.entity.InventoryTransaction> rows = inventoryTransactionMapper.selectList(
+                new QueryWrapper<com.erp.inventory.entity.InventoryTransaction>()
+                        .eq("trans_no", serial)
+                        .in("trans_type", forwardType, cancelType));
+        if (rows == null || rows.isEmpty()) return false;
+        java.util.Map<String, BigDecimal[]> net = new java.util.LinkedHashMap<>();
+        java.util.Map<String, com.erp.inventory.entity.InventoryTransaction> sample = new java.util.LinkedHashMap<>();
+        for (com.erp.inventory.entity.InventoryTransaction r : rows) {
+            boolean forward = forwardType.equals(r.getTransType());
+            BigDecimal qty = forward
+                    ? (forwardIsIn ? bdec(r.getInQuantity()) : bdec(r.getOutQuantity()))
+                    : (forwardIsIn ? bdec(r.getOutQuantity()) : bdec(r.getInQuantity()));
+            BigDecimal amt = forward
+                    ? (forwardIsIn ? bdec(r.getInAmount()) : bdec(r.getOutAmount()))
+                    : (forwardIsIn ? bdec(r.getOutAmount()) : bdec(r.getInAmount()));
+            String key = r.getStockId() + "|" + r.getBinId() + "|" + r.getMaterialId() + "|" + r.getBatchNo();
+            BigDecimal[] agg = net.computeIfAbsent(key, k -> new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
+            // 正向行累加，冲回行扣减 —— 净额 = 未冲回的正向数量/金额
+            if (forward) {
+                agg[0] = agg[0].add(qty);
+                agg[1] = agg[1].add(amt);
+            } else {
+                agg[0] = agg[0].subtract(qty);
+                agg[1] = agg[1].subtract(amt);
+            }
+            sample.putIfAbsent(key, r);
+        }
+        for (java.util.Map.Entry<String, BigDecimal[]> e : net.entrySet()) {
+            BigDecimal qty = e.getValue()[0];
+            if (qty.compareTo(BigDecimal.ZERO) <= 0) continue;
+            BigDecimal amt = e.getValue()[1];
+            com.erp.inventory.entity.InventoryTransaction r = sample.get(e.getKey());
+            BigDecimal unit = amt.compareTo(BigDecimal.ZERO) != 0
+                    ? amt.divide(qty, 6, RoundingMode.HALF_UP)
+                    : bdec(r.getUnitCost());
+            if (forwardIsIn) {
+                inventoryService.deductStockAtCost(r.getStockId(), r.getBinId(), r.getMaterialId(), r.getBatchNo(),
+                        qty, unit, serial, cancelType, sourceBillType, serial, operator);
+            } else {
+                inventoryService.addStock(r.getStockId(), r.getBinId(), r.getMaterialId(), r.getBatchNo(),
+                        qty, unit, serial, cancelType, sourceBillType, serial, operator);
+            }
+        }
+        return true;
+    }
+
+    private BigDecimal bdec(BigDecimal v) {
+        return v != null ? v : BigDecimal.ZERO;
+    }
+
+    private void reapplyFrozenInventory(ProduceAssemble assemble) {
         String operator = assemble.getFlowOperator();
         List<ProduceAssembleDetail> details = detailMapper.selectList(
                 new QueryWrapper<ProduceAssembleDetail>().eq("assemble_id", assemble.getId()));
         for (ProduceAssembleDetail detail : details) {
             if (detail.getProductId() != null && detail.getWhId() != null) {
-                inventoryService.deductStock(detail.getWhId(), detail.getStorageId(), detail.getProductId(), null,
-                        detail.getBasicQuantity() != null ? detail.getBasicQuantity() : detail.getQuantity(),
-                        assemble.getSerialNo(), "ASSEMBLE_IN_CANCEL", "produce_assemble",
+                BigDecimal qty = qtyOf(detail.getBasicQuantity(), detail.getQuantity());
+                if (qty.compareTo(BigDecimal.ZERO) <= 0) continue;
+                BigDecimal cost = frozenCost(detail.getAvgCost(), detail.getWhId(), detail.getStorageId(), detail.getProductId());
+                inventoryService.addStock(detail.getWhId(), detail.getStorageId(), detail.getProductId(), null,
+                        qty, cost, assemble.getSerialNo(), "ASSEMBLE_IN", "produce_assemble",
                         assemble.getSerialNo(), operator);
             }
         }
@@ -329,13 +527,15 @@ public class ProduceAssembleServiceImpl extends AbstractBillService<ProduceAssem
                 new QueryWrapper<ProduceAssembleBom>().eq("assemble_id", assemble.getId()));
         for (ProduceAssembleBom bom : boms) {
             if (bom.getProductId() != null && bom.getWhId() != null) {
-                inventoryService.addStock(bom.getWhId(), bom.getStorageId(), bom.getProductId(), null,
-                        bom.getBasicQuantity() != null ? bom.getBasicQuantity() : bom.getQuantity(),
-                        bom.getPrice(), assemble.getSerialNo(), "ASSEMBLE_BOM_OUT_CANCEL", "produce_assemble",
+                BigDecimal qty = qtyOf(bom.getBasicQuantity(), bom.getQuantity());
+                if (qty.compareTo(BigDecimal.ZERO) <= 0) continue;
+                BigDecimal cost = frozenCost(bom.getAvgCost(), bom.getWhId(), bom.getStorageId(), bom.getProductId());
+                inventoryService.deductStockAtCost(bom.getWhId(), bom.getStorageId(), bom.getProductId(), null,
+                        qty, cost, assemble.getSerialNo(), "ASSEMBLE_BOM_OUT", "produce_assemble",
                         assemble.getSerialNo(), operator);
             }
         }
-        log.info("组装单库存已冲回: {} 操作人: {}", assemble.getSerialNo(), operator);
+        log.info("组装单库存已按冻结成本重新过账: {} 操作人: {}", assemble.getSerialNo(), operator);
     }
 
     @Override

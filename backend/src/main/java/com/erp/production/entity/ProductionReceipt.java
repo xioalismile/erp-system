@@ -60,6 +60,10 @@ public class ProductionReceipt {
     @ExportField(label = "总金额", order = 10, numberFormat = "0.00")
     private BigDecimal totalAmount;
 
+    /** 手工其他成本（人工/制造费用，2026-12-02）：入库单位成本 = 材料成本 + 其他成本/数量 */
+    @TableField("other_cost")
+    private BigDecimal otherCost;
+
     /** 价税合计（2026-11-23 补齐，口径见 deploy/sql/196） */
     @TableField("net_amount")
     private BigDecimal netAmount;

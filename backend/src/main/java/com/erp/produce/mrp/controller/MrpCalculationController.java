@@ -300,7 +300,10 @@ public class MrpCalculationController {
             com.erp.sale.entity.SaleOrder order = orderMap.get(it.getOrderId());
             if (order == null) continue;
             BigDecimal qty = it.getQuantity() != null ? it.getQuantity() : BigDecimal.ZERO;
-            BigDecimal delivered = it.getDeliveredQuantity() != null ? it.getDeliveredQuantity() : BigDecimal.ZERO;
+            // delivered_quantity 是历史死列（无回写点，恒为 0），必须用实时勾稽字段：
+            // 净发货 = 已出库 - 已退货，否则已发货订单仍会被 MRP 重复分析
+            BigDecimal delivered = (it.getTurnedOutputQuantity() != null ? it.getTurnedOutputQuantity() : BigDecimal.ZERO)
+                    .subtract(it.getTurnedReturnQuantity() != null ? it.getTurnedReturnQuantity() : BigDecimal.ZERO);
             BigDecimal turnedP = it.getTurnedProduceQuantity() != null ? it.getTurnedProduceQuantity() : BigDecimal.ZERO;
             BigDecimal turnedS = it.getTurnedSubcontractQuantity() != null ? it.getTurnedSubcontractQuantity() : BigDecimal.ZERO;
 

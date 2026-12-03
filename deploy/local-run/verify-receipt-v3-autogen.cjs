@@ -36,8 +36,15 @@ const assert = (c, n, extra) => { if (c) { pass++; console.log('PASS ' + n) } el
 
     await fetch(API + '/api/sys-config/batch', { method: 'PUT', headers: H, body: JSON.stringify([{ configKey: 'finance.ar.source_bill_type', configValue: 'sale_order' }]) })
     await fetch(API + '/api/sys-config/refresh', { method: 'POST', headers: H })
-    const appr = await j(await fetch(API + `/api/sale/orders/${orderId}/approve`, { method: 'POST', headers: H }))
-    assert(appr.code === 200, '订单审核成功', appr.message)
+    const sub0 = await j(await fetch(API + `/api/sale/orders/${orderId}/submit`, { method: 'POST', headers: H }))
+    let appr = sub0
+    if (sub0.code === 200) {
+      const d0 = await j(await fetch(API + `/api/sale/orders/${orderId}`, { headers: H }))
+      if (d0.data?.status === '待审核') {
+        appr = await j(await fetch(API + `/api/sale/orders/${orderId}/approve`, { method: 'POST', headers: H }))
+      }
+    }
+    assert(appr.code === 200, '订单提交/审核成功', appr.message)
 
     const od = await j(await fetch(API + `/api/sale/orders/${orderId}`, { headers: H }))
     const orderNo = (od.data || od).orderNo

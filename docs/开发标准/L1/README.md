@@ -1,6 +1,6 @@
 # L1 通用能力标准 · A/B/C 组
 
-> **当前状态：A01 单据状态机–A11 级联删除 权威，其余 32 份为草案**（代码已读，运行核实未完成）。按 [00-标准验收规范](../00-标准验收规范.md) 核实通过并经用户批准后，才能升为“权威”。
+> **当前状态：A01 单据状态机–A11 级联删除 已核实（路线矩阵待补），其余 32 份为草案**（代码已读，运行核实未完成）。按 [00-标准验收规范](../00-标准验收规范.md) 核实通过并经用户批准后，才能升为“权威”。
 >
 > A 组 18 份（单据核心）+ B 组 10 份（列表与查询）+ C 组 15 份（编辑与表单），按 `09-组件文档规范.md` v2.1（13 节）编写。
 > 状态：**草案 / 已批准**（见下表）；按 [00-标准验收规范](../00-标准验收规范.md) 逐份核实、审批；覆盖检查通过后升“权威”。
@@ -15,18 +15,18 @@
 
 | 编号 | 标准 | 代码入口 | 状态 |
 |---|---|---|---|
-| A01 | [单据状态机](A01-单据状态机.md) | `common/bill/AbstractBillService` | **权威** |
-| A02 | [单据动作条](A02-单据动作条.md) | `BillActions.vue` / `useBillActions.js` | **权威** |
-| A03 | [行级动作](A03-行级动作.md) | `BillItemsTable.vue`（操作列） | **权威** |
-| A04 | [页头动作](A04-页头动作.md) | `BillHeaderActions.vue` | **权威** |
-| A05 | [批量操作](A05-批量操作.md) | `BillBatchBar.vue` / `useBillBatch.js` | **权威** |
-| A06 | [审批引擎](A06-审批引擎.md) | `approval/*` / `ApprovalGateHelper` | **权威** |
-| A07 | [审批流程配置](A07-审批流程配置.md) | `KgwApproval.vue` / `ApprovalFlowService` | **权威** |
-| A08 | [单据复制](A08-单据复制.md) | `useCopyBill.js` | **权威** |
-| A09 | [来源/去向](A09-来源去向.md) | `BillLinkRegistry` / `BillLinkPanel.vue` | **权威** |
-| A10 | [下推](A10-下推.md) | `PushDownButton.vue` / `PushGuard` | **权威** |
-| A11 | [级联删除](A11-级联删除.md) | `BillCascadeDeleteService` | **权威** |
-| A12 | [单据影响/库存对冲](A12-单据影响与库存对冲.md) | `BillImpactHandler` | 草案 |
+| A01 | [单据状态机](A01-单据状态机.md) | `common/bill/AbstractBillService` | **已核实（路线矩阵未全覆盖）** |
+| A02 | [单据动作条](A02-单据动作条.md) | `BillActions.vue` / `useBillActions.js` | **已核实（路线矩阵未全覆盖）** |
+| A03 | [行级动作](A03-行级动作.md) | `BillItemsTable.vue`（操作列） | **已核实（路线矩阵未全覆盖）** |
+| A04 | [页头动作](A04-页头动作.md) | `BillHeaderActions.vue` | **已核实（路线矩阵未全覆盖）** |
+| A05 | [批量操作](A05-批量操作.md) | `BillBatchBar.vue` / `useBillBatch.js` | **已核实（路线矩阵未全覆盖）** |
+| A06 | [审批引擎](A06-审批引擎.md) | `approval/*` / `ApprovalGateHelper` | **已核实（路线矩阵未全覆盖）** |
+| A07 | [审批流程配置](A07-审批流程配置.md) | `KgwApproval.vue` / `ApprovalFlowService` | **已核实（路线矩阵未全覆盖）** |
+| A08 | [单据复制](A08-单据复制.md) | `useCopyBill.js` | **已核实（路线矩阵未全覆盖）** |
+| A09 | [来源/去向](A09-来源去向.md) | `BillLinkRegistry` / `BillLinkPanel.vue` | **已核实（路线矩阵未全覆盖）** |
+| A10 | [下推](A10-下推.md) | `PushDownButton.vue` / `PushGuard` | **已核实（路线矩阵未全覆盖）** |
+| A11 | [级联删除](A11-级联删除.md) | `BillCascadeDeleteService` | **已核实（路线矩阵未全覆盖）** |
+| A12 | [单据影响/库存对冲](A12-单据影响与库存对冲.md) | `BillImpactHandler` | **已核实（待批准）** |
 | A13 | [下游校验](A13-下游校验.md) | `DownstreamBillValidator` | 草案 |
 | A14 | [自动编号](A14-自动编号.md) | `useAutoDocCode.js` / `serialno` | 草案 |
 | A15 | [币种/汇率](A15-币种与汇率.md) | `BillCurrencyDefaultAspect` | 草案 |

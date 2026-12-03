@@ -588,6 +588,23 @@ public class SchemaUpgradeEnsurer {
         new String[]{"produce_disassemble", "net_amount", "NUMERIC(18,2)"},
         new String[]{"produce_disassemble_detail", "net_amount", "NUMERIC(18,2)"},
         new String[]{"produce_disassemble_bom", "net_amount", "NUMERIC(18,2)"},
+        // 组装/拆卸成本关（2026-12-02，按金蝶/用友口径）：费用、冻结成本、成本拆分比例。
+        // 组装：成品入库成本 = Σ子件出库成本 + 组装费用；拆卸：Σ子件入库成本 = 母件出库成本 + 拆卸费用。
+        new String[]{"produce_assemble", "assembly_fee", "NUMERIC(18,6) DEFAULT 0"},
+        new String[]{"produce_assemble_detail", "avg_cost", "NUMERIC(18,6)"},
+        new String[]{"produce_assemble_detail", "cost_amount", "NUMERIC(18,6)"},
+        new String[]{"produce_assemble_detail", "fee_amount", "NUMERIC(18,6)"},
+        new String[]{"produce_assemble_bom", "avg_cost", "NUMERIC(18,6)"},
+        new String[]{"produce_assemble_bom", "cost_amount", "NUMERIC(18,6)"},
+        new String[]{"produce_disassemble", "disassembly_fee", "NUMERIC(18,6) DEFAULT 0"},
+        new String[]{"produce_disassemble_detail", "avg_cost", "NUMERIC(18,6)"},
+        new String[]{"produce_disassemble_detail", "cost_amount", "NUMERIC(18,6)"},
+        new String[]{"produce_disassemble_bom", "avg_cost", "NUMERIC(18,6)"},
+        new String[]{"produce_disassemble_bom", "cost_amount", "NUMERIC(18,6)"},
+        new String[]{"produce_disassemble_bom", "fee_amount", "NUMERIC(18,6)"},
+        new String[]{"produce_disassemble_bom", "cost_split_ratio", "NUMERIC(9,6)"},
+        // 生产入库其他成本（2026-12-02，用户口径）：材料成本 + 手工其他成本（人工/制造费用）
+        new String[]{"production_receipt", "other_cost", "NUMERIC(18,2) DEFAULT 0"},
         // AI用量月表「缓存命中」列（2026-10-10 小楷能力整合）：模型侧命中上下文缓存的输入tokens。
         // 等价脚本：db/148_ai_token_cache_stats.sql、deploy/sql/148_ai_token_cache_stats.sql；
         // AiTokenUsageService.ensureTable 自身也带 ADD COLUMN IF NOT EXISTS（三重兜底）。
@@ -3269,23 +3286,31 @@ public class SchemaUpgradeEnsurer {
     /**
      * 【2026-10-14】明细行「已开票金额」存量回填（幂等：只回填列值为 0 的行）。
      * 口径与运行时回写镜像：已生效发票、来源为「订单直开」或「经出库明细」两条链路；
-     * 「销售退货单」来源不回写订单。聚合为 0 的行不动（真实无票）。
+     * 「销售退货单」来源的回写只走红票冲减（2026-12-03 起红票按负数抵扣，避免启动回填把净额 0 又填回蓝票全额）。
      */
     private void backfillTurnedInvoiceAmount(JdbcTemplate target, String dbName) {
         try {
             int n = target.update(
-                    "UPDATE sale_order_item oi SET turned_invoice_amount = agg.amt FROM ("
+                    "UPDATE sale_order_item oi SET turned_invoice_amount = GREATEST(agg.amt, 0) FROM ("
                     + "  SELECT src_item_id AS oid, SUM(amt) AS amt FROM ("
                     + "    SELECT i.source_item_id AS src_item_id, COALESCE(i.net_amount,0) AS amt"
                     + "    FROM sale_invoice_item i JOIN sale_invoice h ON h.invoice_id = i.invoice_id"
-                    + "    WHERE h.status = '已生效' AND i.source_bill_type = '销售订单' AND i.source_item_id IS NOT NULL"
+                    + "    WHERE h.status = '已生效' AND COALESCE(h.is_red_invoice,0) = 0"
+                    + "      AND i.source_bill_type = '销售订单' AND i.source_item_id IS NOT NULL"
                     + "    UNION ALL"
                     + "    SELECT di.source_item_id AS src_item_id, COALESCE(i.net_amount,0) AS amt"
                     + "    FROM sale_invoice_item i JOIN sale_invoice h ON h.invoice_id = i.invoice_id"
                     + "    JOIN sale_delivery_item di ON di.delivery_item_id = i.source_item_id"
-                    + "    WHERE h.status = '已生效' AND i.source_bill_type IN ('销售出库单','销售出库') AND di.source_item_id IS NOT NULL"
+                    + "    WHERE h.status = '已生效' AND COALESCE(h.is_red_invoice,0) = 0"
+                    + "      AND i.source_bill_type IN ('销售出库单','销售出库') AND di.source_item_id IS NOT NULL"
+                    + "    UNION ALL"
+                    + "    SELECT di.source_item_id AS src_item_id, -COALESCE(i.net_amount,0) AS amt"
+                    + "    FROM sale_invoice_item i JOIN sale_invoice h ON h.invoice_id = i.invoice_id"
+                    + "    JOIN sale_return_item ri ON ri.return_item_id = i.source_item_id"
+                    + "    JOIN sale_delivery_item di ON di.delivery_item_id = ri.source_item_id"
+                    + "    WHERE h.status = '已生效' AND h.is_red_invoice = 1 AND h.original_invoice_id IS NOT NULL"
                     + "  ) t GROUP BY src_item_id"
-                    + ") agg WHERE oi.order_item_id = agg.oid AND COALESCE(oi.turned_invoice_amount,0) = 0 AND agg.amt <> 0");
+                    + ") agg WHERE oi.order_item_id = agg.oid AND COALESCE(oi.turned_invoice_amount,0) = 0 AND agg.amt > 0");
             if (n > 0) {
                 log.info("[SchemaUpgradeEnsurer] 明细「已开票金额」存量回填 {}: {} 行", dbName, n);
             }

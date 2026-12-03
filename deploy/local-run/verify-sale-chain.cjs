@@ -27,7 +27,10 @@ function psql (sql) {
   { env: { ...process.env, PGPASSWORD: DB.pwd }, stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim()
 }
 const n = v => Number(v || 0)
-const stockQty = () => n(psql("SELECT coalesce(sum(quantity),0) FROM inventory_current WHERE material_id=" + MAT.materialId))
+const SALE_STOCK = 14
+const stockQty = () => n(psql("SELECT coalesce(sum(quantity),0) FROM inventory_current WHERE material_id=" + MAT.materialId + " AND stock_id=" + SALE_STOCK))
+const stockAmt = () => n(psql("SELECT coalesce(sum(total_cost),0) FROM inventory_current WHERE material_id=" + MAT.materialId + " AND stock_id=" + SALE_STOCK))
+const ledgerWhere = (no, dir) => n(psql("SELECT coalesce(sum(" + dir + "),0) FROM inventory_ledger WHERE trans_no='" + no + "'"))
 const getCfg = async k => (await req('GET', '/api/sys-config/' + encodeURIComponent(k)))?.data?.configValue
 const setCfg = async (k, v) => req('PUT', '/api/sys-config/' + encodeURIComponent(k), { configValue: v })
 
@@ -43,8 +46,9 @@ async function submitAndApprove (path, id) {
 }
 const createOrder = no => req('POST', '/api/sale/orders', {
   orderNo: no, orderDate: TODAY, customerId: CUSTOMER, salerId: 37, salerName: '小李',
+  warehouseId: SALE_STOCK,
   currencyId: 1, exchangeRate: 1, discountRate: 0, deliveryDate: TODAY, remark: TAG,
-  items: [{ lineNo: 1, ...MAT, quantity: QTY, unitPrice: UNIT_PRICE, taxRate: 13, discountRate: 0 }]
+  items: [{ lineNo: 1, ...MAT, quantity: QTY, unitPrice: UNIT_PRICE, taxRate: 13, discountRate: 0, stockId: SALE_STOCK }]
 })
 
 ;(async () => {
@@ -64,7 +68,8 @@ const createOrder = no => req('POST', '/api/sale/orders', {
   await setCfg('sale.auto.push.order.to.contract', 'false')
 
   const stock0 = stockQty()
-  console.log('库存基线（物料 ' + MAT.materialId + ' 全仓合计）: ' + stock0)
+  const amt0 = stockAmt()
+  console.log('库存基线（物料 ' + MAT.materialId + ' 仓库 ' + SALE_STOCK + '）: 数量=' + stock0 + ' 金额=' + amt0)
   const credit0 = psql('SELECT coalesce(credit_limit, -1) FROM customer WHERE customer_id=' + CUSTOMER)
   const overPolicy0 = (await getCfg('sale.outbound.over.qty')) || '预警提示'
   const block0 = (await getCfg('sale.credit.limit.block')) || 'false'
@@ -124,6 +129,15 @@ const createOrder = no => req('POST', '/api/sale/orders', {
     assert(da.submit?.code === 200, '销售出库提交成功', brief(da))
     assert(da.detail?.status === '已生效', '销售出库审核后已生效', da.detail?.status + ' ' + brief(da.approve))
     assert(stockQty() === stock0 - QTY, '出库审核后库存 -' + QTY, '实际=' + stockQty())
+    const deliveryOutAmt = ledgerWhere(da.detail?.deliveryNo, 'out_amount')
+    assert(deliveryOutAmt > 0, '出库成本金额>0', '实际=' + deliveryOutAmt)
+    assert(Math.abs((amt0 - stockAmt()) - deliveryOutAmt) < 0.01, '出库后库存金额减少=出库成本', '库存金额=' + stockAmt())
+    const vDel = await req('POST', '/api/sale/deliveries/' + deliveryId + '/void', { reason: TAG + '-VOID' })
+    assert(vDel.code === 200, '销售出库作废成功', brief(vDel))
+    assert(stockQty() === stock0 && Math.abs(stockAmt() - amt0) < 0.01, '出库作废后库存与金额回基线', '数量=' + stockQty() + ' 金额=' + stockAmt())
+    const uvDel = await req('POST', '/api/sale/deliveries/' + deliveryId + '/unvoid')
+    assert(uvDel.code === 200, '销售出库反作废成功', brief(uvDel))
+    assert(stockQty() === stock0 - QTY && Math.abs((amt0 - stockAmt()) - deliveryOutAmt) < 0.01, '出库反作废恢复扣减', '数量=' + stockQty() + ' 金额=' + stockAmt())
     od = (await req('GET', '/api/sale/orders/' + orderId)).data
     assert(n(od.items?.[0]?.turnedOutputQuantity) === QTY, '订单行已出库数量回写=' + QTY, String(od.items?.[0]?.turnedOutputQuantity))
 
@@ -163,7 +177,22 @@ const createOrder = no => req('POST', '/api/sale/orders', {
     const dis = await req('POST', '/api/price/sale-strategy/toggle-status/' + strategyId)
     assert(dis.code === 200, '价格策略停用成功', brief(dis))
 
-    // 6. 反审冲回：出库 → 订单，库存与已出库回到基线
+    // 5.5 出库下推销售发票 → 提交生效 → 订单行已开票数量/金额回写
+    const invPush = await req('POST', '/api/sale/deliveries/' + deliveryId + '/push-to-invoice')
+    assert(invPush.code === 200 && invPush.data?.invoiceId, '出库下推生成销售发票(草稿)', brief(invPush))
+    const invoiceId = invPush.data?.invoiceId
+    const inv = await submitAndApprove('/api/sale/invoices', invoiceId)
+    assert(inv.submit?.code === 200, '销售发票提交成功', brief(inv))
+    assert(inv.detail?.status === '已生效', '销售发票审核后已生效', inv.detail?.status)
+    const invAmt = n(inv.detail?.netAmount || inv.detail?.totalAmount || inv.detail?.amount)
+    assert(invAmt > 0, '销售发票金额>0', String(invAmt))
+    od = (await req('GET', '/api/sale/orders/' + orderId)).data
+    assert(n(od.items?.[0]?.turnedInvoiceQuantity) === QTY, '订单行已开票数量回写=' + QTY, String(od.items?.[0]?.turnedInvoiceQuantity))
+    assert(Math.abs(n(od.items?.[0]?.turnedInvoiceAmount) - invAmt) < 0.01, '订单行已开票金额回写=发票金额', '回写=' + od.items?.[0]?.turnedInvoiceAmount + ' 发票=' + invAmt)
+
+    // 6. 反审冲回：发票 → 出库 → 订单，库存、已出库、已开票回基线
+    await req('POST', '/api/sale/invoices/' + invoiceId + '/reverse-approve')
+    await req('DELETE', '/api/sale/invoices/' + invoiceId)
     await req('POST', '/api/sale/deliveries/' + deliveryId + '/reverse-approve')
     // 全部出库后订单可能自动结案，反审前先反结案（既有规则）
     await req('POST', '/api/sale/orders/' + orderId + '/reopen')
@@ -174,6 +203,8 @@ const createOrder = no => req('POST', '/api/sale/orders', {
     assert(dd?.status === '草稿', '出库单反审后回草稿', dd?.status)
     assert(od?.status === '草稿', '订单反审后回草稿', od?.status)
     assert(stockQty() === stock0, '全部反审后库存回到基线', '实际=' + stockQty())
+    assert(Math.abs(stockAmt() - amt0) < 0.01, '全部反审后库存金额回到基线', '实际=' + stockAmt() + ' 基线=' + amt0)
+    assert(n(od.items?.[0]?.turnedInvoiceAmount) === 0, '订单行已开票金额回到0', String(od.items?.[0]?.turnedInvoiceAmount))
     assert(n(od.items?.[0]?.turnedOutputQuantity) === 0, '订单行已出库数量回到0', String(od.items?.[0]?.turnedOutputQuantity))
 
     console.log('\n标记: ' + TAG)

@@ -17,6 +17,10 @@ import { ref } from 'vue'
 import { loadCustomFieldDefinitions } from '@/composables/useCustomField'
 
 export const LIST_CUSTOM_FIELD_ENTITIES = {
+  // 客户管理（CRM）
+  // 商机列表的列设置 key 是 crm-opportunity；此前未登记，导致“决策人职位”等
+  // is_list_show=1 的自定义字段只存在于字段定义里，列表不出列、导出也没有。
+  'crm-opportunity': { entity: 'opportunity', idKey: 'opportunityId' },
   // 销售管理
   SaleQuoteList: { entity: 'sale_quote', idKey: 'quoteId' },
   SaleContractList: { entity: 'sale_contract', idKey: 'contractId' },

@@ -9,11 +9,11 @@ BEGIN;
 -- ---------- 1. 菜单：批记录中心（生产管理目录下） ----------
 INSERT INTO sys_menu
   (menu_code, menu_name, parent_menu_id, menu_type, route_path, permission_code,
-   sort_order, icon, is_visible, is_enabled, is_cache, keepalive, status)
+   sort_order, icon, is_visible, is_enabled, is_cache, keepalive, status, version)
 SELECT 'production_batch_record_center', '批记录中心',
        (SELECT menu_id FROM sys_menu WHERE menu_code = 'production' AND menu_type = 'CATALOG'),
        'MENU', '/production/batch-record-center', 'production:batchrecord',
-       110, 'DocumentChecked', 1, 1, 0, 1, '启用'
+       110, 'DocumentChecked', 1, 1, 0, 1, '启用', 'ULTIMATE'
 WHERE NOT EXISTS (SELECT 1 FROM sys_menu WHERE menu_code = 'production_batch_record_center');
 
 -- ---------- 2. 菜单授权：超级管理员(ADMIN) + 平台超级管理员(SUPER_ADMIN) ----------

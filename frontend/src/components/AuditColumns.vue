@@ -34,6 +34,7 @@
 </template>
 
 <script setup>
+import { formatAuditDateTime } from '@/utils/auditColumns'
 /**
  * 审计列组件 - 在 el-table 中插入 4 列审计信息（创建人/创建时间/修改人/修改时间）
  *
@@ -49,27 +50,4 @@
 defineProps({
   visible: { type: Boolean, default: true }
 })
-
-function formatAuditDateTime(val) {
-  if (!val) return ''
-  // LocalDateTime 数组序列化 [y,m,d,h,m,s,ns]
-  if (Array.isArray(val)) {
-    const [y, mo, d, h = 0, mi = 0, se = 0] = val
-    return `${y}-${pad(mo)}-${pad(d)} ${pad(h)}:${pad(mi)}:${pad(se)}`
-  }
-  // LocalDateTime 对象序列化 {year,monthValue,dayOfMonth,hour,minute,second,...}
-  if (typeof val === 'object') {
-    if (val.year) {
-      return `${val.year}-${pad(val.monthValue ?? val.month)}-${pad(val.dayOfMonth ?? val.day)} ${pad(val.hour ?? 0)}:${pad(val.minute ?? 0)}:${pad(val.second ?? 0)}`
-    }
-    return ''
-  }
-  // 字符串形式 "2026-07-20T22:29:59.501268"
-  const s = String(val)
-  return s.length > 19 ? s.slice(0, 19).replace('T', ' ') : s.replace('T', ' ')
-}
-
-function pad(n) {
-  return String(n ?? 0).padStart(2, '0')
-}
 </script>

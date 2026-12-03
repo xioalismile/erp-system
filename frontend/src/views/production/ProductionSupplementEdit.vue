@@ -217,6 +217,7 @@
       v-model:collapsed="collapsed.items"
       :items="form.items"
       page-key="ProductionSupplementEdit_items"
+      field-perm-key="material_requisition_item"
       title="补料明细"
       subtitle="物料明细"
       col-setting-title="物料明细列设置"
@@ -446,9 +447,9 @@ const detailColumns = [
   { prop: 'remark', label: '备注', minWidth: 140 }
 ]
 // 汇总区（通用组件 BillItemsTable 按此渲染；「合计数量：」行由组件按 totalQty 渲染，金额口径与迁移前一致）
-const summaryItems = computed(() => [
-  { label: '合计金额：', value: `¥${Number(form.totalAmount || 0).toFixed(2)}`, total: true }
-])
+const summaryItems = computed(() => isFieldVisible('totalAmount')
+  ? [{ label: '合计金额：', value: `¥${Number(form.totalAmount || 0).toFixed(2)}`, total: true }]
+  : [])
 useBillLineStock(() => form.items)
 
 const route = useRoute()

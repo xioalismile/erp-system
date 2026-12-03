@@ -691,6 +691,10 @@ public class SaleExchangeServiceImpl extends AbstractBillService<SaleExchangeMap
         delivery.setCustomerId(bill.getCustomerId());
         delivery.setContactPerson(bill.getContactPerson());
         delivery.setContactPhone(bill.getContactPhone());
+        // 替换出库默认继承来源订单仓库，避免草稿仓库为空、提交时还要仓库手工补选（2026-12-04）
+        SaleOrder sourceOrder = bill.getSourceId() == null ? null : saleOrderMapper.selectById(bill.getSourceId());
+        Long inheritWarehouseId = sourceOrder != null ? sourceOrder.getWarehouseId() : null;
+        delivery.setWarehouseId(inheritWarehouseId);
         delivery.setSalerId(bill.getSalerId());
         delivery.setCurrencyId(bill.getCurrencyId());
         delivery.setExchangeRate(bill.getExchangeRate());
@@ -723,6 +727,7 @@ public class SaleExchangeServiceImpl extends AbstractBillService<SaleExchangeMap
             di.setNetAmount(it.getNetAmount());
             di.setPriceWithTax(it.getPriceWithTax());
             di.setPriceWithoutTax(it.getPriceWithoutTax());
+            di.setStockId(inheritWarehouseId);
             // 来源链：回写订单原货行的唯一锚点
             di.setSourceBillType("销售订单");
             di.setSourceBillNo(it.getSourceBillNo());
@@ -916,8 +921,58 @@ public class SaleExchangeServiceImpl extends AbstractBillService<SaleExchangeMap
         }
     }
 
-    private Long resolveOrderItemId(SaleReturnItem ri) {
-        String type = ri.getSourceBillType();
+    /**
+     * 退货反审/作废时回退换货台账（与 offsetReturn 严格镜像）：
+     * 退原货 → 已退回量减回去、待退回量加回来；退替换货 → 已退回替换量减回去。
+     * 按最近创建的换货行优先回退，避免多笔退货时把台账越退越乱（2026-12-03）。
+     */
+    @Override
+    @Transactional
+    public void reverseOffsetReturn(List<SaleReturnItem> items, String operator) {
+        if (items == null || items.isEmpty()) return;
+        for (SaleReturnItem ri : items) {
+            Long orderItemId = resolveOrderItemId(ri);
+            if (orderItemId == null) continue;
+            boolean fromExchangeDelivery = isFromExchangeDelivery(ri);
+            BigDecimal remain = nvl(ri.getQuantity());
+            if (remain.signum() <= 0) continue;
+            List<SaleExchangeItem> candidates = itemMapper.selectList(
+                    new QueryWrapper<SaleExchangeItem>()
+                            .eq("source_item_id", orderItemId)
+                            .orderByDesc("created_at").orderByDesc("exchange_item_id"));
+            if (fromExchangeDelivery) {
+                for (SaleExchangeItem ei : candidates) {
+                    if (remain.signum() <= 0) break;
+                    BigDecimal used = nvl(ei.getSubstituteReturnedQuantity());
+                    if (used.signum() <= 0) continue;
+                    BigDecimal apply = remain.min(used);
+                    ei.setSubstituteReturnedQuantity(used.subtract(apply));
+                    itemMapper.updateById(ei);
+                    remain = remain.subtract(apply);
+                }
+            } else {
+                for (SaleExchangeItem ei : candidates) {
+                    if (remain.signum() <= 0) break;
+                    if (!"A".equals(ei.getRouteType())) continue;
+                    BigDecimal used = nvl(ei.getReturnedQuantity());
+                    if (used.signum() <= 0) continue;
+                    BigDecimal apply = remain.min(used);
+                    ei.setReturnedQuantity(used.subtract(apply));
+                    ei.setPendingReturnQuantity(nvl(ei.getPendingReturnQuantity()).add(apply));
+                    if (ri.getReturnId() != null && ri.getReturnId().equals(ei.getLinkedReturnId())
+                            && nvl(ei.getReturnedQuantity()).signum() == 0) {
+                        ei.setLinkedReturnItemId(null);
+                        ei.setLinkedReturnId(null);
+                        ei.setLinkedReturnNo(null);
+                    }
+                    itemMapper.updateById(ei);
+                    remain = remain.subtract(apply);
+                }
+            }
+        }
+    }
+
+    private Long resolveOrderItemId(SaleReturnItem ri) {        String type = ri.getSourceBillType();
         if (type != null && (type.contains("销售出库") || type.contains("SaleDelivery"))) {
             if (ri.getSourceItemId() == null) return null;
             List<Long> ids = jdbcTemplate.queryForList(
@@ -973,7 +1028,9 @@ public class SaleExchangeServiceImpl extends AbstractBillService<SaleExchangeMap
     @Override
     public boolean hasPendingReturn(Long orderId) {
         Integer c = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM sale_exchange_item WHERE source_id = ? AND pending_return_quantity > 0",
+                "SELECT COUNT(*) FROM sale_exchange_item ei"
+                        + " JOIN sale_exchange eh ON eh.exchange_id = ei.exchange_id"
+                        + " WHERE ei.source_id = ? AND ei.pending_return_quantity > 0 AND eh.status = '已生效'",
                 Integer.class, orderId);
         return c != null && c > 0;
     }
@@ -981,7 +1038,9 @@ public class SaleExchangeServiceImpl extends AbstractBillService<SaleExchangeMap
     @Override
     public boolean hasPendingReturnForItem(Long orderItemId) {
         Integer c = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM sale_exchange_item WHERE source_item_id = ? AND pending_return_quantity > 0",
+                "SELECT COUNT(*) FROM sale_exchange_item ei"
+                        + " JOIN sale_exchange eh ON eh.exchange_id = ei.exchange_id"
+                        + " WHERE ei.source_item_id = ? AND ei.pending_return_quantity > 0 AND eh.status = '已生效'",
                 Integer.class, orderItemId);
         return c != null && c > 0;
     }

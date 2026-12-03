@@ -438,7 +438,9 @@ public class PurchaseInboundServiceImpl extends AbstractBillService<PurchaseInbo
                 if (orderItem != null) {
                     BigDecimal orderQty = orderItem.getQuantity() != null ? orderItem.getQuantity() : BigDecimal.ZERO;
                     BigDecimal received = orderItem.getReceivedQuantity() != null ? orderItem.getReceivedQuantity() : BigDecimal.ZERO;
-                    BigDecimal canInbound = orderQty.subtract(received);
+                    BigDecimal returned = orderItem.getTurnedReturnQuantity() != null ? orderItem.getTurnedReturnQuantity() : BigDecimal.ZERO;
+                    // 可入库 = 订购 − 已入库 + 已退货：退货释放的额度允许重新入库（2026-12-04）
+                    BigDecimal canInbound = orderQty.subtract(received).add(returned);
                     // 设置中心「超过来源单数量入库」三态：不控制 / 预警提示（放行+预警）/ 不允许（阻断）
                     sysParamValidator.applyOverQtyPolicy("purchase.inbound.over.qty", "采购入库单", i + 1,
                             item.getQuantity().compareTo(canInbound) > 0,
@@ -847,9 +849,11 @@ public class PurchaseInboundServiceImpl extends AbstractBillService<PurchaseInbo
             if (writebackQty.compareTo(BigDecimal.ZERO) > 0) {
                 writebackOrderReceivedQty(sourceNo(inbound.getSourceBillNo(), item.getSourceBillNo()),
                         item.getSourceRowNo(), writebackQty, increase);
-                if (increase && item.getSourceId() != null && item.getSourceItemId() != null) {
+                if (item.getSourceId() != null && item.getSourceItemId() != null) {
+                    // 反审/作废时同步回冲订单已入库勾稽数量，否则明细执行数会虚高
                     purchaseOrderService.updateTurnedQuantity(
-                            item.getSourceId(), item.getSourceItemId(), writebackQty, "input");
+                            item.getSourceId(), item.getSourceItemId(),
+                            increase ? writebackQty : writebackQty.negate(), "input");
                 }
             }
         }

@@ -468,9 +468,14 @@ public class BillLinkRegistry {
                 detail("sale_contract_item", "contract_id", "sort_no", "quantity", "unit_price", "amount"));
 
         target("SALE_ORDER", "SALE_DELIVERY", "销售出库单",
-                "select delivery_id as id, delivery_no as no, delivery_date as dt, status as st, net_amount as amt,"
-                        + " source_bill_type as srcType"
-                        + " from sale_delivery where source_bill_no = ?",
+                // 订单去向含两类出库：直接由订单下推的，以及换货单生成的替换出库（表头来源=换货单号）。
+                // 后者在下推剩余量里占订单可发数量，去向必须同样可见，否则用户只看到“已全部下推”却找不到占用单（2026-12-04）
+                "with src as (select ? as no)"
+                        + " select d.delivery_id as id, d.delivery_no as no, d.delivery_date as dt, d.status as st,"
+                        + " d.net_amount as amt, d.source_bill_type as srcType"
+                        + " from sale_delivery d, src"
+                        + " where d.source_bill_no = src.no"
+                        + " or d.source_bill_no in (select e.exchange_no from sale_exchange e where e.source_bill_no = src.no)",
                 detail("sale_delivery_item", "delivery_id", "line_no", "quantity", "unit_price", "amount", "source_item_id"));
 
         // 销售出库单 → 销售退货单（前端下推/选单已支持，2026-12-01 补登记）
@@ -760,6 +765,13 @@ public class BillLinkRegistry {
         if (docType == null) return null;
         DocDef def = docByType.get(docType.trim().toUpperCase());
         return def == null ? null : def.table;
+    }
+
+    /** 单据类型 → 明细表名（打印/导出按明细表再取一份字段权限；无明细返回 null） */
+    public String itemTableOf(String docType) {
+        if (docType == null) return null;
+        DocDef def = docByType.get(docType.trim().toUpperCase());
+        return def == null ? null : def.itemTable;
     }
 
     /** 追加来源类型别名（历史取值/同义词） */

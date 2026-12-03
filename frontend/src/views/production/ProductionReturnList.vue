@@ -23,6 +23,7 @@
     :pagination="page"
     :page-sizes="[10, 20, 50, 100]"
     storage-key="ProductionReturnList"
+    field-perm-key="material_requisition_item"
     :columns="columns"
     :table-key="configVersion"
     bill-type="MATERIAL_REQUISITION"

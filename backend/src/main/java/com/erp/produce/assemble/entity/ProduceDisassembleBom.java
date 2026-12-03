@@ -114,6 +114,22 @@ public class ProduceDisassembleBom extends BillItemUnitFields {
     @TableField("sort_order")
     private Integer sortOrder;
 
+    /** 审核时冻结的入库单位成本（2026-12-02，反审按此回冲） */
+    @TableField("avg_cost")
+    private BigDecimal avgCost;
+
+    /** 审核时冻结的入库成本金额（母件出库成本分摊 + 拆卸费用分摊） */
+    @TableField("cost_amount")
+    private BigDecimal costAmount;
+
+    /** 分摊的拆卸费用 */
+    @TableField("fee_amount")
+    private BigDecimal feeAmount;
+
+    /** 成本拆分比例（百分比，合计 100；空则按数量/最新成本比例兜底） */
+    @TableField("cost_split_ratio")
+    private BigDecimal costSplitRatio;
+
     /** 旧的主单位数量(用于撤销时恢复) */
     @TableField(exist = false)
     private BigDecimal oldBasicQuantity;

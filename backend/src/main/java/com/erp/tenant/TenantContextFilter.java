@@ -34,6 +34,13 @@ import java.io.IOException;
  * 这样"已登录的会话跨过到期时刻"同样立即失效。
  * 放行清单只保留"无法判断所属客户/运维必需"的入口：登录、退出、选公司、公司列表、公开接口、
  * License 状态、构建信息，以及平台管理（超管要给到期客户续费，否则到期后无人能续）。
+ *
+ * ============ 租户上下文强制（2026-12-04 多租户隔离修复）============
+ * 登录接口发放的令牌不含 tenantId，前端必须先调 /api/tenant/select 换成租户令牌。
+ * 此前这类"未选公司"的令牌可直接调用业务接口，解析器拿不到 tenantId 时静默回退默认库 erp_db，
+ * 导致租户用户能读写默认租户的数据（8cloud 实测：订单落到 erp_db）。
+ * 现在：带 Bearer 令牌但无法建立租户上下文时，业务接口直接 403，不再回退默认库。
+ * 登录/选公司/平台管理/公开接口等本就无租户身份的入口不受影响。
  */
 @Component
 @RequiredArgsConstructor
@@ -51,6 +58,11 @@ public class TenantContextFilter implements Filter {
             if (Boolean.TRUE.equals(httpRequest.getAttribute(TenantContextResolver.TENANT_EXPIRED_ATTR))
                     && !isExpiryExempt(httpRequest.getRequestURI())) {
                 writeExpired((HttpServletResponse) response);
+                return;
+            }
+            if (requiresTenantContext(httpRequest) && hasBearerToken(httpRequest)
+                    && TenantContextHolder.getTenantDbName() == null) {
+                writeTenantRequired((HttpServletResponse) response);
                 return;
             }
             chain.doFilter(request, response);
@@ -77,6 +89,39 @@ public class TenantContextFilter implements Filter {
                 || path.startsWith("/api/system/build-info")
                 || path.startsWith("/api/kai-standalone/")
                 || path.startsWith("/api/admin/");
+    }
+
+    /** 业务接口（/api/**）必须有租户上下文；登录/选公司/平台管理/公开接口除外 */
+    private boolean requiresTenantContext(HttpServletRequest request) {
+        if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
+            return false;
+        }
+        String path = request.getRequestURI();
+        return path != null && path.startsWith("/api/") && !isTenantContextExempt(path);
+    }
+
+    private boolean isTenantContextExempt(String path) {
+        return path.startsWith("/api/auth/")
+                || path.startsWith("/api/tenant/")
+                || path.startsWith("/api/admin/")
+                || path.startsWith("/api/public/")
+                || path.startsWith("/api/ai/public")
+                || path.startsWith("/api/license")
+                || path.startsWith("/api/sys-config/public")
+                || path.startsWith("/api/system/build-info")
+                || path.startsWith("/api/kai-standalone/");
+    }
+
+    private boolean hasBearerToken(HttpServletRequest request) {
+        String header = request.getHeader("Authorization");
+        return header != null && header.startsWith("Bearer ");
+    }
+
+    private void writeTenantRequired(HttpServletResponse response) throws IOException {
+        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+        response.setContentType("application/json;charset=UTF-8");
+        response.setCharacterEncoding("UTF-8");
+        response.getWriter().write("{\"code\":403,\"message\":\"缺少租户上下文，请先选择公司后再操作\",\"data\":null}");
     }
 
     private void writeExpired(HttpServletResponse response) throws IOException {

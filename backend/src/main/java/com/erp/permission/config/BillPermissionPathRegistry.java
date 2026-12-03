@@ -51,6 +51,11 @@ public class BillPermissionPathRegistry {
         return linkRegistry.tableOf(billType);
     }
 
+    /** 单据类型 → 明细表 page_key（打印明细行字段权限用；无明细返回 null） */
+    public String itemTableOf(String billType) {
+        return linkRegistry.itemTableOf(billType);
+    }
+
     /** 列表接口前缀 → page_key（= 单据主表名；与 sys_role_field_permission.page_key 同口径） */
     private static final Map<String, String> LIST_PATHS = new LinkedHashMap<>();
 

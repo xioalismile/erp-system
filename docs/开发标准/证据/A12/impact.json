@@ -1,0 +1,202 @@
+{
+  "startedAt": "2026-12-02T14:25:14.883Z",
+  "checks": {
+    "其他入库单创建成功": true,
+    "其他入库单创建成功_detail": {
+      "id": 110,
+      "message": "操作成功"
+    },
+    "草稿状态库存不变": true,
+    "草稿状态库存不变_detail": {
+      "status": "草稿",
+      "stock": 601
+    },
+    "onApproved：提交生效后状态已生效": true,
+    "onApproved：提交生效后状态已生效_detail": {
+      "status": "已生效",
+      "message": "操作成功"
+    },
+    "onApproved：库存 +2": true,
+    "onApproved：库存 +2_detail": {
+      "before": 601,
+      "after": 603
+    },
+    "onReverseApproved：状态回草稿": true,
+    "onReverseApproved：状态回草稿_detail": {
+      "status": "草稿",
+      "message": "操作成功"
+    },
+    "onReverseApproved：库存回到基线": true,
+    "onReverseApproved：库存回到基线_detail": {
+      "stock": 601
+    },
+    "onReverseApproved：审核人清空": true,
+    "onReverseApproved：审核人清空_detail": {
+      "approvedBy": null
+    },
+    "再次提交：库存再次 +2（不重复累计）": true,
+    "再次提交：库存再次 +2（不重复累计）_detail": {
+      "stock": 603
+    },
+    "onClosed：close_status=1": true,
+    "onClosed：close_status=1_detail": {
+      "closeStatus": 1,
+      "status": "已生效",
+      "message": "操作成功"
+    },
+    "onClosed：bus_status=已关闭": true,
+    "onClosed：bus_status=已关闭_detail": {
+      "busStatus": "已关闭",
+      "apiBusStatus": "已关闭"
+    },
+    "onClosed：结案不改审批态（status 仍已生效）": true,
+    "onClosed：结案不改审批态（status 仍已生效）_detail": {
+      "status": "已生效"
+    },
+    "onReopened：状态回已生效": true,
+    "onReopened：状态回已生效_detail": {
+      "status": "已生效",
+      "message": "操作成功"
+    },
+    "onReopened：close_status=0": true,
+    "onReopened：close_status=0_detail": {
+      "closeStatus": 0
+    },
+    "onReopened：bus_status 清空": true,
+    "onReopened：bus_status 清空_detail": {
+      "busStatus": ""
+    },
+    "onVoided：状态已作废": true,
+    "onVoided：状态已作废_detail": {
+      "status": "已作废",
+      "message": "操作成功"
+    },
+    "onVoided：库存回到基线": true,
+    "onVoided：库存回到基线_detail": {
+      "stock": 601
+    },
+    "onVoided：作废前状态=已生效": true,
+    "onVoided：作废前状态=已生效_detail": {
+      "billBeforeStatus": 2
+    },
+    "onUnvoided：状态回已生效": true,
+    "onUnvoided：状态回已生效_detail": {
+      "status": "已生效",
+      "message": "操作成功"
+    },
+    "onUnvoided：库存恢复 +2": true,
+    "onUnvoided：库存恢复 +2_detail": {
+      "stock": 603
+    },
+    "反向场景：已生效再次审核被拒": true,
+    "反向场景：已生效再次审核被拒_detail": {
+      "message": "只有待审核状态可审核，请先提交；当前状态: 已生效",
+      "code": 500
+    },
+    "反向场景：库存不重复增加": true,
+    "反向场景：库存不重复增加_detail": {
+      "stock": 603
+    },
+    "已生效删除：删除成功": true,
+    "已生效删除：删除成功_detail": {
+      "message": "操作成功"
+    },
+    "已生效删除：先对冲，库存回基线": true,
+    "已生效删除：先对冲，库存回基线_detail": {
+      "stock": 601
+    },
+    "已生效删除：主表已不存在": true,
+    "已生效删除：主表已不存在_detail": {
+      "code": 500,
+      "message": "其他入库单不存在"
+    },
+    "销售订单（含定金 50）创建成功": true,
+    "销售订单（含定金 50）创建成功_detail": {
+      "id": 400,
+      "message": "操作成功"
+    },
+    "审核前无定金自动预收款": true,
+    "审核前无定金自动预收款_detail": {
+      "count": 0
+    },
+    "销售订单：提交生效": true,
+    "销售订单：提交生效_detail": {
+      "status": "已生效",
+      "message": "操作成功"
+    },
+    "onApproved：生成定金预收款草稿 1 张": true,
+    "onApproved：生成定金预收款草稿 1 张_detail": {
+      "count": 1
+    },
+    "onApproved：预收款金额=50 且为草稿": true,
+    "onApproved：预收款金额=50 且为草稿_detail": {
+      "amount": 50
+    },
+    "onReverseApproved：订单回草稿": true,
+    "onReverseApproved：订单回草稿_detail": {
+      "status": "草稿",
+      "message": "操作成功"
+    },
+    "onReverseApproved：定金预收款草稿被清理": true,
+    "onReverseApproved：定金预收款草稿被清理_detail": {
+      "count": 0
+    },
+    "再次生效：预收款草稿重建 1 张": true,
+    "再次生效：预收款草稿重建 1 张_detail": {
+      "count": 1
+    },
+    "反向场景：已生效再次提交被拒": true,
+    "反向场景：已生效再次提交被拒_detail": {
+      "message": "只有草稿状态可提交审核，当前状态: 已生效"
+    },
+    "反向场景：预收款不重复生成": true,
+    "反向场景：预收款不重复生成_detail": {
+      "count": 1
+    },
+    "onVoided：订单已作废": true,
+    "onVoided：订单已作废_detail": {
+      "status": "已作废",
+      "message": "操作成功"
+    },
+    "onVoided：预收款草稿被清理": true,
+    "onVoided：预收款草稿被清理_detail": {
+      "count": 0
+    },
+    "onUnvoided：订单回已生效": true,
+    "onUnvoided：订单回已生效_detail": {
+      "status": "已生效",
+      "message": "操作成功"
+    },
+    "onUnvoided：预收款草稿恢复": true,
+    "onUnvoided：预收款草稿恢复_detail": {
+      "count": 1
+    },
+    "清理前重置草稿：预收款再次清理": true,
+    "清理前重置草稿：预收款再次清理_detail": {
+      "count": 0
+    },
+    "测试订单清理成功": true,
+    "测试订单清理成功_detail": {
+      "message": "操作成功"
+    }
+  },
+  "data": {
+    "stockBase": 601,
+    "stockFinal": 601
+  },
+  "testData": {
+    "receipt": {
+      "id": 110,
+      "remark": "STD-A12-1796221515668"
+    },
+    "order": {
+      "id": 400,
+      "remark": "STD-A12-1796221515668"
+    }
+  },
+  "finishedAt": "2026-12-02T14:25:22.610Z",
+  "summary": {
+    "checks": 40,
+    "failed": 0
+  }
+}

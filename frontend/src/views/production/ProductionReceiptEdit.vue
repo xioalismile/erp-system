@@ -134,7 +134,7 @@
           <!-- 数量与金额汇总 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>数量与金额
+              <span class="section-bar"></span>{{ isFieldVisible('totalAmount') ? '数量与金额' : '数量' }}
             </div>
             <div class="section-fields">
               <el-form-item :label="$tf('总数量')" v-if="isFieldVisible('totalQuantity')" :required="isFieldRequired('totalQuantity')">
@@ -148,6 +148,9 @@
               </el-form-item>
               <el-form-item :label="$tf('总金额')" v-if="isFieldVisible('totalAmount')" :required="isFieldRequired('totalAmount')">
                 <el-input-number v-model="form.totalAmount" :precision="2" :controls="false" disabled class="field-input" />
+              </el-form-item>
+              <el-form-item :label="$tf('其他成本')" v-if="isFieldVisible('otherCost')">
+                <el-input-number v-model="form.otherCost" :precision="2" :min="0" :controls="false" class="field-input" :disabled="!isDraft || !isFieldEditable('otherCost')" />
               </el-form-item>
             </div>
           </div>
@@ -242,6 +245,7 @@
       v-model:collapsed="collapsed.items"
       :items="form.items"
       page-key="ProductionReceiptEdit_items"
+      field-perm-key="production_receipt_item"
       title="入库明细"
       subtitle="物料明细"
       col-setting-title="物料明细列设置"
@@ -513,7 +517,7 @@ import { usePrecision } from '@/composables/usePrecision'
 const { scaleFor, formatWith, trimZero } = usePrecision()
 
 const perm = usePagePerm('production:receipts')
-const { isFieldVisible, isFieldRequired } = useFieldPermission('production_receipt')
+const { isFieldVisible, isFieldEditable, isFieldRequired } = useFieldPermission('production_receipt')
 
 // 全站商业口径总开关：外币业务关闭时币种锁定本位币、汇率锁 1
 const { taxEnabled, foreignCurrencyEnabled, ensureLoaded: ensureCommercialSwitches } = useCommercialSwitches()
@@ -593,12 +597,17 @@ const shownDetailColumns = computed(() => detailColumns
 )
 // 汇总区（通用组件 BillItemsTable 按此渲染）：4 行标签/精度与迁移前的汇总块逐项一致，
 // 因此本页不启用组件内置的「合计数量」行（show-total-qty=false），「总数量」行按原页原样保留
-const summaryItems = computed(() => [
-  { label: '总数量：', value: formatWith(form.totalQuantity, scaleFor('qty'), trimZero.value) },
-  { label: '合格数量：', value: formatWith(form.qualifiedQuantity, scaleFor('qty'), trimZero.value) },
-  { label: '不合格数量：', value: formatWith(form.rejectedQuantity, scaleFor('qty'), trimZero.value) },
-  { label: '合计金额：', value: `¥${Number(form.totalAmount || 0).toFixed(2)}`, total: true }
-])
+const summaryItems = computed(() => {
+  const items = [
+    { label: '总数量：', value: formatWith(form.totalQuantity, scaleFor('qty'), trimZero.value) },
+    { label: '合格数量：', value: formatWith(form.qualifiedQuantity, scaleFor('qty'), trimZero.value) },
+    { label: '不合格数量：', value: formatWith(form.rejectedQuantity, scaleFor('qty'), trimZero.value) }
+  ]
+  if (isFieldVisible('totalAmount')) {
+    items.push({ label: '合计金额：', value: `¥${Number(form.totalAmount || 0).toFixed(2)}`, total: true })
+  }
+  return items
+})
 useBillLineStock(() => form.items)
 
 const route = useRoute()
@@ -682,6 +691,7 @@ const form = reactive({
   exchangeRate: 1,
   taxCalcMethod: '不含税价',
   totalAmount: 0,
+  otherCost: 0,
   totalQuantity: 0,
   qualifiedQuantity: 0,
   rejectedQuantity: 0,

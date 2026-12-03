@@ -101,8 +101,11 @@
               <el-form-item :label="$tf('汇率')">
                 <el-input-number v-model="form.currency_rate" :precision="6" :min="0" class="field-input" :disabled="!canEdit || !foreignCurrencyEnabled" />
               </el-form-item>
-              <el-form-item :label="$tf('单据金额')">
+              <el-form-item :label="$tf('单据金额')" v-if="isFieldVisible('amount')">
                 <el-input-number v-model="form.amount" :precision="2" disabled class="field-input" />
+              </el-form-item>
+              <el-form-item :label="$tf('拆卸费用')" v-if="isFieldVisible('disassemblyFee')">
+                <el-input-number v-model="form.disassembly_fee" :precision="6" :min="0" class="field-input" :disabled="!canEdit || !isFieldEditable('disassemblyFee')" />
               </el-form-item>
               <el-form-item v-if="taxEnabled" :label="$tf('税率%')">
                 <el-select v-model="form.tax_rate" :placeholder="$tt('选择税率')" class="field-input" :disabled="!form.is_tax || form.tax_type === 0">
@@ -226,6 +229,7 @@
       v-model:collapsed="collapsed.detail"
       :items="form.produce_disassemble_detail"
       page-key="ProduceDisassembleEdit_detail"
+      field-perm-key="produce_disassemble_detail"
       title="成品明细（出库）"
       col-setting-title="成品明细列设置"
       :columns="productColumns"
@@ -262,6 +266,7 @@
       v-model:collapsed="collapsed.bom"
       :items="form.produce_disassemble_bom"
       page-key="ProduceDisassembleEdit_bom"
+      field-perm-key="produce_disassemble_bom"
       title="BOM原料明细（入库）"
       col-setting-title="BOM原料明细列设置"
       :columns="bomColumns"
@@ -558,6 +563,7 @@ const form = reactive({
   currency_id: null,
   currency_rate: 1,
   amount: 0,
+  disassembly_fee: 0,
   tax_amount: 0,
   tax_rate: 13,
   notes: '',
@@ -840,10 +846,12 @@ const productColumns = [
   { prop: 'quantity', label: '数量', width: 100, editor: 'number', precision: 4, change: (row) => calcRow(row) },
   { prop: 'basic_quantity', label: '主单位数量', width: 110 },
   // 计税口径（2026-10-09）：成品出库明细补「单价 / 含税价 / 不含税价 / 金额」列（原页不展示金额）
-  { prop: 'price', label: '单价', width: 100, editor: 'number', precision: 4, change: (row) => calcRow(row) },
+  { prop: 'price', label: '参考单价', width: 100, editor: 'number', precision: 4, change: (row) => calcRow(row) },
   { prop: 'price_with_tax', label: '含税价', width: 95, align: 'right', type: 'amount4' },
   { prop: 'price_without_tax', label: '不含税价', width: 95, align: 'right', type: 'amount4' },
   { prop: 'amount', label: '金额', width: 100, align: 'right', type: 'amount2' },
+  { prop: 'avg_cost', label: '冻结成本', width: 100, align: 'right', type: 'amount4' },
+  { prop: 'cost_amount', label: '成本金额', width: 110, align: 'right', type: 'amount2' },
   { prop: 'wh_name', label: '仓库', width: 110 },
   { prop: 'notes', label: '备注', width: 150, editor: 'text' }
 ]
@@ -857,10 +865,14 @@ const bomColumns = [
   { prop: 'quantity', label: '数量', width: 100, editor: 'number', precision: 4, change: (row) => calcBomRow(row) },
   { prop: 'basic_quantity', label: '主单位数量', width: 110 },
   // 计税口径（2026-10-09）：原料入库明细补「单价 / 含税价 / 不含税价 / 金额」列（原页不展示金额）
-  { prop: 'price', label: '单价', width: 100, editor: 'number', precision: 4, change: (row) => calcBomRow(row) },
+  { prop: 'price', label: '参考成本', width: 100, editor: 'number', precision: 4, change: (row) => calcBomRow(row) },
   { prop: 'price_with_tax', label: '含税价', width: 95, align: 'right', type: 'amount4' },
   { prop: 'price_without_tax', label: '不含税价', width: 95, align: 'right', type: 'amount4' },
   { prop: 'amount', label: '金额', width: 100, align: 'right', type: 'amount2' },
+  { prop: 'cost_split_ratio', label: '成本拆分%', width: 110, editor: 'number', precision: 2 },
+  { prop: 'avg_cost', label: '冻结成本', width: 100, align: 'right', type: 'amount4' },
+  { prop: 'cost_amount', label: '成本金额', width: 110, align: 'right', type: 'amount2' },
+  { prop: 'fee_amount', label: '分摊费用', width: 100, align: 'right', type: 'amount2' },
   { prop: 'wh_name', label: '仓库', width: 110 },
   { prop: 'notes', label: '备注', width: 150, editor: 'text' }
 ]
@@ -868,10 +880,13 @@ const bomColumns = [
 // 汇总区（通用组件 BillItemsTable 按此渲染）：把原页「表格底部合计行（getProductSummary/getBomSummary）」
 // 与「卡片底部单据数量/金额汇总块」的口径逐项搬进来 —— 成品卡放「成品合计数量」「单据金额」，
 // BOM卡放「原料合计数量」；原页没有组件内置的「合计数量」行 → show-total-qty=false
-const productSummaryItems = computed(() => [
-  { label: '成品合计数量：', value: totalQty.value },
-  { label: '单据金额：', value: `¥${Number(form.amount || 0).toFixed(2)}`, total: true }
-])
+const productSummaryItems = computed(() => {
+  const items = [{ label: '成品合计数量：', value: totalQty.value }]
+  if (isFieldVisible('amount')) {
+    items.push({ label: '单据金额：', value: `¥${Number(form.amount || 0).toFixed(2)}`, total: true })
+  }
+  return items
+})
 const bomSummaryItems = computed(() => [
   { label: '原料合计数量：', value: bomTotalQty.value }
 ])
@@ -915,6 +930,7 @@ function createBomRow() {
     quantity: 1,
     basic_quantity: 0,
     price: 0,
+    cost_split_ratio: null,
     price_with_tax: 0,
     price_without_tax: 0,
     tax_rate: form.tax_rate || 0,
@@ -1268,7 +1284,7 @@ function materialFilterMethod(val, row) {
   if (!val) { row._filteredMaterials = null; return }
   row._filteredMaterials = filterMaterials(materials.value, val, mcf.valueMap.value, materialSearchableFields.value)
 }
-const { isFieldRequired } = useFieldPermission('produce_disassemble')
+const { isFieldVisible, isFieldEditable, isFieldRequired } = useFieldPermission('produce_disassemble')
 useFieldRequiredMark('produce_disassemble', '.produce-disassemble-edit')
 
 onMounted(async () => {

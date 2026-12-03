@@ -53,6 +53,9 @@ public interface SaleExchangeService extends IService<SaleExchange> {
     /** 退货审核冲抵：按退货来源区分退原货（冲 P）/ 退替换货（记 R_C） */
     void offsetReturn(Long orderId, List<SaleReturnItem> items, String operator);
 
+    /** 退货反审/作废回退冲抵：与 offsetReturn 严格镜像，恢复待退回量/替换货退回量 */
+    void reverseOffsetReturn(List<SaleReturnItem> items, String operator);
+
     /** 订单是否存在生效的【普通】销售出库单（按钮显隐用，排除换货生成的出库单） */
     boolean hasEffectiveNormalDelivery(Long orderId);
 

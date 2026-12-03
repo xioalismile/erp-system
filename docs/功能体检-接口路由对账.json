@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-11-30T13:51:04.889Z",
-  "backendRoutes": 1963,
-  "frontendCalls": 1462,
+  "generatedAt": "2026-12-03T07:59:39.676Z",
+  "backendRoutes": 1964,
+  "frontendCalls": 1464,
   "skippedCalls": 6,
   "missingRouteCount": 0,
-  "backendActionRoutes": 578,
+  "backendActionRoutes": 579,
   "uncalledActionCount": 59,
   "uncalledBillActionCount": 15,
   "uncalledOtherActionCount": 44,
-  "registryMismatchCount": 55,
+  "registryMismatchCount": 56,
   "missingRoutes": [],
   "uncalledBillActions": [
     {
@@ -432,6 +432,12 @@
       "billType": "PRODUCTION_RECEIPT",
       "label": "生产入库单",
       "action": "DELETE /{}",
+      "kind": "真实路由有、矩阵未登记"
+    },
+    {
+      "billType": "PRODUCTION_RECEIPT",
+      "label": "生产入库单",
+      "action": "POST /{}/submit",
       "kind": "真实路由有、矩阵未登记"
     },
     {

@@ -340,12 +340,12 @@ public final class SaleBillDetailReportConfigs {
         c.add(new Col("expiryDate", "有效期至", G_ITEM, "date", "i.expiry_date", false, null, false));
         // 【2026-10-14 第二批】已开票数量改下游发票明细实时聚合（原读落库列：演示假值会假报已开票）
         c.add(new Col("turnedInvoiceQuantity", "已开票数量", G_ITEM, "number",
-                RowWritebackSql.saleInvoiceQty("i.delivery_item_id", "o.delivery_no", "i.material_code"), false, null, false));
+                RowWritebackSql.saleInvoiceQtyBySource("i.delivery_item_id", "o.delivery_no", "i.material_code", "销售出库单"), false, null, false));
         // 行级回写展示列（2026-10-14 补：一期登记表列了"开票情况"却漏做）。
         // 出库单明细表已落库的只有"已开票数量"，退货量不在出库单上（退货单回到订单冲减）→ 不出退货列，不硬凑。
         // 【2026-10-14 修复】取数改为下游发票明细实时聚合（原读落库列，演示假值会假报已开票）。
         c.add(new Col("rowInvoiceStatus", "开票情况", G_ITEM, "text",
-                "'已开 ' || " + RowWritebackSql.saleInvoiceQty("i.delivery_item_id", "o.delivery_no", "i.material_code")
+                "'已开 ' || " + RowWritebackSql.saleInvoiceQtyBySource("i.delivery_item_id", "o.delivery_no", "i.material_code", "销售出库单")
                         + " || ' / ' || COALESCE(i.quantity,0)", false, null, false));
         c.reportHiddenKeys.add("rowInvoiceStatus");
         c.add(new Col("orderLineNo", "订单行号", G_ITEM, "int", "i.order_line_no", false, null, false));

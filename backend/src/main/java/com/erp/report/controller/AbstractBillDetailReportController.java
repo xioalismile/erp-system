@@ -52,7 +52,43 @@ abstract class AbstractBillDetailReportController {
         int p = current != null ? current : (page != null ? page : 1);
         int s = size != null ? size : 50;
         BillDetailReportEngine eng = engine();
-        return Result.success(eng.page(params, p, s, eng.resolveScope(request), splitCols(cols)));
+        Map<String, Object> result = eng.page(params, p, s, eng.resolveScope(request), splitCols(cols));
+        // 明细报表一行 = 一条商品明细：表头与明细两个页面的隐藏字段都要剔除，
+        // 否则列表明细模式虽然前端藏了列，接口仍能回读到成本字段。
+        try {
+            BillDetailReportConfig cfg = eng.getConfig();
+            if (cfg != null) {
+                java.util.Set<String> hidden = new java.util.HashSet<>();
+                hidden.addAll(fieldPermissionOutputFilter.hiddenKeys(cfg.mainTable));
+                if (cfg.itemTable != null && !cfg.itemTable.isBlank()) {
+                    hidden.addAll(fieldPermissionOutputFilter.hiddenKeys(cfg.itemTable));
+                }
+                if (!hidden.isEmpty()) {
+                    Object records = result.get("records");
+                    if (records instanceof List<?> list) {
+                        for (Object row : list) {
+                            if (row instanceof Map<?, ?> raw) {
+                                @SuppressWarnings("unchecked")
+                                Map<String, Object> map = (Map<String, Object>) raw;
+                                map.keySet().removeIf(hidden::contains);
+                            }
+                        }
+                    }
+                    // 合计行/统计卡同样不能下发隐藏字段的合计
+                    for (String metaKey : new String[]{"totals", "stats"}) {
+                        Object meta = result.get(metaKey);
+                        if (meta instanceof Map<?, ?> rawMeta) {
+                            @SuppressWarnings("unchecked")
+                            Map<String, Object> metaMap = (Map<String, Object>) rawMeta;
+                            metaMap.keySet().removeIf(k -> hidden.contains(k) || isHiddenAggregate(k, hidden));
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            // 过滤失败不阻断查询（与响应过滤同一容错口径）
+        }
+        return Result.success(result);
     }
 
     protected void doExport(HttpServletRequest request, HttpServletResponse response,
@@ -60,17 +96,22 @@ abstract class AbstractBillDetailReportController {
         BillDetailReportEngine eng = engine();
         List<String> keys = eng.sanitizeKeys(splitCols(cols));
         List<Map<String, Object>> records = eng.exportRows(params, eng.resolveScope(request), keys);
-        // 字段权限：导出文件与列表/报表响应同一份口径（按报表配置主表自动对应页面键）
+        // 字段权限：导出文件与列表/报表响应同一份口径（按报表配置主表 + 明细表自动对应页面键）
         try {
             BillDetailReportConfig cfg = eng.getConfig();
-            String pageKey = cfg == null ? null : cfg.mainTable;
-            if (pageKey != null) {
-                java.util.Set<String> hidden = fieldPermissionOutputFilter.hiddenKeys(pageKey);
+            if (cfg != null) {
+                java.util.Set<String> hidden = new java.util.HashSet<>();
+                if (cfg.mainTable != null) hidden.addAll(fieldPermissionOutputFilter.hiddenKeys(cfg.mainTable));
+                if (cfg.itemTable != null && !cfg.itemTable.isBlank()) {
+                    hidden.addAll(fieldPermissionOutputFilter.hiddenKeys(cfg.itemTable));
+                }
                 if (!hidden.isEmpty()) {
                     List<String> visibleKeys = new ArrayList<>();
                     for (String k : keys) if (!hidden.contains(k)) visibleKeys.add(k);
                     keys = visibleKeys;
-                    fieldPermissionOutputFilter.filterRecords(pageKey, records);
+                    for (Map<String, Object> row : records) {
+                        row.keySet().removeIf(hidden::contains);
+                    }
                 }
             }
         } catch (Exception e) {
@@ -84,6 +125,17 @@ abstract class AbstractBillDetailReportController {
         }
         String fileName = exportFilePrefix() + "_" + LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
         StandardExcelUtil.export(response, fileName, headers, records);
+    }
+
+    /** 合计键是否对应隐藏字段（totalNetAmount ↔ netAmount / total_amount ↔ amount） */
+    private boolean isHiddenAggregate(String key, java.util.Set<String> hidden) {
+        if (key == null) return false;
+        for (String h : hidden) {
+            if (h == null || h.isBlank()) continue;
+            String camel = com.erp.permission.service.FieldVisiblePermissionService.snakeToCamel(h);
+            if (key.equalsIgnoreCase("total" + camel)) return true;
+        }
+        return false;
     }
 
     /** 逗号分隔的列 key → 列表（空 = 用默认可见列） */

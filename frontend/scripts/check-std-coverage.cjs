@@ -179,6 +179,8 @@ function parseDoc(file) {
   const commit = (head.match(/最后核对 commit：\s*([0-9a-f]{7,40})/) || [])[1] || null
   const entryLine = lines.find((l) => /^>\s*代码入口：/.test(l)) || ''
   const tokens = extractTokens(entryLine).map((t) => ({ raw: t, paths: resolveToken(t) }))
+  const matrix = text.match(/^##\s*[^\n]*路线矩阵[^\n]*\n([\s\S]*?)(?=^##\s|$)/m)
+  const matrixBody = matrix ? matrix[1] : ''
   return {
     file,
     fileId,
@@ -189,6 +191,8 @@ function parseDoc(file) {
     entryLine,
     tokens,
     hasUnverified: /未核实项/.test(head),
+    hasRouteMatrix: !!matrix,
+    routeMatrixUnverified: /未核实/.test(matrixBody),
   }
 }
 
@@ -272,6 +276,11 @@ for (const doc of docs) {
     else addWarn(id, '缺少「最后核对 commit」')
   }
   if (doc.status === '草案' && !doc.hasUnverified) addWarn(id, '草案未列出「未核实项」')
+  if (doc.status === '权威' && (!doc.hasRouteMatrix || doc.routeMatrixUnverified)) {
+    addError(id, doc.hasRouteMatrix ? '权威标准的路线矩阵仍有「未核实」格' : '权威标准缺少路线矩阵')
+  } else if (APPROVED.has(doc.status) && !doc.hasRouteMatrix) {
+    addWarn(id, '缺少路线矩阵（升权威前必须补齐且无未核实格）')
+  }
   if (!regById.has(id)) addError(id, 'L1 目录有文档，但注册表未登记（疑似孤儿文档）')
   if (!doc.tokens.length) addWarn(id, '代码入口为空或无法解析')
   for (const t of doc.tokens) {
@@ -371,8 +380,11 @@ const candidates = docs.filter(
   (d) =>
     d.status === '已批准' &&
     !errors.some((e) => e.id === (d.id || d.fileId)) &&
-    !(driftById.get(d.id || d.fileId) || []).length
+    !(driftById.get(d.id || d.fileId) || []).length &&
+    d.hasRouteMatrix &&
+    !d.routeMatrixUnverified
 )
+const missingMatrix = docs.filter((d) => APPROVED.has(d.status) && !d.hasRouteMatrix).length
 
 const statusText = Object.entries(byStatus)
   .map(([k, v]) => `${k} ${v}`)
@@ -390,8 +402,9 @@ lines.push('')
 lines.push(`- 标准文档 ${docs.length} 份：${statusText || '—'}。`)
 lines.push(`- 硬错误 **${errors.length}**；警告 ${warnings.length}；提示 ${infos.length}。`)
 lines.push(`- 当前可升「权威」的已批准标准：${candidates.length ? candidates.map((d) => d.id || d.fileId).join('、') : '无'}。`)
+lines.push(`- 已核实/已批准但缺少路线矩阵：${missingMatrix} 份（升权威前必须补齐）。`)
 lines.push('')
-lines.push('> 分级口径：硬错误只针对注册表/文档不一致、已批准标准的入口缺失与 commit 漂移；草案阶段的问题只记警告，不阻塞编写。')
+lines.push('> 分级口径：硬错误只针对注册表/文档不一致、已批准标准的入口缺失与 commit 漂移、权威标准路线矩阵缺失或含未核实；草案阶段的问题只记警告，不阻塞编写。')
 lines.push('')
 
 lines.push('## 一、硬错误')
@@ -433,17 +446,29 @@ lines.push('')
 
 lines.push('## 五、逐份明细')
 lines.push('')
-lines.push('| 编号 | 标准 | 状态 | 代码入口 | 入口缺失 | 最后核对 commit | 之后变更 | 结论 |')
-lines.push('|---|---|---|---|---|---|---|---|')
+lines.push('| 编号 | 标准 | 状态 | 代码入口 | 入口缺失 | 路线矩阵 | 最后核对 commit | 之后变更 | 结论 |')
+lines.push('|---|---|---|---|---|---|---|---|---|')
 for (const d of docs.sort((a, b) => (a.id || a.fileId).localeCompare(b.id || b.fileId))) {
   const id = d.id || d.fileId
   const resolved = d.tokens.filter((t) => t.paths.length).length
   const missing = d.tokens.length - resolved
   const drift = (driftById.get(id) || []).length
   const docErrors = errors.filter((e) => e.id === id).length
-  const verdict = docErrors ? '❌ 有硬错误' : drift ? '⚠️ 代码入口已漂移' : APPROVED.has(d.status) ? '✅ 可升权威' : '草案'
+  const matrixText = d.hasRouteMatrix ? (d.routeMatrixUnverified ? '有（含未核实）' : '有') : '无'
+  const matrixOk = d.hasRouteMatrix && !d.routeMatrixUnverified
+  const verdict = docErrors
+    ? '❌ 有硬错误'
+    : drift
+      ? '⚠️ 代码入口已漂移'
+      : d.status === '权威'
+        ? '✅ 权威'
+        : APPROVED.has(d.status)
+          ? matrixOk
+            ? '✅ 可升权威'
+            : '待补路线矩阵'
+          : '草案'
   lines.push(
-    `| ${id} | ${d.name.replace(/^[ABC]\d{2}\s*/, '')} | ${d.status || '—'} | ${resolved}/${d.tokens.length} | ${missing || '—'} | ${d.commit || '—'} | ${drift || '—'} | ${verdict} |`
+    `| ${id} | ${d.name.replace(/^[ABC]\d{2}\s*/, '')} | ${d.status || '—'} | ${resolved}/${d.tokens.length} | ${missing || '—'} | ${matrixText} | ${d.commit || '—'} | ${drift || '—'} | ${verdict} |`
   )
 }
 lines.push('')

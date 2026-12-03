@@ -121,6 +121,7 @@ public interface ExcelService {
      */
     void exportVisibleColumns(String entityName, java.util.List<Long> ids,
                               java.util.List<java.util.Map<String, Object>> rows,
+                              boolean rowsProvided,
                               java.util.List<java.util.Map<String, Object>> fields,
                               HttpServletResponse response);
 

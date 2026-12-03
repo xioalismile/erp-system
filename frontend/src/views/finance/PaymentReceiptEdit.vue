@@ -1118,6 +1118,8 @@ async function fetchDeliverySourceRows(receivedMap) {
 async function fetchInvoiceSourceRows(receivedMap) {
   const res = await listSaleInvoice({ current: 1, size: 9999, status: '已生效', keyword: sourceKeyword.value || undefined })
   let records = (res.records || res.data?.records || [])
+  // 红字发票是冲减凭证（金额存正数、isRedInvoice=1），不能作为收款候选
+  records = records.filter(r => Number(r.isRedInvoice || 0) !== 1)
   if (form.customerId) records = records.filter(r => r.customerId === form.customerId)
   return records.map(r => {
     const netAmount = Number(r.netAmount || 0)

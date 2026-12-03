@@ -2,16 +2,16 @@
 /**
  * 单据影响稽核（同类缺陷的自动扫描）
  *
- * 背景：单据审核/反审/作废/反作废/删除的业务影响（库存、回写数量、生成衍生单据）
+ * 背景：单据生效/反审/作废/反作废/删除的业务影响（库存、回写数量、生成衍生单据）
  * 全靠各 ServiceImpl 自觉实现 BillImpactHandler 的钩子。默认钩子是空方法，
  * 漏实现不报错、不编译失败，只能在用户点出来之后才发现（销售退货不加库存即此类）。
  *
  * 本脚本只读扫描后端 ServiceImpl，按固定规则把「同类缺口」一次性点名：
- *   R1 有库存动作但四个钩子不齐（审核/反审/作废/反作废）
- *   R2 审核有实质业务影响，反审没有冲回
- *   R3 审核有实质业务影响，作废/反作废没有回收/恢复
+ *   R1 有库存动作但四个钩子不齐（生效/反审/作废/反作废）
+ *   R2 生效有实质业务影响，反审没有冲回
+ *   R3 生效有实质业务影响，作废/反作废没有回收/恢复
  *   R4 库存动作写在了状态机钩子之外（独立动作，反审/作废碰不到）
- *   R5 审核会自动生成衍生单据，反审/作废没有清理
+ *   R5 生效会自动生成衍生单据，反审/作废没有清理
  *
  * 已知缺口放 bill-impact-baseline.json（带业务原因），脚本只对「新增缺口」返回非 0，
  * 这样先上防线、再按清单逐批清零，不会让今天的存量缺口把 CI 卡死。
@@ -116,25 +116,25 @@ for (const file of walk(BE)) {
       issues.push({ rule: 'R1', level: '高', text: `有库存动作但缺少钩子：${missing.join('、')}` })
     }
   }
-  // R2：审核有实质影响，反审空
+  // R2：生效有实质影响，反审空
   if (stats.onApproved > 0 && stats.onReverseApproved === 0) {
-    issues.push({ rule: 'R2', level: '高', text: '审核有业务影响，反审没有冲回实现' })
+    issues.push({ rule: 'R2', level: '高', text: '生效有业务影响，反审没有冲回实现' })
   }
   // R3：作废/反作废缺失（任一）
   if (stats.onApproved > 0 && (stats.onVoided === 0 || stats.onUnvoided === 0)) {
     const miss = []
     if (stats.onVoided === 0) miss.push('作废')
     if (stats.onUnvoided === 0) miss.push('反作废')
-    issues.push({ rule: 'R3', level: '中', text: `审核有业务影响，${miss.join('/')}没有对应钩子` })
+    issues.push({ rule: 'R3', level: '中', text: `生效有业务影响，${miss.join('/')}没有对应钩子` })
   }
   // R4：库存动作不在状态机钩子里
   if (stock && !stockInHooks) {
     const methods = [...new Set(sites.map((s) => s.method))].join('、')
     issues.push({ rule: 'R4', level: '高', text: `库存动作写在独立方法里（${methods}），反审/作废无法冲回` })
   }
-  // R5：审核自动生成衍生单据，反审/作废不清理
+  // R5：生效自动生成衍生单据，反审/作废不清理
   if (AUTO_GEN.test(bodies.onApproved) && !CLEANUP.test(bodies.onReverseApproved) && !CLEANUP.test(bodies.onVoided)) {
-    issues.push({ rule: 'R5', level: '中', text: '审核自动生成衍生单据，反审/作废没有清理' })
+    issues.push({ rule: 'R5', level: '中', text: '生效自动生成衍生单据，反审/作废没有清理' })
   }
   rows.push({ service, label, stats, stock, stockMethods: [...new Set(sites.map((s) => s.method))], hasAdd: /\.addStock\s*\(/.test(txt), hasDeduct: /\.(deductStock|deductStockAtCost)\s*\(/.test(txt), issues })
 }
@@ -157,10 +157,10 @@ for (const b of registry) {
     continue
   }
   if (b.stock === 'in' && !r.hasAdd) {
-    r.issues.push({ rule: 'E1', level: '高', text: `登记表要求「审核增加库存」，代码里没有 addStock（依据：${b.source}）` })
+    r.issues.push({ rule: 'E1', level: '高', text: `登记表要求「生效增加库存」，代码里没有 addStock（依据：${b.source}）` })
   }
   if (b.stock === 'out' && !r.hasDeduct) {
-    r.issues.push({ rule: 'E1', level: '高', text: `登记表要求「审核扣减库存」，代码里没有 deductStock（依据：${b.source}）` })
+    r.issues.push({ rule: 'E1', level: '高', text: `登记表要求「生效扣减库存」，代码里没有 deductStock（依据：${b.source}）` })
   }
   if (b.stock === 'both' && (!r.hasAdd || !r.hasDeduct)) {
     r.issues.push({ rule: 'E1', level: '高', text: `登记表要求「一增一减」，代码里缺少 ${!r.hasAdd ? 'addStock' : 'deductStock'}（依据：${b.source}）` })
@@ -256,7 +256,7 @@ for (const b of registry) {
 }
 lines.push('')
 lines.push('## 全量钩子矩阵')
-lines.push('| 单据服务 | 业务名称 | 审核 | 反审 | 作废 | 反作废 | 库存动作所在方法 |')
+lines.push('| 单据服务 | 业务名称 | 生效 | 反审 | 作废 | 反作废 | 库存动作所在方法 |')
 lines.push('|---|---|---|---|---|---|---|')
 for (const r of rows.sort((a, b) => a.service.localeCompare(b.service))) {
   const st = (h) => (r.stats[h] > 0 ? '✓' : '—')

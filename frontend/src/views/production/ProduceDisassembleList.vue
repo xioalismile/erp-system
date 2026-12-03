@@ -21,6 +21,7 @@
     :loading="loading"
     :pagination="pagination"
     storage-key="ProduceDisassembleList"
+    field-perm-key="produce_disassemble_detail"
     :columns="columns"
     :table-key="configVersion"
     bill-type="PRODUCE_DISASSEMBLE"
@@ -118,7 +119,9 @@
 import { useAutoRefresh } from '@/composables/useAutoRefresh'
 import { ref, reactive, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { pageProduceDisassemble, submitProduceDisassemble, approveProduceDisassemble, deleteProduceDisassemble, resetDraftProduceDisassemble, rejectProduceDisassemble, revokeProduceDisassemble, cancelProduceDisassemble, exportProduceDisassemble, getProduceDisassembleDashboard, produceDisassembleDetailApi } from '@/api/production/produceDisassemble'
+import dayjs from 'dayjs'
+import { pageProduceDisassemble, submitProduceDisassemble, approveProduceDisassemble, deleteProduceDisassemble, resetDraftProduceDisassemble, rejectProduceDisassemble, revokeProduceDisassemble, cancelProduceDisassemble, getProduceDisassembleDashboard, produceDisassembleDetailApi } from '@/api/production/produceDisassemble'
+import { exportListAsSeen } from '@/utils/exportUtil'
 import BillListPage from '@/components/bill/BillListPage.vue'
 import BillHeaderActions from '@/components/bill/BillHeaderActions.vue'
 import BillImportDialog from '@/components/bill/BillImportDialog.vue'
@@ -185,14 +188,14 @@ const onSortChange = (e) => { handleSortChange(e); fetchData() }
 // 列定义（用于列设置抽屉+动态渲染）= 表格全部数据列；type 标记单元格渲染分支，纯文本列不加 type
 const columns = [
   { prop: 'serial_no', label: '单据编号', minWidth: 180, sortable: true, type: 'billNo' },
-  { prop: 'dateline', label: '单据日期', width: 120, sortable: true },
+  { prop: 'dateline', label: '单据日期', width: 120, sortable: true, exportValue: (row) => row.dateline ? dayjs(row.dateline).format('YYYY-MM-DD') : '' },
   { prop: 'dept', label: '生产部门', width: 120, sortable: true },
   { prop: 'wh_name', label: '成品仓库', width: 120, sortable: true },
   { prop: 'wh_name_bom', label: '原料仓库', width: 120, sortable: true },
   { prop: 'amount', label: '单据金额', width: 130, align: 'right', sortable: true, type: 'amount2' },
-  { prop: 'status', label: '状态', width: 100, sortable: true, type: 'status' },
+  { prop: 'status', label: '状态', width: 100, sortable: true, type: 'status', exportValue: (row) => getStatusText(row.status) },
   { prop: 'creator_str', label: '创建人', width: 100, sortable: true },
-  { prop: 'ctime', label: '创建时间', width: 160, sortable: true }
+  { prop: 'ctime', label: '创建时间', width: 160, sortable: true, exportValue: (row) => row.ctime ? dayjs(row.ctime).format('YYYY-MM-DD HH:mm:ss') : '' }
 ]
 const { columnSettingVisible, openColumnSetting, isColVisible, getColFixed, configVersion, sortedColumns } = useColumnSetting('ProduceDisassembleList', columns)
 // 可见且按列设置拖拽顺序排列的列（v-for 渲染用，避免 v-for+v-if 反模式）
@@ -452,13 +455,27 @@ async function handleCancel(row) {
 }
 
 async function handleExport() {
-  // 2026-09-20：改走通用导出链路（原 /api/produce/disassemble/export 后端无该映射，点了必 404）。
-  // 通用导出口径 = 按数据权限导全量（不再按列表当前筛选条件过滤），与销售订单等 30 个单据一致；
-  // 文件名、无权限/空数据提示均由 exportUtil 统一处理，此处不再重复提示。
+  const params = {
+    keyword: search.keyword || undefined,
+    status: search.status || undefined,
+    startDate: search.startDate || undefined,
+    endDate: search.endDate || undefined,
+    product_name: productName.value || undefined,
+    ...getSortParams(),
+    ...(headerFilterState.value.params || {}),
+    ...(headerFilterState.value.customSearch ? { customSearch: headerFilterState.value.customSearch } : {})
+  }
   try {
-    await exportProduceDisassemble()
+    // 与页面列表同一口径：当前筛选 + 当前可见列（含审计列）
+    await exportListAsSeen({
+      entityName: 'produceDisassemble',
+      columns: visibleSortedColumns.value,
+      fetchPage: (p) => pageProduceDisassemble({ ...params, current: p.current, size: p.size }),
+      params
+    })
+    ElMessage.success(tt('导出成功'))
   } catch (e) {
-    // 失败提示已由 exportUtil 内部统一弹出
+    // 失败提示已由 exportUtil 统一处理
   }
 }
 

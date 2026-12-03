@@ -15,7 +15,7 @@
     <template #dropdown>
       <el-dropdown-menu>
         <el-dropdown-item v-for="t in targets" :key="t.targetType" :command="{ kind: 'target', key: t.targetType }">
-          下推生成{{ t.targetName }}
+          下推生成{{ t.targetName }}<span v-if="t.blockedByDraft">（草稿占用）</span>
         </el-dropdown-item>
         <el-dropdown-item
           v-for="e in extraItems"
@@ -64,7 +64,7 @@ const props = defineProps({
   // 【2026-10-09】并进「下推」菜单的额外项：[{ key, label }]；选中时 emit('extra', key)
   extraItems: { type: Array, default: () => [] }
 })
-const emit = defineEmits(['extra'])
+const emit = defineEmits(['extra', 'blocked'])
 
 const router = useRouter()
 const dropdownRef = ref()
@@ -123,13 +123,17 @@ function targetVisible (doc, paths) {
 const targets = computed(() => {
   const paths = userStore.menuRoutePaths || []
   return getPushTargets(props.sourceType)
-    .map(r => ({ r, doc: getDocType(r.targetType) }))
-    .filter(({ r }) => !(targetStatus(r.targetType)?.state === 'FULL'))
+    .map(r => ({ r, doc: getDocType(r.targetType), s: targetStatus(r.targetType) }))
+    // 已 FULL 但还有草稿/待审核下游单占用数量时，保留入口并提示去「去向单据」处理，
+    // 不能直接静默消失（2026-12-04：换货替换出库草稿占用订单可发量）
+    .filter(({ s }) => !(s && s.state === 'FULL') || Number(s.pendingCount || 0) > 0)
     .filter(({ doc }) => targetVisible(doc, paths))
-    .map(({ r, doc }) => ({
+    .map(({ r, doc, s }) => ({
       targetType: r.targetType,
       targetName: doc?.name || r.targetType,
-      requiredStatus: r.sourceStatusRequired
+      requiredStatus: r.sourceStatusRequired,
+      blockedByDraft: !!(s && s.state === 'FULL' && Number(s.pendingCount || 0) > 0),
+      pendingCount: Number((s && s.pendingCount) || 0)
     }))
 })
 
@@ -142,11 +146,14 @@ const hiddenByFull = computed(() => {
     .filter(({ doc }) => targetVisible(doc, paths))
   return visibleAll.length > targets.value.length
 })
-const singleButtonText = computed(() =>
-  hiddenByFull.value && targets.value.length === 1
+const singleButtonText = computed(() => {
+  const base = hiddenByFull.value && targets.value.length === 1
     ? tt('下推生成') + targets.value[0].targetName
     : tt('下推')
-)
+  return targets.value.length === 1 && targets.value[0].blockedByDraft
+    ? base + tt('（草稿占用）')
+    : base
+})
 
 /** 是否渲染下拉菜单：多于 1 个跳转目标，或存在并进来的额外项 */
 const hasMenu = computed(() => targets.value.length > 1 || props.extraItems.length > 0)
@@ -179,7 +186,13 @@ function onPush(targetType) {
   // 状态兜底：目标在生效+草稿下已 FULL 时，不再允许下推
   const fullStatus = targetStatus(targetType)
   if (fullStatus && fullStatus.state === 'FULL') {
-    ElMessage.warning(tt('该目标已全部下推，不能重复下推'))
+    const pending = Number(fullStatus.pendingCount || 0)
+    if (pending > 0) {
+      ElMessage.warning(`${tt("该目标已有 ")}${pending}${tt(" 张草稿/待审核下游单占用了数量，请到「去向单据」处理后再下推")}`)
+      emit('blocked', targetType)
+    } else {
+      ElMessage.warning(tt('该目标已全部下推，不能重复下推'))
+    }
     return
   }
 

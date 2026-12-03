@@ -20,6 +20,9 @@
     :loading="loading"
     :pagination="pagination"
     storage-key="SampleList"
+    bill-type="SAMPLE_ORDER"
+    v-model:print-visible="printVisible"
+    v-model:print-bill-id="printBillId"
     :columns="columns"
     :table-key="configVersion"
     :page-sizes="[10, 20, 50, 100]"
@@ -35,13 +38,13 @@
     @page-change="loadData"
   >
 
-    <template #header-actions>
+    <template #header-actions="{ selectedRows: sel }">
       <!-- 2026-11-07：与销售订单同款统一页头按钮组件 -->
       <BillHeaderActions
         perm-prefix=""
         :add-text="$tt('新增打样单')"
-        :show-print="false"
         @add="onAdd"
+        @print="handleBatchPrint(sel)"
         @export="handleExport"
         @import="importVisible = true"
       />
@@ -205,6 +208,16 @@ const tableData = ref([])
 const search = reactive({ keyword: '', status: '' })
 const pagination = reactive({ current: 1, size: 20, total: 0 })
 const selectedRows = ref([])
+const printVisible = ref(false)
+const printBillId = ref(null)
+
+function handleBatchPrint(rows) {
+  const list = (rows && rows.length ? rows : selectedRows.value) || []
+  if (!list.length) { ElMessage.warning(tt('请先勾选要打印的单据')); return }
+  if (list.length > 1) { ElMessage.warning(tt('一次只能打印一张单据，请仅勾选一行')); return }
+  printBillId.value = list[0].sampleId || list[0].orderId || list[0].id
+  printVisible.value = true
+}
 // 统计卡片高亮（本页无统计卡，保留壳契约字段）
 const activeStatKey = ref('')
 

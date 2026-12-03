@@ -183,19 +183,35 @@ public class PrintDataFetcherService {
         try {
             String pageKey = pageKeyResolver.fromBillType(billType);
             if (pageKey == null) return;
-            Set<String> hidden = fieldPermissionOutputFilter.hiddenKeys(pageKey);
-            if (hidden == null || hidden.isEmpty()) return;
+            Set<String> hidden = new java.util.HashSet<>(fieldPermissionOutputFilter.hiddenKeys(pageKey));
+            String itemPageKey = pageKeyResolver.itemTableOf(billType);
+            if (itemPageKey != null && !itemPageKey.isBlank()) {
+                hidden.addAll(fieldPermissionOutputFilter.hiddenKeys(itemPageKey));
+            }
+            if (hidden.isEmpty()) return;
             map.keySet().removeIf(k -> hidden.contains(k)
                     || hidden.contains(com.erp.permission.service.FieldVisiblePermissionService.snakeToCamel(k)));
-            for (String listKey : new String[]{"items", "materials", "operations", "writeOffItems"}) {
-                Object v = map.get(listKey);
-                if (!(v instanceof List<?> list)) continue;
+            for (Map.Entry<String, Object> entry : map.entrySet()) {
+                Object v = entry.getValue();
+                if (!(v instanceof List<?> list) || list.isEmpty()) continue;
+                Set<String> listHidden = hidden;
+                // 组装/拆卸等明细在打印数据里直接以表名作 key（produce_assemble_detail），
+                // 按该 key 再取一份明细字段权限，避免只过滤表头。
+                String listKey = entry.getKey();
+                if (listKey != null && (listKey.endsWith("_detail") || listKey.endsWith("_bom") || listKey.endsWith("_item"))) {
+                    Set<String> extra = fieldPermissionOutputFilter.hiddenKeys(listKey);
+                    if (extra != null && !extra.isEmpty()) {
+                        listHidden = new java.util.HashSet<>(hidden);
+                        listHidden.addAll(extra);
+                    }
+                }
+                final Set<String> rowHidden = listHidden;
                 for (Object row : list) {
                     if (row instanceof Map<?, ?> rowMap) {
                         @SuppressWarnings("unchecked")
                         Map<String, Object> m = (Map<String, Object>) rowMap;
-                        m.keySet().removeIf(k -> hidden.contains(k)
-                                || hidden.contains(com.erp.permission.service.FieldVisiblePermissionService.snakeToCamel(k)));
+                        m.keySet().removeIf(k -> rowHidden.contains(k)
+                                || rowHidden.contains(com.erp.permission.service.FieldVisiblePermissionService.snakeToCamel(k)));
                     }
                 }
             }

@@ -1,5 +1,5 @@
 <template>
-  <div :class="['bill-list-page', pageClass]">
+  <div :class="['bill-list-page', pageClass]" @click.capture="onHeaderExportCapture">
     <!-- 页头 -->
     <div class="page-header">
       <div class="header-left">
@@ -735,6 +735,22 @@ const detailColumnsRef = detailColumnsEff
 const detailColApi = useColumnSetting(detailPageKey, detailColumnsRef, props.fieldPermKey || undefined)
 const isDetail = computed(() => detailEnabledEff.value && viewModeModel.value === 'detail')
 
+/**
+ * 页头「导出」按当前视图分流（2026-12-04）：明细模式下屏幕是商品明细行，
+ * 顶部导出不能再走页面的汇总导出，否则列和行都对不上。
+ * 用捕获阶段在公共壳里统一拦截，页面各自的 @export 无需判断视图；
+ * 未提供明细导出器的页面（无明细能力）照旧交给页面处理。
+ */
+function onHeaderExportCapture(e) {
+  if (!isDetail.value) return
+  const el = e.target instanceof Element ? e.target.closest('[data-bill-header-export]') : null
+  if (!el) return
+  if (!detailExporterEff()) return
+  e.preventDefault()
+  e.stopPropagation()
+  exportDetailFiltered()
+}
+
 // 数量列显示精度（2026-11-10）：明细模式的列清单由报表接口下发（没有列类型），
 // 按「字段名 / 列标题」识别数量语义，统一读设置中心「数量小数位数」显示，不再直接显示库里的原始值。
 const { scaleFor: qtyScaleFor, trimZero: qtyTrimZero, formatWith: qtyFormatWith, keyForProp: qtyKeyForProp } = usePrecision()
@@ -1130,6 +1146,7 @@ async function exportDetailSelected() {
 }
 async function exportDetailFiltered() { await doDetailExport(null) }
 async function doDetailExport(itemIds) {
+  if (detailExporting.value) return
   const exporter = detailExporterEff()
   if (!exporter) return
   detailExporting.value = true

@@ -37,6 +37,7 @@ import com.erp.sale.entity.SaleDeliveryItem;
 import com.erp.sale.entity.SaleReturn;
 import com.erp.sale.entity.SaleReturnItem;
 import com.erp.sale.mapper.SaleInvoiceMapper;
+import com.erp.sale.mapper.SaleInvoiceItemMapper;
 import com.erp.sale.mapper.SaleReturnItemMapper;
 import com.erp.sale.mapper.SaleReturnMapper;
 import lombok.RequiredArgsConstructor;
@@ -155,6 +156,7 @@ public class SaleReturnServiceImpl extends AbstractBillService<SaleReturnMapper,
     private final UnitOfMeasureService unitOfMeasureService;
     private final SaleOrderService saleOrderService;
     private final SaleInvoiceMapper saleInvoiceMapper;
+    private final SaleInvoiceItemMapper saleInvoiceItemMapper;
     /** 出库明细 Mapper（2026-10-14）：从出库单退货时，经出库明细回溯源订单明细再回写订单已退货数量 */
     private final com.erp.sale.mapper.SaleDeliveryItemMapper saleDeliveryItemMapper;
     private final SysParamValidator sysParamValidator;
@@ -682,6 +684,11 @@ public class SaleReturnServiceImpl extends AbstractBillService<SaleReturnMapper,
 
         // 1. 查找原蓝字发票
         SaleInvoice originalInvoice = findOriginalBlueInvoice(saleReturn);
+        if (originalInvoice == null) {
+            // 没有原蓝票就没有可冲减的应收/开票额，生成一张无源红票只会虚增发票统计
+            log.info("退货单 {} 未找到原蓝字发票，跳过生成红字发票", saleReturn.getReturnNo());
+            return;
+        }
 
         // 2. 构建红字发票主体
         SaleInvoice redInvoice = new SaleInvoice();
@@ -873,6 +880,11 @@ public class SaleReturnServiceImpl extends AbstractBillService<SaleReturnMapper,
             new QueryWrapper<SaleReturnItem>().eq("return_id", bill.getReturnId()));
         applyStockImpact(bill, items, false, false);
         applyReturnedQtyWriteback(items, false);
+        try {
+            saleExchangeService.reverseOffsetReturn(items, bill.getApprovedBy());
+        } catch (Exception e) {
+            log.warn("退货反审回退换货台账失败，退货单: {}", bill.getReturnNo(), e);
+        }
         log.info("销售退货单重置草稿勾稽回冲完成: {}", bill.getReturnNo());
     }
 
@@ -885,6 +897,11 @@ public class SaleReturnServiceImpl extends AbstractBillService<SaleReturnMapper,
             new QueryWrapper<SaleReturnItem>().eq("return_id", bill.getReturnId()));
         applyStockImpact(bill, items, false, false);
         applyReturnedQtyWriteback(items, false);
+        try {
+            saleExchangeService.reverseOffsetReturn(items, bill.getApprovedBy());
+        } catch (Exception e) {
+            log.warn("退货作废回退换货台账失败，退货单: {}", bill.getReturnNo(), e);
+        }
         log.info("销售退货单作废冲回完成: {}", bill.getReturnNo());
     }
 
@@ -896,6 +913,11 @@ public class SaleReturnServiceImpl extends AbstractBillService<SaleReturnMapper,
             new QueryWrapper<SaleReturnItem>().eq("return_id", bill.getReturnId()));
         applyReturnedQtyWriteback(items, true);
         applyStockImpact(bill, items, true, true);
+        try {
+            saleExchangeService.offsetReturn(null, items, bill.getApprovedBy());
+        } catch (Exception e) {
+            log.warn("退货反作废恢复换货台账失败，退货单: {}", bill.getReturnNo(), e);
+        }
         log.info("销售退货单反作废恢复完成: {}", bill.getReturnNo());
     }
 
@@ -922,20 +944,43 @@ public class SaleReturnServiceImpl extends AbstractBillService<SaleReturnMapper,
     private void applyReturnedQtyWriteback(List<SaleReturnItem> items, boolean forward) {
         if (items == null) return;
         for (SaleReturnItem item : items) {
-            if (item.getSourceId() == null || item.getSourceItemId() == null) continue;
+            Long[] ref = resolveOrderRef(item);
+            if (ref == null) continue;
             BigDecimal qty = item.getQuantity() != null ? item.getQuantity() : BigDecimal.ZERO;
             BigDecimal delta = forward ? qty : qty.negate();
-            if ("销售出库单".equals(item.getSourceBillType()) || "销售出库".equals(item.getSourceBillType())) {
-                SaleDeliveryItem di = saleDeliveryItemMapper.selectById(item.getSourceItemId());
-                if (di != null && di.getSourceId() != null && di.getSourceItemId() != null) {
-                    saleOrderService.updateTurnedQuantity(
-                        di.getSourceId(), di.getSourceItemId(), delta, "return");
-                }
-            } else {
-                saleOrderService.updateTurnedQuantity(
-                    item.getSourceId(), item.getSourceItemId(), delta, "return");
-            }
+            saleOrderService.updateTurnedQuantity(ref[0], ref[1], delta, "return");
         }
+    }
+
+    /**
+     * 退货行 → [订单ID, 订单明细ID]：
+     * 出库退货经出库明细回溯；发票退货经发票明细（订单直开/出库开票）回溯；其余按订单直退。
+     * 不按来源类型归位会撞号写到无关订单行（2026-12-03）。
+     */
+    private Long[] resolveOrderRef(SaleReturnItem item) {
+        if (item.getSourceItemId() == null) return null;
+        String type = item.getSourceBillType();
+        if ("销售出库单".equals(type) || "销售出库".equals(type)) {
+            SaleDeliveryItem di = saleDeliveryItemMapper.selectById(item.getSourceItemId());
+            if (di == null || di.getSourceId() == null || di.getSourceItemId() == null) return null;
+            return new Long[]{di.getSourceId(), di.getSourceItemId()};
+        }
+        if ("销售发票".equals(type)) {
+            SaleInvoiceItem ii = saleInvoiceItemMapper.selectById(item.getSourceItemId());
+            if (ii == null) return null;
+            if ("销售订单".equals(ii.getSourceBillType())) {
+                return ii.getSourceId() == null || ii.getSourceItemId() == null
+                        ? null : new Long[]{ii.getSourceId(), ii.getSourceItemId()};
+            }
+            if ("销售出库单".equals(ii.getSourceBillType()) || "销售出库".equals(ii.getSourceBillType())) {
+                SaleDeliveryItem di = saleDeliveryItemMapper.selectById(ii.getSourceItemId());
+                if (di == null || di.getSourceId() == null || di.getSourceItemId() == null) return null;
+                return new Long[]{di.getSourceId(), di.getSourceItemId()};
+            }
+            return null;
+        }
+        if (item.getSourceId() == null) return null;
+        return new Long[]{item.getSourceId(), item.getSourceItemId()};
     }
 
     /**
@@ -990,11 +1035,12 @@ public class SaleReturnServiceImpl extends AbstractBillService<SaleReturnMapper,
                 return di.getAvgCost();
             }
         }
-        // 2) 来源是订单/发票：按订单明细行找最近一次已出库成本
-        if (item.getSourceId() != null && item.getSourceItemId() != null) {
+        // 2) 来源是订单/发票：先解析到订单行，再找该行最近一次已出库成本
+        Long[] ref = resolveOrderRef(item);
+        if (ref != null) {
             SaleDeliveryItem di = saleDeliveryItemMapper.selectOne(new QueryWrapper<SaleDeliveryItem>()
-                    .eq("source_id", item.getSourceId())
-                    .eq("source_item_id", item.getSourceItemId())
+                    .eq("source_id", ref[0])
+                    .eq("source_item_id", ref[1])
                     .isNotNull("avg_cost")
                     .gt("avg_cost", BigDecimal.ZERO)
                     .orderByDesc("delivery_id")

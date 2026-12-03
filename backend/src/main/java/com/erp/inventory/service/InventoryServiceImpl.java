@@ -140,7 +140,13 @@ public class InventoryServiceImpl extends ServiceImpl<InventoryMapper, Inventory
             // 允许负库存时，创建一条新的库存记录（数量为负）
             // 【2026-09-11 材料成本归集修复】原实现把成本写死为 0，导致"无库存记录 + 允许负库存"
             //   场景下出库成本恒为 0 → 材料成本/入库成本/毛利全部失真。改为取物料采购价兜底。
-            BigDecimal fallbackCost = resolveFallbackUnitCost(materialId);
+            BigDecimal fallbackCost = resolveZeroCostOutUnitCost(stockId, materialId);
+            if (fallbackCost == null) fallbackCost = BigDecimal.ZERO;
+            if (fallbackCost.compareTo(BigDecimal.ZERO) <= 0) {
+                // 成本取不到不能阻断发货；按 0 成本出库并告警，后续由成本会计调整。
+                log.info("零成本出库（按0成本记账）: 物料[{}] 仓库[{}] 数量{} 单据{}",
+                        materialId, stockId, quantity, transNo);
+            }
             inv = new Inventory();
             inv.setStockId(stockId);
             inv.setBinId(binId);
@@ -179,6 +185,17 @@ public class InventoryServiceImpl extends ServiceImpl<InventoryMapper, Inventory
 
         String costingMethod = getCostingMethod();
         BigDecimal unitCost = calculateOutUnitCost(costingMethod, inv, stockId, materialId, batchNo);
+        // 零成本出库策略（2026-12-02，按金蝶/用友口径）：库存成本为 0 时按上次出库→上次入库→
+        // 参考成本→结存成本取数。仍取不到时按 0 成本出库并告警，不能因此阻断发货；
+        // 成本差异后续由成本会计做成本调整/负结存调整。
+        if (unitCost == null || unitCost.compareTo(BigDecimal.ZERO) <= 0) {
+            unitCost = resolveZeroCostOutUnitCost(stockId, materialId);
+        }
+        if (unitCost == null) unitCost = BigDecimal.ZERO;
+        if (unitCost.compareTo(BigDecimal.ZERO) <= 0) {
+            log.info("零成本出库（按0成本记账）: 物料[{}] 仓库[{}] 数量{} 单据{}",
+                    materialId, stockId, quantity, transNo);
+        }
         BigDecimal outAmount = quantity.multiply(unitCost);
         BigDecimal oldQty = inv.getQuantity() != null ? inv.getQuantity() : BigDecimal.ZERO;
         BigDecimal oldTotal = inv.getTotalCost() != null ? inv.getTotalCost() : oldQty.multiply(unitCost);
@@ -235,6 +252,13 @@ public class InventoryServiceImpl extends ServiceImpl<InventoryMapper, Inventory
                                   String sourceBillType, String sourceBillNo, String operator) {
         BigDecimal qty = quantity != null ? quantity : BigDecimal.ZERO;
         BigDecimal cost = unitCost != null ? unitCost : BigDecimal.ZERO;
+        // 2026-12-02：未指定批次时不能只找“空批次”行（批次库存往往在具体批次行上，
+        // 命中零库存空批次行会把出库金额归零、结存金额不减）。改为按现有批次行依次扣减。
+        if (batchNo == null || batchNo.isBlank()) {
+            deductAcrossBatchesAtCost(stockId, binId, materialId, qty, cost, transNo, transType,
+                    sourceBillType, sourceBillNo, operator);
+            return;
+        }
         Inventory inv = getOne(buildLocateWrapper(stockId, binId, materialId, batchNo).last("LIMIT 1 FOR UPDATE"));
         boolean negativeAllowed = sysConfigService.getBooleanValue("inventory.negative.allowed", false);
 
@@ -308,6 +332,106 @@ public class InventoryServiceImpl extends ServiceImpl<InventoryMapper, Inventory
         log.info("库存按原成本冲回: 物料[{}] 仓库[{}] 数量{} 单价{} 单据{}", materialId, stockId, qty, cost, transNo);
     }
 
+    /**
+     * 未指定批次的按成本扣减（2026-12-02）：按仓库现有批次行（数量>0）依次扣减，
+     * 每行按传入的单位成本冲减数量与总成本，并逐批次写流水；不足部分按负库存策略处理。
+     * 用于组装 BOM 出库、拆卸母件出库等没有批次字段的单据，保证“流水金额 = 结存金额变化”。
+     */
+    private void deductAcrossBatchesAtCost(Long stockId, Long binId, Long materialId,
+                                           BigDecimal qty, BigDecimal cost,
+                                           String transNo, String transType,
+                                           String sourceBillType, String sourceBillNo, String operator) {
+        boolean negativeAllowed = sysConfigService.getBooleanValue("inventory.negative.allowed", false);
+        QueryWrapper<Inventory> wrapper = new QueryWrapper<>();
+        wrapper.eq("stock_id", stockId).eq("material_id", materialId).gt("quantity", 0);
+        if (binId != null) wrapper.eq("bin_id", binId);
+        wrapper.orderByAsc("inventory_id");
+        List<Inventory> rows = list(wrapper.last("FOR UPDATE"));
+        BigDecimal remaining = qty;
+        // 先扣空批次行：正向入库（如组装成品/拆卸子件）没有批次时落在这里，反审应原路扣回，
+        // 否则会去扣批次行，造成“空批次行残留、批次行被多扣”的分布漂移。
+        Inventory nullRow = getOne(buildLocateWrapper(stockId, binId, materialId, null).last("LIMIT 1 FOR UPDATE"));
+        if (nullRow != null && nullRow.getQuantity() != null && nullRow.getQuantity().compareTo(BigDecimal.ZERO) > 0) {
+            BigDecimal take = nullRow.getQuantity().min(remaining);
+            BigDecimal oldTotal = nullRow.getTotalCost() != null
+                    ? nullRow.getTotalCost()
+                    : nullRow.getQuantity().multiply(nullRow.getUnitCost() != null ? nullRow.getUnitCost() : cost);
+            BigDecimal newQty = nullRow.getQuantity().subtract(take);
+            BigDecimal newTotal = oldTotal.subtract(take.multiply(cost));
+            if (newTotal.signum() < 0) newTotal = BigDecimal.ZERO;
+            nullRow.setQuantity(newQty);
+            nullRow.setAvailableQuantity((nullRow.getAvailableQuantity() != null ? nullRow.getAvailableQuantity() : nullRow.getQuantity()).subtract(take));
+            nullRow.setTotalCost(newTotal);
+            nullRow.setUnitCost(newQty.signum() > 0 ? newTotal.divide(newQty, 4, RoundingMode.HALF_UP) : BigDecimal.ZERO);
+            nullRow.setLastOutDate(LocalDate.now());
+            updateById(nullRow);
+            transactionService.recordTransaction(transNo, transType, stockId, binId, materialId, null,
+                    null, null, take, take.multiply(cost), cost,
+                    sourceBillType, sourceBillNo, operator, null);
+            remaining = remaining.subtract(take);
+        }
+        if (rows != null) {
+            for (Inventory inv : rows) {
+                if (remaining.compareTo(BigDecimal.ZERO) <= 0) break;
+                BigDecimal available = inv.getQuantity() != null ? inv.getQuantity() : BigDecimal.ZERO;
+                if (available.compareTo(BigDecimal.ZERO) <= 0) continue;
+                BigDecimal take = available.min(remaining);
+                BigDecimal oldTotal = inv.getTotalCost() != null
+                        ? inv.getTotalCost()
+                        : available.multiply(inv.getUnitCost() != null ? inv.getUnitCost() : cost);
+                BigDecimal newQty = available.subtract(take);
+                BigDecimal newTotal = oldTotal.subtract(take.multiply(cost));
+                if (newTotal.signum() < 0) {
+                    log.warn("[库存按成本扣减] 批次成本不足，已归零（多批次成本差异需对账）: 物料={} 仓库={} 批次={} 原总成本={} 扣减金额={}",
+                            materialId, stockId, inv.getBatchNo(), oldTotal, take.multiply(cost));
+                    newTotal = BigDecimal.ZERO;
+                }
+                inv.setQuantity(newQty);
+                inv.setAvailableQuantity((inv.getAvailableQuantity() != null ? inv.getAvailableQuantity() : available).subtract(take));
+                inv.setTotalCost(newTotal);
+                inv.setUnitCost(newQty.signum() > 0 ? newTotal.divide(newQty, 4, RoundingMode.HALF_UP) : BigDecimal.ZERO);
+                inv.setLastOutDate(LocalDate.now());
+                updateById(inv);
+                transactionService.recordTransaction(transNo, transType, stockId, binId, materialId, inv.getBatchNo(),
+                        null, null, take, take.multiply(cost), cost,
+                        sourceBillType, sourceBillNo, operator, null);
+                remaining = remaining.subtract(take);
+            }
+        }
+        if (remaining.compareTo(BigDecimal.ZERO) > 0) {
+            if (!negativeAllowed) {
+                throw new BusinessException("物料[" + materialId + "]在仓库[" + stockId + "]库存不足，需要冲回数量: " + qty);
+            }
+            Inventory neg = getOne(buildLocateWrapper(stockId, binId, materialId, null).last("LIMIT 1 FOR UPDATE"));
+            if (neg == null) {
+                neg = new Inventory();
+                neg.setStockId(stockId);
+                neg.setBinId(binId);
+                neg.setMaterialId(materialId);
+                neg.setBatchNo(null);
+                neg.setQuantity(remaining.negate());
+                neg.setAvailableQuantity(remaining.negate());
+                neg.setFrozenQuantity(BigDecimal.ZERO);
+                neg.setUnitCost(cost);
+                neg.setTotalCost(remaining.multiply(cost).negate());
+                neg.setLastOutDate(LocalDate.now());
+                save(neg);
+            } else {
+                BigDecimal oldQty = neg.getQuantity() != null ? neg.getQuantity() : BigDecimal.ZERO;
+                BigDecimal oldTotal = neg.getTotalCost() != null ? neg.getTotalCost() : BigDecimal.ZERO;
+                neg.setQuantity(oldQty.subtract(remaining));
+                neg.setAvailableQuantity((neg.getAvailableQuantity() != null ? neg.getAvailableQuantity() : oldQty).subtract(remaining));
+                neg.setTotalCost(oldTotal.subtract(remaining.multiply(cost)));
+                neg.setUnitCost(cost);
+                neg.setLastOutDate(LocalDate.now());
+                updateById(neg);
+            }
+            transactionService.recordTransaction(transNo, transType, stockId, binId, materialId, null,
+                    null, null, remaining, remaining.multiply(cost), cost,
+                    sourceBillType, sourceBillNo, operator, null);
+        }
+    }
+
     @Override
     public List<Inventory> getByMaterialAndStock(Long materialId, Long stockId) {
         QueryWrapper<Inventory> wrapper = new QueryWrapper<>();
@@ -327,9 +451,64 @@ public class InventoryServiceImpl extends ServiceImpl<InventoryMapper, Inventory
         }
         Inventory inv = getOne(buildLocateWrapper(stockId, binId, materialId, batchNo).last("LIMIT 1"));
         if (inv == null) {
-            return resolveFallbackUnitCost(materialId);
+            return resolveZeroCostOutUnitCost(stockId, materialId);
         }
-        return calculateOutUnitCost(getCostingMethod(), inv, stockId, materialId, batchNo);
+        BigDecimal cost = calculateOutUnitCost(getCostingMethod(), inv, stockId, materialId, batchNo);
+        return cost != null && cost.compareTo(BigDecimal.ZERO) > 0
+                ? cost
+                : resolveZeroCostOutUnitCost(stockId, materialId);
+    }
+
+    /**
+     * 零成本出库取数链（2026-12-02，按金蝶“负结存出库成本来源”/用友“零成本出库选择”）：
+     * 同仓上次出库 → 同仓上次入库 → 全仓上次出库 → 全仓上次入库 → 当前结存加权 → 物料参考成本/采购价。
+     * 全部取不到返回 0，由调用方拦截并要求手工维护。
+     */
+    private BigDecimal resolveZeroCostOutUnitCost(Long stockId, Long materialId) {
+        BigDecimal cost = lastLedgerUnitCost(materialId, stockId, "out_quantity");
+        if (cost.compareTo(BigDecimal.ZERO) > 0) return cost;
+        cost = lastLedgerUnitCost(materialId, stockId, "in_quantity");
+        if (cost.compareTo(BigDecimal.ZERO) > 0) return cost;
+        cost = lastLedgerUnitCost(materialId, null, "out_quantity");
+        if (cost.compareTo(BigDecimal.ZERO) > 0) return cost;
+        cost = lastLedgerUnitCost(materialId, null, "in_quantity");
+        if (cost.compareTo(BigDecimal.ZERO) > 0) return cost;
+        List<Inventory> rows = getByMaterialAndStock(materialId, stockId);
+        BigDecimal qtySum = BigDecimal.ZERO;
+        BigDecimal valueSum = BigDecimal.ZERO;
+        for (Inventory inv : rows) {
+            if (inv == null || inv.getQuantity() == null || inv.getQuantity().compareTo(BigDecimal.ZERO) <= 0) continue;
+            BigDecimal unit = inv.getUnitCost();
+            if ((unit == null || unit.compareTo(BigDecimal.ZERO) <= 0)
+                    && inv.getTotalCost() != null && inv.getTotalCost().compareTo(BigDecimal.ZERO) > 0) {
+                unit = inv.getTotalCost().divide(inv.getQuantity(), 6, RoundingMode.HALF_UP);
+            }
+            if (unit == null || unit.compareTo(BigDecimal.ZERO) <= 0) continue;
+            qtySum = qtySum.add(inv.getQuantity());
+            valueSum = valueSum.add(unit.multiply(inv.getQuantity()));
+        }
+        if (qtySum.compareTo(BigDecimal.ZERO) > 0 && valueSum.compareTo(BigDecimal.ZERO) > 0) {
+            return valueSum.divide(qtySum, 6, RoundingMode.HALF_UP);
+        }
+        com.erp.masterdata.entity.Material m = materialService.getById(materialId);
+        if (m != null) {
+            if (m.getAvgCost() != null && m.getAvgCost().compareTo(BigDecimal.ZERO) > 0) return m.getAvgCost();
+            if (m.getPurchasePrice() != null && m.getPurchasePrice().compareTo(BigDecimal.ZERO) > 0) return m.getPurchasePrice();
+        }
+        return BigDecimal.ZERO;
+    }
+
+    /** 取最近一条有成本的出/入库流水单价；stockId 为空时跨仓库取。 */
+    private BigDecimal lastLedgerUnitCost(Long materialId, Long stockId, String qtyColumn) {
+        QueryWrapper<InventoryTransaction> wrapper = new QueryWrapper<>();
+        wrapper.eq("material_id", materialId)
+                .gt(qtyColumn, BigDecimal.ZERO)
+                .gt("unit_cost", BigDecimal.ZERO);
+        if (stockId != null) wrapper.eq("stock_id", stockId);
+        wrapper.orderByDesc("ledger_id").last("LIMIT 1");
+        List<InventoryTransaction> rows = transactionService.list(wrapper);
+        if (rows == null || rows.isEmpty() || rows.get(0).getUnitCost() == null) return BigDecimal.ZERO;
+        return rows.get(0).getUnitCost();
     }
 
     /**

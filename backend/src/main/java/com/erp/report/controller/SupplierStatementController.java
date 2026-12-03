@@ -331,8 +331,9 @@ public class SupplierStatementController {
         boolean hasName = supplierName != null && !supplierName.trim().isEmpty();
         if (!hasCode && !hasName) return ids;
         List<Supplier> list = supplierMapper.selectList(new LambdaQueryWrapper<Supplier>()
-                .like(hasCode, Supplier::getSupplierCode, supplierCode.trim())
-                .like(hasName, Supplier::getSupplierName, supplierName.trim()));
+                // 参数是 eager 求值：只传编号/名称其中之一时，另一个为 null 会在 trim() 抛 NPE
+                .like(hasCode, Supplier::getSupplierCode, hasCode ? supplierCode.trim() : null)
+                .like(hasName, Supplier::getSupplierName, hasName ? supplierName.trim() : null));
         for (Supplier s : list) {
             if (s.getSupplierId() != null) ids.add(s.getSupplierId());
         }
@@ -586,9 +587,12 @@ public class SupplierStatementController {
             HttpServletResponse response,
             @RequestParam(required = false) LocalDate startDate,
             @RequestParam(required = false) LocalDate endDate,
-            @RequestParam(required = false) String keyword) {
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String supplierCode,
+            @RequestParam(required = false) String supplierName) {
         List<String[]> headers = Arrays.asList(
                 new String[]{"供应商ID", "supplierId"},
+                new String[]{"供应商编号", "supplierCode"},
                 new String[]{"供应商名称", "supplierName"},
                 new String[]{"应付总额", "totalPayable"},
                 new String[]{"已付总额", "totalPaid"},
@@ -596,12 +600,16 @@ public class SupplierStatementController {
                 new String[]{"单据数", "apCount"},
                 new String[]{"最后应付日期", "lastApDate"}
         );
-        StandardExcelUtil.export(response, "供应商对账单", headers, querySupplierStatement(startDate, endDate, keyword));
+        StandardExcelUtil.export(response, "供应商对账单", headers,
+                querySupplierStatement(startDate, endDate, keyword, supplierCode, supplierName));
     }
 
-    private List<Map<String, Object>> querySupplierStatement(LocalDate startDate, LocalDate endDate, String keyword) {
+    private List<Map<String, Object>> querySupplierStatement(
+            LocalDate startDate, LocalDate endDate, String keyword,
+            String supplierCode, String supplierNameParam) {
         // 改用 QueryWrapper（字符串列名）以便复用统一数据权限：LambdaQueryWrapper 与 DataScopeResolver 的
         // QueryWrapper 属两个平行体系，无法互相传递条件
+        Set<Long> targetSup = resolveSupplierIds(supplierCode, supplierNameParam);
         com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<AccountsPayable> aw =
                 new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<>();
         if (startDate != null) aw.ge("ap_date", startDate);
@@ -609,11 +617,24 @@ public class SupplierStatementController {
         if (keyword != null && !keyword.trim().isEmpty()) {
             aw.like("supplier_name", keyword.trim());
         }
+        aw.in(!targetSup.isEmpty(), "supplier_id", targetSup);
         // 数据权限：与「应付账款」列表同口径（buyer_id）；报表页与导出共用本方法 → 两边同时生效
         dataScopeResolver.applyIfLimited(aw, "buyer_id", "created_by");
         aw.orderByDesc("ap_date");
         List<AccountsPayable> aps = apMapper.selectList(aw);
         if (aps.isEmpty()) return new ArrayList<>();
+
+        // 供应商主档：导出与页面同列（供应商编号 + 名称），accounts_payable 只存 supplier_id
+        Set<Long> supplierIds = new java.util.HashSet<>();
+        for (AccountsPayable ap : aps) {
+            if (ap.getSupplierId() != null) supplierIds.add(ap.getSupplierId());
+        }
+        Map<Long, com.erp.masterdata.entity.Supplier> supplierMap = new HashMap<>();
+        if (!supplierIds.isEmpty()) {
+            supplierMapper.selectList(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<com.erp.masterdata.entity.Supplier>()
+                            .in(com.erp.masterdata.entity.Supplier::getSupplierId, supplierIds))
+                    .forEach(s -> supplierMap.put(s.getSupplierId(), s));
+        }
 
         // 按 supplierId 汇总
         Map<Long, Map<String, Object>> bySupplier = new LinkedHashMap<>();
@@ -622,9 +643,13 @@ public class SupplierStatementController {
             if (sid == null) continue;
             Map<String, Object> s = bySupplier.get(sid);
             if (s == null) {
+                com.erp.masterdata.entity.Supplier master = supplierMap.get(sid);
                 s = new LinkedHashMap<>();
                 s.put("supplierId", sid);
-                s.put("supplierName", ap.getSupplierName());
+                s.put("supplierCode", master != null && master.getSupplierCode() != null
+                        ? master.getSupplierCode() : "");
+                s.put("supplierName", master != null && master.getSupplierName() != null
+                        ? master.getSupplierName() : ap.getSupplierName());
                 s.put("totalPayable", BigDecimal.ZERO);
                 s.put("totalPaid", BigDecimal.ZERO);
                 s.put("balance", BigDecimal.ZERO);

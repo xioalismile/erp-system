@@ -110,7 +110,8 @@ public class SaleOrderItemHandler implements BillItemHandler {
         m.put("金额", it.getAmount());
         m.put("税额", it.getTaxAmount());
         m.put("净额", it.getNetAmount());
-        m.put("已出库数量", it.getDeliveredQuantity());
+        // delivered_quantity 是历史死列（无回写点），展示实时勾稽字段
+        m.put("已出库数量", it.getTurnedOutputQuantity());
         return m;
     }
 

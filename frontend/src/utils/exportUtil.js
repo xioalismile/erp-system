@@ -1,5 +1,6 @@
 import { ElMessage } from 'element-plus'
 import { tt } from '@/i18n'
+import { AUDIT_COLUMNS } from '@/utils/auditColumns'
 
 const BASE_URL = '/api/export'
 
@@ -11,7 +12,7 @@ const BASE_URL = '/api/export'
  */
 async function parseJsonResponse(response, fallbackMessage) {
   const label = fallbackMessage || tt('操作失败')
-  let body = ''
+  let body
   try {
     body = ((await response.text()) || '').trim()
   } catch (e) {
@@ -207,11 +208,11 @@ export function exportDataWithPayload(url, payload, fileName) {
  * @param {Array<number|string>} [ids] 行主键；不传/空 = 全量（兼容旧行为）
  * @param {string} [fileName] 下载文件名
  */
-export function exportAsSeen(entityName, fields, rowsOrIds, fileName) {
+export function exportAsSeen(entityName, fields, rowsOrIds, fileName, rowsMode = false) {
   const name = fileName || `${getExportFileName(entityName)}_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.xlsx`
-  const isRows = Array.isArray(rowsOrIds) && rowsOrIds.some(x => x && typeof x === 'object')
+  const isRows = rowsMode || (Array.isArray(rowsOrIds) && rowsOrIds.some(x => x && typeof x === 'object'))
   const payload = { fields: fields || [] }
-  if (isRows) payload.rows = rowsOrIds
+  if (isRows) payload.rows = rowsOrIds || []
   else payload.ids = rowsOrIds || []
   return exportDataWithPayload(`/api/export/data/${entityName}/visible`, payload, name)
 }
@@ -272,10 +273,39 @@ export async function collectFilteredRows(fetchPage, baseParams, pageSize = 500,
  * @param {Function} o.fetchPage 列表接口
  * @param {object} o.params     页面当前筛选参数（不含 current/size）
  */
-export async function exportListAsSeen({ entityName, columns, fetchPage, params }) {
-  const fields = columnsToExportFields(columns)
-  const rows = fetchPage ? await collectFilteredRows(fetchPage, params) : []
-  return exportAsSeen(entityName, fields, rows)
+export async function exportListAsSeen({ entityName, columns, fetchPage, params, includeAudit = true }) {
+  // 列表页的审计四列由 AuditColumns 独立渲染，不在页面的业务列数组里；
+  // 全站 45 个可见列导出页面都同时渲染审计列，故默认补在末尾，避免“页面有、导出没有”。
+  const cols = includeAudit ? [...(columns || []), ...AUDIT_COLUMNS] : (columns || [])
+  const fields = columnsToExportFields(cols)
+  const rows = applyColumnExportValues(cols,
+    fetchPage ? await collectFilteredRows(fetchPage, params) : [])
+  return exportAsSeen(entityName, fields, rows, undefined, true)
+}
+
+/**
+ * 按页面显示口径补算导出值。
+ *
+ * 部分列不是列表接口返回的字段：例如销售订单的「发货情况 / 收款情况 / 开票情况 / 生产情况」
+ * 是页面拿到列表后再调下推状态接口算出来的（row.pushStatus），列表接口本身不带这些值。
+ * 直接按列 prop 取行数据 → 导出文件里整列为空（页面看得到、导出没有内容）。
+ * 列声明 `exportValue(row)` 时在此统一求值，覆盖到 `exportProp || prop` 上再交给后端写盘。
+ */
+export function applyColumnExportValues(columns, rows) {
+  const valueCols = (columns || []).filter(c => c && c.prop && typeof c.exportValue === 'function')
+  if (!valueCols.length || !Array.isArray(rows) || !rows.length) return rows
+  return rows.map(row => {
+    if (!row || typeof row !== 'object') return row
+    let out = null
+    for (const c of valueCols) {
+      let v
+      try { v = c.exportValue(row) } catch (e) { v = '' }
+      if (v === undefined || v === null) v = ''
+      if (out === null) out = { ...row }
+      out[c.exportProp || c.prop] = v
+    }
+    return out || row
+  })
 }
 
 /**

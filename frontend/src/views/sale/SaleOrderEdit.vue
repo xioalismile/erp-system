@@ -35,6 +35,7 @@
           :source-doc="form"
           :extra-items="pushExtraItems"
           @extra="onExtraPush"
+          @blocked="onPushBlocked"
         />
         <BillActions bill-type="SALE_ORDER"
           :status="form.status"
@@ -1934,6 +1935,10 @@ const pushingToPurchase = ref(false)
 function onExtraPush (key) {
   if (key === 'purchaseOrder') onPushToPurchase()
   else if (key === 'saleExchange') exchangeDialogVisible.value = true
+}
+/** 下推被下游草稿占用时，直接切到「去向单据」页签，让用户看到并处理占用单 */
+function onPushBlocked () {
+  topTab.value = 'target'
 }
 async function onPushToPurchase() {
   const id = form.orderId

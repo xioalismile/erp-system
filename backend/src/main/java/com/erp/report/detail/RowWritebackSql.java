@@ -67,6 +67,21 @@ public final class RowWritebackSql {
                 match("sii.source_item_id", iv, "sii.source_bill_no", snv, "sii.material_code", mcv)));
     }
 
+    /**
+     * 指定来源类型的已开票数量（出库明细报表/退货明细报表专用，2026-12-03）：
+     * 出库明细、退货明细、发票明细的主键各自独立自增，只按 source_item_id 匹配会撞号串数；
+     * 必须同时限定 source_bill_type（出库=销售出库单，退货=销售退货单）。
+     */
+    public static String saleInvoiceQtyBySource(String iv, String snv, String mcv, String sourceType) {
+        String typeLiteral = "'" + sourceType.replace("'", "''") + "'";
+        String matchExpr = " (("
+                + "sii.source_item_id = " + iv + " AND sii.source_bill_type = " + typeLiteral
+                + ") OR (sii.source_item_id IS NULL AND sii.source_bill_no = " + snv
+                + " AND sii.material_code = " + mcv + " AND sii.source_bill_type = " + typeLiteral + ")) ";
+        return num(sum("sale_invoice_item", "sii", "sale_invoice", "sih", "invoice_id", "invoice_id",
+                "COALESCE(sii.quantity,0)", matchExpr));
+    }
+
     /** 已退数量：销售退货单明细实时聚合 */
     public static String saleReturnQty(String iv, String snv, String mcv) {
         return num(sum("sale_return_item", "sri", "sale_return", "srh", "return_id", "return_id",

@@ -247,7 +247,7 @@ import ColumnSettingDrawer from '@/components/ColumnSettingDrawer.vue'
 import AuditColumns from '@/components/AuditColumns.vue'
 import DictSelect from '@/components/DictSelect.vue'
 import { useColumnSetting } from '@/composables/useColumnSetting'
-import { downloadTemplate, exportData, importData } from '@/utils/exportUtil'
+import { downloadTemplate, exportListAsSeen, importData } from '@/utils/exportUtil'
 import { useTableSort } from '@/composables/useTableSort'
 import { tt } from '@/i18n'
 import { usePagePerm } from '@/utils/pagePerm'
@@ -264,10 +264,10 @@ const allColumns = [
   { prop: 'customerName', label: '客户名称', minWidth: 180, sortable: true, tooltip: true },
   { prop: 'contactPerson', label: '联系人', width: 110, sortable: true },
   { prop: 'contactPhone', label: '联系电话', width: 140, sortable: true },
-  { prop: 'poolEnterDate', label: '进入公海日期', width: 160, sortable: true, type: 'format', format: (row) => formatDate(row.poolEnterDate) },
-  { prop: 'daysInPool', label: '公海天数', width: 100, type: 'tag', tagType: (row) => (getDaysInPool(row.poolEnterDate) > 30 ? 'danger' : 'info'), tagText: (row) => `${getDaysInPool(row.poolEnterDate)}天` },
-  { prop: 'lastFollowUpDate', label: '最后跟进日期', width: 130, sortable: true, type: 'format', format: (row) => formatDate(row.lastFollowUpDate) },
-  { prop: 'ownerUserId', label: '原归属人', width: 100, sortable: true, type: 'format', format: (row) => (row.ownerUserId ? '用户#' + row.ownerUserId : '—') }
+  { prop: 'poolEnterDate', label: '进入公海日期', width: 160, sortable: true, type: 'format', format: (row) => formatDate(row.poolEnterDate), exportValue: (row) => formatDate(row.poolEnterDate) },
+  { prop: 'daysInPool', label: '公海天数', width: 100, type: 'tag', tagType: (row) => (getDaysInPool(row.poolEnterDate) > 30 ? 'danger' : 'info'), tagText: (row) => `${getDaysInPool(row.poolEnterDate)}天`, exportValue: (row) => `${getDaysInPool(row.poolEnterDate)}天` },
+  { prop: 'lastFollowUpDate', label: '最后跟进日期', width: 130, sortable: true, type: 'format', format: (row) => formatDate(row.lastFollowUpDate), exportValue: (row) => formatDate(row.lastFollowUpDate) },
+  { prop: 'ownerUserId', label: '原归属人', width: 100, sortable: true, type: 'format', format: (row) => (row.ownerUserId ? '用户#' + row.ownerUserId : '—'), exportValue: (row) => (row.ownerUserId ? '用户#' + row.ownerUserId : '—') }
 ]
 const { columnSettingVisible, openColumnSetting, isColVisible, getColFixed, configVersion, sortedColumns } = useColumnSetting('crm-pool', allColumns)
 // 可见且按列设置拖拽顺序排列的列（v-for 渲染用，避免 v-for+v-if 反模式）
@@ -633,10 +633,21 @@ async function confirmAdd() {
 // 导入导出
 async function handleExport() {
   try {
-    await exportData('customer', 1)
+    // 页面上看到什么列，导出就带什么列；行 = 当前筛选条件下的全部
+    await exportListAsSeen({
+      entityName: 'customer',
+      columns: visibleSortedColumns.value,
+      fetchPage: async (params) => poolList({
+        page: params.current,
+        size: params.size,
+        keyword: params.keyword || undefined,
+        ...getSortParams()
+      }),
+      params: { keyword: search.keyword || undefined, ...getSortParams() }
+    })
     ElMessage.success(tt('导出成功'))
   } catch (e) {
-    ElMessage.error(tt('导出失败'))
+    // 失败原因已由 exportUtil 统一提示
   }
 }
 

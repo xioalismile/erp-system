@@ -347,6 +347,12 @@ public class EntityMetadataRegistry {
         register("production", "报工单", com.erp.production.entity.OperationReport.class, null);
         register("production", "生产入库单", com.erp.production.entity.ProductionReceipt.class, com.erp.production.entity.ProductionReceipt.class);
         register("production", "生产入库明细", com.erp.production.entity.ProductionReceiptItem.class, com.erp.production.entity.ProductionReceipt.class);
+        register("production", "生产组装单", com.erp.produce.assemble.entity.ProduceAssemble.class, com.erp.produce.assemble.entity.ProduceAssemble.class);
+        register("production", "生产组装成品明细", com.erp.produce.assemble.entity.ProduceAssembleDetail.class, com.erp.produce.assemble.entity.ProduceAssemble.class);
+        register("production", "生产组装BOM明细", com.erp.produce.assemble.entity.ProduceAssembleBom.class, com.erp.produce.assemble.entity.ProduceAssemble.class);
+        register("production", "生产拆卸单", com.erp.produce.assemble.entity.ProduceDisassemble.class, com.erp.produce.assemble.entity.ProduceDisassemble.class);
+        register("production", "生产拆卸成品明细", com.erp.produce.assemble.entity.ProduceDisassembleDetail.class, com.erp.produce.assemble.entity.ProduceDisassemble.class);
+        register("production", "生产拆卸BOM明细", com.erp.produce.assemble.entity.ProduceDisassembleBom.class, com.erp.produce.assemble.entity.ProduceDisassemble.class);
 
         // ==================== 委外模块 ====================
         register("subcontract", "委外订单", com.erp.subcontract.order.entity.SubcontractOrder.class, com.erp.subcontract.order.entity.SubcontractOrder.class);

@@ -1,0 +1,1 @@
+{"uuid":"8c6cabfa-7ee1-4135-bbf5-17bdb176a01e","name":"Mapper 必须是 MyBatis-Plus BaseMapper 子类（否则 getMapper 取不到导致导出报错）","children":["178756a2-0200-4b13-ac05-30e09546e99a"],"befores":[],"afters":[],"start":1795787044035,"stop":1795787044052}

@@ -23,6 +23,7 @@
     :loading="loading"
     :pagination="pagination"
     storage-key="ProductionReceiptList"
+    field-perm-key="production_receipt_item"
     :columns="columns"
     :table-key="configVersion"
     bill-type="PRODUCTION_RECEIPT"

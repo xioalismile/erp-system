@@ -35,6 +35,8 @@ function psql (sql) {
 }
 const n = v => Number(v || 0)
 const stockQty = () => n(psql("SELECT coalesce(sum(quantity),0) FROM inventory_current WHERE material_id=" + MAT.materialId + " AND stock_id=" + WH))
+const stockAmt = () => n(psql("SELECT coalesce(sum(total_cost),0) FROM inventory_current WHERE material_id=" + MAT.materialId + " AND stock_id=" + WH))
+const ledgerWhere = (no, dir) => n(psql("SELECT coalesce(sum(" + dir + "),0) FROM inventory_ledger WHERE trans_no='" + no + "'"))
 async function submitAndApprove (path, id) {
   const s = await req('POST', path + '/' + id + '/submit')
   if (s.code !== 200) return { submit: s, detail: (await req('GET', path + '/' + id)).data }
@@ -58,7 +60,8 @@ async function submitAndApprove (path, id) {
   HA = { Authorization: 'Bearer ' + lb.data.token, 'Content-Type': 'application/json' }
 
   const stock0 = stockQty()
-  console.log('库存基线（物料 ' + MAT.materialId + ' 仓库 ' + WH + '）: ' + stock0)
+  const amt0 = stockAmt()
+  console.log('库存基线（物料 ' + MAT.materialId + ' 仓库 ' + WH + '）: 数量=' + stock0 + ' 金额=' + amt0)
 
   // 1. 委外加工单 → 生效
   const orderNo = 'SCTEST-' + Date.now().toString().slice(-8)
@@ -85,6 +88,15 @@ async function submitAndApprove (path, id) {
   assert(pa.submit?.code === 200, '发料单提交成功', brief(pa))
   assert(st(pa.detail?.status) === 2, '发料单审核后已生效', pa.detail?.status)
   assert(stockQty() === stock0 - QTY, '发料审核后原料库存 -1', '实际=' + stockQty())
+  const pickOutAmt = ledgerWhere(pa.detail?.pickNo, 'out_amount')
+  assert(pickOutAmt > 0, '发料出库金额>0', '实际=' + pickOutAmt)
+  assert(Math.abs((amt0 - stockAmt()) - pickOutAmt) < 0.01, '发料后库存金额减少=出库金额', '库存金额=' + stockAmt())
+  const vPick = await req('POST', '/api/subcontract/picks/' + pickId + '/void', { reason: TAG + '-VOID' })
+  assert(vPick.code === 200, '委外发料作废成功', brief(vPick))
+  assert(stockQty() === stock0 && Math.abs(stockAmt() - amt0) < 0.01, '发料作废后库存与金额回基线', '数量=' + stockQty() + ' 金额=' + stockAmt())
+  const uvPick = await req('POST', '/api/subcontract/picks/' + pickId + '/unvoid')
+  assert(uvPick.code === 200, '委外发料反作废成功', brief(uvPick))
+  assert(stockQty() === stock0 - QTY && Math.abs((amt0 - stockAmt()) - pickOutAmt) < 0.01, '发料反作废恢复出库', '数量=' + stockQty() + ' 金额=' + stockAmt())
 
   // 3. 下推入库单 → 补行仓库/批次 → 提交生效 → 成品库存 +1
   const inb = await req('POST', '/api/subcontract/orders/' + orderId + '/push-inbound')
@@ -99,6 +111,16 @@ async function submitAndApprove (path, id) {
   assert(ia.submit?.code === 200, '委外入库提交成功', brief(ia))
   assert(st(ia.detail?.status) === 2, '委外入库审核后已生效', ia.detail?.status)
   assert(stockQty() === stock0, '入库审核后库存回到发料前水平', '实际=' + stockQty())
+  const inboundInAmt = ledgerWhere(ia.detail?.inboundNo, 'in_amount')
+  assert(inboundInAmt > 0, '委外入库金额>0', '实际=' + inboundInAmt)
+  assert(Math.abs((stockAmt() - amt0) - (inboundInAmt - pickOutAmt)) < 0.01, '委外链路库存金额=入库-发料', '库存金额=' + stockAmt())
+  assert(inboundInAmt >= pickOutAmt - 0.01, '委外入库金额不低于发料成本（含加工费）', '入库=' + inboundInAmt + ' 发料=' + pickOutAmt)
+  const vInb = await req('POST', '/api/subcontract/inbounds/' + inboundId + '/void', { reason: TAG + '-VOID' })
+  assert(vInb.code === 200, '委外入库作废成功', brief(vInb))
+  assert(stockQty() === stock0 - QTY && Math.abs(stockAmt() - (amt0 - pickOutAmt)) < 0.01, '委外入库作废后回到发料后状态', '数量=' + stockQty() + ' 金额=' + stockAmt())
+  const uvInb = await req('POST', '/api/subcontract/inbounds/' + inboundId + '/unvoid')
+  assert(uvInb.code === 200, '委外入库反作废成功', brief(uvInb))
+  assert(stockQty() === stock0 && Math.abs(stockAmt() - (amt0 - pickOutAmt + inboundInAmt)) < 0.01, '委外入库反作废恢复入库', '数量=' + stockQty() + ' 金额=' + stockAmt())
 
   // 4. 反审冲回：入库 → 发料 → 加工单
   await req('POST', '/api/subcontract/inbounds/' + inboundId + '/reverse-approve')
@@ -107,6 +129,7 @@ async function submitAndApprove (path, id) {
   const ro = await req('POST', '/api/subcontract/orders/' + orderId + '/reverse-approve')
   assert(ro.code === 200, '委外加工单反审成功', brief(ro))
   assert(stockQty() === stock0, '全部反审后库存回到基线', '实际=' + stockQty())
+  assert(Math.abs(stockAmt() - amt0) < 0.01, '全部反审后库存金额回到基线', '实际=' + stockAmt() + ' 基线=' + amt0)
 
   console.log('\n标记: ' + TAG)
   console.log('RESULT ' + pass + ' PASS / ' + fail + ' FAIL / ' + skipped + ' UNVERIFIED')

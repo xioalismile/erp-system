@@ -413,6 +413,10 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
     public AccountsReceivable createArFromSaleInvoice(Long invoiceId) {
         SaleInvoice invoice = saleInvoiceService.getDetail(invoiceId);
         if (invoice == null) throw new BusinessException("销售发票不存在");
+        // 红字发票是冲减凭证，不能单独生成正的应收单
+        if (invoice.getIsRedInvoice() != null && invoice.getIsRedInvoice() == 1) {
+            throw new BusinessException("红字发票不能生成应收单，请通过退货/红冲调整原应收");
+        }
 
         // 检查是否已生成应收
         AccountsReceivable existing = arMapper.selectOne(
@@ -1972,6 +1976,8 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
                 case "销售发票": {
                     SaleInvoice inv = saleInvoiceService.getById(sourceId);
                     if (inv == null) return BigDecimal.ZERO;
+                    // 红字发票只做冲减，不产生可收余额
+                    if (inv.getIsRedInvoice() != null && inv.getIsRedInvoice() == 1) return BigDecimal.ZERO;
                     BigDecimal net = inv.getNetAmount() == null ? BigDecimal.ZERO : inv.getNetAmount();
                     return net.subtract(writtenOffAmount("销售发票", sourceId, null)).max(BigDecimal.ZERO);
                 }
@@ -3264,7 +3270,10 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
             return PageResult.of(records, total, current, size);
         } else if ("sale_invoice".equals(sourceType)) {
             QueryWrapper<SaleInvoice> wrapper = new QueryWrapper<>();
-            wrapper.eq("approval_status", "已生效").orderByDesc("invoice_date");
+            wrapper.eq("approval_status", "已生效")
+                    // 红字发票是冲减凭证，金额存正数，不能作为收款候选（2026-12-03）
+                    .and(w -> w.eq("is_red_invoice", 0).or().isNull("is_red_invoice"))
+                    .orderByDesc("invoice_date");
             if (keyword != null && !keyword.isBlank()) {
                 wrapper.and(w -> w.like("invoice_no", keyword).or().like("customer_id", keyword));
             }

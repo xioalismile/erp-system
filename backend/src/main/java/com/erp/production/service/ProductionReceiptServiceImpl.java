@@ -293,6 +293,18 @@ public class ProductionReceiptServiceImpl extends AbstractBillService<Production
 
         // 审核通过后增加库存（入库仓库以明细行为准；开启质检时按每行处理方式拆库存）
         boolean qcOn = receipt.getQcEnabled() != null && receipt.getQcEnabled() == 1;
+        // 手工其他成本（2026-12-02，用户口径：材料 + 其他成本）：按入库总数量摊到单位成本
+        BigDecimal otherCost = receipt.getOtherCost() != null ? receipt.getOtherCost() : BigDecimal.ZERO;
+        if (otherCost.compareTo(BigDecimal.ZERO) < 0) {
+            throw new BusinessException("其他成本不能为负数");
+        }
+        BigDecimal totalQtyForOther = BigDecimal.ZERO;
+        if (items != null) {
+            for (ProductionReceiptItem it : items) totalQtyForOther = totalQtyForOther.add(nvl(it.getQuantity()));
+        }
+        BigDecimal otherUnitCost = totalQtyForOther.compareTo(BigDecimal.ZERO) > 0
+                ? otherCost.divide(totalQtyForOther, 6, java.math.RoundingMode.HALF_UP)
+                : BigDecimal.ZERO;
         Long defaultScrapId = null;
         if (items != null) {
             for (ProductionReceiptItem item : items) {
@@ -300,8 +312,8 @@ public class ProductionReceiptServiceImpl extends AbstractBillService<Production
                 Long materialId = item.getMaterialId();
                 BigDecimal quantity = item.getQuantity() != null ? item.getQuantity() : BigDecimal.ZERO;
                 BigDecimal unitCost = item.getUnitPrice() != null ? item.getUnitPrice() : BigDecimal.ZERO;
-                // 工单下推生成的入库单单价被硬编码为 0，用归集出的材料成本补上
-                if (unitCost.compareTo(BigDecimal.ZERO) == 0 && woMaterialUnitCost.compareTo(BigDecimal.ZERO) > 0) {
+                // 工单来源入库：以工单实际归集材料成本为准，覆盖下推时带入的标准成本/旧成本（2026-12-02）
+                if (receipt.getProductionOrderId() != null && woMaterialUnitCost.compareTo(BigDecimal.ZERO) > 0) {
                     unitCost = woMaterialUnitCost;
                     item.setUnitPrice(unitCost);
                     item.setPriceWithTax(unitCost.setScale(6, java.math.RoundingMode.HALF_UP));
@@ -323,6 +335,15 @@ public class ProductionReceiptServiceImpl extends AbstractBillService<Production
                         item.setAvgCost(unitCost);
                         itemMapper.updateById(item);
                     }
+                }
+                if (otherUnitCost.compareTo(BigDecimal.ZERO) > 0) {
+                    unitCost = unitCost.add(otherUnitCost);
+                    item.setUnitPrice(unitCost);
+                    item.setPriceWithTax(unitCost.setScale(6, java.math.RoundingMode.HALF_UP));
+                    item.setPriceWithoutTax(unitCost.setScale(6, java.math.RoundingMode.HALF_UP));
+                    item.setAmount(quantity.multiply(unitCost).setScale(SCALE, java.math.RoundingMode.HALF_UP));
+                    item.setAvgCost(unitCost);
+                    itemMapper.updateById(item);
                 }
                 if (materialId == null) {
                     throw new BusinessException("生产入库单第" + item.getLineNo() + "行缺少物料，无法审核");

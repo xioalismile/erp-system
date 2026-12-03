@@ -267,11 +267,11 @@ public final class SaleExtraBillDetailReportConfigs {
         c.add(new Col("deliveryLineNo", "出库单行号", G_ITEM, "int", "i.delivery_line_no", false, null, false));
         // 【2026-10-14 第二批】已开票数量改下游发票明细实时聚合（原读落库列：演示假值会假报已开票）
         c.add(new Col("turnedInvoiceQuantity", "已开票数量", G_ITEM, "number",
-                RowWritebackSql.saleInvoiceQty("i.return_item_id", "o.return_no", "i.material_code"), false, null, false));
+                RowWritebackSql.saleInvoiceQtyBySource("i.return_item_id", "o.return_no", "i.material_code", "销售退货单"), false, null, false));
         // 行级回写展示列（2026-10-14）：退货单明细已落库的回写字段只有"已开票数量"
         // 【2026-10-14 修复】取数改为下游发票明细实时聚合（原读落库列，演示假值会假报已开票）。
         c.add(new Col("rowInvoiceStatus", "开票情况", G_ITEM, "text",
-                "'已开 ' || " + RowWritebackSql.saleInvoiceQty("i.return_item_id", "o.return_no", "i.material_code")
+                "'已开 ' || " + RowWritebackSql.saleInvoiceQtyBySource("i.return_item_id", "o.return_no", "i.material_code", "销售退货单")
                         + " || ' / ' || COALESCE(i.quantity,0)", false, null, false));
         c.reportHiddenKeys.add("rowInvoiceStatus");
         c.add(new Col("returnReason", "退货原因", G_ITEM, "text", "i.return_reason", false, null, false));

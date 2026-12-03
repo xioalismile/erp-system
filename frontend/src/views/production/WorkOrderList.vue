@@ -24,6 +24,7 @@
     :loading="loading"
     :pagination="pagination"
     storage-key="WorkOrderList"
+    field-perm-key="production_order_item"
     :columns="columns"
     :table-key="configVersion"
     bill-type="WORK_ORDER"

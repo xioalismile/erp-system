@@ -31,6 +31,8 @@ function psql (sql) {
 }
 const n = v => Number(v || 0)
 const stockQty = () => n(psql("SELECT coalesce(sum(quantity),0) FROM inventory_current WHERE material_id=" + MAT.materialId + " AND stock_id=" + STOCK))
+const stockAmt = () => n(psql("SELECT coalesce(sum(total_cost),0) FROM inventory_current WHERE material_id=" + MAT.materialId + " AND stock_id=" + STOCK))
+const ledgerWhere = (no, dir) => n(psql("SELECT coalesce(sum(" + dir + "),0) FROM inventory_ledger WHERE trans_no='" + no + "'"))
 const inboundReturned = receiptId => n(psql("SELECT coalesce(returned_quantity,0) FROM purchase_receipt_item WHERE receipt_id=" + receiptId + " AND line_no=1"))
 async function submitAndApprove (path, id) {
   const s = await req('POST', path + '/' + id + '/submit')
@@ -45,13 +47,19 @@ async function submitAndApprove (path, id) {
 
 ;(async () => {
   const la = await j(await fetch(API + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'admin', password: 'admin123' }) }))
-  H = { Authorization: 'Bearer ' + la.data.token, 'Content-Type': 'application/json' }
+  const sel = await j(await fetch(API + '/api/tenant/select', { method: 'POST', headers: { Authorization: 'Bearer ' + la.data.token, 'Content-Type': 'application/json' }, body: JSON.stringify({ tenantId: 1 }) }))
+  H = { Authorization: 'Bearer ' + (sel.data?.token || la.data.token), 'Content-Type': 'application/json' }
   assert(!!la.data?.token, '管理员登录')
   const lb = await j(await fetch(API + '/api/auth/login', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username: process.env.ERP_APPROVER || 'lyc123', password: process.env.ERP_APPROVER_PWD || '123456' })
   }))
-  HA = { Authorization: 'Bearer ' + lb.data.token, 'Content-Type': 'application/json' }
+  if (lb.data?.token) {
+    const ls = await j(await fetch(API + '/api/tenant/select', { method: 'POST', headers: { Authorization: 'Bearer ' + lb.data.token, 'Content-Type': 'application/json' }, body: JSON.stringify({ tenantId: 1 }) }))
+    HA = { Authorization: 'Bearer ' + (ls.data?.token || lb.data.token), 'Content-Type': 'application/json' }
+  } else {
+    HA = H
+  }
 
   // 关闭相关自动下推，避免测试单据联动
   for (const k of ['sale.auto.push.contract.to.order', 'sale.auto.push.order.to.contract']) {
@@ -59,6 +67,8 @@ async function submitAndApprove (path, id) {
   }
 
   const stock0 = stockQty()
+  const amt0 = stockAmt()
+  console.log('库存基线（物料 ' + MAT.materialId + ' 仓库 ' + STOCK + '）: 数量=' + stock0 + ' 金额=' + amt0)
   console.log('库存基线（物料 ' + MAT.materialId + ' 仓库 ' + STOCK + '）: ' + stock0)
 
   // 1. 采购订单：新建 → 提交 → 生效
@@ -92,6 +102,16 @@ async function submitAndApprove (path, id) {
   assert(ra.submit?.code === 200, '采购入库提交成功', brief(ra))
   assert(ra.detail?.status === '已生效', '采购入库审核后已生效', ra.detail?.status)
   assert(stockQty() === stock0 + QTY, '审核后库存 +' + QTY, '实际=' + stockQty())
+  const inboundInAmt = ledgerWhere(ra.detail?.receiptNo, 'in_amount')
+  assert(inboundInAmt === QTY * UNIT_PRICE, '入库金额=数量×单价', '实际=' + inboundInAmt)
+  assert(Math.abs((stockAmt() - amt0) - inboundInAmt) < 0.01, '入库后库存金额增加=入库金额', '库存金额=' + stockAmt())
+  // 作废/反作废（无下游时）：库存与金额先回基线，再恢复
+  const vIn = await req('POST', '/api/purchase/inbounds/' + receiptId + '/void', { reason: TAG + '-VOID' })
+  assert(vIn.code === 200, '采购入库作废成功', brief(vIn))
+  assert(stockQty() === stock0 && Math.abs(stockAmt() - amt0) < 0.01, '入库作废后库存与金额回基线', '数量=' + stockQty() + ' 金额=' + stockAmt())
+  const uvIn = await req('POST', '/api/purchase/inbounds/' + receiptId + '/unvoid')
+  assert(uvIn.code === 200, '采购入库反作废成功', brief(uvIn))
+  assert(stockQty() === stock0 + QTY && Math.abs(stockAmt() - (amt0 + inboundInAmt)) < 0.01, '入库反作废恢复库存与金额', '数量=' + stockQty() + ' 金额=' + stockAmt())
   od = (await req('GET', '/api/purchase/orders/' + orderId)).data
   assert(n(od.items?.[0]?.receivedQuantity) === QTY, '订单行已入库数量回写=' + QTY, String(od.items?.[0]?.receivedQuantity))
 
@@ -124,6 +144,7 @@ async function submitAndApprove (path, id) {
   const ia = await submitAndApprove('/api/purchase/invoices', invoiceId)
   assert(ia.submit?.code === 200, '采购发票提交成功', brief(ia))
   assert(ia.detail?.status === '已生效', '采购发票审核后已生效', ia.detail?.status)
+  assert(n(ia.detail?.amount) === QTY * UNIT_PRICE, '采购发票金额=数量×单价', String(ia.detail?.amount))
   od = (await req('GET', '/api/purchase/orders/' + orderId)).data
   assert(n(od.items?.[0]?.invoicedQuantity) === QTY, '订单行已开票数量回写=' + QTY, String(od.items?.[0]?.invoicedQuantity))
 
@@ -144,6 +165,15 @@ async function submitAndApprove (path, id) {
   assert(rv.submit?.code === 200, '采购退货提交成功', brief(rv))
   assert(rv.detail?.status === '已生效', '采购退货审核后已生效', rv.detail?.status)
   assert(stockQty() === stock0 + QTY - 2, '退货审核后库存 -2', '实际=' + stockQty())
+  const returnOutAmt = ledgerWhere(rv.detail?.returnNo, 'out_amount')
+  assert(returnOutAmt === 2 * UNIT_PRICE, '退货出库金额=2×入库成本', '实际=' + returnOutAmt)
+  assert(Math.abs((stockAmt() - amt0) - (inboundInAmt - returnOutAmt)) < 0.01, '退货后库存金额=入库-退货', '库存金额=' + stockAmt())
+  const vRet = await req('POST', '/api/purchase/returns/' + returnId + '/void', { reason: TAG + '-VOID' })
+  assert(vRet.code === 200, '采购退货作废成功', brief(vRet))
+  assert(stockQty() === stock0 + QTY && Math.abs(stockAmt() - (amt0 + inboundInAmt)) < 0.01, '退货作废后库存与金额回补', '数量=' + stockQty() + ' 金额=' + stockAmt())
+  const uvRet = await req('POST', '/api/purchase/returns/' + returnId + '/unvoid')
+  assert(uvRet.code === 200, '采购退货反作废成功', brief(uvRet))
+  assert(stockQty() === stock0 + QTY - 2 && Math.abs(stockAmt() - (amt0 + inboundInAmt - returnOutAmt)) < 0.01, '退货反作废恢复扣减', '数量=' + stockQty() + ' 金额=' + stockAmt())
   assert(inboundReturned(receiptId) === 2, '入库行已退货数量回写=2', String(inboundReturned(receiptId)))
 
   // 6. 反审冲回：退货 → 发票 → 删除本次草稿 → 入库 → 删除入库 → 订单，库存与回写回到基线
@@ -165,6 +195,7 @@ async function submitAndApprove (path, id) {
   assert(goneInbound.code !== 200 || goneInbound.data == null, '本次入库单已删除', brief(goneInbound))
   assert(od?.status === '草稿', '订单反审后回草稿', od?.status)
   assert(stockQty() === stock0, '全部反审后库存回到基线', '实际=' + stockQty())
+  assert(Math.abs(stockAmt() - amt0) < 0.01, '全部反审后库存金额回到基线', '实际=' + stockAmt() + ' 基线=' + amt0)
   assert(n(od.items?.[0]?.receivedQuantity) === 0, '订单行已入库数量回到0', String(od.items?.[0]?.receivedQuantity))
   assert(n(od.items?.[0]?.invoicedQuantity) === 0, '订单行已开票数量回到0', String(od.items?.[0]?.invoicedQuantity))
   assert(inboundReturned(receiptId) === 0, '入库行已退货数量回到0', String(inboundReturned(receiptId)))

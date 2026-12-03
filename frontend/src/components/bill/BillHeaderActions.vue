@@ -32,6 +32,7 @@
     :type="exportType"
     :icon="Download"
     v-permission="perm('export')"
+    data-bill-header-export="1"
     @click="$emit('export')"
   >{{ $tt("导出") }}</el-button>
   <el-button

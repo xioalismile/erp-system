@@ -94,9 +94,11 @@ public class FieldVisiblePermissionService {
             if (!roleIds.isEmpty()) {
                 java.util.Map<String, PermissionDTO> map = roleFieldPermissionService.getFieldPermissionMap(roleIds, pageKey);
                 for (PermissionDTO p : map.values()) {
-                    if (p.getVisible() != null && p.getVisible() == 0) {
+                    if (p.getVisible() != null && p.getVisible() == 0
+                            && p.getFieldKey() != null && !p.getFieldKey().isBlank()) {
                         hidden.add(p.getFieldKey());
                         hidden.add(snakeToCamel(p.getFieldKey()));
+                        hidden.add(camelToSnake(p.getFieldKey()));
                     }
                 }
             }
@@ -126,6 +128,22 @@ public class FieldVisiblePermissionService {
             if (ch == '_') { upper = true; continue; }
             sb.append(upper ? Character.toUpperCase(ch) : ch);
             upper = false;
+        }
+        return sb.toString();
+    }
+
+    /** camelCase → snake_case（assemblyFee → assembly_fee），produce_* 实体按 snake_case 出参时使用 */
+    public static String camelToSnake(String key) {
+        if (key == null || key.isEmpty()) return key;
+        StringBuilder sb = new StringBuilder(key.length() + 4);
+        for (int i = 0; i < key.length(); i++) {
+            char ch = key.charAt(i);
+            if (Character.isUpperCase(ch)) {
+                if (i > 0) sb.append('_');
+                sb.append(Character.toLowerCase(ch));
+            } else {
+                sb.append(ch);
+            }
         }
         return sb.toString();
     }

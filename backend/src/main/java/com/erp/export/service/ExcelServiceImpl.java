@@ -1091,6 +1091,7 @@ public class ExcelServiceImpl implements ExcelService {
      */
     @Override
     public void exportVisibleColumns(String entityName, List<Long> ids, List<Map<String, Object>> rows,
+                                     boolean rowsProvided,
                                      List<Map<String, Object>> fields, HttpServletResponse response) {
         Class<?> entityClass = ENTITY_CLASS_MAP.get(entityName);
         if (entityClass == null) {
@@ -1117,15 +1118,49 @@ public class ExcelServiceImpl implements ExcelService {
             labels.add(f.get("label") == null ? "" : String.valueOf(f.get("label")));
         }
 
+        // 自定义字段定义（EAV 值不在列表接口返回：页面由列表壳按主键回填，导出这里按同一口径补）
+        Map<String, com.erp.customfield.entity.CustomField> customDefs = new LinkedHashMap<>();
+        for (com.erp.customfield.entity.CustomField cf
+                : exportCustomFields(entityName, entityClass, getFieldLabels(entityClass))) {
+            if (cf.getFieldKey() != null) customDefs.put(cf.getFieldKey(), cf);
+        }
+
         // ①（首选）直接用**页面手上的那批行数据**取值：页面显示什么就导出什么 ——
         //    实体上的展示字段（@TableField(exist=false)，如销售订单的"客户/销售员"）、
         //    前端别名列（如委外订单的 billNo/qty）、蛇形列（组装/拆卸单）都能原样带上。
-        if (rows != null && !rows.isEmpty()) {
+        if (rowsProvided) {
+            if (rows == null) rows = Collections.emptyList();
+            String pkName = resolvePrimaryKeyFieldName(entityClass);
+            List<Long> rowIds = new ArrayList<>();
+            for (Map<String, Object> row : rows) {
+                Object v = row.get(pkName);
+                if (v instanceof Number) {
+                    rowIds.add(((Number) v).longValue());
+                } else if (v != null) {
+                    try { rowIds.add(Long.valueOf(String.valueOf(v).trim())); } catch (NumberFormatException ignore) { }
+                }
+            }
+            // 自定义字段值：列表接口不带 EAV 值，按行主键批量取（与页面列表回填同一口径）
+            Map<Long, Map<String, Object>> rowCustomValues = rowIds.isEmpty()
+                    ? Collections.emptyMap() : batchGetCustomValues(entityName, rowIds);
             List<List<Object>> out = new ArrayList<>();
             for (Map<String, Object> row : rows) {
+                Object pk = row.get(pkName);
+                Map<String, Object> cfVals = (pk instanceof Number)
+                        ? rowCustomValues.getOrDefault(((Number) pk).longValue(), Collections.emptyMap())
+                        : Collections.emptyMap();
                 List<Object> line = new ArrayList<>();
                 for (Map<String, Object> f : fields) {
-                    line.add(cellFromRowData(row, f.get("key") == null ? "" : String.valueOf(f.get("key"))));
+                    String key = f.get("key") == null ? "" : String.valueOf(f.get("key"));
+                    Object v = cellFromRowData(row, key);
+                    boolean blank = v == null || String.valueOf(v).trim().isEmpty();
+                    boolean custom = Boolean.TRUE.equals(f.get("custom"));
+                    if (blank && (custom || customDefs.containsKey(key))) {
+                        com.erp.customfield.entity.CustomField cf = customDefs.get(key);
+                        Object raw = cfVals.get(key);
+                        v = cf == null ? (raw == null ? "" : raw) : formatCustomValue(cf, raw);
+                    }
+                    line.add(v);
                 }
                 out.add(line);
             }
@@ -1144,12 +1179,7 @@ public class ExcelServiceImpl implements ExcelService {
         }
         String pkName = resolvePrimaryKeyFieldName(entityClass);
 
-        // 自定义字段定义 + 值（一次批量取；与列表页/模板同一个 EAV 口径）
-        Map<String, com.erp.customfield.entity.CustomField> customDefs = new LinkedHashMap<>();
-        for (com.erp.customfield.entity.CustomField cf
-                : exportCustomFields(entityName, entityClass, getFieldLabels(entityClass))) {
-            if (cf.getFieldKey() != null) customDefs.put(cf.getFieldKey(), cf);
-        }
+        // 自定义字段定义已在方法开头构建（rows 分支共用同一份 customDefs）
         List<Long> rowIds = new ArrayList<>();
         for (Object row : dataList) {
             Object v = readProperty(row, fieldByName.get(pkName));
@@ -3985,9 +4015,12 @@ public class ExcelServiceImpl implements ExcelService {
     private Map<Long, Map<String, Object>> batchGetCustomValues(String entityType, List<Long> ids) {
         Map<Long, Map<String, Object>> result = new HashMap<>();
         if (ids == null || ids.isEmpty()) return result;
+        // 自定义字段值表按 entity_type = 表名（sale_order）存；调用方传实体名（saleOrder）时统一归一，
+        // 否则查不到任何值 → 导出里自定义字段列整列为空（2026-12-03 修复）
+        String entityKey = camelToSnake(entityType);
         try {
             for (List<Long> part : partitionIds(ids, 500)) {
-                Map<Long, Map<String, Object>> one = customFieldService.batchGetFieldValues(entityType, part);
+                Map<Long, Map<String, Object>> one = customFieldService.batchGetFieldValues(entityKey, part);
                 if (one != null) result.putAll(one);
             }
         } catch (Exception e) {

@@ -33,6 +33,23 @@ function escapeCsvValue(val) {
   return s
 }
 
+export function exportReportAsSeen({ columns, rows, fileName, summary }) {
+  const cols = (columns || []).filter(c => c && c.prop)
+  if (!cols.length) throw new Error('导出列定义不能为空')
+  const format = (row, c) => (typeof c.exportValue === 'function' ? c.exportValue(row) : getNestedValue(row, c.prop))
+  const data = (rows || []).map(row => {
+    const out = {}
+    for (const c of cols) out[c.prop] = format(row, c)
+    return out
+  })
+  if (summary) {
+    const out = {}
+    for (const c of cols) out[c.prop] = format(summary, c)
+    data.push(out)
+  }
+  exportCsv(cols, data, fileName)
+}
+
 export function exportCsv(columns, data, filename) {
   if (!Array.isArray(columns) || columns.length === 0) {
     throw new Error('导出列定义不能为空')

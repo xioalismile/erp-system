@@ -46,9 +46,9 @@
         perm-prefix="finance:sale-pre-receipts"
         :add-text="$tt('新增预收款单')"
         :print-disabled="!sel.length"
-        :show-export="false"
         @add="$router.push('/finance/sale-pre-receipts/new')"
         @print="handleBatchPrint(sel)"
+        @export="handleExport"
         @import="handleImport"
       />
     </template>
@@ -250,13 +250,14 @@
 import { useAutoRefresh } from '@/composables/useAutoRefresh'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
+import dayjs from 'dayjs'
 import { Plus, Link, Upload, Download, CircleCheck, CircleClose } from '@element-plus/icons-vue'
 import { listSalePreReceipt, writeOffSalePreReceipt, getSalePreReceiptDashboard, submitSalePreReceipt, auditSalePreReceipt, reverseApproveSalePreReceipt, deleteSalePreReceipt } from '@/api/finance/salePreReceipt'
 import BillListPage from '@/components/bill/BillListPage.vue'
 import BillHeaderActions from '@/components/bill/BillHeaderActions.vue'
 import AuditColumns from '@/components/AuditColumns.vue'
 import { useColumnSetting } from '@/composables/useColumnSetting'
-import { downloadTemplate as downloadTemplateUtil, importData } from '@/utils/exportUtil'
+import { downloadTemplate as downloadTemplateUtil, exportListAsSeen, importData } from '@/utils/exportUtil'
 // 筛选条件自定义（2026-10-14 全面推广）：条件定义共享工厂 + 明细报表 API（取明细模式专属条件元数据）
 import { stdDefs, fld, detailFilterDefsOf } from '@/config/billFilterDefs'
 import { createBillDetailReportApi } from '@/api/report/billDetailReport'
@@ -323,7 +324,7 @@ const onSortChange = (e) => { handleSortChange(e); fetchData() }
 // 列定义（用于列设置抽屉+动态渲染）= 表格全部数据列
 // type 标记单元格渲染分支：billNo 单号链接、customer 客户头像、amount/used/remain 金额、status 状态标签
 const columns = [
-  { prop: 'receiptDate', label: '单据日期', width: 120, sortable: true },
+  { prop: 'receiptDate', label: '单据日期', width: 120, sortable: true, exportValue: (row) => row.receiptDate ? dayjs(row.receiptDate).format('YYYY-MM-DD') : '' },
   { prop: 'receiptNo', label: '单号', minWidth: 180, sortable: true, type: 'billNo' },
   { prop: 'customerName', label: '客户', minWidth: 180, sortable: true, type: 'customer' },
   { prop: 'cashierName', label: '收款人', width: 100 },
@@ -331,9 +332,9 @@ const columns = [
   { prop: 'amount', label: '收款金额', width: 120, align: 'right', sortable: true, type: 'amount' },
   { prop: 'usedAmount', label: '已核销', width: 110, align: 'right', sortable: true, type: 'used' },
   { prop: 'remainAmount', label: '未核销', width: 110, align: 'right', sortable: true, type: 'remain' },
-  { prop: 'status', label: '状态', width: 130, type: 'status' },
+  { prop: 'status', label: '状态', width: 130, type: 'status', exportValue: (row) => statusLabel(row.status) },
   { prop: 'createBy', label: '创建人', width: 100, sortable: true },
-  { prop: 'createTime', label: '创建时间', width: 160, sortable: true }
+  { prop: 'createTime', label: '创建时间', width: 160, sortable: true, exportValue: (row) => row.createTime ? dayjs(row.createTime).format('YYYY-MM-DD HH:mm:ss') : '' }
 ]
 const { columnSettingVisible, isColVisible, getColFixed, configVersion, sortedColumns } = useColumnSetting('SalePreReceiptList', columns)
 // 可见且按列设置拖拽顺序排列的列（v-for 渲染用，避免 v-for+v-if 反模式）
@@ -490,6 +491,20 @@ async function fetchData() {
     ElMessage.error(e.message || tt('查询失败'))
   } finally {
     loading.value = false
+  }
+}
+
+async function handleExport() {
+  try {
+    await exportListAsSeen({
+      entityName: 'salePreReceipt',
+      columns: visibleSortedColumns.value,
+      fetchPage: (params) => listSalePreReceipt({ ...params, ...getSortParams() }),
+      params: { ...search, ...(headerFilterState.value.params || {}) }
+    })
+    ElMessage.success(tt('导出成功'))
+  } catch (e) {
+    // 失败提示已由 exportUtil 统一处理
   }
 }
 

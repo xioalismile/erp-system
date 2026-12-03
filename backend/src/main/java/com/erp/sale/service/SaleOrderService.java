@@ -78,6 +78,13 @@ public interface SaleOrderService extends IService<SaleOrder> {
     /** 更新订单明细勾稽数量（出库回写） */
     void updateTurnedQuantity(Long orderId, Long orderItemId, BigDecimal quantity, String turnType);
 
+    /**
+     * 订单明细的已生效退货数量：同时覆盖「订单直退」和「销售出库单下推退货」
+     * （后者的 source_item_id 存的是出库明细ID，需经出库明细回溯源订单明细）。
+     * 不含草稿/待审核/作废/取消。
+     */
+    BigDecimal sumApprovedReturnedQty(Long orderItemId);
+
     /** 累加订单明细「已开票金额」（发票生效 +net_amount / 重置草稿 -net_amount；与 turned_invoice_quantity 同路径），并触发完结重算 */
     void updateTurnedInvoiceAmount(Long orderId, Long orderItemId, BigDecimal amountDelta);
 

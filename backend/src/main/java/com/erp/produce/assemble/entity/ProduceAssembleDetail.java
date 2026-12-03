@@ -112,6 +112,18 @@ public class ProduceAssembleDetail extends BillItemUnitFields {
     @TableField("sort_order")
     private Integer sortOrder;
 
+    /** 审核时冻结的单位成本（2026-12-02，反审按此回冲） */
+    @TableField("avg_cost")
+    private BigDecimal avgCost;
+
+    /** 审核时冻结的成本金额（子件出库成本分摊 + 组装费用分摊） */
+    @TableField("cost_amount")
+    private BigDecimal costAmount;
+
+    /** 分摊的组装费用 */
+    @TableField("fee_amount")
+    private BigDecimal feeAmount;
+
     /** 旧的主单位数量(用于撤销时恢复) */
     @TableField(exist = false)
     private BigDecimal oldBasicQuantity;

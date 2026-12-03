@@ -80,6 +80,10 @@ public class ProduceAssemble {
     @TableField("tax_calc_method")
     private String taxCalcMethod;
 
+    /** 组装费用（2026-12-02）：成品入库成本 = 子件出库成本 + 组装费用（用友口径：费用由父件承担） */
+    @TableField("assembly_fee")
+    private BigDecimal assemblyFee;
+
     @TableField("print_num")
     private Integer printNum;
 

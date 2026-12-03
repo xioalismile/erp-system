@@ -691,6 +691,7 @@
                 v-model:collapsed="materialsOpen"
                 :items="displayedMaterials"
                 page-key="WorkOrderEdit_materials"
+                field-perm-key="production_order_item"
                 title="原料明细"
                 :show-summary="false"
                 :operation-column="isDraft"

@@ -227,7 +227,8 @@ public class ExportController {
                 if (o instanceof Map) rows.add((Map<String, Object>) o);
             }
         }
-        excelService.exportVisibleColumns(entityName, ids, rows, fields, response);
+        excelService.exportVisibleColumns(entityName, ids, rows,
+                body != null && body.containsKey("rows"), fields, response);
     }
 
     /**

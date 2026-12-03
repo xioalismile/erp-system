@@ -80,6 +80,10 @@ public class ProduceDisassemble {
     @TableField("tax_calc_method")
     private String taxCalcMethod;
 
+    /** 拆卸费用（2026-12-02）：Σ子件入库成本 = 母件出库成本 + 拆卸费用 */
+    @TableField("disassembly_fee")
+    private BigDecimal disassemblyFee;
+
     @TableField("print_num")
     private Integer printNum;
 

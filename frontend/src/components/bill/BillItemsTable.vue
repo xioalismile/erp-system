@@ -302,6 +302,8 @@ const { taxEnabled, ensureLoaded: ensureCommercialSwitches } = useCommercialSwit
 const props = defineProps({
   items: { type: Array, required: true },
   pageKey: { type: String, required: true },
+  /** 明细列字段权限页键：传明细表名（如 production_receipt_item）按明细字段授权；不传则按 pageKey 的页面映射解析 */
+  fieldPermKey: { type: String, default: '' },
   title: { type: String, default: '明细' },
   // 已停用渲染（2026-11-03 用户口径：一个明细只留一个标签）；参数保留兼容各页既有传参，不再显示
   subtitle: { type: String, default: '' },
@@ -388,7 +390,7 @@ const {
   onHeaderDragend,
   applySavedWidths,
   resetColWidths
-} = useColumnSetting(props.pageKey, allColumns)
+} = useColumnSetting(props.pageKey, allColumns, props.fieldPermKey || undefined)
 
 /** 明细表列宽恢复：挂载后 + 列配置变化后 + 数据加载完成后各套一次 */
 const tableRef = ref(null)

@@ -22,6 +22,8 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
     private final SysSerialNoConfigService serialNoService;
     /** 辅计量换算明细：随物料保存一起整表删插（2026-11-10 多单位换算重构第一阶段） */
     private final com.erp.basedata.service.MaterialUnitConversionService materialUnitConversionService;
+    /** 批次管理启用/取消的业务校验（2026-12-02，按金蝶/用友口径） */
+    private final org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
     @Override
     public Material getByCode(String materialCode) {
@@ -68,6 +70,27 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
     @Override
     @org.springframework.transaction.annotation.Transactional(rollbackFor = Exception.class)
     public boolean updateById(Material entity) {
+        // 批次管理启用/取消（2026-12-02，按金蝶/用友口径）：已发生业务或有库存的物料不能中途切换，
+        // 否则历史无批次库存无法正常出库；标准处理是清空库存后启用、新建物料转移或批次调整/形态转换。
+        Material existing = getById(entity.getMaterialId());
+        if (existing != null && entity.getIsLotControl() != null
+                && !java.util.Objects.equals(existing.getIsLotControl(), entity.getIsLotControl())) {
+            Long ledgerCount = jdbcTemplate.queryForObject(
+                    "select count(*) from inventory_ledger where material_id = ?", Long.class, entity.getMaterialId());
+            Long stockCount = jdbcTemplate.queryForObject(
+                    "select count(*) from inventory_current where material_id = ? and coalesce(quantity,0) <> 0",
+                    Long.class, entity.getMaterialId());
+            boolean used = (ledgerCount != null && ledgerCount > 0) || (stockCount != null && stockCount > 0);
+            if (used) {
+                String code = existing.getMaterialCode() != null ? existing.getMaterialCode() : "";
+                if (entity.getIsLotControl() == 1) {
+                    throw new BusinessException("物料[" + code + "]已发生业务或有库存，不能中途启用批次管理；"
+                            + "请先清空库存后启用，或新建物料转移库存（金蝶/用友标准做法）");
+                }
+                throw new BusinessException("物料[" + code + "]已发生业务或有库存，不能取消批次管理；"
+                        + "请先清空库存/整理现存量后再取消");
+            }
+        }
         boolean updated = super.updateById(entity);
         if (updated && entity.getUnitConversions() != null) {
             materialUnitConversionService.replaceForMaterial(entity.getMaterialId(), entity.getUnitConversions());

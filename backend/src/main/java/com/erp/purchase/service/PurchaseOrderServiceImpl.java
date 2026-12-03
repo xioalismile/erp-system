@@ -634,25 +634,53 @@ public class PurchaseOrderServiceImpl
     @Override
     @Transactional
     public boolean tryAutoClose(Long id) {
+        recalcPurchaseOrderCloseStatus(id);
         PurchaseOrder order = getById(id);
-        if (order == null) return false;
-        if (!"已生效".equals(order.getStatus())) return false;
-        if (order.getIsClosed() != null && order.getIsClosed() == 1) return false;
-        List<PurchaseOrderItem> items = itemMapper.selectList(new QueryWrapper<PurchaseOrderItem>().eq("order_id", id));
-        if (items == null || items.isEmpty()) return false;
+        return order != null && order.getCloseStatus() != null && order.getCloseStatus() == 1;
+    }
+
+    /**
+     * 采购订单完结重算（2026-12-04）：
+     * 净入库 = 已入库 − 已退货；净开票 = 已开票（红字发票审核时已按负数冲减）。
+     * 每行净入库 ≥ 订购数量 → 明细执行完成；全部行「净入库 + 净开票」都完成 → 自动结案；
+     * 已自动结案的订单发生退货/反审导致条件不满足时自动解结案。手动结案不覆盖。
+     */
+    private void recalcPurchaseOrderCloseStatus(Long orderId) {
+        PurchaseOrder order = getById(orderId);
+        if (order == null) return;
+        if ("手动结案".equals(order.getClosedReason())) return;
+        List<PurchaseOrderItem> items = itemMapper.selectList(
+                new QueryWrapper<PurchaseOrderItem>().eq("order_id", orderId).orderByAsc("line_no"));
+        if (items == null || items.isEmpty()) return;
+        boolean allDone = true;
         for (PurchaseOrderItem item : items) {
-            BigDecimal qty = item.getQuantity() != null ? item.getQuantity() : BigDecimal.ZERO;
-            BigDecimal received = item.getReceivedQuantity() != null ? item.getReceivedQuantity() : BigDecimal.ZERO;
-            BigDecimal invoiced = item.getInvoicedQuantity() != null ? item.getInvoicedQuantity() : BigDecimal.ZERO;
-            if (received.compareTo(qty) < 0) return false;
-            if (invoiced.compareTo(qty) < 0) return false;
+            BigDecimal qty = nvl(item.getQuantity());
+            BigDecimal netReceived = nvl(item.getReceivedQuantity()).subtract(nvl(item.getTurnedReturnQuantity()));
+            BigDecimal netInvoiced = nvl(item.getInvoicedQuantity());
+            int detail = qty.signum() > 0 && netReceived.compareTo(qty) >= 0 ? 1 : 0;
+            if (item.getDetailCloseStatus() == null || item.getDetailCloseStatus() != detail) {
+                item.setDetailCloseStatus(detail);
+                itemMapper.updateById(item);
+            }
+            boolean lineDone = qty.signum() > 0 && netReceived.compareTo(qty) >= 0 && netInvoiced.compareTo(qty) >= 0;
+            if (!lineDone) allDone = false;
         }
-        super.close(id, "系统", "全部入库且全部开票，自动结案");
+        boolean wasClosed = (order.getCloseStatus() != null && order.getCloseStatus() == 1)
+                || (order.getIsClosed() != null && order.getIsClosed() == 1);
         UpdateWrapper<PurchaseOrder> uw = new UpdateWrapper<>();
-        uw.eq("order_id", id).set("is_closed", 1).set("status", "已关闭").set("bus_status", "已关闭");  // 双写：另写业务执行态
-        update(uw);
-        log.info("采购订单自动关闭: {}", order.getOrderNo());
-        return true;
+        uw.eq("order_id", orderId);
+        if (allDone && !wasClosed) {
+            uw.set("close_status", 1).set("is_closed", 1).set("status", "已关闭")
+              .set("bus_status", "已关闭").set("closed_reason", "自动结案")
+              .set("closed_at", LocalDateTime.now());
+            update(uw);
+            log.info("采购订单自动结案: {}", order.getOrderNo());
+        } else if (!allDone && wasClosed) {
+            uw.set("close_status", 0).set("is_closed", 0).set("status", "已生效")
+              .set("bus_status", "执行中").set("closed_reason", null).set("closed_at", null);
+            update(uw);
+            log.info("采购订单自动解结案（退货/反审后未完成）: {}", order.getOrderNo());
+        }
     }
 
     @Override @Transactional public void increaseReceivedQuantity(Long orderId, Long itemId, BigDecimal qty) {
@@ -666,7 +694,9 @@ public class PurchaseOrderServiceImpl
         if (CloseStatusEnum.isClosed(order.getCloseStatus())) throw new BusinessException("已结案的订单不可再执行入库");
         BigDecimal currentReceived = item.getReceivedQuantity() != null ? item.getReceivedQuantity() : BigDecimal.ZERO;
         BigDecimal newReceived = currentReceived.add(qty);
-        BigDecimal maxAllowed = item.getQuantity().multiply(BigDecimal.ONE.add(OVER_RECEIPT_RATIO.divide(HUNDRED, 6, RoundingMode.HALF_UP)));
+        BigDecimal returned = item.getTurnedReturnQuantity() != null ? item.getTurnedReturnQuantity() : BigDecimal.ZERO;
+        BigDecimal maxAllowed = item.getQuantity().multiply(BigDecimal.ONE.add(OVER_RECEIPT_RATIO.divide(HUNDRED, 6, RoundingMode.HALF_UP)))
+                .add(returned);
         if (newReceived.compareTo(maxAllowed) > 0) throw new BusinessException("入库数量超过订单数量+允许超收比例，最大可入库: " + maxAllowed);
         item.setReceivedQuantity(newReceived);
         itemMapper.updateById(item);
@@ -718,7 +748,13 @@ public class PurchaseOrderServiceImpl
     }
 
     @Override @Transactional public void closeOrder(Long id, String closer) { super.close(id, closer, "手动结案"); PurchaseOrder o = getById(id); if (o != null) { UpdateWrapper<PurchaseOrder> uw = new UpdateWrapper<>(); uw.eq("order_id", id).set("is_closed", 1); update(uw); } }
-    @Override @Transactional public void reopenOrder(Long id, String closer) { super.reopen(id, closer); UpdateWrapper<PurchaseOrder> uw = new UpdateWrapper<>(); uw.eq("order_id", id).set("is_closed", 0); update(uw); }
+    @Override @Transactional public void reopenOrder(Long id, String closer) {
+        super.reopen(id, closer);
+        UpdateWrapper<PurchaseOrder> uw = new UpdateWrapper<>();
+        uw.eq("order_id", id).set("is_closed", 0).set("status", "已生效")
+          .set("bus_status", "执行中").set("closed_reason", null).set("closed_at", null);
+        update(uw);
+    }
 
     @Override @Transactional public  void voidBill(Long id, String operator, String reason) { super.voidBill(id, operator, reason); }
     @Override @Transactional public void unvoidBill(Long id, String operator) { super.unvoidBill(id, operator); }
@@ -739,24 +775,23 @@ public class PurchaseOrderServiceImpl
                 break;
             default: throw new BusinessException("未知的转单类型: " + turnType);
         }
-        BigDecimal totalTurned = nvl(item.getTurnedInputQuantity()).add(nvl(item.getTurnedReturnQuantity()));
-        BigDecimal itemQty = item.getQuantity() != null ? item.getQuantity() : BigDecimal.ZERO;
-        if (totalTurned.compareTo(itemQty) >= 0) item.setDetailCloseStatus(1);
+        // 明细执行完成口径 = 净入库（已入库 − 已退货）≥ 订购数量，退货会真实减少净入库（2026-12-04）
+        BigDecimal netReceived = nvl(item.getReceivedQuantity()).subtract(nvl(item.getTurnedReturnQuantity()));
+        BigDecimal itemQty = nvl(item.getQuantity());
+        item.setDetailCloseStatus(itemQty.signum() > 0 && netReceived.compareTo(itemQty) >= 0 ? 1 : 0);
         itemMapper.updateById(item);
-        checkAndUpdateOrderCloseStatus(orderId);
+        recalcPurchaseOrderCloseStatus(orderId);
         log.info("采购订单明细勾稽更新: 订单ID={}, 明细ID={}, 类型={}, 数量={}", orderId, orderItemId, turnType, currentQty);
     }
 
     private static BigDecimal nvl(BigDecimal v) { return v == null ? BigDecimal.ZERO : v; }
 
-    private void checkAndUpdateOrderCloseStatus(Long orderId) {
-        List<PurchaseOrderItem> items = itemMapper.selectList(new QueryWrapper<PurchaseOrderItem>().eq("order_id", orderId));
-        boolean allClosed = !items.isEmpty() && items.stream().allMatch(it -> it.getDetailCloseStatus() != null && it.getDetailCloseStatus() == 1);
-        PurchaseOrder order = getById(orderId);
-        if (order != null) {
-            order.setCloseStatus(allClosed ? 1 : 0);
-            updateById(order);
-        }
+    /** 按剩余数量比例折算金额（部分下推入库时保持金额/税额口径） */
+    private static BigDecimal scaleByQty(BigDecimal amount, BigDecimal qty, BigDecimal baseQty) {
+        if (amount == null) return BigDecimal.ZERO;
+        if (baseQty == null || baseQty.signum() <= 0 || qty == null) return amount;
+        if (qty.compareTo(baseQty) == 0) return amount;
+        return amount.multiply(qty).divide(baseQty, 2, RoundingMode.HALF_UP);
     }
 
     @Override
@@ -969,6 +1004,12 @@ public class PurchaseOrderServiceImpl
         List<PurchaseInboundItem> inboundItems = new ArrayList<>();
         int lineNo = 1;
         for (PurchaseOrderItem oi : orderItems) {
+            BigDecimal orderedQty = nvl(oi.getQuantity());
+            // 剩余可入库 = 订购 − 已入库 + 已退货（退货释放额度），下推只带剩余量（2026-12-04）
+            BigDecimal remainQty = orderedQty.subtract(nvl(oi.getReceivedQuantity()))
+                    .add(nvl(oi.getTurnedReturnQuantity()));
+            if (orderedQty.signum() > 0 && remainQty.signum() <= 0) continue;
+            if (remainQty.signum() <= 0) remainQty = orderedQty;
             PurchaseInboundItem ii = new PurchaseInboundItem();
             ii.setLineNo(lineNo++);
             ii.setMaterialId(oi.getMaterialId());
@@ -976,9 +1017,11 @@ public class PurchaseOrderServiceImpl
             ii.setMaterialName(oi.getMaterialName());
             ii.setModel(oi.getSpecification());
             ii.setUnitId(oi.getUnitId());
-            ii.setQuantity(oi.getQuantity());
+            ii.setQuantity(remainQty);
             ii.setUnitPrice(oi.getUnitPrice() != null ? oi.getUnitPrice() : BigDecimal.ZERO);
-            ii.setAmount(oi.getAmount() != null ? oi.getAmount() : BigDecimal.ZERO);
+            ii.setAmount(scaleByQty(oi.getAmount(), remainQty, orderedQty));
+            ii.setTaxAmount(scaleByQty(oi.getTaxAmount(), remainQty, orderedQty));
+            ii.setNetAmount(scaleByQty(oi.getNetAmount(), remainQty, orderedQty));
             // 明细行仓库是入库校验依据（purchase_receipt_item.stock_id NOT NULL 语义），
             // 下推时必须随表头一起写入，否则草稿提交会报“第 N 行未选择仓库”
             ii.setStockId(stockId);
@@ -992,6 +1035,9 @@ public class PurchaseOrderServiceImpl
             inboundItems.add(ii);
         }
 
+        if (inboundItems.isEmpty()) {
+            throw new BusinessException("该采购订单的入库数量已全部下推，不能重复下推生成采购入库单");
+        }
         purchaseInboundService.saveInboundWithItems(inbound, inboundItems);
         return inbound;
     }

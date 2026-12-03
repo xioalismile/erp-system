@@ -39,6 +39,18 @@ function toBool(v, def) {
   return def
 }
 
+// 字段标识在「元数据/配置」里多为 camelCase，produce_* 等实体出参是 snake_case；
+// 查权限时两种写法都要命中，避免配置了 assemblyFee 却匹配不到 assembly_fee。
+function snakeToCamel(key) {
+  if (!key || key.indexOf('_') < 0) return key
+  return key.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase())
+}
+
+function camelToSnake(key) {
+  if (!key) return key
+  return key.replace(/([A-Z])/g, '_$1').toLowerCase()
+}
+
 /**
  * 字段权限 composable
  * pageKey = 单据表名/billType 小写（如 sale_order），与后端 FieldMetaService、
@@ -92,19 +104,24 @@ export function useFieldPermission(pageKey) {
     return loadingPromises[key]
   }
 
+  function permOf(fieldKey) {
+    const map = fieldPermissionMap.value
+    return map[fieldKey] || map[snakeToCamel(fieldKey)] || map[camelToSnake(fieldKey)]
+  }
+
   function isFieldVisible(fieldKey) {
-    const perm = fieldPermissionMap.value[fieldKey]
+    const perm = permOf(fieldKey)
     // perm不存在=无配置=默认 true（可见），否则用 toBool 归一化后端 Integer 0/1
     return perm ? toBool(perm.visible, true) : true
   }
 
   function isFieldEditable(fieldKey) {
-    const perm = fieldPermissionMap.value[fieldKey]
+    const perm = permOf(fieldKey)
     return perm ? toBool(perm.editable, true) : true
   }
 
   function isFieldRequired(fieldKey) {
-    const perm = fieldPermissionMap.value[fieldKey]
+    const perm = permOf(fieldKey)
     return perm ? toBool(perm.required, false) : false
   }
 

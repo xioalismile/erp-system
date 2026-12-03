@@ -27,12 +27,16 @@ import com.erp.purchase.entity.PurchaseInbound;
 import com.erp.purchase.entity.PurchaseInboundItem;
 import com.erp.purchase.entity.PurchaseOrder;
 import com.erp.purchase.entity.PurchaseOrderItem;
+import com.erp.purchase.entity.PurchaseReturn;
+import com.erp.purchase.entity.PurchaseReturnItem;
 import com.erp.purchase.mapper.PurchaseInvoiceItemMapper;
 import com.erp.purchase.mapper.PurchaseInvoiceMapper;
 import com.erp.purchase.mapper.PurchaseInboundItemMapper;
 import com.erp.purchase.mapper.PurchaseInboundMapper;
 import com.erp.purchase.mapper.PurchaseOrderItemMapper;
 import com.erp.purchase.mapper.PurchaseOrderMapper;
+import com.erp.purchase.mapper.PurchaseReturnItemMapper;
+import com.erp.purchase.mapper.PurchaseReturnMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -150,6 +154,9 @@ public class PurchaseInvoiceServiceImpl extends AbstractBillService<PurchaseInvo
     private final PurchaseOrderItemMapper purchaseOrderItemMapper;
     private final PurchaseInboundMapper purchaseInboundMapper;
     private final PurchaseInboundItemMapper purchaseInboundItemMapper;
+    private final PurchaseReturnItemMapper purchaseReturnItemMapper;
+    private final PurchaseReturnMapper purchaseReturnMapper;
+    private final PurchaseOrderService purchaseOrderService;
     private final SysSerialNoConfigService sysSerialNoConfigService;
     private final SupplierService supplierService;
     private final MaterialService materialService;
@@ -809,6 +816,22 @@ public class PurchaseInvoiceServiceImpl extends AbstractBillService<PurchaseInvo
      */
     private void writebackOrderInvoicedQty(PurchaseInvoice invoice, PurchaseInvoiceItem item, BigDecimal qty, boolean increase) {
         if (qty == null || qty.compareTo(BigDecimal.ZERO) == 0) return;
+        // 红字发票（源单=采购退货单）：按负数冲减订单已开票数量，反审/作废时加回（2026-12-04）
+        if ("采购退货单".equals(invoice.getSourceType())) {
+            Long[] ref = resolveRedInvoiceOrderRef(invoice, item);
+            if (ref == null) return;
+            PurchaseOrderItem oi = purchaseOrderItemMapper.selectById(ref[1]);
+            if (oi == null) return;
+            BigDecimal current = oi.getInvoicedQuantity() != null ? oi.getInvoicedQuantity() : BigDecimal.ZERO;
+            BigDecimal newInvoiced = increase ? current.subtract(qty) : current.add(qty);
+            if (newInvoiced.compareTo(BigDecimal.ZERO) < 0) newInvoiced = BigDecimal.ZERO;
+            oi.setInvoicedQuantity(newInvoiced);
+            purchaseOrderItemMapper.updateById(oi);
+            purchaseOrderService.tryAutoClose(ref[0]);
+            log.info("红字发票冲减采购订单已开票数量: 订单ID={} 行ID={} {}后={}",
+                    ref[0], ref[1], increase ? "减少" : "恢复", newInvoiced);
+            return;
+        }
         PurchaseOrder sourceOrder = null;
         Integer orderLineNo = null;
 
@@ -852,7 +875,42 @@ public class PurchaseInvoiceServiceImpl extends AbstractBillService<PurchaseInvo
         if (newInvoiced.compareTo(BigDecimal.ZERO) < 0) newInvoiced = BigDecimal.ZERO;
         orderItem.setInvoicedQuantity(newInvoiced);
         purchaseOrderItemMapper.updateById(orderItem);
+        purchaseOrderService.tryAutoClose(sourceOrder.getOrderId());
         log.info("回写采购订单已开票数量: 订单={} 行={} {}后累计={}", sourceOrder.getOrderNo(), orderLineNo, increase ? "增加" : "减少", newInvoiced);
+    }
+
+    /** 红字发票明细 → [采购订单ID, 订单明细ID]：发票→退货单明细→入库明细→订单行（2026-12-04） */
+    private Long[] resolveRedInvoiceOrderRef(PurchaseInvoice invoice, PurchaseInvoiceItem item) {
+        if (invoice.getSourceBillNo() == null || item.getSourceRowNo() == null) return null;
+        PurchaseReturn ret = purchaseReturnMapper.selectOne(new QueryWrapper<PurchaseReturn>()
+                .eq("return_no", invoice.getSourceBillNo()).last("LIMIT 1"));
+        if (ret == null) return null;
+        PurchaseReturnItem ri = purchaseReturnItemMapper.selectOne(new QueryWrapper<PurchaseReturnItem>()
+                .eq("return_id", ret.getReturnId())
+                .eq("line_no", item.getSourceRowNo()).last("LIMIT 1"));
+        if (ri == null) return null;
+        PurchaseInbound receipt = null;
+        if (ri.getSourceId() != null) receipt = purchaseInboundMapper.selectById(ri.getSourceId());
+        if (receipt == null && ri.getSourceBillNo() != null && !ri.getSourceBillNo().isBlank()) {
+            receipt = purchaseInboundMapper.selectOne(new QueryWrapper<PurchaseInbound>()
+                    .eq("receipt_no", ri.getSourceBillNo()).last("LIMIT 1"));
+        }
+        if (receipt == null || receipt.getSourceBillNo() == null || receipt.getSourceBillNo().isBlank()) return null;
+        PurchaseInboundItem receiptItem = null;
+        if (ri.getSourceItemId() != null) receiptItem = purchaseInboundItemMapper.selectById(ri.getSourceItemId());
+        if (receiptItem == null && ri.getSourceRowNo() != null) {
+            receiptItem = purchaseInboundItemMapper.selectOne(new QueryWrapper<PurchaseInboundItem>()
+                    .eq("receipt_id", receipt.getReceiptId())
+                    .eq("line_no", ri.getSourceRowNo()).last("LIMIT 1"));
+        }
+        if (receiptItem == null || receiptItem.getSourceRowNo() == null) return null;
+        PurchaseOrder order = purchaseOrderMapper.selectOne(new QueryWrapper<PurchaseOrder>()
+                .eq("order_no", receipt.getSourceBillNo()).last("LIMIT 1"));
+        if (order == null) return null;
+        PurchaseOrderItem orderItem = purchaseOrderItemMapper.selectOne(new QueryWrapper<PurchaseOrderItem>()
+                .eq("order_id", order.getOrderId())
+                .eq("line_no", receiptItem.getSourceRowNo()).last("LIMIT 1"));
+        return orderItem == null ? null : new Long[]{order.getOrderId(), orderItem.getOrderItemId()};
     }
 
     /** 取消: 草稿 → 已取消 */

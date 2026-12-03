@@ -113,12 +113,14 @@ public class BillPushStatusService {
                     try {
                         List<Map<String, Object>> heads = jdbcTemplate.queryForList(td.sql, sourceNo);
                         int billCount = 0;
+                        int pendingCount = 0;
                         BigDecimal effectiveQty = BigDecimal.ZERO;
                         BigDecimal draftQty = BigDecimal.ZERO;
                         for (Map<String, Object> head : heads) {
                             Object st = head.get("st");
-                            if (BillStatusUtils.isVoided(st)) continue;
+                            if (BillStatusUtils.isVoided(st) || "已取消".equals(String.valueOf(st))) continue;
                             billCount++;
+                            if (!BillStatusUtils.isApprovedClass(st)) pendingCount++;
                             if (td.detailSql == null) continue;
                             Long hid = toLong(head.get("id"));
                             if (hid == null) continue;
@@ -134,25 +136,40 @@ public class BillPushStatusService {
                             }
                         }
                         BigDecimal totalQty = effectiveQty.add(draftQty);
+                        BigDecimal netQty = totalQty;
+                        // 销售订单→销售出库：已生效退货要冲减已下推数量，否则退货后仍判"全部下推"，
+                        // 下推守卫会挡住退货补发（2026-12-03）。
+                        if ("SALE_ORDER".equals(billType) && "SALE_DELIVERY".equals(td.docType)) {
+                            BigDecimal returnedQty = approvedReturnQtyOfOrder(id);
+                            netQty = totalQty.subtract(returnedQty).max(BigDecimal.ZERO);
+                            effectiveQty = effectiveQty.subtract(returnedQty).max(BigDecimal.ZERO);
+                        }
+                        // 采购订单→采购入库：已生效采购退货同样释放可入库数量，否则退货后守卫仍判 FULL（2026-12-04）
+                        if ("PURCHASE_ORDER".equals(billType) && "PURCHASE_INBOUND".equals(td.docType)) {
+                            BigDecimal returnedQty = approvedPurchaseReturnQtyOfOrder(id);
+                            netQty = totalQty.subtract(returnedQty).max(BigDecimal.ZERO);
+                            effectiveQty = effectiveQty.subtract(returnedQty).max(BigDecimal.ZERO);
+                        }
                         String state;
                         if (billCount == 0) {
                             state = STATE_NONE;
                         } else if (td.detailSql == null) {
                             state = STATE_FULL;
-                        } else if (sourceQty.signum() > 0 && totalQty.signum() > 0) {
-                            state = totalQty.compareTo(sourceQty) >= 0 ? STATE_FULL : STATE_PARTIAL;
+                        } else if (sourceQty.signum() > 0 && netQty.signum() > 0) {
+                            state = netQty.compareTo(sourceQty) >= 0 ? STATE_FULL : STATE_PARTIAL;
                         } else {
                             state = STATE_PARTIAL;
                         }
                         Map<String, Object> st = new LinkedHashMap<>();
                         st.put("state", state);
                         st.put("billCount", billCount);
+                        st.put("pendingCount", pendingCount);
                         st.put("effectiveQty", effectiveQty);
                         st.put("draftQty", draftQty);
                         st.put("sourceQty", sourceQty);
                         st.put("remainingQty", STATE_FULL.equals(state)
                                 ? BigDecimal.ZERO
-                                : sourceQty.subtract(totalQty).max(BigDecimal.ZERO));
+                                : sourceQty.subtract(netQty).max(BigDecimal.ZERO));
                         st.put("name", td.name);
                         targetMap.put(td.docType, st);
                     } catch (Exception e) {
@@ -207,13 +224,28 @@ public class BillPushStatusService {
         }
         accumulateHeaderOnly(jdbcTemplate, delivery, countedDeliveryIds, orderIdByNo, "sale_delivery", "delivery_id");
 
-        // 3) 开票情况：销售发票（勾稽方式同出库单）
+        // 3) 开票情况：销售发票（订单直开 + 出库单开票两条路径；红字发票不计入订单开票）
         Agg invoice = new Agg();
         Set<Long> countedInvoiceIds = new LinkedHashSet<>();
         for (Map<String, Object> r : jdbcTemplate.queryForList(
                 "select i.source_id as oid, h.invoice_id as bid, h.status as st, sum(i.quantity) as q"
                         + " from sale_invoice_item i join sale_invoice h on h.invoice_id = i.invoice_id"
-                        + " where i.source_id in (" + ph + ") group by i.source_id, h.invoice_id, h.status", idArgs)) {
+                        + " where i.source_id in (" + ph + ") and i.source_bill_type = '销售订单'"
+                        + " and coalesce(h.is_red_invoice,0) = 0"
+                        + " group by i.source_id, h.invoice_id, h.status", idArgs)) {
+            Long oid = toLong(r.get("oid"));
+            if (oid == null) continue;
+            accumulateQty(invoice, oid, r.get("st"), toDec(r.get("q")));
+            Long bid = toLong(r.get("bid"));
+            if (bid != null) countedInvoiceIds.add(bid);
+        }
+        for (Map<String, Object> r : jdbcTemplate.queryForList(
+                "select di.source_id as oid, h.invoice_id as bid, h.status as st, sum(i.quantity) as q"
+                        + " from sale_invoice_item i"
+                        + " join sale_invoice h on h.invoice_id = i.invoice_id"
+                        + " join sale_delivery_item di on di.delivery_item_id = i.source_item_id"
+                        + " where di.source_id in (" + ph + ") and coalesce(h.is_red_invoice,0) = 0"
+                        + " group by di.source_id, h.invoice_id, h.status", idArgs)) {
             Long oid = toLong(r.get("oid"));
             if (oid == null) continue;
             accumulateQty(invoice, oid, r.get("st"), toDec(r.get("q")));
@@ -264,7 +296,13 @@ public class BillPushStatusService {
         // 5) 组装结果（key = 订单主键字符串）
         for (Long id : ids) {
             Map<String, Object> m = new LinkedHashMap<>();
-            m.put("delivery", qtyState(delivery.map.get(id), orderQtyOf.get(id)));
+            // 发货情况按「已出库 - 已生效退货」净额判断：退货后应显示发货中，而不是发货完成
+            Agg.PerOrder deliveryAgg = delivery.map.get(id);
+            if (deliveryAgg != null) {
+                deliveryAgg.effQty = deliveryAgg.effQty
+                        .subtract(approvedReturnQtyOfOrder(id)).max(BigDecimal.ZERO);
+            }
+            m.put("delivery", qtyState(deliveryAgg, orderQtyOf.get(id)));
             m.put("invoice", qtyState(invoice.map.get(id), orderQtyOf.get(id)));
             ProdAgg pa = prodOf.get(id);
             Map<String, Object> prod = new LinkedHashMap<>();
@@ -302,7 +340,7 @@ public class BillPushStatusService {
     }
 
     private void accumulateQty(Agg agg, Long orderId, Object status, BigDecimal qty) {
-        if (BillStatusUtils.isVoided(status)) return; // 已作废一律剔除
+        if (BillStatusUtils.isVoided(status) || "已取消".equals(String.valueOf(status))) return; // 作废/取消一律剔除
         Agg.PerOrder a = agg.map.computeIfAbsent(orderId, k -> new Agg.PerOrder());
         a.billCount++;
         if (BillStatusUtils.isApprovedClass(status)) a.effQty = a.effQty.add(qty == null ? BigDecimal.ZERO : qty);
@@ -324,7 +362,7 @@ public class BillPushStatusService {
                 Long oid = orderIdByNo.get(r.get("sno") == null ? "" : String.valueOf(r.get("sno")));
                 if (oid == null) continue;
                 Object st = r.get("st");
-                if (BillStatusUtils.isVoided(st)) continue;
+                if (BillStatusUtils.isVoided(st) || "已取消".equals(String.valueOf(st))) continue;
                 Agg.PerOrder a = agg.map.computeIfAbsent(oid, k -> new Agg.PerOrder());
                 a.billCount++;
                 if (!BillStatusUtils.isApprovedClass(st)) a.pendingBills++;
@@ -340,6 +378,68 @@ public class BillPushStatusService {
         if (closeStatus != null && ((Number) closeStatus).intValue() == 1) return true;
         String s = status == null ? "" : String.valueOf(status).trim();
         return s.equals("已完工") || s.equals("已结案") || s.equals("已关闭");
+    }
+
+    /**
+     * 订单的已生效退货数量（2026-12-03）：退货可能来源于订单明细，也可能由销售出库单下推
+     * （那时 source_item_id 是出库明细ID），两种都回溯到订单明细后汇总；草稿/待审核/作废/取消不计。
+     */
+    private BigDecimal approvedReturnQtyOfOrder(Long orderId) {
+        BigDecimal total = BigDecimal.ZERO;
+        try {
+            for (Map<String, Object> r : jdbcTemplate.queryForList(
+                    "select distinct ri.return_item_id as rid, rh.status as st, ri.quantity as q,"
+                            + " ri.source_bill_type as stype,"
+                            + " (soi.order_id = ?) as direct_match, (sdoi.order_id = ?) as delivery_match"
+                            + " from sale_return_item ri"
+                            + " join sale_return rh on rh.return_id = ri.return_id"
+                            + " left join sale_order_item soi on soi.order_item_id = ri.source_item_id"
+                            + " left join sale_delivery_item sdi on sdi.delivery_item_id = ri.source_item_id"
+                            + " left join sale_order_item sdoi on sdoi.order_item_id = sdi.source_item_id"
+                            + " where soi.order_id = ? or sdoi.order_id = ?", orderId, orderId, orderId, orderId)) {
+                Object st = r.get("st");
+                if (BillStatusUtils.isVoided(st) || !BillStatusUtils.isApprovedClass(st)) continue;
+                // 退货行来源类型决定走哪个ID空间：出库退货看出库明细回溯，订单直退看订单明细；不看类型会撞号误计
+                String type = r.get("stype") == null ? "" : String.valueOf(r.get("stype"));
+                boolean deliverySourced = type.contains("销售出库");
+                boolean directMatch = Boolean.TRUE.equals(r.get("direct_match"))
+                        || "true".equalsIgnoreCase(String.valueOf(r.get("direct_match")));
+                boolean deliveryMatch = Boolean.TRUE.equals(r.get("delivery_match"))
+                        || "true".equalsIgnoreCase(String.valueOf(r.get("delivery_match")));
+                boolean matched = deliverySourced ? deliveryMatch : (type.contains("销售订单") ? directMatch : (directMatch || deliveryMatch));
+                if (!matched) continue;
+                total = total.add(toDec(r.get("q")));
+            }
+        } catch (Exception e) {
+            log.warn("下推状态取订单已退货数量失败 orderId={}", orderId, e);
+        }
+        return total;
+    }
+
+    /**
+     * 采购订单的已生效退货数量（2026-12-04）：采购退货来源入库明细，
+     * 经入库单明细的 source_row_no 回溯到源采购订单行。
+     */
+    private BigDecimal approvedPurchaseReturnQtyOfOrder(Long orderId) {
+        BigDecimal total = BigDecimal.ZERO;
+        try {
+            for (Map<String, Object> r : jdbcTemplate.queryForList(
+                    "select distinct pri.return_item_id as rid, pr.status as st, pri.quantity as q"
+                            + " from purchase_return_item pri"
+                            + " join purchase_return pr on pr.return_id = pri.return_id"
+                            + " join purchase_receipt_item rii on rii.receipt_item_id = pri.source_item_id"
+                            + " join purchase_receipt pin on pin.receipt_id = rii.receipt_id"
+                            + " join purchase_order po on po.order_id = ? and po.order_no = pin.source_bill_no"
+                            + " join purchase_order_item poi on poi.order_id = po.order_id and poi.line_no = rii.source_row_no",
+                    orderId)) {
+                Object st = r.get("st");
+                if (BillStatusUtils.isVoided(st) || !BillStatusUtils.isApprovedClass(st)) continue;
+                total = total.add(toDec(r.get("q")));
+            }
+        } catch (Exception e) {
+            log.warn("下推状态取采购订单已退货数量失败 orderId={}", orderId, e);
+        }
+        return total;
     }
 
     private static BigDecimal toDec(Object v) {
