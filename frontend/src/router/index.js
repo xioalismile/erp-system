@@ -19,6 +19,8 @@ const routes = [
     children: [
       // 工作台（固定标签，不可关闭）
       { path: 'dashboard', name: 'Dashboard', component: () => import('../views/dashboard/Dashboard.vue'), meta: { title: '工作台', affix: true } },
+      // 新看板（2026-12-03）：按角色展示不同视角；内容数据由各接口在服务端按数据权限过滤
+      { path: 'cockpit', name: 'Cockpit', component: () => import('../views/newboard/NewBoard.vue'), meta: { title: '新看板' } },
 
       // ========== 数据看板 ==========
       { path: 'databoard/finance', name: 'DataBoardFinance', component: () => import('../views/databoard/FinanceBoard.vue'), meta: { title: '财务看板' } },
@@ -616,7 +618,7 @@ router.beforeEach((to, from, next) => {
     // 首页根路径 /dashboard 是登录后默认落地页，所有有权登录的用户都应当能进入
     // （即使 72 条 menuRoutePaths 里写的是具体子看板 /crm/dashboard 等，也要豁免这个根路径，
     // 否则进入系统立即被拦到 403 等于"登录后卡死"）
-    if (to.path === '/dashboard') {
+    if (to.path === '/dashboard' || to.path === '/cockpit') {
       next()
       return
     }

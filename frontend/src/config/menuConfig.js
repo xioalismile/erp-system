@@ -35,6 +35,16 @@ export const MENU_GROUPS = [
     ]
   },
   {
+    key: 'cockpit',
+    label: '新看板',
+    icon: 'DataAnalysis',
+    isSingle: true,
+    roles: null, // 所有角色可见；页面内按角色决定视角，数据由接口按数据权限收敛
+    items: [
+      { path: '/cockpit', label: '新看板', itemKey: 'cockpit' }
+    ]
+  },
+  {
     key: 'databoard',
     label: '数据看板',
     icon: 'DataAnalysis',
