@@ -27,3 +27,10 @@ export function getInventoryBoard(period = 'month') {
     params: { period }
   })
 }
+
+export function getWipValuation() {
+  return request({
+    url: '/data-board/wip',
+    method: 'get'
+  })
+}

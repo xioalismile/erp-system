@@ -217,6 +217,7 @@ public class SaleOrderServiceImpl
     private final SysSerialNoConfigService sysSerialNoConfigService;
     private final BillRelationService billRelationService;
     private final PurchaseOrderService purchaseOrderService;
+    private final com.erp.purchase.mapper.PurchaseOrderItemMapper purchaseOrderItemMapper;
     private final WarehouseService warehouseService;
 
     @Autowired
@@ -771,6 +772,26 @@ public class SaleOrderServiceImpl
      */
     private void applyDrillFilter(QueryWrapper<SaleOrder> wrapper, Map<String, String> drill) {
         if (drill == null || drill.isEmpty()) return;
+        // 应收穿透：未收/逾期只看已生效订单，未收余额 = 价税合计 − 已收
+        boolean unpaidOnly = "1".equals(drill.get("unpaidOnly"));
+        boolean overdueOnly = "1".equals(drill.get("overdueOnly"));
+        Integer overdueMin = drillInt(drill.get("overdueMin"));
+        Integer overdueMax = drillInt(drill.get("overdueMax"));
+        if (unpaidOnly || overdueOnly || overdueMin != null || overdueMax != null) {
+            wrapper.eq("status", "已生效")
+                    .apply("COALESCE(net_amount, 0) > COALESCE(received_amount, 0)");
+        }
+        if (overdueOnly || overdueMin != null || overdueMax != null) {
+            String dueExpr = "(COALESCE(delivery_date, order_date) + COALESCE(" +
+                    "(SELECT pt.payment_days FROM payment_term pt WHERE pt.payment_term_id = sale_order.payment_term_id), " +
+                    "(SELECT pt2.payment_days FROM customer c JOIN payment_term pt2 ON pt2.payment_term_id = c.payment_term_id " +
+                    " WHERE c.customer_id = sale_order.customer_id), " +
+                    "(SELECT c2.credit_days FROM customer c2 WHERE c2.customer_id = sale_order.customer_id), 0))";
+            wrapper.apply("COALESCE(delivery_date, order_date) IS NOT NULL");
+            if (overdueOnly) wrapper.apply("(CURRENT_DATE - " + dueExpr + ") > 0");
+            if (overdueMin != null) wrapper.apply("(CURRENT_DATE - " + dueExpr + ") >= {0}", overdueMin);
+            if (overdueMax != null) wrapper.apply("(CURRENT_DATE - " + dueExpr + ") <= {0}", overdueMax);
+        }
         // 日期区间（单据日期，含端点）
         ListQuerySupport.applyDateRange(wrapper, "order_date", drill.get("startDate"), drill.get("endDate"));
         // 客户维度：统一入参 customerId
@@ -829,6 +850,11 @@ public class SaleOrderServiceImpl
     private static Long drillLong(String s) {
         if (s == null || s.isBlank()) return null;
         try { return Long.valueOf(s.trim()); } catch (NumberFormatException e) { return null; }
+    }
+
+    private static Integer drillInt(String s) {
+        if (s == null || s.isBlank()) return null;
+        try { return Integer.valueOf(s.trim()); } catch (NumberFormatException e) { return null; }
     }
 
     @Override
@@ -963,20 +989,19 @@ public class SaleOrderServiceImpl
         SaleOrderItem item = itemMapper.selectById(orderItemId);
         if (item == null) throw new BusinessException("订单明细不存在");
         BigDecimal currentQty = quantity != null ? quantity : BigDecimal.ZERO;
+        String column;
         switch (turnType) {
-            case "output":
-                item.setTurnedOutputQuantity(nvl(item.getTurnedOutputQuantity()).add(currentQty)); break;
-            case "return":
-                item.setTurnedReturnQuantity(nvl(item.getTurnedReturnQuantity()).add(currentQty)); break;
-            case "invoice":
-                item.setTurnedInvoiceQuantity(nvl(item.getTurnedInvoiceQuantity()).add(currentQty)); break;
-            case "produce":
-                item.setTurnedProduceQuantity(nvl(item.getTurnedProduceQuantity()).add(currentQty)); break;
-            case "subcontract":
-                item.setTurnedSubcontractQuantity(nvl(item.getTurnedSubcontractQuantity()).add(currentQty)); break;
+            case "output": column = "turned_output_quantity"; break;
+            case "return": column = "turned_return_quantity"; break;
+            case "invoice": column = "turned_invoice_quantity"; break;
+            case "produce": column = "turned_produce_quantity"; break;
+            case "subcontract": column = "turned_subcontract_quantity"; break;
             default: throw new BusinessException("未知的转单类型: " + turnType);
         }
-        itemMapper.updateById(item);
+        // 原子累加：避免并发审核时读-改-写丢更新（2026-12-03）
+        itemMapper.update(null, new UpdateWrapper<SaleOrderItem>()
+                .eq("order_item_id", orderItemId)
+                .setSql(column + " = COALESCE(" + column + ", 0) + (" + currentQty.toPlainString() + ")"));
         // 【2026-10-14 完结口径可配置】明细结案判定不再写死"只看发货"，统一走
         // recalcOrderCloseStatus 按「销售订单状态设置」三模式整单重算（设置中心 → 销售参数）：
         //   销售发货单（默认）= 净发货 ≥ 订购数量（与 2026-10-14 修正口径一致，退货冲减双向）；
@@ -993,8 +1018,11 @@ public class SaleOrderServiceImpl
         if (item == null) throw new BusinessException("订单明细不存在");
         BigDecimal delta = amountDelta != null ? amountDelta : BigDecimal.ZERO;
         if (delta.signum() == 0) return;
-        item.setTurnedInvoiceAmount(nvl(item.getTurnedInvoiceAmount()).add(delta).max(BigDecimal.ZERO));
-        itemMapper.updateById(item);
+        // 原子累加并封底 0，避免并发发票审核丢金额（2026-12-03）
+        itemMapper.update(null, new UpdateWrapper<SaleOrderItem>()
+                .eq("order_item_id", orderItemId)
+                .setSql("turned_invoice_amount = GREATEST(COALESCE(turned_invoice_amount, 0) + ("
+                        + delta.toPlainString() + "), 0)"));
         recalcOrderCloseStatus(orderId);
         log.info("订单明细已开票金额回写: 订单ID={}, 明细ID={}, 变动={}", orderId, orderItemId, delta);
     }
@@ -1027,7 +1055,10 @@ public class SaleOrderServiceImpl
     public void recalcOrderCloseStatus(Long orderId) {
         SaleOrder order = getById(orderId);
         if (order == null) return;
-        if ("手动结案".equals(order.getClosedReason())) return;
+        // 只有「当前确实处于手动结案状态」才跳过重算；反结案后 close_status=0，
+        // 不能因为历史 closed_reason 还留着"手动结案"就永久禁用自动结案（2026-12-03）
+        if ("手动结案".equals(order.getClosedReason())
+                && order.getCloseStatus() != null && order.getCloseStatus() == 1) return;
         List<SaleOrderItem> items = itemMapper.selectList(new QueryWrapper<SaleOrderItem>().eq("order_id", orderId));
         if (items == null || items.isEmpty()) return;
         String mode = getCloseMode();
@@ -1075,6 +1106,14 @@ public class SaleOrderServiceImpl
     }
 
     private static BigDecimal nvl(BigDecimal v) { return v == null ? BigDecimal.ZERO : v; }
+
+    /** 按"本次数量/原数量"等比折算金额（部分下推采购时保持税额/净额口径） */
+    private static BigDecimal scaleByQty(BigDecimal amount, BigDecimal qty, BigDecimal baseQty) {
+        if (amount == null) return BigDecimal.ZERO;
+        if (baseQty == null || baseQty.signum() <= 0 || qty == null) return amount;
+        if (qty.compareTo(baseQty) == 0) return amount;
+        return amount.multiply(qty).divide(baseQty, 2, RoundingMode.HALF_UP);
+    }
 
     private void updateQuoteTurnedQty(SaleOrder order, List<SaleOrderItem> items) {
         if (items == null || items.isEmpty()) return;
@@ -1395,7 +1434,30 @@ public class SaleOrderServiceImpl
         }
 
         if (deliveryItems.isEmpty()) {
-            throw new BusinessException("该销售订单的发货数量已全部下推（含草稿/待审核），不能重复下推生成销售出库单");
+            // 说清楚被谁占用：换货生成的替换出库草稿等也应点名，用户才能去「去向单据」处理（2026-12-04）
+            java.util.Set<String> occupied = new java.util.LinkedHashSet<>();
+            java.util.List<Long> orderItemIds = new ArrayList<>();
+            for (SaleOrderItem oi : orderItems) {
+                if (oi.getOrderItemId() != null) orderItemIds.add(oi.getOrderItemId());
+            }
+            if (!orderItemIds.isEmpty()) {
+                for (SaleDeliveryItem di : saleDeliveryItemMapper.selectList(
+                        new QueryWrapper<SaleDeliveryItem>().in("source_item_id", orderItemIds))) {
+                    SaleDelivery head = saleDeliveryService.getById(di.getDeliveryId());
+                    if (head == null || BillStatusUtils.isVoided(head.getStatus())
+                            || "已取消".equals(head.getStatus())) continue;
+                    String label = head.getDeliveryNo() + "（" + head.getStatus();
+                    if (head.getSourceBillType() != null && head.getSourceBillType().contains("销售换货单")) {
+                        label += "，换货单 " + head.getSourceBillNo();
+                    }
+                    occupied.add(label + "）");
+                }
+            }
+            String occupiedTip = occupied.isEmpty() ? ""
+                    : "；占用单据: " + String.join("、", occupied.stream().limit(3).toList())
+                    + (occupied.size() > 3 ? " 等" : "");
+            throw new BusinessException("该销售订单的发货数量已全部下推（含草稿/待审核）"
+                    + occupiedTip + "，请在「去向单据」处理后再下推");
         }
 
         saleDeliveryService.saveDeliveryWithItems(delivery, deliveryItems);
@@ -1417,16 +1479,48 @@ public class SaleOrderServiceImpl
                     || "已取消".equals(head.getStatus())) continue;
             delivered = delivered.add(nvl(item.getQuantity()));
         }
+        BigDecimal returned = sumApprovedReturnedQty(orderItem.getOrderItemId());
+        return orderQty.subtract(delivered).add(returned).max(BigDecimal.ZERO);
+    }
+
+    /**
+     * 订单明细的已生效退货数量（2026-12-03：退货后继续发货）。
+     * 销售退货大多由销售出库单下推，sale_return_item.source_item_id 存的是【出库明细ID】，
+     * 与订单明细ID不在同一命名空间；只按订单明细ID查会永远查不到 → 剩余可发数量算成 0，
+     * 退货后无法再从订单下推出库。这里两条路径都查并按来源类型归位，避免两个ID空间撞号误计。
+     */
+    @Override
+    public BigDecimal sumApprovedReturnedQty(Long orderItemId) {
+        if (orderItemId == null) return BigDecimal.ZERO;
+        java.util.Set<Long> deliveryItemIds = new java.util.LinkedHashSet<>();
+        for (SaleDeliveryItem di : saleDeliveryItemMapper.selectList(
+                new QueryWrapper<SaleDeliveryItem>().eq("source_item_id", orderItemId))) {
+            if (di.getDeliveryItemId() != null) deliveryItemIds.add(di.getDeliveryItemId());
+        }
+        java.util.Set<Long> candidateIds = new java.util.LinkedHashSet<>();
+        candidateIds.add(orderItemId);
+        candidateIds.addAll(deliveryItemIds);
         BigDecimal returned = BigDecimal.ZERO;
         for (SaleReturnItem item : saleReturnItemMapper.selectList(
-                new QueryWrapper<SaleReturnItem>().eq("source_item_id", orderItem.getOrderItemId()))) {
+                new QueryWrapper<SaleReturnItem>().in("source_item_id", candidateIds))) {
+            String type = item.getSourceBillType();
+            boolean deliverySourced = "销售出库单".equals(type) || "销售出库".equals(type);
+            if (!deliverySourced && (type == null || !"销售订单".equals(type))
+                    && deliveryItemIds.contains(item.getSourceItemId())) {
+                deliverySourced = true; // 历史数据来源类型缺失，但ID确实落在本订单明细的出库明细上
+            }
+            if (deliverySourced) {
+                if (!deliveryItemIds.contains(item.getSourceItemId())) continue;
+            } else if (!orderItemId.equals(item.getSourceItemId())) {
+                continue;
+            }
             SaleReturn head = saleReturnMapper.selectById(item.getReturnId());
             if (head == null || BillStatusUtils.isVoided(head.getStatus())
                     || "已取消".equals(head.getStatus())) continue;
             if (!BillStatusUtils.isApprovedClass(head.getStatus())) continue;
             returned = returned.add(nvl(item.getQuantity()));
         }
-        return orderQty.subtract(delivered).add(returned).max(BigDecimal.ZERO);
+        return returned;
     }
 
     /**
@@ -1505,6 +1599,21 @@ public class SaleOrderServiceImpl
         int lineNo = 1;
         for (SaleOrderItem oi : groupedItems) {
             if (oi.getMaterialId() == null) continue;
+            BigDecimal orderedQty = nvl(oi.getQuantity());
+            // 已下推采购数量（未作废/未取消的采购订单行），按剩余量下推，防止改小采购单后重复全量下推（2026-12-03）
+            BigDecimal pushedQty = BigDecimal.ZERO;
+            for (PurchaseOrderItem prior : purchaseOrderItemMapper.selectList(
+                    new QueryWrapper<PurchaseOrderItem>()
+                            .eq("source_bill_type", "销售订单")
+                            .eq("source_item_id", oi.getOrderItemId()))) {
+                PurchaseOrder head = purchaseOrderService.getById(prior.getOrderId());
+                if (head == null || "已作废".equals(head.getStatus()) || "已取消".equals(head.getStatus())) continue;
+                pushedQty = pushedQty.add(nvl(prior.getQuantity()));
+            }
+            BigDecimal remainingQty = orderedQty.subtract(pushedQty);
+            if (orderedQty.signum() > 0 && remainingQty.signum() <= 0) continue;
+            if (remainingQty.signum() <= 0) remainingQty = orderedQty;
+
             PurchaseOrderItem pi = new PurchaseOrderItem();
             pi.setLineNo(lineNo++);
             pi.setMaterialId(oi.getMaterialId());
@@ -1512,14 +1621,14 @@ public class SaleOrderServiceImpl
             pi.setMaterialName(oi.getMaterialName());
             pi.setSpecification(oi.getSpecification());
             pi.setUnitId(oi.getUnitId());
-            pi.setQuantity(oi.getQuantity());
+            pi.setQuantity(remainingQty);
             pi.setUnitPrice(oi.getUnitPrice() != null ? oi.getUnitPrice() : BigDecimal.ZERO);
             pi.setDiscountRate(oi.getDiscountRate() != null ? oi.getDiscountRate() : BigDecimal.ZERO);
-            pi.setDiscountAmount(oi.getDiscountAmount() != null ? oi.getDiscountAmount() : BigDecimal.ZERO);
+            pi.setDiscountAmount(scaleByQty(oi.getDiscountAmount(), remainingQty, orderedQty));
             pi.setTaxRate(oi.getTaxRate() != null ? oi.getTaxRate() : BigDecimal.ZERO);
-            pi.setAmount(oi.getAmount() != null ? oi.getAmount() : BigDecimal.ZERO);
-            pi.setTaxAmount(oi.getTaxAmount() != null ? oi.getTaxAmount() : BigDecimal.ZERO);
-            pi.setNetAmount(oi.getNetAmount() != null ? oi.getNetAmount() : BigDecimal.ZERO);
+            pi.setAmount(scaleByQty(oi.getAmount(), remainingQty, orderedQty));
+            pi.setTaxAmount(scaleByQty(oi.getTaxAmount(), remainingQty, orderedQty));
+            pi.setNetAmount(scaleByQty(oi.getNetAmount(), remainingQty, orderedQty));
             pi.setDeliveryDate(order.getDeliveryDate());
             // 建立与销售订单明细的关联链路
             pi.setSourceBillType("销售订单");

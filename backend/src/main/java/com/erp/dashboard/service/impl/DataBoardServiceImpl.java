@@ -2,8 +2,10 @@ package com.erp.dashboard.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.erp.basedata.entity.MaterialCategory;
+import com.erp.basedata.entity.PaymentTerm;
 import com.erp.basedata.entity.UnitOfMeasure;
 import com.erp.basedata.mapper.MaterialCategoryMapper;
+import com.erp.basedata.mapper.PaymentTermMapper;
 import com.erp.basedata.mapper.UnitOfMeasureMapper;
 import com.erp.crm.entity.Opportunity;
 import com.erp.crm.entity.SalesTargetCompany;
@@ -24,6 +26,12 @@ import com.erp.finance.expense.purchase.entity.PurchaseExpense;
 import com.erp.finance.expense.purchase.mapper.PurchaseExpenseMapper;
 import com.erp.finance.expense.sale.entity.SaleExpense;
 import com.erp.finance.expense.sale.mapper.SaleExpenseMapper;
+import com.erp.finance.cost.calculation.entity.CostCalculation;
+import com.erp.finance.cost.calculation.entity.CostCalculationItem;
+import com.erp.finance.cost.calculation.mapper.CostCalculationItemMapper;
+import com.erp.finance.cost.calculation.mapper.CostCalculationMapper;
+import com.erp.production.entity.WorkOrder;
+import com.erp.production.mapper.WorkOrderMapper;
 import com.erp.finance.mapper.AccountsReceivableMapper;
 import com.erp.finance.mapper.OperationExpenseAllocationMapper;
 import com.erp.finance.mapper.OperationExpenseMapper;
@@ -84,8 +92,12 @@ public class DataBoardServiceImpl implements DataBoardService {
     private final CustomFieldValueMapper customFieldValueMapper;
     private final CustomFieldMapper customFieldMapper;
     private final UnitOfMeasureMapper unitOfMeasureMapper;
+    private final PaymentTermMapper paymentTermMapper;
     private final com.erp.common.scope.DataScopeResolver dataScopeResolver;
     private final SaleCostResolver saleCostResolver;
+    private final WorkOrderMapper workOrderMapper;
+    private final CostCalculationMapper costCalculationMapper;
+    private final CostCalculationItemMapper costCalculationItemMapper;
 
     private static final String AUDITED = "已生效";
     private static final int TARGET_WARN_RATE = 85;
@@ -128,30 +140,30 @@ public class DataBoardServiceImpl implements DataBoardService {
         BigDecimal financeExp = expenseTypeAmount(expenseByType, "财务费用");
 
         // ---- 净利润 = 毛利 - 销售费用 - 采购费用 - 税金 ----
-        // 说明：成本为完全成本法（销售订单明细 avg_cost 取自成本核算单 unit_cost，已含运营费用分摊），
-        // 故此处不再重复扣减运营(管理)费用，避免同一笔费用扣两次。
-        BigDecimal taxAmount = periodOrders.stream()
+        // 口径：毛利已是不含税营收 − 销售成本；税金只取参与毛利明细的税额，
+        // 避免“成本缺失行收入没算、税却照扣”导致净利润被少算。
+        BigDecimal taxAmountAll = periodOrders.stream()
                 .map(o -> nvl(o.getTaxAmount())).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal taxAmount = agg.grossTaxAmount;
         BigDecimal netProfit = agg.grossProfit.subtract(saleExp).subtract(purchaseExp).subtract(taxAmount);
 
-        // ---- 应收（【2026-10-19 设计图 v3】改按销售订单口径：未收余额 = 订单价税合计 − 订单已收，不再读应收单表） ----
+        // ---- 应收（2026-10-19 设计 v3：销售订单口径，未收余额 = 订单价税合计 − 订单已收） ----
         QueryWrapper<SaleOrder> arSoWrapper = new QueryWrapper<SaleOrder>().eq("status", "已生效");
         if (scopeCtx != null) scopeCtx.applyTo(arSoWrapper, "saler_id");
         List<SaleOrder> openArOrders = saleOrderMapper.selectList(arSoWrapper);
+        Map<Long, Integer> paymentDays = paymentDaysMap();
+        Map<Long, Integer> customerDays = customerPaymentDaysMap(paymentDays);
         BigDecimal arBalance = BigDecimal.ZERO, arOverdue = BigDecimal.ZERO, riskAmount = BigDecimal.ZERO;
         for (SaleOrder so : openArOrders) {
             BigDecimal bal = nvl(so.getNetAmount()).subtract(nvl(so.getReceivedAmount()));
             if (bal.compareTo(BigDecimal.ZERO) <= 0) continue;
             arBalance = arBalance.add(bal);
-            LocalDate base = so.getDeliveryDate() != null ? so.getDeliveryDate() : so.getOrderDate();
-            if (base != null) {
-                long over = ChronoUnit.DAYS.between(base, today);
-                if (over > 0) arOverdue = arOverdue.add(bal);
-                if (over > 180) riskAmount = riskAmount.add(bal);
-            }
+            long over = overdueDays(so, today, paymentDays, customerDays);
+            if (over > 0) arOverdue = arOverdue.add(bal);
+            if (over > 180) riskAmount = riskAmount.add(bal);
         }
-        // 应收周转天数 = 应收余额 / (期间营收 / 天数)
-        BigDecimal dailyRevenue = agg.revenueAmount.divide(BigDecimal.valueOf(days), 2, RoundingMode.HALF_UP);
+        // 应收周转天数 = 应收余额 / (期间含税营收 / 天数)，分子分母同为含税口径
+        BigDecimal dailyRevenue = agg.netRevenue.divide(BigDecimal.valueOf(days), 2, RoundingMode.HALF_UP);
         BigDecimal arTurnoverDays = dailyRevenue.compareTo(BigDecimal.ZERO) > 0
                 ? arBalance.divide(dailyRevenue, 1, RoundingMode.HALF_UP) : BigDecimal.ZERO;
 
@@ -189,11 +201,11 @@ public class DataBoardServiceImpl implements DataBoardService {
         for (SaleOrder o : periodOrders) {
             String region = o.getCustomerId() == null ? null : regionByCustomer.get(o.getCustomerId());
             regionDist.merge(region == null || region.isBlank() ? "未填写" : region,
-                    nvl(o.getNetAmount()), BigDecimal::add);
+                    nvl(o.getTotalAmount()), BigDecimal::add);
         }
 
-        // ---- 图表：账龄分布（复用财务账龄口径：销售订单未收余额，起算日=发货日期，无发货取订单日期） ----
-        List<Map<String, Object>> arAging = buildArAgingOrders(openArOrders, today);
+        // ---- 图表：账龄分布（销售订单未收余额，起算日=发货日期+付款条件天数） ----
+        List<Map<String, Object>> arAging = buildArAgingOrders(openArOrders, today, paymentDays, customerDays);
 
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("period", period);
@@ -214,17 +226,19 @@ public class DataBoardServiceImpl implements DataBoardService {
         netProfitDetail.put("saleExpense", saleExp);
         netProfitDetail.put("purchaseExpense", purchaseExp);
         netProfitDetail.put("taxAmount", taxAmount);
-        netProfitDetail.put("manageExpenseInCost", manageExp); // 参考值：已随完全成本法进入销售成本，不再单列扣减
+        netProfitDetail.put("taxAmountAll", taxAmountAll);
+        netProfitDetail.put("manageExpenseInCost", manageExp); // 参考值：按现有完全成本口径不重复扣减
         data.put("netProfitDetail", netProfitDetail);
         data.put("expenseSale", saleExp);
         data.put("expensePurchase", purchaseExp);
         data.put("expenseManage", manageExp);
         data.put("expenseTotal", saleExp.add(purchaseExp).add(manageExp));
-        data.put("saleExpenseRate", rate(saleExp, agg.netRevenue));
-        data.put("manageExpenseRate", rate(manageExp, agg.netRevenue));
+        data.put("saleExpenseRate", rate(saleExp, agg.revenueAmount));
+        data.put("manageExpenseRate", rate(manageExp, agg.revenueAmount));
         data.put("financeExpense", financeExp);
-        data.put("financeExpenseRate", rate(financeExp, agg.netRevenue));
+        data.put("financeExpenseRate", rate(financeExp, agg.revenueAmount));
         data.put("taxAmount", taxAmount);
+        data.put("taxAmountAll", taxAmountAll);
         data.put("arBalance", arBalance);
         data.put("arOverdue", arOverdue);
         data.put("riskAmount", riskAmount);
@@ -271,7 +285,7 @@ public class DataBoardServiceImpl implements DataBoardService {
                 ? periodSale.multiply(BigDecimal.valueOf(100)).divide(target, 1, RoundingMode.HALF_UP)
                 : BigDecimal.ZERO;
 
-        // 回款率 = 已生效销售订单的 已收/应收（【2026-10-19 设计图 v3】改按订单口径，不再读应收单表；数据权限过滤）
+        // 回款率 = 订单已收 / 订单应收（按单封顶，超额收款不放大回款率）
         QueryWrapper<SaleOrder> allSoWrapper = new QueryWrapper<SaleOrder>().eq("status", "已生效");
         if (scopeCtx != null) scopeCtx.applyTo(allSoWrapper, "saler_id");
         List<SaleOrder> allSo = saleOrderMapper.selectList(allSoWrapper);
@@ -279,35 +293,41 @@ public class DataBoardServiceImpl implements DataBoardService {
         Map<Long, String> soCustName = customerMapper.selectList(null).stream()
                 .filter(c -> c.getCustomerId() != null)
                 .collect(Collectors.toMap(Customer::getCustomerId, c -> c.getCustomerName() == null ? "未知客户" : c.getCustomerName(), (a, b) -> a));
-        BigDecimal arTotal = BigDecimal.ZERO, arPaid = BigDecimal.ZERO, arOverdue = BigDecimal.ZERO;
+        Map<Long, Integer> paymentDays = paymentDaysMap();
+        Map<Long, Integer> customerDays = customerPaymentDaysMap(paymentDays);
+        BigDecimal arTotal = BigDecimal.ZERO, arBalance = BigDecimal.ZERO, arOverdue = BigDecimal.ZERO;
         Map<String, BigDecimal[]> overdueByCust = new LinkedHashMap<>(); // name -> [amount, maxDays]
+        Map<String, Long> overdueCustomerId = new LinkedHashMap<>();
         for (SaleOrder so : allSo) {
             BigDecimal net = nvl(so.getNetAmount());
             BigDecimal rec = nvl(so.getReceivedAmount());
             arTotal = arTotal.add(net);
-            arPaid = arPaid.add(rec);
             BigDecimal bal = net.subtract(rec);
             if (bal.compareTo(BigDecimal.ZERO) <= 0) continue;
-            LocalDate base = so.getDeliveryDate() != null ? so.getDeliveryDate() : so.getOrderDate();
-            if (base != null) {
-                long over = ChronoUnit.DAYS.between(base, today);
-                if (over > 0) {
-                    arOverdue = arOverdue.add(bal);
-                    String cname = so.getCustomerId() != null
-                            ? soCustName.getOrDefault(so.getCustomerId(), "未知客户")
-                            : (so.getCustomerName() == null || so.getCustomerName().isBlank() ? "未知客户" : so.getCustomerName());
-                    BigDecimal[] v = overdueByCust.computeIfAbsent(cname, k -> new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
-                    v[0] = v[0].add(bal);
-                    if (BigDecimal.valueOf(over).compareTo(v[1]) > 0) v[1] = BigDecimal.valueOf(over);
-                }
+            arBalance = arBalance.add(bal);
+            long over = overdueDays(so, today, paymentDays, customerDays);
+            if (over > 0) {
+                arOverdue = arOverdue.add(bal);
+                String cname = so.getCustomerId() != null
+                        ? soCustName.getOrDefault(so.getCustomerId(), "未知客户")
+                        : (so.getCustomerName() == null || so.getCustomerName().isBlank() ? "未知客户" : so.getCustomerName());
+                BigDecimal[] v = overdueByCust.computeIfAbsent(cname, k -> new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
+                v[0] = v[0].add(bal);
+                if (BigDecimal.valueOf(over).compareTo(v[1]) > 0) v[1] = BigDecimal.valueOf(over);
+                if (so.getCustomerId() != null) overdueCustomerId.putIfAbsent(cname, so.getCustomerId());
             }
         }
+        BigDecimal paybackRate = arTotal.compareTo(BigDecimal.ZERO) > 0
+                ? arTotal.subtract(arBalance).multiply(BigDecimal.valueOf(100))
+                    .divide(arTotal, 1, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO;
         List<Map<String, Object>> overdueTop = overdueByCust.entrySet().stream()
                 .sorted((a, b) -> b.getValue()[0].compareTo(a.getValue()[0]))
                 .limit(10)
                 .map(e -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("customerName", e.getKey());
+                    m.put("customerId", overdueCustomerId.get(e.getKey()));
                     m.put("overdueAmount", e.getValue()[0]);
                     m.put("overdueDays", e.getValue()[1]);
                     return m;
@@ -438,11 +458,11 @@ public class DataBoardServiceImpl implements DataBoardService {
         data.put("targetRate", targetRate);
         data.put("targetWarn", target.compareTo(BigDecimal.ZERO) > 0
                 && targetRate.compareTo(BigDecimal.valueOf(TARGET_WARN_RATE)) < 0);
-        data.put("paybackRate", rate(arPaid, arTotal));
+        data.put("paybackRate", paybackRate);
         data.put("arOverdue", arOverdue);
         data.put("pipelineAmount", pipeline);
         data.put("pipelineCount", opps.size());
-        data.put("saleExpenseRate", rate(saleExp, agg.netRevenue));
+        data.put("saleExpenseRate", rate(saleExp, agg.revenueAmount));
         data.put("saleTrend", saleTrend);
         data.put("productLineDist", toNameValueList(lineDist));
         data.put("productLineRef", productLineOptions());
@@ -480,13 +500,25 @@ public class DataBoardServiceImpl implements DataBoardService {
         QueryWrapper<Inventory> stockWrapper = new QueryWrapper<>();
         if (visibleStockIds != null) stockWrapper.in("stock_id", visibleStockIds);
         List<Inventory> stocks = inventoryMapper.selectList(stockWrapper);
-        BigDecimal stockTotalAmount = BigDecimal.ZERO, longAgeAmount = BigDecimal.ZERO;
+        BigDecimal stockTotalAmount = BigDecimal.ZERO, stockTotalQuantity = BigDecimal.ZERO, longAgeAmount = BigDecimal.ZERO;
+        int negativeStockCount = 0;
+        BigDecimal negativeStockQuantity = BigDecimal.ZERO, negativeStockAmount = BigDecimal.ZERO;
         Map<Long, BigDecimal> qtyByMaterial = new HashMap<>();
         Map<Long, Object[]> longAgeByMaterial = new LinkedHashMap<>(); // materialId -> [amount, code, name]
         for (Inventory inv : stocks) {
+            BigDecimal qty = nvl(inv.getQuantity());
             BigDecimal cost = nvl(inv.getTotalCost());
+            // 负库存是数据异常，不参与库存金额/数量/库龄估值；单独计数供排查。
+            if (qty.compareTo(BigDecimal.ZERO) < 0) {
+                negativeStockCount++;
+                negativeStockQuantity = negativeStockQuantity.add(qty);
+                negativeStockAmount = negativeStockAmount.add(cost);
+                qtyByMaterial.merge(inv.getMaterialId(), qty, BigDecimal::add);
+                continue;
+            }
             stockTotalAmount = stockTotalAmount.add(cost);
-            qtyByMaterial.merge(inv.getMaterialId(), nvl(inv.getQuantity()), BigDecimal::add);
+            stockTotalQuantity = stockTotalQuantity.add(qty);
+            qtyByMaterial.merge(inv.getMaterialId(), qty, BigDecimal::add);
             if (inv.getLastInDate() != null && ChronoUnit.DAYS.between(inv.getLastInDate(), today) > 90) {
                 longAgeAmount = longAgeAmount.add(cost);
                 Object[] v = longAgeByMaterial.computeIfAbsent(inv.getMaterialId(),
@@ -543,7 +575,7 @@ public class DataBoardServiceImpl implements DataBoardService {
                 ? BigDecimal.valueOf(365).divide(turnoverRate, 1, RoundingMode.HALF_UP) : BigDecimal.ZERO;
 
         // 平均可销天数 = 当前库存数量 / 日均销量（销售订单明细数量口径，替代原"日均出库"）
-        BigDecimal totalQty = qtyByMaterial.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal totalQty = stockTotalQuantity;
         BigDecimal periodSaleQty = itemsOfOrders(auditedOrders(start, end, scopeCtx)).stream()
                 .map(it -> nvl(it.getQuantity())).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal dailySale = periodSaleQty.divide(BigDecimal.valueOf(days), 2, RoundingMode.HALF_UP);
@@ -613,6 +645,9 @@ public class DataBoardServiceImpl implements DataBoardService {
         data.put("periodLabel", periodLabel(period));
         data.put("stockTotalAmount", stockTotalAmount);
         data.put("stockTotalQuantity", totalQty);
+        data.put("negativeStockCount", negativeStockCount);
+        data.put("negativeStockQuantity", negativeStockQuantity);
+        data.put("negativeStockAmount", negativeStockAmount);
         data.put("periodOutAmount", periodOutAmount);
         data.put("periodSaleQty", periodSaleQty);
         data.put("beginStockAmount", beginStockAmount);
@@ -632,6 +667,130 @@ public class DataBoardServiceImpl implements DataBoardService {
         data.put("stockVsSaleTrend", stockVsSale);
         data.put("shortageList", shortageList.size() > 10 ? shortageList.subList(0, 10) : shortageList);
         data.put("staleList", staleList.size() > 10 ? staleList.subList(0, 10) : staleList);
+        return data;
+    }
+
+    // ==================== 在制金额 ====================
+
+    /**
+     * 在制金额 = 未关闭已生效工单的剩余数量 × 经校验的核算单位成本。
+     *
+     * <p>单位成本优先取成本核算明细金额合计 / 核算数量（明细是成本归集的源数据），
+     * 明细缺失时才回退表头 total_cost / quantity；两者都取不到的行计入
+     * missingCostOrderCount，金额按 0 计，不拿旧 unit_cost 硬凑。</p>
+     */
+    @Override
+    public Map<String, Object> getWipValuation(com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx) {
+        QueryWrapper<WorkOrder> wrapper = new QueryWrapper<WorkOrder>()
+                .eq("status", AUDITED)
+                .apply("(close_status IS NULL OR close_status <> 1)")
+                .apply("quantity > COALESCE(completed_quantity, 0)");
+        if (scopeCtx != null) scopeCtx.applyTo(wrapper, null, "created_by");
+        List<WorkOrder> orders = workOrderMapper.selectList(wrapper);
+
+        Map<Long, BigDecimal> unitCostByMaterial = new LinkedHashMap<>();
+        if (!orders.isEmpty()) {
+            Set<Long> materialIds = orders.stream()
+                    .map(WorkOrder::getMaterialId)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
+            if (!materialIds.isEmpty()) {
+                List<CostCalculation> calcs = costCalculationMapper.selectList(
+                        new QueryWrapper<CostCalculation>()
+                                .in("material_id", materialIds)
+                                .in("status", "已生效", "已确认")
+                                .orderByDesc("calc_date")
+                                .orderByDesc("id"));
+                Map<Long, CostCalculation> latestByMaterial = new LinkedHashMap<>();
+                for (CostCalculation calc : calcs) {
+                    if (calc.getMaterialId() != null) {
+                        latestByMaterial.putIfAbsent(calc.getMaterialId(), calc);
+                    }
+                }
+                List<Long> calcIds = latestByMaterial.values().stream()
+                        .map(CostCalculation::getId)
+                        .filter(Objects::nonNull)
+                        .toList();
+                Map<Long, BigDecimal> itemTotalByCalc = new HashMap<>();
+                if (!calcIds.isEmpty()) {
+                    List<CostCalculationItem> items = costCalculationItemMapper.selectList(
+                            new QueryWrapper<CostCalculationItem>().in("calc_id", calcIds));
+                    for (CostCalculationItem item : items) {
+                        if (item.getCalcId() == null) continue;
+                        itemTotalByCalc.merge(item.getCalcId(), nvl(item.getAmount()), BigDecimal::add);
+                    }
+                }
+                for (Map.Entry<Long, CostCalculation> entry : latestByMaterial.entrySet()) {
+                    CostCalculation calc = entry.getValue();
+                    BigDecimal quantity = nvl(calc.getQuantity());
+                    BigDecimal itemTotal = itemTotalByCalc.get(calc.getId());
+                    BigDecimal unit = null;
+                    if (quantity.compareTo(BigDecimal.ZERO) > 0 && itemTotal != null
+                            && itemTotal.compareTo(BigDecimal.ZERO) > 0) {
+                        unit = itemTotal.divide(quantity, 2, RoundingMode.HALF_UP);
+                    } else if (quantity.compareTo(BigDecimal.ZERO) > 0
+                            && nvl(calc.getTotalCost()).compareTo(BigDecimal.ZERO) > 0) {
+                        unit = nvl(calc.getTotalCost()).divide(quantity, 2, RoundingMode.HALF_UP);
+                    }
+                    if (unit != null && unit.compareTo(BigDecimal.ZERO) > 0) {
+                        unitCostByMaterial.put(entry.getKey(), unit);
+                    }
+                }
+            }
+        }
+
+        List<Map<String, Object>> rows = new ArrayList<>();
+        BigDecimal amount = BigDecimal.ZERO;
+        BigDecimal quantity = BigDecimal.ZERO;
+        int covered = 0;
+        int missing = 0;
+        long delayed = 0;
+        LocalDate today = LocalDate.now();
+        for (WorkOrder order : orders) {
+            BigDecimal totalQty = nvl(order.getQuantity());
+            BigDecimal completedQty = nvl(order.getCompletedQuantity());
+            BigDecimal remaining = totalQty.subtract(completedQty);
+            if (remaining.compareTo(BigDecimal.ZERO) <= 0) continue;
+            BigDecimal unit = unitCostByMaterial.get(order.getMaterialId());
+            BigDecimal rowAmount = unit == null ? BigDecimal.ZERO : unit.multiply(remaining).setScale(2, RoundingMode.HALF_UP);
+            if (unit == null) {
+                missing++;
+            } else {
+                covered++;
+            }
+            if (order.getPlanEndDate() != null && order.getPlanEndDate().isBefore(today)) {
+                delayed++;
+            }
+            amount = amount.add(rowAmount);
+            quantity = quantity.add(remaining);
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("orderId", order.getOrderId());
+            row.put("orderNo", order.getOrderNo());
+            row.put("materialId", order.getMaterialId());
+            row.put("materialCode", order.getMaterialCode());
+            row.put("materialName", order.getMaterialName());
+            row.put("quantity", totalQty);
+            row.put("completedQuantity", completedQty);
+            row.put("remainingQuantity", remaining);
+            row.put("unitCost", unit == null ? BigDecimal.ZERO : unit);
+            row.put("amount", rowAmount);
+            row.put("costSource", unit == null ? "缺失" : "核算明细");
+            row.put("planEndDate", order.getPlanEndDate());
+            rows.add(row);
+        }
+        rows.sort((a, b) -> ((BigDecimal) b.get("amount")).compareTo((BigDecimal) a.get("amount")));
+
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("asOf", LocalDate.now().toString());
+        data.put("amount", amount.setScale(2, RoundingMode.HALF_UP));
+        data.put("orderCount", rows.size());
+        data.put("quantity", quantity);
+        data.put("coveredOrderCount", covered);
+        data.put("missingCostOrderCount", missing);
+        data.put("delayedOrderCount", delayed);
+        data.put("coverageRate", rows.isEmpty() ? BigDecimal.ZERO
+                : BigDecimal.valueOf(covered * 100L).divide(BigDecimal.valueOf(rows.size()), 1, RoundingMode.HALF_UP));
+        data.put("rows", rows);
         return data;
     }
 
@@ -692,10 +851,9 @@ public class DataBoardServiceImpl implements DataBoardService {
         return items;
     }
 
-    /** 订单聚合：含税金额/不含税金额/成本/毛利。
-     *  不含税营收以明细为准（订单头 net_amount = 明细合计，二者只取其一防重复累计）；
-     *  无明细的订单兜底取订单头。
-     *  销售成本按「单据成本 → 核算成本 → 库存成本 → 采购价」三级兜底，缺失行不参与毛利计算。 */
+    /** 订单聚合：不含税营收（total_amount/明细 amount）、含税营收（net_amount）、成本、毛利。
+     *  毛利只取成本可用的明细，并按不含税口径计算；缺失行不参与毛利。
+     *  销售成本按「单据成本 → 核算成本 → 库存成本 → 采购价」兜底。 */
     private OrderAgg aggregateOrders(List<SaleOrder> orders) {
         OrderAgg agg = new OrderAgg();
         agg.revenueAmount = sumAmount(orders);
@@ -704,6 +862,8 @@ public class DataBoardServiceImpl implements DataBoardService {
         if (items.isEmpty()) {
             agg.netRevenue = headerNet;
             agg.grossBaseNet = headerNet;
+            agg.grossTaxAmount = orders.stream().map(o -> nvl(o.getTaxAmount()))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
             agg.grossProfit = BigDecimal.ZERO;
             Map<String, Object> stats = new LinkedHashMap<>();
             stats.put("totalRows", orders.size());
@@ -719,7 +879,8 @@ public class DataBoardServiceImpl implements DataBoardService {
             SaleOrderItem it = items.get(i);
             agg.netRevenue = agg.netRevenue.add(nvl(it.getNetAmount()));
             if (!cost.included.get(i)) continue;
-            agg.grossBaseNet = agg.grossBaseNet.add(nvl(it.getNetAmount()));
+            agg.grossBaseNet = agg.grossBaseNet.add(nvl(it.getAmount()));
+            agg.grossTaxAmount = agg.grossTaxAmount.add(nvl(it.getTaxAmount()));
             BigDecimal qty = it.getQuantity() == null ? BigDecimal.ZERO : it.getQuantity();
             agg.costAmount = agg.costAmount.add(cost.unitCosts.get(i).multiply(qty));
         }
@@ -754,7 +915,7 @@ public class DataBoardServiceImpl implements DataBoardService {
             if (!cost.included.get(i)) continue;
             String line = it.getMaterialId() == null ? "未分类" : lineByMaterial.getOrDefault(it.getMaterialId(), "未分类");
             BigDecimal[] v = byLine.computeIfAbsent(line, k -> new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
-            v[0] = v[0].add(nvl(it.getNetAmount()));
+            v[0] = v[0].add(nvl(it.getAmount()));
             v[1] = v[1].add(cost.unitCosts.get(i).multiply(nvl(it.getQuantity())));
         }
         return byLine.entrySet().stream().map(e -> {
@@ -823,15 +984,15 @@ public class DataBoardServiceImpl implements DataBoardService {
         return map;
     }
 
-    private List<Map<String, Object>> buildArAgingOrders(List<SaleOrder> orders, LocalDate today) {
+    private List<Map<String, Object>> buildArAgingOrders(List<SaleOrder> orders, LocalDate today,
+                                                         Map<Long, Integer> paymentDays,
+                                                         Map<Long, Integer> customerDays) {
         BigDecimal a0 = BigDecimal.ZERO, a30 = BigDecimal.ZERO, a60 = BigDecimal.ZERO,
                 a90 = BigDecimal.ZERO, a180 = BigDecimal.ZERO;
         for (SaleOrder so : orders) {
             BigDecimal bal = nvl(so.getNetAmount()).subtract(nvl(so.getReceivedAmount()));
             if (bal.compareTo(BigDecimal.ZERO) <= 0) continue;
-            LocalDate base = so.getDeliveryDate() != null ? so.getDeliveryDate() : so.getOrderDate();
-            if (base == null) continue;
-            long over = ChronoUnit.DAYS.between(base, today);
+            long over = overdueDays(so, today, paymentDays, customerDays);
             if (over <= 0) a0 = a0.add(bal);
             else if (over <= 30) a30 = a30.add(bal);
             else if (over <= 60) a60 = a60.add(bal);
@@ -1060,6 +1221,9 @@ public class DataBoardServiceImpl implements DataBoardService {
         data.put("periodLabel", periodLabel(period));
         data.put("stockTotalAmount", BigDecimal.ZERO);
         data.put("stockTotalQuantity", BigDecimal.ZERO);
+        data.put("negativeStockCount", 0);
+        data.put("negativeStockQuantity", BigDecimal.ZERO);
+        data.put("negativeStockAmount", BigDecimal.ZERO);
         data.put("periodOutAmount", BigDecimal.ZERO);
         data.put("periodSaleQty", BigDecimal.ZERO);
         data.put("beginStockAmount", BigDecimal.ZERO);
@@ -1083,6 +1247,47 @@ public class DataBoardServiceImpl implements DataBoardService {
     }
 
     /** 期间销售目标 = 年度目标折算（月=年/12，季=年/4，年=年） */
+    /** 付款条件天数：payment_term_id -> payment_days（无付款条件按 0 天，即发货/订单日到期） */
+    private Map<Long, Integer> paymentDaysMap() {
+        Map<Long, Integer> map = new HashMap<>();
+        for (PaymentTerm term : paymentTermMapper.selectList(null)) {
+            if (term.getPaymentTermId() != null) {
+                map.put(term.getPaymentTermId(), term.getPaymentDays() == null ? 0 : term.getPaymentDays());
+            }
+        }
+        return map;
+    }
+
+    /** 客户默认付款天数：优先客户付款条件，其次客户信用天数 */
+    private Map<Long, Integer> customerPaymentDaysMap(Map<Long, Integer> paymentDays) {
+        Map<Long, Integer> map = new HashMap<>();
+        for (Customer customer : customerMapper.selectList(null)) {
+            if (customer.getCustomerId() == null) continue;
+            int days = 0;
+            if (customer.getPaymentTermId() != null) {
+                days = paymentDays.getOrDefault(customer.getPaymentTermId(), 0);
+            } else if (customer.getCreditDays() != null) {
+                days = customer.getCreditDays();
+            }
+            map.put(customer.getCustomerId(), days);
+        }
+        return map;
+    }
+
+    /** 逾期天数 = 今天 − (发货日/订单日 + 付款条件天数；订单条件 → 客户条件 → 信用天数 → 0) */
+    private long overdueDays(SaleOrder order, LocalDate today, Map<Long, Integer> paymentDays,
+                             Map<Long, Integer> customerDays) {
+        LocalDate base = order.getDeliveryDate() != null ? order.getDeliveryDate() : order.getOrderDate();
+        if (base == null) return 0;
+        int days = 0;
+        if (order.getPaymentTermId() != null) {
+            days = paymentDays.getOrDefault(order.getPaymentTermId(), 0);
+        } else if (order.getCustomerId() != null) {
+            days = customerDays.getOrDefault(order.getCustomerId(), 0);
+        }
+        return ChronoUnit.DAYS.between(base.plusDays(days), today);
+    }
+
     private BigDecimal periodTarget(String period) {
         int year = LocalDate.now().getYear();
         List<SalesTargetCompany> targets = salesTargetCompanyMapper.selectList(
@@ -1122,11 +1327,12 @@ public class DataBoardServiceImpl implements DataBoardService {
 
     /** 订单聚合结果 */
     private static class OrderAgg {
-        BigDecimal revenueAmount = BigDecimal.ZERO; // 含税销售额
-        BigDecimal netRevenue = BigDecimal.ZERO;    // 不含税营收（订单头+明细，明细为准）
-        BigDecimal grossBaseNet = BigDecimal.ZERO;  // 参与毛利计算的不含税营收（成本可用的明细）
+        BigDecimal revenueAmount = BigDecimal.ZERO; // 不含税营收（订单头 total_amount）
+        BigDecimal netRevenue = BigDecimal.ZERO;    // 含税营收（明细 net_amount，订单头 net_amount 兜底）
+        BigDecimal grossBaseNet = BigDecimal.ZERO;  // 参与毛利计算的不含税营收（成本可用明细 amount）
+        BigDecimal grossTaxAmount = BigDecimal.ZERO; // 参与毛利计算明细的税额
         BigDecimal costAmount = BigDecimal.ZERO;    // 销售成本
-        BigDecimal grossProfit = BigDecimal.ZERO;   // 毛利
+        BigDecimal grossProfit = BigDecimal.ZERO;   // 毛利（不含税营收 − 销售成本）
         Map<String, Object> costStats;              // 成本缺失/异常统计
     }
 }

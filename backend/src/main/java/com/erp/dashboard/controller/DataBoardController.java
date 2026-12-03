@@ -38,4 +38,9 @@ public class DataBoardController {
                                                          HttpServletRequest request) {
         return Result.success(dataBoardService.getInventoryBoard(period, dataScopeResolver.resolve(request)));
     }
+
+    @GetMapping("/wip")
+    public Result<Map<String, Object>> getWipValuation(HttpServletRequest request) {
+        return Result.success(dataBoardService.getWipValuation(dataScopeResolver.resolve(request)));
+    }
 }

@@ -3,7 +3,7 @@
     <div class="board-header">
       <div class="board-title">
         <h2>{{ $tt("销售数据看板") }}</h2>
-        <span class="board-sub">口径：已生效销售订单 / 应收单 / 商机（数据均为真实单据汇总）；区域维度取自客户自定义字段「区域」，未维护的客户归入"未填写"</span>
+        <span class="board-sub">口径：已生效销售订单 / 订单未收余额 / 商机（数据均为真实单据汇总）；区域维度取自客户自定义字段「区域」，未维护的客户归入"未填写"</span>
       </div>
       <div class="board-actions">
         <el-radio-group v-model="period" size="default" @change="loadData">
@@ -225,7 +225,7 @@
             <!-- 操作列保持静态（位于表格末尾，不入列设置） -->
             <el-table-column :label="$tf('操作')" width="90" align="center">
               <template #default="{ row }">
-                <el-button link type="primary" size="small" v-permission="perm('view')" @click="goAr(true)">{{ $tt("查看") }}</el-button>
+                <el-button link type="primary" size="small" v-permission="perm('view')" @click="goAr(true, row.customerId)">{{ $tt("查看") }}</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -405,7 +405,12 @@ const nvl = v => (v == null ? 0 : Number(v))
 const fmt = v => (v == null || v === '' ? '' : Number(v).toLocaleString('zh-CN', { maximumFractionDigits: 2 }))
 const fmtRate = v => (v == null || v === '' ? '' : Number(v).toFixed(1) + '%')
 const go = (p, query) => router.push(query ? { path: p, query } : p)
-const goAr = (overdueOnly) => go('/finance/report/ar-summary', overdueOnly ? { overdueOnly: '1' } : {})
+const goAr = (overdueOnly, customerId) => go('/sale/orders', {
+  status: '已生效',
+  unpaidOnly: '1',
+  ...(overdueOnly ? { overdueOnly: '1' } : {}),
+  ...(customerId ? { customerId: String(customerId) } : {})
+})
 
 const newOldAmount = k => {
   const row = (d.value.newOldCustomer || []).find(x => x.name === k)

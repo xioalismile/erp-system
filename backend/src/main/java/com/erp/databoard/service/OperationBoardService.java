@@ -75,15 +75,26 @@ public class OperationBoardService {
      */
     private Map<String, Object> production(LocalDate from, LocalDate to, LocalDate today) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("inProgress", countWorkOrders(new QueryWrapper<WorkOrder>()
-                .notIn("status", List.of("已完工", "已作废"))));
-        m.put("finished", countWorkOrders(new QueryWrapper<WorkOrder>().eq("status", "已完工")));
-        m.put("delayed", countWorkOrders(new QueryWrapper<WorkOrder>()
-                .notIn("status", List.of("已完工", "已作废"))
-                .isNotNull("plan_end_date").lt("plan_end_date", today)));
+        // 在制：已生效、未关闭、仍有未完工数量的工单（草稿/已关闭不算在制）
+        m.put("inProgress", countWorkOrders(baseOpenWorkOrder()
+                .apply("quantity > COALESCE(completed_quantity, 0)")));
+        // 已完工：以业务关闭为准（工单状态没有“已完工”枚举）
+        m.put("finished", countWorkOrders(new QueryWrapper<WorkOrder>()
+                .eq("status", "已生效").eq("close_status", 1)));
+        m.put("delayed", countWorkOrders(baseOpenWorkOrder()
+                .isNotNull("plan_end_date").lt("plan_end_date", today)
+                .apply("quantity > COALESCE(completed_quantity, 0)")));
         m.put("newInPeriod", countWorkOrders(new QueryWrapper<WorkOrder>()
+                .eq("status", "已生效")
                 .apply("created_at::date BETWEEN {0} AND {1}", from, to)));
         return m;
+    }
+
+    /** 已生效且未关闭的工单基础条件（在制/延期的共同口径） */
+    private QueryWrapper<WorkOrder> baseOpenWorkOrder() {
+        return new QueryWrapper<WorkOrder>()
+                .eq("status", "已生效")
+                .apply("(close_status IS NULL OR close_status <> 1)");
     }
 
     /**
@@ -92,11 +103,15 @@ public class OperationBoardService {
      */
     private Map<String, Object> purchase(LocalDate from, LocalDate to) {
         Map<String, Object> m = new LinkedHashMap<>();
+        // 有效单据口径：已生效；草稿/待审核/已关闭/已作废不计入“订单数/金额”
         m.put("orderCount", countPurchaseOrders(new QueryWrapper<PurchaseOrder>()
+                .eq("status", "已生效")
                 .between("order_date", from, to)));
         m.put("orderAmount", sumPurchaseAmount(from, to));
+        // 未完结 = 已生效且未关闭（含历史未关闭），不含草稿、待审核、已关闭
         m.put("pendingCount", countPurchaseOrders(new QueryWrapper<PurchaseOrder>()
-                .notIn("status", List.of("已完工", "已作废", "已完成"))));
+                .eq("status", "已生效")
+                .apply("(close_status IS NULL OR close_status <> 1)")));
         return m;
     }
 
@@ -137,9 +152,9 @@ public class OperationBoardService {
     private Object sumPurchaseAmount(LocalDate from, LocalDate to) {
         try {
             QueryWrapper<PurchaseOrder> w = new QueryWrapper<PurchaseOrder>()
-                    .select("COALESCE(SUM(total_amount),0) AS amt")
+                    .select("COALESCE(SUM(net_amount),0) AS amt")
                     .between("order_date", from, to)
-                    .ne("status", "已作废");
+                    .eq("status", "已生效");
             dataScopeResolver.applyIfLimited(w, "buyer_id", "created_by");
             List<Object> vals = purchaseOrderMapper.selectObjs(w);
             return (vals == null || vals.isEmpty()) ? null : vals.get(0);
@@ -152,7 +167,7 @@ public class OperationBoardService {
     private Object countQcRecords(LocalDate from, LocalDate to, boolean defectOnly) {
         try {
             QueryWrapper<QcRecord> w = new QueryWrapper<QcRecord>()
-                    .apply("created_at::date BETWEEN {0} AND {1}", from, to);
+                    .apply("COALESCE(inspect_time, created_at)::date BETWEEN {0} AND {1}", from, to);
             if (defectOnly) w.eq("result", "不合格");
             dataScopeResolver.applyIfLimited(w, null, "created_by");
             return qcRecordMapper.selectCount(w);
@@ -165,12 +180,13 @@ public class OperationBoardService {
     /** 人力：在职人数 / 部门分布 / 岗位分布（无招聘、培训数据，不展示） */
     private Map<String, Object> hr() {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("headcount", scalar("SELECT COUNT(*) FROM employee"));
-        m.put("deptCount", scalar("SELECT COUNT(*) FROM (SELECT DISTINCT dept_id FROM employee WHERE dept_id IS NOT NULL) t"));
+        m.put("headcount", scalar("SELECT COUNT(*) FROM employee WHERE status = '在职'"));
+        m.put("deptCount", scalar("SELECT COUNT(*) FROM (SELECT DISTINCT dept_id FROM employee WHERE status = '在职' AND dept_id IS NOT NULL) t"));
         try {
             m.put("deptDist", jdbcTemplate.queryForList(
                     "SELECT d.dept_name AS name, COUNT(e.employee_id) AS value FROM employee e " +
-                    "LEFT JOIN department d ON d.dept_id = e.dept_id GROUP BY d.dept_name ORDER BY value DESC LIMIT 8"));
+                    "LEFT JOIN department d ON d.dept_id = e.dept_id " +
+                    "WHERE e.status = '在职' GROUP BY d.dept_name ORDER BY value DESC LIMIT 8"));
         } catch (Exception e) {
             m.put("deptDist", null);
         }

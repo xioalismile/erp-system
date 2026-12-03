@@ -27,4 +27,7 @@ public interface DataBoardService {
 
     /** 仓储/库存看板（scopeCtx 同上，另按可见仓库过滤库存口径） */
     Map<String, Object> getInventoryBoard(String period, com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx);
+
+    /** 在制金额：未关闭已生效工单的剩余数量 × 经校验的核算单位成本（scopeCtx 按工单创建人过滤） */
+    Map<String, Object> getWipValuation(com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx);
 }

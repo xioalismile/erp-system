@@ -48,6 +48,10 @@ public class SaleOrderController {
             @RequestParam(required = false) String materialId,
             @RequestParam(required = false) String productLineId,
             @RequestParam(required = false) String employeeId,
+            @RequestParam(required = false) String unpaidOnly,
+            @RequestParam(required = false) String overdueOnly,
+            @RequestParam(required = false) String overdueMin,
+            @RequestParam(required = false) String overdueMax,
             HttpServletRequest request,
             @RequestParam(required = false) String sortBy,
             @RequestParam(required = false) String sortOrder,
@@ -69,6 +73,10 @@ public class SaleOrderController {
         drill.put("materialId", materialId);
         drill.put("productLineId", productLineId);
         drill.put("employeeId", employeeId);
+        drill.put("unpaidOnly", unpaidOnly);
+        drill.put("overdueOnly", overdueOnly);
+        drill.put("overdueMin", overdueMin);
+        drill.put("overdueMax", overdueMax);
         // 表头字段过滤（键剥掉 f_ 前缀；白名单外/空白值在 BillHeaderFilterSupport 内忽略）
         java.util.Map<String, String> headerFilters = new java.util.HashMap<>();
         allParams.forEach((k, v) -> {

@@ -4,9 +4,9 @@
       <div class="board-title">
         <h2>{{ $tt("财务数据看板") }}</h2>
         <span class="board-sub">
-          口径：已生效销售订单 / 应收单 / 收付款单 / 费用单（真实单据汇总）。
-          营收卡片=含税口径，毛利率/费用率分母=不含税营收；成本为完全成本法（含已核算的人工/制造费用分摊），
-          故净利润不再重复扣减费用分摊。系统无"暂估应收""其他业务收入"单据，故未纳入；区域维度取自客户自定义字段「区域」。
+          口径：已生效销售订单 / 收付款单 / 费用单（真实单据汇总）。
+          营收、毛利率、费用率统一按不含税口径；成本为三级兜底（单据/核算/库存/采购价），成本缺失行不参与毛利并单独标注。
+          应收按销售订单未收余额（价税合计 − 已收），逾期按发货日 + 付款条件天数计算；区域维度取自客户自定义字段「区域」。
         </span>
       </div>
       <div class="board-actions">
@@ -31,7 +31,7 @@
       <el-col v-if="L.show('kpiRevenue')" :xs="L.xsOf('kpiRevenue', 6)" :sm="L.sizeOf('kpiRevenue', 6)" :lg="L.sizeOf('kpiRevenue', 6)">
         <BoardCard v-if="L.isOverride('kpiRevenue')" :card="L.cardCfg('kpiRevenue')" :data="L.dataOf('kpiRevenue')" :error="L.errOf('kpiRevenue')" />
         <div v-else class="kpi-card clickable" @click="drillOrders()">
-          <div class="kpi-label">{{ d.periodLabel }}营收（含税） <span class="drill-arrow">›</span></div>
+          <div class="kpi-label">{{ d.periodLabel }}营收（不含税） <span class="drill-arrow">›</span></div>
           <div class="kpi-value">{{ fmt(d.periodRevenue) }}</div>
           <div class="kpi-foot">今日 {{ fmt(d.todayRevenue) }} / 本月 {{ fmt(d.monthRevenue) }}</div>
         </div>
@@ -79,7 +79,7 @@
         <div v-else class="kpi-card clickable" @click="goAr()">
           <div class="kpi-label">{{ $tt("应收账款余额") }} <span class="drill-arrow">›</span></div>
           <div class="kpi-value">{{ fmt(d.arBalance) }}</div>
-          <div class="kpi-foot">周转天数 {{ fmt(d.arTurnoverDays) }} 天（仅财务应收，不含暂估应收）</div>
+          <div class="kpi-foot">周转天数 {{ fmt(d.arTurnoverDays) }} 天（销售订单未收余额口径）</div>
         </div>
       </el-col>
       <el-col v-if="L.show('kpiArOverdue')" :xs="L.xsOf('kpiArOverdue', 6)" :sm="L.sizeOf('kpiArOverdue', 6)" :lg="L.sizeOf('kpiArOverdue', 6)">
@@ -100,7 +100,7 @@
       </el-col>
       <el-col v-if="L.show('kpiRisk')" :xs="L.xsOf('kpiRisk', 6)" :sm="L.sizeOf('kpiRisk', 6)" :lg="L.sizeOf('kpiRisk', 6)">
         <BoardCard v-if="L.isOverride('kpiRisk')" :card="L.cardCfg('kpiRisk')" :data="L.dataOf('kpiRisk')" :error="L.errOf('kpiRisk')" />
-        <div v-else class="kpi-card clickable" :class="{ warn: nvl(d.riskAmount) > 0 }" @click="go('/finance/report/ar-summary', { agingOver: '180' })">
+        <div v-else class="kpi-card clickable" :class="{ warn: nvl(d.riskAmount) > 0 }" @click="goAging(181, null)">
           <div class="kpi-label">{{ $tt("坏账风险预警（180天+）") }} <span class="drill-arrow">›</span></div>
           <div class="kpi-value" :class="{ 'warn-text': nvl(d.riskAmount) > 0 }">{{ fmt(d.riskAmount) }}</div>
           <div class="kpi-foot">占应收 {{ fmtRate(d.riskRate) }}</div>
@@ -215,7 +215,7 @@
         <div :class="{ 'warn-text': nvl(costStats.abnormalRows) > 0 }">成本异常：{{ nvl(costStats.abnormalRows) }} 行</div>
         <div v-if="costSourceText">成本来源：{{ costSourceText }}</div>
         <div class="breakdown-tip">毛利按已取得成本的明细计算，成本缺失的明细不参与。</div>
-        <div class="breakdown-tip">成本顺序：成本核算单、库存移动平均成本、最近采购价。</div>
+        <div class="breakdown-tip">成本顺序：单据成本、成本核算单、库存移动平均成本、最近采购价。</div>
       </div>
     </el-dialog>
 
@@ -283,7 +283,17 @@ const nvl = v => (v == null ? 0 : Number(v))
 const fmt = v => (v == null || v === '' ? '' : Number(v).toLocaleString('zh-CN', { maximumFractionDigits: 2 }))
 const fmtRate = v => (v == null || v === '' ? '' : Number(v).toFixed(1) + '%')
 const go = (p, query) => router.push(query ? { path: p, query } : p)
-const goAr = (overdueOnly) => go('/finance/report/ar-summary', overdueOnly ? { overdueOnly: '1' } : {})
+const goAr = (overdueOnly) => go('/sale/orders', {
+  status: '已生效',
+  unpaidOnly: '1',
+  ...(overdueOnly ? { overdueOnly: '1' } : {})
+})
+const goAging = (min, max) => go('/sale/orders', {
+  status: '已生效',
+  unpaidOnly: '1',
+  ...(min !== null && min !== undefined ? { overdueMin: String(min) } : {}),
+  ...(max !== null && max !== undefined ? { overdueMax: String(max) } : {})
+})
 
 const netProfitText = computed(() => {
   const n = d.value.netProfitDetail
@@ -293,7 +303,7 @@ const netProfitText = computed(() => {
 const netProfitTip = computed(() => {
   const n = d.value.netProfitDetail
   if (!n) return ''
-  return `净利润 = 毛利(${fmt(n.grossProfit)}) − 销售费用(${fmt(n.saleExpense)}) − 采购费用(${fmt(n.purchaseExpense)}) − 税金(${fmt(n.taxAmount)})；费用分摊(${fmt(n.manageExpenseInCost)})已通过完全成本法计入销售成本，不再重复扣减`
+  return `净利润 = 毛利(${fmt(n.grossProfit)}) − 销售费用(${fmt(n.saleExpense)}) − 采购费用(${fmt(n.purchaseExpense)}) − 税金(${fmt(n.taxAmount)})；运营费用参考值 ${fmt(n.manageExpenseInCost)}（按现有成本口径不重复扣减）`
 })
 
 // ==================== 成本口径与构成明细 ====================
@@ -426,11 +436,11 @@ function renderCharts() {
     })
     c.on('click', p => {
       const name = a[p.dataIndex]?.name || ''
-      if (name.includes('180')) go('/finance/report/ar-summary', { agingOver: '180' })
-      else if (name.includes('61')) go('/finance/report/ar-summary', { agingOver: '61' })
-      else if (name.includes('31')) go('/finance/report/ar-summary', { agingOver: '31' })
-      else if (name.includes('1-30')) go('/finance/report/ar-summary', { agingOver: '1' })
-      else goAr()
+      if (name.includes('180')) goAging(181, null)
+      else if (name.includes('61')) goAging(61, 180)
+      else if (name.includes('31')) goAging(31, 60)
+      else if (name.includes('1-30')) goAging(1, 30)
+      else goAging(null, 0)
     })
     charts.push(c)
   }

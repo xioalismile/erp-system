@@ -6,7 +6,7 @@
     badge="SALE ORDER"
     sub-title="高效管理销售全流程 · 实时追踪订单状态"
     create-path="/sale/orders/new"
-    :stats="stats"
+    :stats="arDrill ? [] : stats"
     :active-stat-key="activeStatKey"
     search-placeholder="输入订单号/客户名称搜索"
     keyword-label="单据编号"
@@ -36,7 +36,7 @@
     @stat-click="onStatClick"
     @sort-change="onSortChange"
     @page-change="fetchData"
-    :detail-enabled="true"
+    :detail-enabled="!arDrill"
     :detail-columns="detailColumnDefs"
     :detail-fetcher="detailFetcher"
     :detail-exporter="detailExporter"
@@ -387,11 +387,25 @@ const columns = [
   { prop: 'status', label: '状态', width: 160, sortable: true, type: 'status' },
   { prop: 'approvalStatus', label: '审核', width: 100, sortable: true, type: 'approval' },
   // 下推状态列（2026-10-10 新增）：按整单下推数据实时判定；没下推的类型显示空白
-  { prop: 'pushDelivery', label: '发货情况', width: 150, type: 'pushDelivery' },
+  // exportValue：这些列的值来自页面二次取数（pushStatus），列表接口不带；
+  // 导出时按页面同一个函数口径算出来，否则 Excel 里整列为空（2026-12-03 修复）
+  { prop: 'pushDelivery', label: '发货情况', width: 150, type: 'pushDelivery',
+    exportValue: (row) => {
+      const text = pushText(row, 'pushDelivery')
+      const sub = pushDeliverySub(row)
+      return sub ? `${text} ${sub}` : text
+    } },
   // 收款情况列（2026-10-12 新增）：三态 + 已收/订单额，点击弹收款详情
-  { prop: 'pushReceipt', label: '收款情况', width: 150, type: 'pushReceipt' },
-  { prop: 'pushInvoice', label: '开票情况', width: 110, type: 'pushInvoice' },
-  { prop: 'pushProduce', label: '生产情况', width: 110, type: 'pushProduce' },
+  { prop: 'pushReceipt', label: '收款情况', width: 150, type: 'pushReceipt',
+    exportValue: (row) => {
+      const text = receiptText(row)
+      const sub = receiptSub(row)
+      return sub ? `${text} ${sub}` : text
+    } },
+  { prop: 'pushInvoice', label: '开票情况', width: 110, type: 'pushInvoice',
+    exportValue: (row) => pushText(row, 'pushInvoice') },
+  { prop: 'pushProduce', label: '生产情况', width: 110, type: 'pushProduce',
+    exportValue: (row) => pushText(row, 'pushProduce') },
   { prop: 'remark', label: '备注', minWidth: 120 }
 ]
 const { columnSettingVisible, isColVisible, getColFixed, configVersion, sortedColumns } = useColumnSetting('SaleOrderList', columns, 'sale_order')
@@ -522,6 +536,8 @@ const search = reactive({
   keyword: '', status: '',
   // 数据看板穿透参数（默认空=不受影响；由 URL query 注入）
   startDate: '', endDate: '', customerId: '', customerLevel: '', materialId: '', productLineId: '',
+  // 应收穿透：未收 / 逾期（订单价税合计 > 已收；逾期按付款条件到期日）
+  unpaidOnly: '', overdueOnly: '', overdueMin: '', overdueMax: '',
   // 通用搜索栏「销售员」维度（统一入参名 employeeId，后端映射到 sale_order.saler_id）
   employeeId: ''
 })
@@ -529,6 +545,8 @@ const search = reactive({
 const cf = useCustomFieldSearch('sale_order')
 const pagination = reactive({ current: 1, size: 20, total: 0, ...getSortParams() })
 const selectedRows = ref([])
+// 应收穿透（未收/逾期）按订单汇总展示，关闭明细视图，避免明细报表绕过未收过滤
+const arDrill = ref(false)
 // 通用搜索栏「单据状态」下拉选项（首位「全部」由搜索栏内置，value=''）
 // 与其它单据一致：状态取值沿用单据状态机，不做新增枚举
 const statusOptions = [
@@ -906,7 +924,13 @@ async function handleExport() {
     await exportListAsSeen({
       entityName: 'saleOrder',
       columns: visibleSortedColumns.value,
-      fetchPage: listSaleOrder,
+      fetchPage: async (params) => {
+        const res = await listSaleOrder(params)
+        // 与页面列表同一口径：列表接口本身不带下推状态，导出前按本批订单补齐
+        const rows = Array.isArray(res) ? res : (res?.records || [])
+        await loadPushStatus(rows)
+        return res
+      },
       params: buildQueryParams(),
       idField: 'orderId'
     })
@@ -980,7 +1004,9 @@ const route = useRoute()
 function applyDrillQuery() {
   const q = route.query || {}
   let hit = false
-  for (const k of ['startDate', 'endDate', 'customerId', 'customerLevel', 'materialId', 'productLineId']) {
+  if (q.unpaidOnly) arDrill.value = true
+  for (const k of ['startDate', 'endDate', 'customerId', 'customerLevel', 'materialId', 'productLineId',
+    'unpaidOnly', 'overdueOnly', 'overdueMin', 'overdueMax']) {
     if (q[k]) { search[k] = String(q[k]); hit = true }
   }
   if (q.status) { search.status = String(q.status) }

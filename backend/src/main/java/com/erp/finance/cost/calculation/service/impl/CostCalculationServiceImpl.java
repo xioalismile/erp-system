@@ -268,6 +268,7 @@ public class CostCalculationServiceImpl extends com.erp.common.bill.AbstractBill
                 totalNet = totalNet.add(nvl(item.getNetAmount()));
             }
             calc.setNetAmount(totalNet.setScale(SCALE, RoundingMode.HALF_UP));
+            recomputeCostHeader(calc, items);
         }
 
         if (isNew) {
@@ -287,6 +288,45 @@ public class CostCalculationServiceImpl extends com.erp.common.bill.AbstractBill
         }
 
         log.info("成本核算单保存成功: {}", calc.getCalcNo());
+    }
+
+    /**
+     * 保存时按明细重算表头成本，保证 total_cost / unit_cost 与明细同源。
+     * 之前保存接口信任前端传来的表头成本，明细改了但表头没重算，会出现
+     * unit_cost ≠ total_cost / quantity、甚至四项成本合计与 total_cost 不一致。
+     */
+    private void recomputeCostHeader(CostCalculation calc, List<CostCalculationItem> items) {
+        BigDecimal directMaterialCost = BigDecimal.ZERO;
+        BigDecimal directLaborCost = BigDecimal.ZERO;
+        BigDecimal manufacturingOverhead = BigDecimal.ZERO;
+        BigDecimal scrapLoss = BigDecimal.ZERO;
+        for (CostCalculationItem item : items) {
+            BigDecimal amount = nvl(item.getAmount());
+            String costType = item.getCostType() == null ? "" : item.getCostType();
+            switch (costType) {
+                case "DIRECT_MATERIAL" -> directMaterialCost = directMaterialCost.add(amount);
+                case "DIRECT_LABOR" -> directLaborCost = directLaborCost.add(amount);
+                case "OVERHEAD" -> manufacturingOverhead = manufacturingOverhead.add(amount);
+                case "SCRAP_LOSS" -> scrapLoss = scrapLoss.add(amount);
+                default -> { }
+            }
+        }
+        BigDecimal totalCost = directMaterialCost.add(directLaborCost)
+                .add(manufacturingOverhead).add(scrapLoss);
+        BigDecimal oldUnitCost = calc.getUnitCost();
+        calc.setDirectMaterialCost(directMaterialCost.setScale(SCALE, RoundingMode.HALF_UP));
+        calc.setDirectLaborCost(directLaborCost.setScale(SCALE, RoundingMode.HALF_UP));
+        calc.setManufacturingOverhead(manufacturingOverhead.setScale(SCALE, RoundingMode.HALF_UP));
+        calc.setScrapLoss(scrapLoss.setScale(SCALE, RoundingMode.HALF_UP));
+        calc.setTotalCost(totalCost.setScale(SCALE, RoundingMode.HALF_UP));
+        BigDecimal quantity = calc.getQuantity() == null ? BigDecimal.ZERO : calc.getQuantity();
+        BigDecimal unitCost = quantity.compareTo(BigDecimal.ZERO) > 0
+                ? totalCost.divide(quantity, SCALE, RoundingMode.HALF_UP)
+                : totalCost.setScale(SCALE, RoundingMode.HALF_UP);
+        calc.setUnitCost(unitCost);
+        if (oldUnitCost != null && oldUnitCost.compareTo(unitCost) != 0) {
+            log.warn("成本核算单 {} 表头单位成本由 {} 按明细重算为 {}", calc.getCalcNo(), oldUnitCost, unitCost);
+        }
     }
 
     @Override
