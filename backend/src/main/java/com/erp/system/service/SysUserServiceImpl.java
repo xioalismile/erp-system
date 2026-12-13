@@ -73,6 +73,9 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     private final SysUserRoleMapper userRoleMapper;
     private final JdbcTemplate platformJdbcTemplate;
 
+    /** 平台账号映射：只写 sys_platform_account，不写租户 sys_user */
+    private final PlatformUserSyncService platformUserSyncService;
+
     /** 小楷助手积分（2026-10-24）：新员工按平台规则自动分配积分 */
     private final AiCreditService aiCreditService;
 
@@ -92,30 +95,11 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     private static final String DEFAULT_PASSWORD = "admin123";
 
     /**
-     * 启动后扫描：所有非 BCrypt 哈希的密码统一重置为 admin123
-     * 避免历史明文密码导致登录失败
+     * 启动补齐：给"已启用但没有员工档案"的账号自动建员工档案并绑定（2026-09-21）。
+     * 不再启动重置密码：缺失/异常密码必须由管理员显式重置，不允许默认密码。
      */
     @EventListener(ApplicationReadyEvent.class)
     public void onStartup() {
-        try {
-            List<SysUser> all = list();
-            String bcryptPrefix = "$2a$";
-            int reset = 0;
-            for (SysUser u : all) {
-                String pwd = u.getPassword();
-                if (pwd == null || !pwd.startsWith(bcryptPrefix)) {
-                    u.setPassword(PASSWORD_ENCODER.encode(DEFAULT_PASSWORD));
-                    updateById(u);
-                    reset++;
-                }
-            }
-            if (reset > 0) {
-                log.warn("启动修复：已为 {} 个用户的密码重置为 BCrypt 哈希（明文密码={}）", reset, DEFAULT_PASSWORD);
-            }
-        } catch (Exception e) {
-            log.error("启动期补偿失败：启动期密码修复：{}，请在界面上检查该账号", e.getMessage(), e);
-        }
-
         // ★ 存量补齐：给"已启用但没有员工档案"的账号自动建员工档案并绑定（2026-09-21）★
         // 幂等：已有绑定的账号不会重复创建；单个失败只记错误日志，不影响启动。
         try {
@@ -187,7 +171,13 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         if (exists(new QueryWrapper<SysUser>().eq("user_code", user.getUserCode()))) {
             throw new BusinessException("用户编码已存在");
         }
-        user.setPassword(PASSWORD_ENCODER.encode(DEFAULT_PASSWORD));
+        if (user.getPassword() == null || user.getPassword().isBlank()) {
+            throw new BusinessException("初始密码不能为空");
+        }
+        if (user.getPassword().length() < 8) {
+            throw new BusinessException("初始密码至少 8 位");
+        }
+        user.setPassword(PASSWORD_ENCODER.encode(user.getPassword()));
         if (user.getIsAdmin() == null) user.setIsAdmin((short) 0);
         if (user.getIsEnabled() == null) user.setIsEnabled((short) 1);
         if (user.getIsLocked() == null) user.setIsLocked((short) 0);
@@ -211,65 +201,9 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
 
         Long tenantId = TenantContextHolder.getTenantId();
 
-        // ★★ 平台库双写（2026-09-20 修复"新建用户登不进自己租户"）★★
-        // 多租户部署下登录凭证主表在平台库：AuthController.login 判定"用户属于哪个租户"的第一步，
-        // 就是查平台库 sys_user 有没有这个用户名；查不到 → 整段租户判定被跳过 → isFallbackMode 保持
-        // 初始值 true → 返回硬编码的假 default 租户，于是用户永远进不了自己的租户。
-        // 实测（8cloud 租户 sc_wudong）：14 个新建测试账号全部落此坑（登录返回 tenants=[default]）。
-        // 处置：以**租户库生成的 user_id 为准**，在平台库用同一个 id 写入记录
-        // （与 TenantService 创建租户管理员时的"双库 ID 对齐"做法一致，只是方向相反）。
+        // 平台账号映射：只写 sys_platform_account + 成员关系（tenant_user_id=本地 user_id）
         if (platformJdbcTemplate != null && tenantId != null) {
-            try {
-                // 【2026-10-12 重构】平台库不存密码，密码只在租户库；用户名允许跨租户重名
-                // （不同租户各自验自己的密码），只检查主键冲突。
-                Integer dupId = platformJdbcTemplate.queryForObject(
-                        "SELECT COUNT(*) FROM sys_user WHERE user_id = ?", Integer.class, user.getUserId());
-                if (dupId == null || dupId == 0) {
-                    // 【2026-10-13 兜底】password 传空串而非 NULL：存量环境（8cloud/121）平台库
-                    // password 列带 NOT NULL，传 NULL 会让同步静默失败 → 建的号登录不上
-                    platformJdbcTemplate.update(
-                            "INSERT INTO sys_user (user_id, user_code, username, password, real_name, is_admin, is_enabled, " +
-                                    "user_type, auth_type, status, created_at, updated_at) " +
-                                    "VALUES (?, ?, ?, '', ?, 0, 1, '普通用户', '本地认证', '启用', ?, ?)",
-                            user.getUserId(), user.getUserCode(), user.getUsername(),
-                            user.getRealName(), LocalDateTime.now(), LocalDateTime.now());
-                    platformJdbcTemplate.queryForObject(
-                            "SELECT setval(pg_get_serial_sequence('sys_user','user_id'), (SELECT COALESCE(MAX(user_id),1) FROM sys_user))",
-                            Long.class);
-                    log.info("平台库用户记录已创建(ID对齐, 无密码): username={}, userId={}", user.getUsername(), user.getUserId());
-                }
-            } catch (Exception e) {
-                log.warn("平台库写入用户记录失败: username={}, err={}", user.getUsername(), e.getMessage());
-                throw new BusinessException("新增账号失败：写入登录账号失败：" + e.getMessage());
-            }
-        }
-
-        // 自动将新用户添加到当前租户（使用平台库数据源）
-        if (tenantId == null) {
-            // 兜底：token 未带租户时（默认单租户部署），取平台库唯一 active 租户
-            try {
-                List<Long> activeTenants = platformJdbcTemplate.queryForList(
-                    "SELECT tenant_id FROM sys_tenant WHERE status = 'active' ORDER BY tenant_id", Long.class);
-                if (activeTenants.size() == 1) {
-                    tenantId = activeTenants.get(0);
-                }
-            } catch (Exception e) {
-                log.warn("查询单租户兜底失败: {}", e.getMessage());
-                throw new BusinessException("新增账号失败：读取登录账号失败：" + e.getMessage());
-            }
-        }
-        if (tenantId != null) {
-            // 检查是否已存在关联
-            Integer count = platformJdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM sys_user_tenant WHERE user_id = ? AND tenant_id = ?",
-                Integer.class, user.getUserId(), tenantId);
-            if (count == null || count == 0) {
-                platformJdbcTemplate.update(
-                    "INSERT INTO sys_user_tenant (user_id, tenant_id, is_admin_in_tenant, status, created_at, updated_at) " +
-                    "VALUES (?, ?, 0, 'active', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
-                    user.getUserId(), tenantId);
-                log.info("自动关联用户 {} 到租户 {}", user.getUsername(), tenantId);
-            }
+            platformUserSyncService.syncNewUserAfterCreate(user);
         }
 
         // 新员工开通：按平台积分规则自动分配（0=不分配，默认全员共用公司总积分）。
@@ -287,6 +221,14 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     @Transactional
     public void updateUser(SysUser user) {
         if (user.getUserId() == null) throw new BusinessException("用户ID不能为空");
+        SysUser existing = getById(user.getUserId());
+        if (existing == null) throw new BusinessException("用户不存在");
+        // 租户管理员只能通过继承交给其他账号，不允许停用
+        if (isTenantAdmin(existing)
+                && user.getIsEnabled() != null && user.getIsEnabled() == 0
+                && (existing.getIsEnabled() == null || existing.getIsEnabled() != 0)) {
+            throw new BusinessException("【" + existing.getUsername() + "】是租户管理员账号，不允许停用；管理员权限只能继承给其他账号");
+        }
         // 校验用户名唯一(排除自身)
         if (exists(new QueryWrapper<SysUser>().eq("username", user.getUsername()).ne("user_id", user.getUserId()))) {
             throw new BusinessException("用户名已存在");
@@ -302,17 +244,10 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
             log.warn("编辑账号失败：同步员工档案失败: userId={}, err={}", user.getUserId(), e.getMessage());
             throw new BusinessException("编辑账号失败：同步员工档案失败：" + e.getMessage());
         }
-        // 平台库同步（登录凭证主表）：不同步会出现"租户库里改了、平台库还是旧值"
+        // 平台账号映射同步（找不到映射明确报错，不再按 user_id 猜）；管理员标记随保存继承
         if (platformJdbcTemplate != null) {
-            try {
-                platformJdbcTemplate.update(
-                        "UPDATE sys_user SET real_name = ?, status = ?, is_enabled = ?, updated_at = CURRENT_TIMESTAMP " +
-                                "WHERE user_id = ?",
-                        user.getRealName(), user.getStatus(), user.getIsEnabled(), user.getUserId());
-            } catch (Exception e) {
-                log.warn("编辑账号失败：同步登录账号失败: userId={}, err={}", user.getUserId(), e.getMessage());
-                throw new BusinessException("编辑账号失败：同步登录账号失败：" + e.getMessage());
-            }
+            platformUserSyncService.syncUserUpdate(user.getUserId(), user.getRealName(),
+                    user.getIsEnabled(), user.getStatus(), null, user.getIsAdmin());
         }
         authInterceptor.evict(user.getUserId());
         log.info("更新用户: id={}", user.getUserId());
@@ -323,12 +258,9 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     public void deleteUser(Long id) {
         SysUser user = getById(id);
         if (user == null) throw new BusinessException("用户不存在");
-        if (user.getIsAdmin() != null && user.getIsAdmin() == 1) {
-            throw new BusinessException("超级管理员不允许删除");
-        }
-        // 初始化/租户管理员账号不允许删除（2026-09-21 用户口径：初始化账号一定是管理员，不能删）
-        if (user.getUserType() != null && user.getUserType().contains("管理员")) {
-            throw new BusinessException("【" + user.getUsername() + "】是管理员账号，不允许删除；如需停用请改为「禁用」状态");
+        // 租户管理员账号不允许物理删除或停用（2026-09-21 用户口径，2026-12-12 补充停用）
+        if (isTenantAdmin(user)) {
+            throw new BusinessException("【" + user.getUsername() + "】是租户管理员账号，不允许删除或停用；管理员权限只能继承给其他账号");
         }
         // 账号 → 员工档案：解绑并停用（不删员工，历史单据的业务员/业绩归属不能断）
         try {
@@ -339,15 +271,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         }
         // 删除用户角色关联
         userRoleMapper.delete(new QueryWrapper<SysUserRole>().eq("user_id", id));
-        // 删除用户租户关联（使用平台库数据源）
-        platformJdbcTemplate.update("DELETE FROM sys_user_tenant WHERE user_id = ?", id);
-        // 删除平台库用户记录（登录凭证主表）：只删关联会留下"仍能登录的孤儿账号"
-        try {
-            platformJdbcTemplate.update("DELETE FROM sys_user WHERE user_id = ?", id);
-        } catch (Exception e) {
-            log.warn("删除账号失败：删除登录账号失败: userId={}, err={}", id, e.getMessage());
-            throw new BusinessException("删除账号失败：删除登录账号失败：" + e.getMessage());
-        }
+        // 删除平台账号映射（成员关系 + 无其他公司归属时删账号）
+        platformUserSyncService.deletePlatformUser(id);
         removeById(id);
         authInterceptor.evict(id);
         log.info("删除用户: id={}", id);
@@ -400,5 +325,11 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
             }
         }
         return prefix + String.format("%04d", seq);
+    }
+
+    /** 租户管理员：is_admin=1 或 user_type 含“管理员”。 */
+    private static boolean isTenantAdmin(SysUser user) {
+        return (user.getIsAdmin() != null && user.getIsAdmin() == 1)
+                || (user.getUserType() != null && user.getUserType().contains("管理员"));
     }
 }

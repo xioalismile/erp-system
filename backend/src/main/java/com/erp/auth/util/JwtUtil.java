@@ -38,6 +38,34 @@ public class JwtUtil {
                 .compact();
     }
 
+    /**
+     * 登录后的账号令牌：sub=平台账号 ID，access=本次校验通过的公司列表
+     * （accountId/tenantId/tenantUserId/tenantCode/tenantName/adminInTenant）。
+     * 一个登录可能命中多个平台账号（同名不同公司），选择公司时以 access 为准。
+     */
+    public String generateAccountToken(Long primaryAccountId, String username, java.util.List<java.util.Map<String, Object>> access) {
+        return Jwts.builder()
+                .subject(String.valueOf(primaryAccountId))
+                .claim("username", username)
+                .claim("access", access)
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + expiration))
+                .signWith(getKey())
+                .compact();
+    }
+
+    @SuppressWarnings("unchecked")
+    public java.util.List<java.util.Map<String, Object>> parseAccess(String token) {
+        try {
+            Claims claims = Jwts.parser().verifyWith(getKey()).build().parseSignedClaims(token).getPayload();
+            Object access = claims.get("access");
+            return access instanceof java.util.List<?> list
+                    ? (java.util.List<java.util.Map<String, Object>>) list : java.util.List.of();
+        } catch (Exception e) {
+            return java.util.List.of();
+        }
+    }
+
     public String generateTokenWithTenant(Long userId, String username, Long tenantId) {
         return Jwts.builder()
                 .subject(String.valueOf(userId))

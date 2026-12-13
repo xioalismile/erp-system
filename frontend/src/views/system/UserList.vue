@@ -71,6 +71,20 @@
             </el-form-item>
           </el-col>
         </el-row>
+        <el-row v-if="!isEdit" :gutter="20">
+          <el-col :span="12">
+            <el-form-item :label="$tf('初始密码')" prop="password">
+              <el-input
+                v-model="form.password"
+                type="password"
+                show-password
+                autocomplete="new-password"
+                :placeholder="$tt('至少8位')"
+                maxlength="50"
+              />
+            </el-form-item>
+          </el-col>
+        </el-row>
         <el-row :gutter="20">
           <el-col :span="12">
             <el-form-item :label="$tf('真实姓名')" prop="realName">
@@ -178,6 +192,7 @@ const defaultForm = {
   userId: null,
   userCode: '',
   username: '',
+  password: '',
   realName: '',
   email: '',
   mobilePhone: '',
@@ -191,6 +206,15 @@ const form = reactive({ ...defaultForm })
 const rules = {
   userCode: [{ required: true, message: tt('请输入用户编码'), trigger: 'blur' }],
   username: [{ required: true, message: tt('请输入用户名'), trigger: 'blur' }],
+  password: [{
+    validator: (_rule, value, callback) => {
+      if (!isEdit.value && (!value || value.length < 8)) {
+        return callback(new Error(tt('初始密码至少8位')))
+      }
+      callback()
+    },
+    trigger: 'blur'
+  }],
   realName: [{ required: true, message: tt('请输入真实姓名'), trigger: 'blur' }]
 }
 

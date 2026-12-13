@@ -9,17 +9,7 @@
   >
     <el-form ref="formRef" :model="form" :rules="rules" label-width="110px">
       <el-row :gutter="16">
-        <el-col :span="12">
-          <el-form-item :label="$tf('租户编码')" prop="tenantCode">
-            <el-input
-              v-model="form.tenantCode"
-              :disabled="isEdit"
-              :placeholder="$tt('如 BAIYUN（创建后不可改）')"
-              maxlength="30"
-            />
-          </el-form-item>
-        </el-col>
-        <el-col :span="12">
+        <el-col :span="24">
           <el-form-item :label="$tf('客户名称')" prop="tenantName">
             <el-input v-model="form.tenantName" :placeholder="$tt('公司/客户名称')" maxlength="200" />
           </el-form-item>
@@ -90,7 +80,7 @@
         </el-col>
         <el-col :span="12">
           <el-form-item :label="$tf('初始密码')" prop="adminPassword">
-            <el-input v-model="form.adminPassword" autocomplete="new-password" :placeholder="$tt('默认 admin123')" show-password maxlength="50" />
+            <el-input v-model="form.adminPassword" autocomplete="new-password" :placeholder="$tt('至少8位，由管理员设定')" show-password maxlength="50" />
           </el-form-item>
         </el-col>
       </el-row>
@@ -135,7 +125,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, nextTick, watch } from 'vue'
+import { ref, reactive, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import { createTenant, updateTenant } from '@/api/admin/tenant'
 import { listIndustries } from '@/api/system/onboarding'
@@ -155,7 +145,6 @@ const editingId = ref(null)
 const industries = ref([])
 
 const form = reactive({
-  tenantCode: '',
   tenantName: '',
   version: 'STANDARD',
   trialMode: 30,
@@ -172,26 +161,18 @@ const form = reactive({
 })
 
 const rules = {
-  tenantCode: [
-    { required: true, message: tt('请输入租户编码'), trigger: 'blur' },
-    { pattern: /^[a-zA-Z0-9_]+$/, message: tt('只能是字母/数字/下划线'), trigger: 'blur' }
-  ],
   tenantName: [{ required: true, message: tt('请输入客户名称'), trigger: 'blur' }],
-  adminUsername: [{ pattern: /^[a-zA-Z0-9_]{3,30}$/, message: tt('3-30位字母/数字/下划线'), trigger: 'blur' }]
+  adminUsername: [
+    { required: true, message: tt('请输入管理员账号'), trigger: 'blur' },
+    { pattern: /^[a-zA-Z0-9_]{3,30}$/, message: tt('3-30位字母/数字/下划线'), trigger: 'blur' }
+  ],
+  adminPassword: [
+    { required: true, message: tt('请输入初始密码'), trigger: 'blur' },
+    { min: 8, message: tt('初始密码至少8位'), trigger: 'blur' }
+  ]
 }
 
-const adminUsernamePlaceholder = computed(() => {
-  if (form.tenantCode) {
-    return `默认 ${form.tenantCode.toLowerCase()}_admin`
-  }
-  return '请输入管理员账号'
-})
-
-watch(() => form.tenantCode, (newCode) => {
-  if (newCode && !form.adminUsername) {
-    form.adminUsername = newCode.toLowerCase() + '_admin'
-  }
-})
+const adminUsernamePlaceholder = '请输入管理员账号'
 
 const rowStatusText = ref('')
 const rowStatusType = ref('success')
@@ -209,7 +190,6 @@ function open(row) {
     isEdit.value = true
     editingId.value = row.tenant_id
     nextTick(() => {
-      form.tenantCode = row.tenant_code
       form.tenantName = row.tenant_name
       form.version = row.version || 'STANDARD'
       form.expireDate = row.expire_date ? String(row.expire_date).slice(0, 10) : ''
@@ -242,7 +222,7 @@ function statusType(s) {
 function resetForm() {
   formRef.value?.resetFields()
   Object.assign(form, {
-    tenantCode: '', tenantName: '', version: 'STANDARD', trialMode: 30,
+    tenantName: '', version: 'STANDARD', trialMode: 30,
     expireDate: '', maxUsers: 50, adminUsername: '', adminPassword: '',
     contactPerson: '', contactPhone: '', contactEmail: '', address: '', remark: '',
     industry: ''
@@ -272,21 +252,20 @@ async function handleSubmit() {
       ElMessage.success(tt('保存成功'))
     } else {
       const res = await createTenant({
-        tenantCode: form.tenantCode,
         tenantName: form.tenantName,
         version: form.version,
         trialDays: form.trialMode > 0 ? form.trialMode : 0,
         expireDate: form.trialMode > 0 ? null : (form.expireDate || null),
         maxUsers: form.maxUsers,
-        adminUsername: form.adminUsername || (form.tenantCode.toLowerCase() + '_admin'),
-        adminPassword: form.adminPassword || '',
+        adminUsername: form.adminUsername,
+        adminPassword: form.adminPassword,
         contactPerson: form.contactPerson,
         contactPhone: form.contactPhone,
         contactEmail: form.contactEmail,
         address: form.address,
         industry: form.industry || undefined
       })
-      ElMessage.success(`${tt("创建成功！数据库：")}${res.dbName}${tt("，管理员：")}${res.adminUsername}${tt("，到期：")}${res.expireDate}`)
+      ElMessage.success(`${tt("创建成功！数据库：")}${res.dbName}${tt("，编码：")}${res.tenantCode}${tt("，管理员：")}${res.adminUsername}${tt("，到期：")}${res.expireDate}`)
     }
     visible.value = false
     emit('success')

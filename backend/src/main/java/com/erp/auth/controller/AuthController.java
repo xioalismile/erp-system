@@ -35,6 +35,9 @@ public class AuthController {
     /** 权限版本号来源（角色/权限变更时自增，见 AuthInterceptor#evictAll） */
     private final AuthInterceptor authInterceptor;
 
+    /** 平台账号中心：平台身份只存 sys_platform_account，不借用租户 sys_user */
+    private final com.erp.system.service.PlatformAccountService platformAccounts;
+
     @Autowired(required = false)
     @Qualifier("platformJdbcTemplate")
     private JdbcTemplate platformJdbcTemplate;
@@ -43,6 +46,10 @@ public class AuthController {
 
     @PostMapping("/login")
     public Result<Map<String, Object>> login(@RequestBody LoginRequest req) {
+        // 新平台账号表可用时，登录只查平台账号 + 各租户库密码；不再回退平台 sys_user / 租户 sys_user
+        if (platformAccounts.isAvailable()) {
+            return loginPlatform(req);
+        }
         Long userId = null;
         String username = null;
         String realName = null;
@@ -353,6 +360,150 @@ public class AuthController {
         result.put("requireTenantSelect", requireTenantSelect);
         result.put("tenants", tenants);
         return Result.success(result);
+    }
+
+    /**
+     * 新平台账号登录：平台账号表 + 成员关系 + 各租户库密码。
+     * 同名账号允许多条；密码对得上的公司进入 access，多公司由前端选择。
+     */
+    private Result<Map<String, Object>> loginPlatform(LoginRequest req) {
+        if (req == null || req.getUsername() == null || req.getUsername().isBlank()) {
+            return Result.error("用户名不能为空");
+        }
+        if (req.getPassword() == null || req.getPassword().isEmpty()) {
+            return Result.error("密码不能为空");
+        }
+        try {
+            List<com.erp.system.service.PlatformAccountService.AccountInfo> accounts =
+                    platformAccounts.findByUsername(req.getUsername());
+            if (accounts.isEmpty()) {
+                return Result.error("用户名或密码错误");
+            }
+            List<Map<String, Object>> access = new ArrayList<>();
+            Set<Long> tenantIds = new HashSet<>();
+            List<String> expiredNames = new ArrayList<>();
+            List<String> inactiveNames = new ArrayList<>();
+            Long primaryAccountId = null;
+            String username = null;
+            String realName = null;
+
+            for (var acc : accounts) {
+                if (!acc.enabled()) {
+                    continue;
+                }
+                List<com.erp.system.service.PlatformAccountService.MembershipInfo> memberships =
+                        platformAccounts.listMemberships(acc.accountId());
+                boolean accountMatched = false;
+                for (var m : memberships) {
+                    if (!"active".equalsIgnoreCase(m.membershipStatus())) {
+                        continue;
+                    }
+                    var t = m.tenant();
+                    if (t == null || !"active".equalsIgnoreCase(t.status())) {
+                        continue;
+                    }
+                    TenantLoginRow row = loadTenantLoginRow(acc.username(), t.dbName(), t.dbHost(), t.dbPort(),
+                            t.dbUser(), t.dbPassword());
+                    String hash = row == null ? null : row.password;
+                    boolean pwdOk = hash != null
+                            && (hash.startsWith("$2a$") || hash.startsWith("$2b$") || hash.startsWith("$2y$"))
+                            && passwordEncoder.matches(req.getPassword(), hash);
+                    if (!pwdOk) {
+                        continue;
+                    }
+                    accountMatched = true;
+                    if (!isEmployeeActive(row.employeeStatus)) {
+                        inactiveNames.add(t.tenantName());
+                        continue;
+                    }
+                    if (TenantExpiry.isExpired(t.tenantCode(), t.expireDate())) {
+                        expiredNames.add(t.tenantName());
+                        continue;
+                    }
+                    if (m.tenantUserId() == null) {
+                        log.warn("成员关系缺少 tenant_user_id，跳过: accountId={}, tenant={}",
+                                acc.accountId(), t.tenantCode());
+                        continue;
+                    }
+                    if (tenantIds.add(m.tenantId())) {
+                        access.add(accessEntry(acc, m));
+                    }
+                    if (primaryAccountId == null) {
+                        primaryAccountId = acc.accountId();
+                        username = acc.username();
+                        realName = acc.realName();
+                    }
+                }
+                // 平台管理员：密码匹配后，可进入已登记的全部正常公司
+                if (accountMatched && acc.platformAdmin()) {
+                    for (var m : memberships) {
+                        if (!"active".equalsIgnoreCase(m.membershipStatus())) {
+                            continue;
+                        }
+                        var t = m.tenant();
+                        if (t == null || !"active".equalsIgnoreCase(t.status())
+                                || m.tenantUserId() == null
+                                || TenantExpiry.isExpired(t.tenantCode(), t.expireDate())) {
+                            continue;
+                        }
+                        if (tenantIds.add(m.tenantId())) {
+                            access.add(accessEntry(acc, m));
+                        }
+                    }
+                }
+            }
+
+            if (access.isEmpty()) {
+                if (!expiredNames.isEmpty()) {
+                    return Result.error("该客户已到期，请联系服务商续费");
+                }
+                if (!inactiveNames.isEmpty()) {
+                    return Result.error("该账号已停用（离职），请联系管理员");
+                }
+                return Result.error("用户名或密码错误");
+            }
+            if (primaryAccountId == null) {
+                primaryAccountId = ((Number) access.get(0).get("accountId")).longValue();
+            }
+            if (username == null) {
+                username = req.getUsername().trim();
+            }
+
+            String token = jwtUtil.generateAccountToken(primaryAccountId, username, access);
+            List<Map<String, Object>> tenants = new ArrayList<>();
+            for (Map<String, Object> a : access) {
+                Map<String, Object> t = new LinkedHashMap<>();
+                t.put("tenantId", a.get("tenantId"));
+                t.put("tenantCode", a.get("tenantCode"));
+                t.put("tenantName", a.get("tenantName"));
+                t.put("lastLoginTime", null);
+                tenants.add(t);
+            }
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("token", token);
+            result.put("username", username);
+            result.put("realName", realName);
+            result.put("requireTenantSelect", tenants.size() > 1);
+            result.put("tenants", tenants);
+            log.info("平台账号登录成功: username={}, accountId={}, 公司数={}",
+                    username, primaryAccountId, tenants.size());
+            return Result.success(result);
+        } catch (Exception e) {
+            log.warn("平台账号登录异常: username={}, err={}", req.getUsername(), e.getMessage());
+            return Result.error("登录失败：" + e.getMessage());
+        }
+    }
+
+    private Map<String, Object> accessEntry(com.erp.system.service.PlatformAccountService.AccountInfo acc,
+                                            com.erp.system.service.PlatformAccountService.MembershipInfo m) {
+        Map<String, Object> a = new LinkedHashMap<>();
+        a.put("accountId", acc.accountId());
+        a.put("tenantId", m.tenantId());
+        a.put("tenantUserId", m.tenantUserId());
+        a.put("tenantCode", m.tenant().tenantCode());
+        a.put("tenantName", m.tenant().tenantName());
+        a.put("adminInTenant", m.adminInTenant());
+        return a;
     }
 
     /**

@@ -173,7 +173,7 @@ const sections = [
         prop: 'password',
         label: '密码',
         type: 'password',
-        placeholder: '留空则使用默认密码 123456789'
+        placeholder: '新建账号必填（至少8位）；编辑留空则不修改'
       },
       { prop: 'roleId', label: '角色', type: 'select', filterable: true, placeholder: '请选择系统角色' }
     ]

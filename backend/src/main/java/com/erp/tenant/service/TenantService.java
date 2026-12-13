@@ -92,7 +92,7 @@ public class TenantService {
      * @param tenantName     客户名称
      * @param version        版本（STANDARD/CRM/ULTIMATE）
      * @param adminUsername  管理员用户名（为空则自动生成 {code}_admin）
-     * @param adminPassword  管理员密码（为空则使用默认密码 Admin@123456）
+     * @param adminPassword  管理员密码（必填，由创建人设定，至少8位）
      * @param contactPerson  联系人
      * @param contactPhone   联系电话
      * @param contactEmail   邮箱
@@ -110,7 +110,13 @@ public class TenantService {
         log.info("开始创建租户(独立库模式): tenantCode={}, tenantName={}, version={}", tenantCode, tenantName, version);
 
         // ---------- 0. 参数校验与默认值 ----------
-        if (tenantCode == null || !tenantCode.matches("^[A-Za-z][A-Za-z0-9_-]{1,39}$")) {
+        // 租户编码由系统自动生成；名称、管理员账号/密码必须由创建人明确填写，不再使用默认值
+        if (tenantCode == null || tenantCode.isBlank()) {
+            tenantCode = generateTenantCode();
+        } else {
+            tenantCode = tenantCode.trim();
+        }
+        if (!tenantCode.matches("^[A-Za-z][A-Za-z0-9_-]{1,39}$")) {
             throw new RuntimeException("租户编码格式非法（需字母开头，2-40位字母/数字/下划线/中划线）: " + tenantCode);
         }
         if (tenantName == null || tenantName.trim().isEmpty()) {
@@ -120,10 +126,14 @@ public class TenantService {
             throw new RuntimeException("平台库不可用，无法以独立库模式创建租户");
         }
         if (adminUsername == null || adminUsername.trim().isEmpty()) {
-            adminUsername = tenantCode.toLowerCase() + "_admin";
+            throw new RuntimeException("管理员账号不能为空");
         }
+        adminUsername = adminUsername.trim();
         if (adminPassword == null || adminPassword.trim().isEmpty()) {
-            adminPassword = "Admin@123456";
+            throw new RuntimeException("初始管理员密码不能为空");
+        }
+        if (adminPassword.trim().length() < 8) {
+            throw new RuntimeException("初始管理员密码至少 8 位");
         }
         if (maxUsers == null || maxUsers <= 0) {
             maxUsers = 50;
@@ -139,6 +149,7 @@ public class TenantService {
         Long tenantId = null;
         boolean dbCreated = false;
         Long platformUserId = null;
+        Long localAdminUserId = null;
         boolean platformUserCreated = false;
 
         try {
@@ -160,13 +171,9 @@ public class TenantService {
             if (tplExists == null || tplExists == 0) {
                 throw new RuntimeException("租户模板库 " + TENANT_TEMPLATE_DB + " 不存在，请先执行 database/schema/create_tenant_template.ps1");
             }
-            // 1.4 管理员用户名/编码在平台库未被占用（用户名撞车会导致登录密码验证取错记录）
+            // 1.4 平台账号：用户名允许跨租户重名；只校验内部用户编码不重复
             if (!platformJdbcTemplate.queryForList(
-                    "SELECT user_id FROM sys_user WHERE username = ?", adminUsername).isEmpty()) {
-                throw new RuntimeException("管理员用户名已存在: " + adminUsername + "，请更换");
-            }
-            if (!platformJdbcTemplate.queryForList(
-                    "SELECT user_id FROM sys_user WHERE user_code = ?", userCode).isEmpty()) {
+                    "SELECT account_id FROM sys_platform_account WHERE user_code = ?", userCode).isEmpty()) {
                 throw new RuntimeException("用户编码已存在: " + userCode);
             }
 
@@ -197,37 +204,26 @@ public class TenantService {
             tenantId = ((Number) tenantRows.get(0).get("tenant_id")).longValue();
             log.info("平台库租户登记成功: tenantId={}, dbName={}", tenantId, tenantDbName);
 
-            // ---------- 4. 平台库创建管理员（登录密码验证以平台库为准） ----------
+            // ---------- 4. 平台账号表创建管理员（账号 ID 独立生成；用户名允许跨公司重名） ----------
             String hashedPassword = passwordEncoder.encode(adminPassword);
             String realName = truncate(tenantName.trim() + "-管理员", 100);
-            platformJdbcTemplate.update(
+            platformUserId = platformJdbcTemplate.queryForObject(
+                    "INSERT INTO sys_platform_account (user_code, username, password, real_name, is_admin, is_enabled, status, created_at, updated_at) " +
+                            "VALUES (?, ?, ?, ?, 0, 1, '启用', ?, ?) RETURNING account_id",
+                    Long.class, userCode, adminUsername, hashedPassword, realName,
+                    LocalDateTime.now(), LocalDateTime.now());
+            platformUserCreated = true;
+            log.info("平台账号管理员创建成功: accountId={}, username={}", platformUserId, adminUsername);
+
+            // ---------- 5. 租户库创建管理员（本地 user_id 独立生成） ----------
+            JdbcTemplate tenantTpl = buildJdbcTemplate(tenantDbName, hp[0], Integer.parseInt(hp[1]));
+            localAdminUserId = tenantTpl.queryForObject(
                     "INSERT INTO sys_user (user_code, username, password, real_name, is_admin, is_enabled, " +
                             "user_type, auth_type, status, created_at, updated_at) " +
-                            "VALUES (?, ?, ?, ?, 0, 1, '管理员', '本地认证', '启用', ?, ?)",
-                    userCode, adminUsername, hashedPassword, realName,
+                            "VALUES (?, ?, ?, ?, 1, 1, '管理员', '本地认证', '启用', ?, ?) RETURNING user_id",
+                    Long.class, userCode, adminUsername, hashedPassword, realName,
                     LocalDateTime.now(), LocalDateTime.now());
-            List<Map<String, Object>> userRows = platformJdbcTemplate.queryForList(
-                    "SELECT user_id FROM sys_user WHERE username = ?", adminUsername);
-            if (userRows.isEmpty()) {
-                throw new RuntimeException("平台库管理员创建失败: " + adminUsername);
-            }
-            platformUserId = ((Number) userRows.get(0).get("user_id")).longValue();
-            platformUserCreated = true;
-            log.info("平台库管理员创建成功: platformUserId={}, username={}", platformUserId, adminUsername);
-
-            // ---------- 5. 租户库创建管理员（显式使用平台库 user_id，保证 ID 对齐） ----------
-            JdbcTemplate tenantTpl = buildJdbcTemplate(tenantDbName, hp[0], Integer.parseInt(hp[1]));
-            tenantTpl.update(
-                    "INSERT INTO sys_user (user_id, user_code, username, password, real_name, is_admin, is_enabled, " +
-                            "user_type, auth_type, status, created_at, updated_at) " +
-                            "VALUES (?, ?, ?, ?, ?, 1, 1, '管理员', '本地认证', '启用', ?, ?)",
-                    platformUserId, userCode, adminUsername, hashedPassword, realName,
-                    LocalDateTime.now(), LocalDateTime.now());
-            // 显式插入 user_id 不会推进自增序列，修正序列防止租户内后续新增用户拿到冲突 ID
-            tenantTpl.queryForObject(
-                    "SELECT setval(pg_get_serial_sequence('sys_user','user_id'), (SELECT COALESCE(MAX(user_id),1) FROM sys_user))",
-                    Long.class);
-            log.info("租户库管理员创建成功(ID对齐): dbName={}, userId={}", tenantDbName, platformUserId);
+            log.info("租户库管理员创建成功: dbName={}, localUserId={}", tenantDbName, localAdminUserId);
 
             // ---------- 5.5 账号 → 员工档案：租户管理员在员工档案里建一条并绑定（2026-09-21） ----------
             // 建租户流程不走常规 mapper 租户上下文，这里显式注册数据源 + 临时切换上下文，
@@ -241,8 +237,8 @@ public class TenantService {
                             defaultDbUsername, defaultDbPassword);
                     TenantContextHolder.setTenantId(tenantId);
                     TenantContextHolder.setTenantDbName(tenantDbName);
-                    employeeService.ensureEmployeeForUser(platformUserId, realName, contactPhone, contactEmail);
-                    log.info("租户管理员员工档案已创建并绑定: dbName={}, userId={}", tenantDbName, platformUserId);
+                    employeeService.ensureEmployeeForUser(localAdminUserId, realName, contactPhone, contactEmail);
+                    log.info("租户管理员员工档案已创建并绑定: dbName={}, userId={}", tenantDbName, localAdminUserId);
                 } catch (Exception ex) {
                     log.warn("租户管理员员工档案创建失败（不阻断建租户，启动补齐会兜底）: {}", ex.getMessage());
                 } finally {
@@ -269,12 +265,12 @@ public class TenantService {
             }
 
             // ---------- 6. 租户库分配版本角色（无角色的管理员登录后菜单为空、直接卡死） ----------
-            assignAdminRole(tenantTpl, platformUserId, version);
+            assignAdminRole(tenantTpl, localAdminUserId, version);
 
             // ---------- 6.5 裁剪租户库角色（租户角色列表只留本版本管理员+业务角色） ----------
             // 模板库为兼容三版本保留了全部角色，克隆后按版本裁掉：
             //   SUPER_ADMIN（平台专属）、其他两个版本的管理员（标准 ADMIN 与业务角色保留）
-            trimTenantRoles(tenantTpl, platformUserId, version);
+            trimTenantRoles(tenantTpl, localAdminUserId, version);
 
             // ---------- 6.5 菜单结构对齐主库（2026-10-12，模板库陈旧根治） ----------
             // 模板库是"主库在某个时刻的克隆快照"，主库每天在加菜单（设置中心子项/明细报表/开账引导等），
@@ -291,7 +287,7 @@ public class TenantService {
             // 模板库的 sys_role_permission 种子只覆盖业务角色，版本管理员角色是"空壳"（实测 0 条），
             // 导致租户管理员登录后菜单为空、permissions 为空（连设置中心都进不去）。
             // 这里按该租户自己的 sys_menu 全量补授，保证"创建出来就能用"。
-            grantAllMenusToAdmin(tenantTpl, platformUserId);
+            grantAllMenusToAdmin(tenantTpl, localAdminUserId);
 
             // ---------- 6.8 编号规则种子自愈（2026-10-12，121 生产实锤） ----------
             // 新租户库不再信任模板库的种子完备性：克隆后按唯一清单幂等补齐全部编号规则
@@ -365,11 +361,12 @@ public class TenantService {
 
             // ---------- 7. 平台库建立用户-租户关联（登录后租户列表来源） ----------
             platformJdbcTemplate.update(
-                    "INSERT INTO sys_user_tenant (user_id, tenant_id, is_admin_in_tenant, status, created_at, updated_at) " +
-                            "VALUES (?, ?, 1, 'active', ?, ?) " +
+                    "INSERT INTO sys_user_tenant (user_id, tenant_id, tenant_user_id, is_admin_in_tenant, status, created_at, updated_at) " +
+                            "VALUES (?, ?, ?, 1, 'active', ?, ?) " +
                             "ON CONFLICT (user_id, tenant_id) DO NOTHING",
-                    platformUserId, tenantId, LocalDateTime.now(), LocalDateTime.now());
-            log.info("平台库用户-租户关联建立成功: platformUserId={}, tenantId={}", platformUserId, tenantId);
+                    platformUserId, tenantId, localAdminUserId, LocalDateTime.now(), LocalDateTime.now());
+            log.info("平台库用户-租户关联建立成功: platformUserId={}, tenantId={}, tenantUserId={}",
+                    platformUserId, tenantId, localAdminUserId);
 
             // ---------- 8. 预注册租户数据源（登录选择租户后拦截器也会按需注册，此处提前热身） ----------
             if (routingDataSource != null) {
@@ -389,7 +386,7 @@ public class TenantService {
             result.put("version", version);
             result.put("adminUsername", adminUsername);
             result.put("adminPassword", adminPassword);
-            result.put("userId", platformUserId);
+            result.put("userId", localAdminUserId);
             result.put("maxUsers", maxUsers);
             result.put("expireDate", expireDate);
             result.put("industryInitialized", industryApplied);
@@ -537,30 +534,35 @@ public class TenantService {
             throw new RuntimeException("平台库不可用");
         }
         List<Map<String, Object>> adminUsers = platformJdbcTemplate.queryForList(
-                "SELECT user_id FROM sys_user_tenant WHERE tenant_id = ? AND is_admin_in_tenant = 1", tenantId);
+                "SELECT user_id, tenant_user_id FROM sys_user_tenant WHERE tenant_id = ? AND is_admin_in_tenant = 1", tenantId);
         if (adminUsers.isEmpty()) {
             throw new RuntimeException("该租户没有管理员账号: tenantId=" + tenantId);
         }
         String hashedPassword = passwordEncoder.encode(newPassword);
 
-        // 1. 平台库：登录密码验证以此为准
+        // 1. 平台账号表：更新平台账号密码（登录仍以租户库密码为准）
         for (Map<String, Object> u : adminUsers) {
-            Long uid = ((Number) u.get("user_id")).longValue();
+            Long accountId = ((Number) u.get("user_id")).longValue();
             platformJdbcTemplate.update(
-                    "UPDATE sys_user SET password = ?, updated_at = ? WHERE user_id = ?",
-                    hashedPassword, LocalDateTime.now(), uid);
+                    "UPDATE sys_platform_account SET password = ?, updated_at = ? WHERE account_id = ?",
+                    hashedPassword, LocalDateTime.now(), accountId);
         }
-        // 2. 租户库：ID 对齐，同一 user_id 同步更新
+        // 2. 租户库：按成员关系里的 tenant_user_id 更新本地管理员密码
         JdbcTemplate tenantTpl = tenantJdbcTemplate(tenantId);
         if (tenantTpl != null) {
             for (Map<String, Object> u : adminUsers) {
-                Long uid = ((Number) u.get("user_id")).longValue();
+                Object tuid = u.get("tenant_user_id");
+                if (!(tuid instanceof Number n)) {
+                    log.warn("租户管理员成员关系缺少 tenant_user_id，跳过租户库密码更新: tenantId={}, accountId={}",
+                            tenantId, u.get("user_id"));
+                    continue;
+                }
                 tenantTpl.update(
                         "UPDATE sys_user SET password = ?, updated_at = ? WHERE user_id = ?",
-                        hashedPassword, LocalDateTime.now(), uid);
+                        hashedPassword, LocalDateTime.now(), n.longValue());
             }
         } else {
-            log.warn("未找到租户库，仅重置了平台库密码: tenantId={}", tenantId);
+            log.warn("未找到租户库，仅重置了平台账号密码: tenantId={}", tenantId);
         }
         log.info("租户管理员密码已重置: tenantId={}, admins={}", tenantId, adminUsers.size());
     }
@@ -645,7 +647,7 @@ public class TenantService {
     public List<Map<String, Object>> getAllTenants(String status) {
         String sql = "SELECT t.*, COUNT(ut.user_id) as user_count, " +
                 "(SELECT u.username FROM sys_user_tenant ut2 " +
-                " JOIN sys_user u ON ut2.user_id = u.user_id " +
+                " JOIN sys_platform_account u ON ut2.user_id = u.account_id " +
                 " WHERE ut2.tenant_id = t.tenant_id AND ut2.is_admin_in_tenant = 1 " +
                 " LIMIT 1) as admin_username " +
                 "FROM sys_tenant t " +
@@ -786,7 +788,7 @@ public class TenantService {
             Integer otherCount = platformJdbcTemplate.queryForObject(
                     "SELECT COUNT(*) FROM sys_user_tenant WHERE user_id = ?", Integer.class, uid);
             if (otherCount != null && otherCount == 0) {
-                platformJdbcTemplate.update("DELETE FROM sys_user WHERE user_id = ?", uid);
+                platformJdbcTemplate.update("DELETE FROM sys_platform_account WHERE account_id = ?", uid);
             }
         }
         platformJdbcTemplate.update("DELETE FROM sys_tenant WHERE tenant_id = ?", tenantId);
@@ -1207,6 +1209,20 @@ public class TenantService {
         return new String[]{m.group(1), m.group(2)};
     }
 
+    /** 自动生成租户编码：T + yyMMdd + 4 位序号（内部唯一，库名/用户编码仍合法）。 */
+    private String generateTenantCode() {
+        String date = LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("yyMMdd"));
+        for (int i = 0; i < 10000; i++) {
+            String code = "T" + date + String.format("%04d", i);
+            Integer n = platformJdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM sys_tenant WHERE tenant_code = ?", Integer.class, code);
+            if (n == null || n == 0) {
+                return code;
+            }
+        }
+        throw new RuntimeException("自动生成租户编码失败");
+    }
+
     private String truncate(String s, int max) {
         if (s == null) {
             return null;
@@ -1224,9 +1240,9 @@ public class TenantService {
                 log.warn("补偿: 删除用户-租户关联失败: {}", ex.getMessage());
             }
             try {
-                platformJdbcTemplate.update("DELETE FROM sys_user WHERE user_id = ?", platformUserId);
+                platformJdbcTemplate.update("DELETE FROM sys_platform_account WHERE account_id = ?", platformUserId);
             } catch (Exception ex) {
-                log.warn("补偿: 删除平台用户失败: {}", ex.getMessage());
+                log.warn("补偿: 删除平台账号失败: {}", ex.getMessage());
             }
         }
         if (tenantId != null) {

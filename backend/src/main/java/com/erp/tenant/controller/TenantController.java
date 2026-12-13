@@ -26,6 +26,36 @@ public class TenantController {
         if (userId == null) {
             return Result.error("未登录");
         }
+        // 新账号令牌：可进入公司在登录时已算好，直接返回（按平台账号表 + 成员关系）
+        Object accessObj = request.getAttribute("currentTenantAccess");
+        if (accessObj instanceof List<?> accessList && !accessList.isEmpty()) {
+            List<Map<String, Object>> result = new ArrayList<>();
+            for (Object o : accessList) {
+                if (!(o instanceof Map<?, ?> m)) continue;
+                Long tid = number(m.get("tenantId"));
+                if (tid == null) continue;
+                List<Map<String, Object>> rows = platformJdbcTemplate.queryForList(
+                        "SELECT tenant_id, tenant_code, tenant_name, status, expire_date FROM sys_tenant WHERE tenant_id = ?", tid);
+                if (rows.isEmpty()) continue;
+                Map<String, Object> row = rows.get(0);
+                Map<String, Object> t = new HashMap<>();
+                t.put("tenantId", tid);
+                t.put("tenantCode", row.get("tenant_code"));
+                t.put("tenantName", row.get("tenant_name"));
+                String statusText = row.get("status") == null ? null : String.valueOf(row.get("status"));
+                if ("active".equalsIgnoreCase(statusText)
+                        && TenantExpiry.isExpired((String) row.get("tenant_code"), row.get("expire_date"))) {
+                    statusText = "expired";
+                }
+                t.put("status", statusText);
+                t.put("expireDate", row.get("expire_date"));
+                Object admin = m.get("adminInTenant");
+                t.put("isAdminInTenant", admin instanceof Number n ? n.intValue() : 0);
+                t.put("lastLoginTime", null);
+                result.add(t);
+            }
+            return Result.success(result);
+        }
         List<String> roles = (List<String>) request.getAttribute("currentRoles");
         boolean isSuperAdmin = roles != null && roles.contains("SUPER_ADMIN");
 
@@ -103,6 +133,37 @@ public class TenantController {
                     userId, tenantId, targetTenant.get("expire_date"));
             return Result.error("该客户已到期，请联系服务商续费");
         }
+        // 新账号令牌：公司列表在登录时已按平台账号+成员关系算好，直接校验 access
+        Object accessObj = request.getAttribute("currentTenantAccess");
+        if (accessObj instanceof List<?> accessList && !accessList.isEmpty()) {
+            Map<?, ?> hit = null;
+            for (Object o : accessList) {
+                if (o instanceof Map<?, ?> m && tenantId.equals(number(m.get("tenantId")))) {
+                    hit = m;
+                    break;
+                }
+            }
+            if (hit == null) {
+                return Result.error("无权访问该租户");
+            }
+            Long tenantUserId = number(hit.get("tenantUserId"));
+            Long accountId = number(hit.get("accountId"));
+            if (tenantUserId == null) {
+                return Result.error("该账号未登记公司内员工账号，无法进入；请联系管理员修复账号映射");
+            }
+            if (accountId != null) {
+                platformJdbcTemplate.update(
+                        "UPDATE sys_user_tenant SET last_login_time = CURRENT_TIMESTAMP WHERE user_id = ? AND tenant_id = ?",
+                        accountId, tenantId);
+            }
+            String newToken = jwtUtil.generateTokenWithTenant(tenantUserId, username == null ? "" : username, tenantId);
+            Map<String, Object> result = new HashMap<>();
+            result.put("token", newToken);
+            result.put("tenantId", tenantId);
+            result.put("tenantName", targetTenant.get("tenant_name"));
+            result.put("tenantCode", targetTenant.get("tenant_code"));
+            return Result.success(result);
+        }
         List<String> roles = (List<String>) request.getAttribute("currentRoles");
         boolean isSuperAdmin = roles != null && roles.contains("SUPER_ADMIN");
 
@@ -151,7 +212,7 @@ public class TenantController {
             // 否则每次登录都会先弹"无权访问该租户"再成功。
             try {
                 Long platformUserCount = platformJdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM sys_user WHERE user_id = ?", Long.class, userId);
+                    "SELECT COUNT(*) FROM sys_platform_account WHERE account_id = ?", Long.class, userId);
                 if (platformUserCount == null || platformUserCount == 0) {
                     links = List.of(Map.of("user_id", userId, "tenant_id", tenantId,
                             "status", "active", "is_admin_in_tenant", 0));
@@ -206,12 +267,25 @@ public class TenantController {
         if (links.isEmpty()) {
             return Result.error("无权访问该租户");
         }
+        // 租户令牌必须使用公司内用户 ID（业务外键用它），不能用平台账号 ID 冒充。
+        Object tenantUserIdObj = links.get(0).get("tenant_user_id");
+        Long tenantUserId = tenantUserIdObj instanceof Number
+                ? ((Number) tenantUserIdObj).longValue() : null;
+        if (tenantUserId == null) {
+            if (isSuperAdmin) {
+                // 平台超管代维历史成员关系：仅在平台超管进入时兼容旧口径
+                tenantUserId = userId;
+                log.info("平台超管进入公司使用平台账号ID(历史成员关系未记录租户内用户): userId={}, tenantId={}", userId, tenantId);
+            } else {
+                return Result.error("该账号未登记公司内员工账号，无法进入；请联系管理员修复账号映射");
+            }
+        }
         // 更新最后登录时间
         platformJdbcTemplate.update(
             "UPDATE sys_user_tenant SET last_login_time = CURRENT_TIMESTAMP WHERE user_id = ? AND tenant_id = ?",
             userId, tenantId);
-        // 生成带tenantId的新token
-        String newToken = jwtUtil.generateTokenWithTenant(userId, username, tenantId);
+        // 生成带tenantId的新token（sub=公司内用户ID）
+        String newToken = jwtUtil.generateTokenWithTenant(tenantUserId, username, tenantId);
         // 查询租户信息
         Map<String, Object> tenant = platformJdbcTemplate.queryForMap(
             "SELECT tenant_id, tenant_code, tenant_name FROM sys_tenant WHERE tenant_id = ?", tenantId);
@@ -242,6 +316,20 @@ public class TenantController {
         } catch (Exception e) {
             log.debug("查询平台超管身份失败(按非超管处理): userId={}, err={}", userId, e.getMessage());
             return false;
+        }
+    }
+
+    private Long number(Object o) {
+        if (o instanceof Number n) {
+            return n.longValue();
+        }
+        if (o == null) {
+            return null;
+        }
+        try {
+            return Long.parseLong(o.toString());
+        } catch (Exception e) {
+            return null;
         }
     }
 

@@ -654,6 +654,10 @@ public class SchemaUpgradeEnsurer {
             // 数据版本记录快照列放宽为 TEXT（2026-10-12）：整行JSON快照255必超长 → 事务污染静默回滚
             ensureDataVersionSnapshotText(jdbcTemplate);
 
+            // 文本列长度基线（2026-12-12）：设计声明 TEXT/JSONB 未落地 + 自由输入列统一放宽
+            // （自定义字段 8 个下拉选项即报"值太长了(255)"、客户 ext_data、角色字段权限 JSON 等）
+            ensureFreeTextColumnsOn(jdbcTemplate);
+
             // 设置中心权限码补回（2026-09-18）：缺这条码 → 非管理员账号的小助手看不到设置中心类工具
             ensureSettingsCenterPermissionCode();
 
@@ -2657,6 +2661,132 @@ public class SchemaUpgradeEnsurer {
      * 全部幂等（先查 information_schema）；单个库失败只记日志，绝不阻断启动。
      */
 
+    /**
+     * 自由输入文本列放宽为 TEXT（2026-12-12）。
+     *
+     * <p>病根：2026-08-19 旧 DDL 把一批列建成 VARCHAR(255)，之后的建表脚本都是
+     * CREATE TABLE IF NOT EXISTS —— 表已存在时只检查存在性，永不纠正列类型。
+     * 设计声明 TEXT/JSONB 的列（自定义字段选项/值、客户 ext_data、角色字段权限 JSON、
+     * 操作日志参数、合同附件 URL 等）长期停在 255：自定义字段配到 8 个左右下拉选项即报
+     * 「对于可变字符类型来说，值太长了(255)」（选项整体是一段 JSON，存在同一列）。</p>
+     *
+     * <p>口径：设计基线逐列纠正 + 自由输入语义列（备注/内容/地址/规格/附件 URL/JSON 快照）
+     * 统一 TEXT；状态/编码/单号/名称等短标识列不动。varchar→text 在 PG 上是
+     * binary coercible（不重写表、不重建索引），幂等且存量无损。</p>
+     */
+    private void ensureFreeTextColumnsOn(JdbcTemplate target) {
+        int changed = 0;
+        // 1) 设计基线：db/*.sql 声明为 TEXT/JSONB 的列
+        for (String[] spec : DESIGN_TEXT_COLUMN_SPECS) {
+            try {
+                String type = target.queryForObject(
+                        "SELECT data_type FROM information_schema.columns "
+                                + "WHERE table_schema = current_schema() AND table_name = ? AND column_name = ?",
+                        String.class, spec[0], spec[1]);
+                if (type == null) continue; // 表/列不在本库（模块未启用）→ 跳过
+                boolean ok = "TEXT".equals(spec[2]) ? "text".equalsIgnoreCase(type)
+                        : "jsonb".equalsIgnoreCase(type);
+                if (ok) continue;
+                String sql = "JSONB".equals(spec[2])
+                        ? "ALTER TABLE \"" + spec[0] + "\" ALTER COLUMN \"" + spec[1]
+                        + "\" TYPE JSONB USING NULLIF(\"" + spec[1] + "\", '')::jsonb"
+                        : "ALTER TABLE \"" + spec[0] + "\" ALTER COLUMN \"" + spec[1] + "\" TYPE TEXT";
+                target.execute(sql);
+                changed++;
+            } catch (Exception e) {
+                log.warn("[SchemaUpgradeEnsurer] 设计基线列放宽跳过 {}.{}: {}", spec[0], spec[1], e.getMessage());
+            }
+        }
+        // 2) 自由输入语义列：一次查询后内存过滤，只对仍为短字符类型的列执行
+        try {
+            java.util.List<java.util.Map<String, Object>> cols = target.queryForList(
+                    "SELECT table_name, column_name FROM information_schema.columns "
+                            + "WHERE table_schema = current_schema() "
+                            + "AND data_type IN ('character varying','character') "
+                            + "AND table_name NOT LIKE 'bak\\_%'");
+            for (java.util.Map<String, Object> row : cols) {
+                String table = String.valueOf(row.get("table_name"));
+                String column = String.valueOf(row.get("column_name"));
+                if (!isFreeTextColumn(column)) continue;
+                try {
+                    target.execute("ALTER TABLE \"" + table + "\" ALTER COLUMN \"" + column + "\" TYPE TEXT");
+                    changed++;
+                } catch (Exception e) {
+                    log.warn("[SchemaUpgradeEnsurer] 文本列放宽跳过 {}.{}: {}", table, column, e.getMessage());
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[SchemaUpgradeEnsurer] 自由输入列巡检跳过: {}", e.getMessage());
+        }
+        if (changed > 0) {
+            log.info("[SchemaUpgradeEnsurer] 文本列已放宽为 TEXT: {} 列（修复自定义字段/长文本 255 截断）", changed);
+        }
+    }
+
+    /** 设计脚本声明为 TEXT/JSONB 的列基线（表, 列, 期望类型）。与 deploy/sql/203 同口径。 */
+    private static final String[][] DESIGN_TEXT_COLUMN_SPECS = {
+            {"acquisition_task", "error_message", "TEXT"},
+            {"acquisition_task", "keywords", "TEXT"},
+            {"acquisition_task", "login_cookie", "TEXT"},
+            {"acquisition_result", "business_scope", "TEXT"},
+            {"acquisition_result", "ai_raw_result", "TEXT"},
+            {"sys_config", "config_value", "TEXT"},
+            {"crm_complaint", "complaint_content", "TEXT"},
+            {"crm_follow_up", "content", "TEXT"},
+            {"crm_survey", "criticism_content", "TEXT"},
+            {"crm_survey", "improvement_plan", "TEXT"},
+            {"crm_survey", "praise_content", "TEXT"},
+            {"customer", "customer_demand", "TEXT"},
+            {"customer", "customer_preference", "TEXT"},
+            {"customer", "ext_data", "JSONB"},
+            {"customer", "family_background", "TEXT"},
+            {"customer_segment", "rule_json", "TEXT"},
+            {"purchase_contract", "attachment_urls", "TEXT"},
+            {"sale_contract", "attachment_urls", "TEXT"},
+            {"sys_custom_field", "field_options", "TEXT"},
+            {"sys_custom_field", "formula_deps", "TEXT"},
+            {"sys_custom_field", "formula_expr", "TEXT"},
+            {"sys_custom_field_value", "field_value", "TEXT"},
+            {"sys_i18n", "text", "TEXT"},
+            {"sys_notification", "content", "TEXT"},
+            {"sys_operate_log", "operate_content", "TEXT"},
+            {"sys_operate_log", "request_params", "TEXT"},
+            {"sys_operate_log_detail", "new_value", "TEXT"},
+            {"sys_operate_log_detail", "old_value", "TEXT"},
+            {"sys_role_permission", "field_permissions", "TEXT"},
+            {"ai_audit_log", "after_data", "TEXT"},
+            {"ai_audit_log", "before_data", "TEXT"},
+            {"ai_audit_log", "input_prompt", "TEXT"},
+            {"ai_audit_log", "llm_raw_params", "TEXT"},
+            {"crm_quote", "quote_content", "TEXT"},
+            {"data_version_record", "before_snapshot", "TEXT"},
+            {"data_version_record", "after_snapshot", "TEXT"},
+            {"sys_tenant_license", "license_content", "TEXT"},
+    };
+
+    /** 自由输入列名后缀白名单（与 deploy/sql/203_text_columns_widen.sql 同口径） */
+    private static final java.util.Set<String> FREE_TEXT_COLUMN_SUFFIXES = java.util.Set.of(
+            "remark", "remarks", "note", "notes", "description", "content", "reason", "address",
+            "attachment_url", "attachment_urls", "spec", "specification", "spec_property",
+            "demand", "preference", "background", "requirement", "requirements", "keywords",
+            "login_cookie", "error_message", "request_params", "new_value", "old_value",
+            "operate_content", "field_options", "field_value", "formula_expr", "formula_deps",
+            "ext_data", "rule_json", "complaint_content", "praise_content", "criticism_content",
+            "improvement_plan", "quote_content", "comment", "comments", "terms", "condition",
+            "conditions", "filter", "rule", "script", "html", "body", "message", "detail",
+            "source_detail", "delivery_address", "receive_address", "customer_demand",
+            "customer_preference", "family_background");
+
+    private static boolean isFreeTextColumn(String column) {
+        if (column == null) return false;
+        String c = column.toLowerCase(java.util.Locale.ROOT);
+        if ("ip_address".equals(c)) return false; // 系统字段，保持短长度
+        for (String suffix : FREE_TEXT_COLUMN_SUFFIXES) {
+            if (c.equals(suffix) || c.endsWith("_" + suffix)) return true;
+        }
+        return false;
+    }
+
     /** 数据版本记录快照列放宽为 TEXT（2026-10-12）：整行JSON快照255必超长 → PG事务污染静默回滚（员工删除实测） */
     private void ensureDataVersionSnapshotText(JdbcTemplate target) {
         try {
@@ -2811,6 +2941,8 @@ public class SchemaUpgradeEnsurer {
                 ensureSaleOrderItemPricePrecision(tenant);
                 // 数据版本记录快照列放宽（2026-10-12）：与主库同口径，逐租户库补齐
                 ensureDataVersionSnapshotText(tenant);
+                // 文本列长度基线（2026-12-12）：与主库同口径，逐租户库补齐
+                ensureFreeTextColumnsOn(tenant);
                 // 开账引导基础设施（2026-10-11）：字段显示名表 + 引导状态种子，逐租户库补齐
                 // （存量租户：无引导状态记录 → 种子置 done，绝不对老客户弹向导；
                 //   新建租户：建租户链路已显式写 pending → NOT EXISTS 跳过，保持待引导）
@@ -2954,6 +3086,10 @@ public class SchemaUpgradeEnsurer {
                 JdbcTemplate tpl = new JdbcTemplate(
                         new org.springframework.jdbc.datasource.SingleConnectionDataSource(conn, true));
                 ensureDataVersionSnapshotText(tpl);
+                // sys_config.config_value 放宽为 TEXT（2026-10-10）：模板库也必须修，否则新租户库继承 255
+                ensureSysConfigValueText(tpl);
+                // 文本列长度基线（2026-12-12）：模板库是克隆源，模板不修则新租户库永远带旧列型
+                ensureFreeTextColumnsOn(tpl);
             } finally {
                 if (conn != null) { try { conn.close(); } catch (Exception ignore) { } }
             }
@@ -3058,7 +3194,8 @@ public class SchemaUpgradeEnsurer {
                     u.status = ur.get("status") == null ? null : String.valueOf(ur.get("status"));
                     u.createdAt = ur.get("created_at") instanceof java.sql.Timestamp ? ((java.sql.Timestamp) ur.get("created_at")).toLocalDateTime() : null;
                     u.updatedAt = ur.get("updated_at") instanceof java.sql.Timestamp ? ((java.sql.Timestamp) ur.get("updated_at")).toLocalDateTime() : null;
-                    String r = platformUserSyncService.healInsertUser(u, tenantId);
+                    boolean sharedPlatformDb = platformDb != null && platformDb.equalsIgnoreCase(dbName);
+                    String r = platformUserSyncService.healInsertUser(u, tenantId, sharedPlatformDb);
                     switch (r) {
                         case com.erp.system.service.PlatformUserSyncService.HEAL_INSERTED -> {
                             inserted++;

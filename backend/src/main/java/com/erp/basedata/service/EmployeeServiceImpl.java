@@ -217,6 +217,18 @@ public class EmployeeServiceImpl extends ServiceImpl<EmployeeMapper, Employee> i
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateWithUser(Employee employee) {
+        // 租户管理员不能通过员工状态（离职/停用）绕过账号停用限制
+        Long userId = employee.getUserId();
+        if (userId == null && employee.getEmployeeId() != null) {
+            Employee existing = getById(employee.getEmployeeId());
+            userId = existing == null ? null : existing.getUserId();
+        }
+        if (userId != null && !isActiveEmployeeStatus(employee.getStatus())) {
+            SysUser user = sysUserMapper.selectById(userId);
+            if (user != null && isTenantAdmin(user)) {
+                throw new BusinessException("【" + user.getUsername() + "】是租户管理员账号，不允许停用；管理员权限只能继承给其他账号");
+            }
+        }
         // 先更新员工
         updateById(employee);
         // 同步更新系统账号
@@ -274,6 +286,13 @@ public class EmployeeServiceImpl extends ServiceImpl<EmployeeMapper, Employee> i
             return;
         }
         Long userId = employee.getUserId();
+        // 租户管理员随账号一起保护：删员工会联动删系统账号，管理员只能继承，不能删/停用
+        if (userId != null) {
+            SysUser user = sysUserMapper.selectById(userId);
+            if (user != null && isTenantAdmin(user)) {
+                throw new BusinessException("【" + user.getUsername() + "】是租户管理员账号，不允许删除或停用；管理员权限只能继承给其他账号");
+            }
+        }
         // 2026-09-02 修复：删除员工必须联动清理系统账号，否则孤儿账号永久占用用户名，
         // 后续新建员工输入同名用户名会被"已被占用"拦截。
         removeById(employeeId);
@@ -409,12 +428,13 @@ public class EmployeeServiceImpl extends ServiceImpl<EmployeeMapper, Employee> i
             user.setIsLocked((short) 0);
             user.setStatus("正常");
             user.setCreatedAt(LocalDateTime.now());
-            if (StringUtils.hasText(password)) {
-                user.setPassword(passwordEncoder.encode(password));
-            } else {
-                // 默认密码: 123456789（与前端文案及重置密码默认值统一）
-                user.setPassword(passwordEncoder.encode("123456789"));
+            if (!StringUtils.hasText(password)) {
+                throw new BusinessException("创建登录账号必须填写初始密码");
             }
+            if (password.length() < 8) {
+                throw new BusinessException("初始密码至少 8 位");
+            }
+            user.setPassword(passwordEncoder.encode(password));
             sysUserMapper.insert(user);
             // 回填userId到employee
             employee.setUserId(user.getUserId());
@@ -470,5 +490,20 @@ public class EmployeeServiceImpl extends ServiceImpl<EmployeeMapper, Employee> i
             ur.setCreatedAt(LocalDateTime.now());
             sysUserRoleMapper.insert(ur);
         }
+    }
+
+    /** 租户管理员：is_admin=1 或 user_type 含“管理员”。 */
+    private static boolean isTenantAdmin(SysUser user) {
+        return (user.getIsAdmin() != null && user.getIsAdmin() == 1)
+                || (user.getUserType() != null && user.getUserType().contains("管理员"));
+    }
+
+    /** 与登录侧员工在职判定同口径：空/在职/正常/启用 视为可用。 */
+    private static boolean isActiveEmployeeStatus(String status) {
+        if (status == null || status.isBlank()) {
+            return true;
+        }
+        String s = status.trim();
+        return "在职".equals(s) || "正常".equals(s) || "启用".equals(s);
     }
 }

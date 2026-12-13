@@ -75,16 +75,19 @@ public class AdminTenantController {
                 expireDate = req.getExpireDate();
             }
             
-            // 生成默认管理员用户名
+            // 管理员账号/密码必须由创建人明确填写，不再使用默认值
             String adminUsername = req.getAdminUsername();
             if (adminUsername == null || adminUsername.trim().isEmpty()) {
-                adminUsername = req.getTenantCode().toLowerCase() + "_admin";
+                return Result.error("管理员账号不能为空");
             }
-            
-            // 生成默认密码
+            adminUsername = adminUsername.trim();
+
             String adminPassword = req.getAdminPassword();
             if (adminPassword == null || adminPassword.trim().isEmpty()) {
-                adminPassword = "Admin@123456";
+                return Result.error("初始管理员密码不能为空");
+            }
+            if (adminPassword.trim().length() < 8) {
+                return Result.error("初始管理员密码至少 8 位");
             }
             
             Map<String, Object> result = tenantService.createTenantWithAdmin(
