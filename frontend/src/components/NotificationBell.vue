@@ -20,15 +20,13 @@
       <div class="bell-header">
         <div class="bell-title">
           <span>{{ $tt("消息通知") }}</span>
-          <el-tag v-if="unreadTotal > 0" size="small" type="danger" class="unread-tag">{{ unreadTotal }} 未读</el-tag>
+          <el-tag v-if="unreadTotal > 0" size="small" type="danger" class="unread-tag">{{ unreadTotal }} {{ $tt('未读') }}</el-tag>
         </div>
         <div class="bell-actions">
           <el-button text size="small" v-permission="perm('markRead')" :disabled="unreadTotal === 0" @click="onMarkAllRead">
-            <el-icon><Select /></el-icon> 全部已读
-          </el-button>
+            <el-icon><Select /></el-icon> {{ $tt('全部已读') }} </el-button>
           <el-button text size="small" v-permission="perm('view')" @click="openListPage">
-            <el-icon><ArrowRight /></el-icon> 查看全部
-          </el-button>
+            <el-icon><ArrowRight /></el-icon> {{ $tt('查看全部') }} </el-button>
         </div>
       </div>
 

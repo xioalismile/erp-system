@@ -24,7 +24,7 @@
         @click="selectItem(item)"
       >
         <el-icon v-if="item.icon" class="col2-icon"><component :is="item.icon" /></el-icon>
-        <span>{{ item.label }}</span>
+        <span>{{ $t('menu.' + item.label, $tt(item.label)) }}</span>
       </div>
     </aside>
 
@@ -36,13 +36,12 @@
           v-if="activeGroupKey === 'ai' && activeItemKey !== 'ai-overview'"
           size="small"
           text
-          @click="backToAiOverview">← 返回总览</el-button>
+          @click="backToAiOverview">{{ $tt('← 返回总览') }}</el-button>
         <span class="toolbar-title">
-          <template v-if="activeGroupKey === 'ai'">AI / </template>{{ $tf(activeItem.label) }}
+          <template v-if="activeGroupKey === 'ai'">AI / </template>{{ $t('menu.' + activeItem.label, $tt(activeItem.label)) }}
         </span>
         <el-button v-permission="perm('refreshCache')" size="small" @click="onRefreshCache" :loading="refreshing">
-          <el-icon style="margin-right:4px"><Refresh /></el-icon>刷新缓存
-        </el-button>
+          <el-icon style="margin-right:4px"><Refresh /></el-icon>{{ $tt('刷新缓存') }} </el-button>
       </div>
       <AiSettingsOverview
         v-if="activeItemKey === 'ai-overview' && activeItem"
@@ -97,7 +96,7 @@
             </svg>
           </div>
           <div class="welcome-info-wrap">
-            <h2 class="welcome-title">{{ userInfo.username || '您好' }}，欢迎您来到设置中心</h2>
+            <h2 class="welcome-title">{{ userInfo.username || $tt('您好') }}{{ $tt('，欢迎您来到设置中心') }}</h2>
             <div class="info-card">
               <table class="info-table">
                 <tr><td class="info-label">{{ $tt("当前版本") }}</td><td class="info-value">{{ $tt("商贸版") }}</td></tr>
@@ -108,11 +107,10 @@
             </div>
             <div class="contact-line">
               <el-icon class="contact-icon"><Phone /></el-icon>
-              <span>客服电话 {{ appConfig.servicePhone }}</span>
+              <span>{{ $tt('客服电话') }} {{ appConfig.servicePhone }}</span>
             </div>
             <el-button v-permission="perm('refreshCache')" type="primary" size="small" @click="onRefreshCache" :loading="refreshing" class="refresh-cache-btn">
-              <el-icon style="margin-right:4px"><Refresh /></el-icon>刷新系统缓存
-            </el-button>
+              <el-icon style="margin-right:4px"><Refresh /></el-icon>{{ $tt('刷新系统缓存') }} </el-button>
           </div>
         </div>
       </div>

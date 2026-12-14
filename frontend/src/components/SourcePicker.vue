@@ -1,14 +1,12 @@
 <template>
-  <el-button :type="btnType" :size="size" :disabled="disabled" v-permission="perm('pick')" @click="openDialog">
-    选单
-  </el-button>
+  <el-button :type="btnType" :size="size" :disabled="disabled" v-permission="perm('pick')" @click="openDialog"> {{ $tt('选单') }} </el-button>
 
   <!-- 扫码带出：扫上游单据二维码 → 自动定位到该源单并勾选，确认后带入（2026-09-27 D4） -->
   <el-button :size="size" :disabled="disabled" v-permission="perm('pick')" @click="openScan">
     {{ $tt("扫码带出") }}
   </el-button>
 
-  <el-dialog v-model="visible" :title="$tf('选单 - 选择源单据')" width="1000px" :close-on-click-modal="false">
+  <el-dialog v-model="visible" :title="$tf($tt('选单 - 选择源单据'))" width="1000px" :close-on-click-modal="false">
     <!-- 步骤1: 选择源单类型 -->
     <div class="picker-step" v-if="step === 1">
       <div class="step-title">{{ $tt("请选择源单类型") }}</div>
@@ -22,7 +20,7 @@
         >
           <el-icon class="type-icon"><Document /></el-icon>
           <div class="type-name">{{ getDocType(st.sourceType)?.name || st.sourceType }}</div>
-          <div class="type-desc">下推至 {{ getDocType(st.targetType)?.name }}</div>
+          <div class="type-desc">{{ $tt('下推至') }} {{ getDocType(st.targetType)?.name }}</div>
         </el-card>
         <el-empty v-if="sourceTypes.length === 0" :description="$tt('当前单据无可用源单类型')" />
       </div>
@@ -32,7 +30,7 @@
     <div class="picker-step" v-else-if="step === 2">
       <div class="step-header">
         <el-button text v-permission="perm('dlgCancel')" @click="step = 1">{{ $tt("◀ 返回") }}</el-button>
-        <span class="step-title">源单类型: {{ getDocType(currentSourceType)?.name }} (仅显示已生效)</span>
+        <span class="step-title">{{ $tt('源单类型:') }} {{ getDocType(currentSourceType)?.name }} {{ $tt('(仅显示已生效)') }}</span>
       </div>
 
       <!-- 搜索栏 -->
@@ -155,14 +153,12 @@
 
     <template #footer>
       <el-button v-permission="perm('dlgCancel')" @click="visible = false">{{ $tt("取消") }}</el-button>
-      <el-button v-if="step === 2" type="primary" v-permission="perm('dlgConfirm')" :disabled="pickedRowCount === 0" @click="confirmPick">
-        确认带入 ({{ pickedRowCount }} 行)
-      </el-button>
+      <el-button v-if="step === 2" type="primary" v-permission="perm('dlgConfirm')" :disabled="pickedRowCount === 0" @click="confirmPick"> {{ $tt('确认带入 (') }}{{ pickedRowCount }} {{ $tt('行)') }} </el-button>
     </template>
   </el-dialog>
 
   <!-- 扫码带出：电脑端扫码枪（等同键盘输入）或粘贴码内容 -->
-  <el-dialog v-model="scanVisible" :title="$tf('扫码带出（扫上游单据二维码）')" width="460px" append-to-body>
+  <el-dialog v-model="scanVisible" :title="$tf($tt('扫码带出（扫上游单据二维码）'))" width="460px" append-to-body>
     <div class="scan-tip">{{ $tt("用扫码枪扫上游单据的二维码，或粘贴码内容后回车") }}</div>
     <el-input
       ref="scanInputRef"

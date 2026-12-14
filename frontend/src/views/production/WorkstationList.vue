@@ -7,10 +7,10 @@
     back-path="/production"
     :title="$tt('工作站')"
     badge="WORKSTATION"
-    sub-title="管理生产工作站 · 配置工序信息"
+    :sub-title="$tt('管理生产工作站 · 配置工序信息')"
     :stats="stats"
     :active-stat-key="activeStatKey"
-    search-placeholder="输入工序编码/名称搜索"
+    :search-placeholder="$tt('输入工序编码/名称搜索')"
     keyword-label="工位编码"
     :filters="['status']"
     :status-options="statusOptions"
@@ -46,9 +46,7 @@
 
     <template #header-actions>
       <el-button type="primary" class="btn-primary-glow" v-permission="perm('add')" @click="onAdd">
-        <el-icon><Plus /></el-icon>
-        新增工作站
-      </el-button>
+        <el-icon><Plus /></el-icon> {{ $tt('新增工作站') }} </el-button>
       <el-button type="success" :icon="Download" v-permission="perm('export')" @click="handleExport">{{ $tt("导出") }}</el-button>
     </template>
 
@@ -82,7 +80,7 @@
   </BillListPage>
 
   <!-- 新增/编辑弹窗（留在壳外） -->
-  <el-dialog :title="isEdit ? '编辑工序' : '新增工序'" v-model="dialogVisible" width="600px" @closed="resetForm">
+  <el-dialog :title="isEdit ? $tt('编辑工序') : $tt('新增工序')" v-model="dialogVisible" width="600px" @closed="resetForm">
     <el-form :model="form" :rules="rules" ref="formRef" label-width="120px">
       <el-form-item :label="$tf('工序编码')" prop="workstationCode">
         <el-input v-model="form.workstationCode" :placeholder="$tt('如 WS001')" />
@@ -102,7 +100,7 @@
       </el-form-item>
       <el-form-item :label="$tf('工序类型')" prop="workstationType">
         <el-select v-model="form.workstationType" :placeholder="$tt('请选择类型')" style="width:100%">
-          <el-option v-for="t in ['加工','装配','检验','包装','入库']" :key="t" :label="t" :value="t" />
+          <el-option v-for="t in ['加工','装配','检验','包装','入库']" :key="t" :label="$dt(t)" :value="t" />
         </el-select>
       </el-form-item>
       <el-form-item :label="$tf('位置')" prop="location">

@@ -10,7 +10,7 @@
         <div class="title-area">
           <div class="title-row">
             <el-icon class="title-icon"><Document /></el-icon>
-            <span class="page-title">{{ isEdit ? '生产工单' : '新增生产工单' }}</span>
+            <span class="page-title">{{ isEdit ? $tt('生产工单') : $tt('新增生产工单') }}</span>
             <span v-if="workOrder.orderNo" class="order-no">
               <el-icon><Collection /></el-icon>
               {{ workOrder.orderNo }}
@@ -65,8 +65,7 @@
           <!-- 单据信息 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>单据信息
-            </div>
+              <span class="section-bar"></span>{{ $tt('单据信息') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('工单编号')" v-if="isFieldVisible('orderNo')" :required="isFieldRequired('orderNo')">
                 <el-input v-model="workOrder.orderNo" :placeholder="docCodePlaceholder" :disabled="!isDraft" class="field-input" />
@@ -96,8 +95,7 @@
           <!-- 计划信息 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>计划信息
-            </div>
+              <span class="section-bar"></span>{{ $tt('计划信息') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('计划开始')" v-if="isFieldVisible('planStartDate')" :required="isFieldRequired('planStartDate')">
                 <el-date-picker v-model="workOrder.planStartDate" type="date" value-format="YYYY-MM-DD" class="field-input" :disabled="!isDraft" />
@@ -135,7 +133,7 @@
                 <el-select
                   v-if="field.type === 'select'"
                   v-model="workOrder[field.prop]"
-                  :placeholder="field.placeholder || '请选择'"
+                  :placeholder="field.placeholder || $tt('请选择')"
                   :filterable="field.filterable !== false"
                   class="field-input"
                   :disabled="!isDraft"
@@ -164,7 +162,7 @@
                   v-model="workOrder[field.prop]"
                   type="date"
                   value-format="YYYY-MM-DD"
-                  :placeholder="field.placeholder || '选择日期'"
+                  :placeholder="field.placeholder || $tt('选择日期')"
                   class="field-input"
                   :disabled="!isDraft"
                 />
@@ -173,14 +171,14 @@
                   v-model="workOrder[field.prop]"
                   type="textarea"
                   :rows="field.rows || 3"
-                  :placeholder="field.placeholder || '请输入'"
+                  :placeholder="field.placeholder || $tt('请输入')"
                   class="field-input"
                   :disabled="!isDraft"
                 />
                 <el-input
                   v-else
                   v-model="workOrder[field.prop]"
-                  :placeholder="field.placeholder || '请输入'"
+                  :placeholder="field.placeholder || $tt('请输入')"
                   class="field-input"
                   :disabled="!isDraft"
                 />
@@ -192,8 +190,7 @@
           <!-- 其他 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>其他
-            </div>
+              <span class="section-bar"></span>{{ $tt('其他') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('备注')" class="span-all" v-if="isFieldVisible('remark')" :required="isFieldRequired('remark')">
                 <el-input v-model="workOrder.remark" type="textarea" :rows="2" class="field-input" :disabled="!isDraft" :placeholder="$tt('请输入备注信息')" />
@@ -210,13 +207,12 @@
         <div class="header-left">
           <el-icon class="collapse-icon" :class="{ active: collapsed.items }"><ArrowRight /></el-icon>
           <span class="card-title">{{ $tt("生产明细") }}</span>
-          <span class="item-count">工序 {{ progressData.operations?.length || 0 }} / 成品 {{ productList.length }} / 原料 {{ workOrder.materials?.length || 0 }}</span>
+          <span class="item-count">{{ $tt('工序') }} {{ progressData.operations?.length || 0 }} {{ $tt('/ 成品') }} {{ productList.length }} {{ $tt('/ 原料') }} {{ workOrder.materials?.length || 0 }}</span>
         </div>
         <div class="header-right" @click.stop>
           <SourcePicker ref="sourcePickerRef" target-type="WorkOrders" @pick="onSourcePicked" :disabled="!isDraft" btn-type="success" size="small" />
           <el-button v-permission="perm('refresh')" size="small" @click="loadProgress">
-            <el-icon><RefreshLeft /></el-icon>刷新
-          </el-button>
+            <el-icon><RefreshLeft /></el-icon>{{ $tt('刷新') }} </el-button>
         </div>
       </div>
       <div v-show="collapsed.items" class="card-body no-padding">
@@ -440,7 +436,7 @@
                             <td class="op-col-status">
                               <span class="op-status-cell">
                                 <i class="op-status-dot" :style="{ background: opStatusColor(row.operationStatus) }"></i>
-                                <el-tag size="small" :type="opStatusStyle(row.operationStatus).tag" effect="light">{{ $dt(row.operationStatus || '待派工') }}</el-tag>
+                                <el-tag size="small" :type="opStatusStyle(row.operationStatus).tag" effect="light">{{ $dt(row.operationStatus || $tt('待派工')) }}</el-tag>
                               </span>
                             </td>
                             <!-- 【2026-11-25】生产工序自定义字段：勾选、文本、数字、下拉、日期按类型渲染 -->
@@ -572,7 +568,7 @@
                 v-model:collapsed="productsOpen"
                 :items="productList"
                 page-key="WorkOrderEdit_products"
-                title="成品明细"
+                :title="$tt('成品明细')"
                 :show-summary="false"
                 :operation-width="130"
                 :columns="productColumns"
@@ -582,12 +578,10 @@
               >
                 <template #actions>
                   <el-button v-permission="perm('addRow')" v-if="isDraft" type="primary" size="small" @click="addProductRow">
-                    <el-icon><Plus /></el-icon>添加成品
-                  </el-button>
+                    <el-icon><Plus /></el-icon>{{ $tt('添加成品') }} </el-button>
                   <!-- 2026-11-07：与销售订单同款物料库弹窗，替代“只能行内下拉逐个选”的方式 -->
                   <el-button v-permission="perm('addRow')" v-if="isDraft" size="small" @click="productPickerVisible = true">
-                    <el-icon><Grid /></el-icon>从物料库选择
-                  </el-button>
+                    <el-icon><Grid /></el-icon>{{ $tt('从物料库选择') }} </el-button>
                 </template>
                 <template #cell-materialMainImage="{ row }">
                   <el-image
@@ -680,8 +674,7 @@
                 </template>
                 <template #operation="{ index }">
                   <el-button v-permission="perm('deleteRow')" v-if="isDraft" type="danger" link @click="removeProductRow(index)">
-                    <el-icon><Delete /></el-icon>删除
-                  </el-button>
+                    <el-icon><Delete /></el-icon>{{ $tt('删除') }} </el-button>
                   <el-button v-permission="perm('view')" v-else-if="isEdit" type="danger" link @click="activeTab = 'progress'">{{ $tt("进度流程") }}</el-button>
                 </template>
               </BillItemsTable>
@@ -692,20 +685,18 @@
                 :items="displayedMaterials"
                 page-key="WorkOrderEdit_materials"
                 field-perm-key="production_order_item"
-                title="原料明细"
+                :title="$tt('原料明细')"
                 :show-summary="false"
                 :operation-column="isDraft"
                 operation-width="90"
                 :columns="materialColumns"
               >
                 <template #actions>
-                  <span v-if="activeProductPid" style="font-size:12px;color:#606266;margin-right:12px">
-                    当前查看：{{ activeProductLabel }}
-                    <el-button link type="primary" size="small" @click="clearProductFilter">显示全部</el-button>
+                  <span v-if="activeProductPid" style="font-size:12px;color:#606266;margin-right:12px"> {{ $tt('当前查看：') }}{{ activeProductLabel }}
+                    <el-button link type="primary" size="small" @click="clearProductFilter">{{ $tt('显示全部') }}</el-button>
                   </span>
                   <el-button v-permission="perm('addRow')" v-if="isDraft" type="primary" size="small" @click="addMaterialRow">
-                    <el-icon><Plus /></el-icon>添加原料
-                  </el-button>
+                    <el-icon><Plus /></el-icon>{{ $tt('添加原料') }} </el-button>
                 </template>
                 <template #cell-materialMainImage="{ row }">
                   <el-image
@@ -765,8 +756,7 @@
                 </template>
                 <template #operation="{ index }">
                   <el-button v-permission="perm('deleteRow')" type="danger" link @click="removeMaterialRow(index)">
-                    <el-icon><Delete /></el-icon>删除
-                  </el-button>
+                    <el-icon><Delete /></el-icon>{{ $tt('删除') }} </el-button>
                 </template>
               </BillItemsTable>
 
@@ -811,10 +801,7 @@
                 <el-table-column prop="processNo" :label="$tf('工序号')" width="90" />
                 <el-table-column prop="employeeName" :label="$tf('操作工')" width="100" />
                 <el-table-column :label="$tf('数量')" width="200" align="center">
-                  <template #default="{ row }">
-                    总: {{ row.totalQuantity || 0 }}
-                    合格: <span class="text-success">{{ row.qualifiedQuantity || 0 }}</span>
-                    报废: <span class="text-danger">{{ row.rejectedQuantity || 0 }}</span>
+                  <template #default="{ row }"> {{ $tt('总:') }} {{ row.totalQuantity || 0 }} {{ $tt('合格:') }} <span class="text-success">{{ row.qualifiedQuantity || 0 }}</span> {{ $tt('报废:') }} <span class="text-danger">{{ row.rejectedQuantity || 0 }}</span>
                   </template>
                 </el-table-column>
                 <el-table-column prop="workHours" :label="$tf('工时(h)')" width="90" align="right" />
@@ -845,8 +832,8 @@
           v-model="workOrder.attachmentUrls"
           type="work-order"
           :disabled="!isDraft"
-          button-text="上传附件"
-          tip-text="支持图片、PDF、Word、Excel 等文件"
+          :button-text="$tt('上传附件')"
+          :tip-text="$tt('支持图片、PDF、Word、Excel 等文件')"
         />
       </div>
     </div>
@@ -855,7 +842,7 @@
     <ApprovalFlowTimeline bill-type="PRODUCTION_ORDER" :bill-id="workOrder.orderId" :status="form.status" />
 
     <!-- 关闭工单弹窗 -->
-    <el-dialog v-model="closeDialog" :title="$tf('关闭工单')" width="420px">
+    <el-dialog v-model="closeDialog" :title="$tf($tt('关闭工单'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('关闭原因')">
           <el-input v-model="closeReason" type="textarea" :rows="3" :placeholder="$tt('请输入关闭原因')" />
@@ -868,7 +855,7 @@
     </el-dialog>
 
     <!-- 驳回弹窗 -->
-    <el-dialog v-model="rejectDialog" :title="$tf('驳回单据')" width="420px">
+    <el-dialog v-model="rejectDialog" :title="$tf($tt('驳回单据'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('驳回原因')">
           <el-input v-model="rejectReason" type="textarea" :rows="3" :placeholder="$tt('请输入驳回原因')" />
@@ -881,7 +868,7 @@
     </el-dialog>
 
     <!-- 作废弹窗 -->
-    <el-dialog v-model="voidDialog" :title="$tf('作废单据')" width="420px">
+    <el-dialog v-model="voidDialog" :title="$tf($tt('作废单据'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('作废原因')">
           <el-input v-model="voidReason" type="textarea" :rows="3" :placeholder="$tt('请输入作废原因')" />

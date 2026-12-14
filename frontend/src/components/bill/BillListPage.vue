@@ -173,13 +173,13 @@
                 <MaterialFieldCell v-if="col.type === 'image'" :row="row" :col="col" />
                 <span v-else-if="col.type === 'billNo'" class="detail-link" @click="goDetailBill(row)">{{ row[col.prop] }}</span>
                 <span v-else-if="col.type === 'status'">
-                  <el-tag size="small" :type="detailStatusTagType(row[col.prop])">{{ row[col.prop] ?? '' }}</el-tag>
+                  <el-tag size="small" :type="detailStatusTagType(row[col.prop])">{{ $dt(row[col.prop] ?? '') }}</el-tag>
                 </span>
                 <span v-else-if="col.type === 'amount' || col.type === 'netAmount'" class="detail-amount">¥{{ amountCellText(row[col.prop]) }}</span>
                 <span v-else-if="col.type === 'discount'" class="detail-amount">- {{ amountCellText(row[col.prop]) }}</span>
-                <span v-else-if="col.type === 'writeback'" :class="['wb-text', writebackClass(row[col.prop])]">{{ row[col.prop] ?? '' }}</span>
+                <span v-else-if="col.type === 'writeback'" :class="['wb-text', writebackClass(row[col.prop])]">{{ writebackText(row[col.prop]) }}</span>
                 <span v-else-if="isQtyCol(col)">{{ qtyCellText(row, col) }}</span>
-                <span v-else>{{ row[col.prop] ?? '' }}</span>
+                <span v-else>{{ dictCellText(row, col) }}</span>
               </template>
             </el-table-column>
           </template>
@@ -292,7 +292,7 @@ import { computed, onMounted, onActivated, onDeactivated, reactive, ref, watch }
 import { useRoute, useRouter } from 'vue-router'
 import { Plus, Search, Setting, Filter } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { tt } from '@/i18n'
+import { tt, dictT } from '@/i18n'
 import { nextTick } from 'vue'
 import { useColWidth } from '@/composables/useColWidth'
 import { useColumnSetting } from '@/composables/useColumnSetting'
@@ -759,6 +759,20 @@ function isQtyCol(col) {
   if (col.type === 'quantity') return true
   return qtyKeyForProp(col.prop) === 'qty' || qtyKeyForProp(col.label) === 'qty'
 }
+function dictCellText(row, col) {
+  const v = row[col.prop]
+  if (v === null || v === undefined || v === '') return ''
+  const dictProps = /(status|state|stage|level)/i
+  if (col.dict || dictProps.test(col.prop)) return dictT(String(v))
+  return v
+}
+
+function writebackText(v) {
+  const s = String(v ?? '')
+  const m = s.match(/^(已发|已收|已开|已产|已退|未发|未收|未开|未产|未退)\s*(.*)$/)
+  return m ? tt(m[1]) + (m[2] ? ' ' + m[2] : '') : s
+}
+
 function qtyCellText(row, col) {
   const v = row ? row[col.prop] : null
   if (v == null || v === '') return ''

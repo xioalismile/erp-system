@@ -9,11 +9,9 @@
       </div>
       <div class="header-right">
         <el-button v-if="canEdit" size="small" type="primary" plain @click="goEdit">
-          <el-icon><Edit /></el-icon> 编辑报表
-        </el-button>
+          <el-icon><Edit /></el-icon> {{ $tt('编辑报表') }} </el-button>
         <el-button size="small" type="success" :loading="exporting" :disabled="!tableData.length" @click="handleExport">
-          <el-icon><Download /></el-icon> 导出Excel
-        </el-button>
+          <el-icon><Download /></el-icon> {{ $tt('导出Excel') }} </el-button>
       </div>
     </div>
 
@@ -293,7 +291,7 @@
     </template>
 
     <!-- 行下钻：本报表配置了多个下钻目标时，先让用户选用哪一个 -->
-    <el-dialog v-model="drillVisible" :title="$tf('查看明细')" width="380px" append-to-body>
+    <el-dialog v-model="drillVisible" :title="$tf($tt('查看明细'))" width="380px" append-to-body>
       <div class="drill-buttons">
         <el-button
           v-for="(d, i) in drillTargets"

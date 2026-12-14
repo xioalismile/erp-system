@@ -3,36 +3,36 @@
     <!-- 页头：标题 + 右侧主操作（不做底部操作条） -->
     <div class="m-header">
       <span class="m-back" @click="goBack">‹</span>
-      <span class="m-title">扫码</span>
-      <span class="m-header-btn" @click="openScan">扫一扫</span>
+      <span class="m-title">{{ $tt('扫码') }}</span>
+      <span class="m-header-btn" @click="openScan">{{ $tt('扫一扫') }}</span>
     </div>
 
     <div class="m-body">
       <div class="m-card">
-        <div class="m-card-title">二维码内容</div>
+        <div class="m-card-title">{{ $tt('二维码内容') }}</div>
         <input
           v-model="code"
           class="m-input"
           type="text"
           enterkeyhint="go"
-          placeholder="粘贴或输入二维码内容"
+          :placeholder="$tt('粘贴或输入二维码内容')"
           @keyup.enter="resolveCode"
         />
         <div class="m-actions">
           <button class="m-btn m-btn-primary" :disabled="loading" @click="resolveCode">
-            {{ loading ? '解析中…' : '解析' }}
+            {{ loading ? $tt('解析中…') : $tt('解析') }}
           </button>
         </div>
-        <div class="m-hint">用微信「扫一扫」扫工序卡或单据上的二维码，会自动打开对应页面；扫不了时可把码内容粘到上面。</div>
+        <div class="m-hint">{{ $tt('用微信「扫一扫」扫工序卡或单据上的二维码，会自动打开对应页面；扫不了时可把码内容粘到上面。') }}</div>
       </div>
 
       <div v-if="resolved" class="m-card">
-        <div class="m-card-title">{{ resolved.title || '识别结果' }}</div>
-        <div class="m-row"><span class="m-label">类型</span><span>{{ typeText }}</span></div>
-        <div v-if="resolved.subtitle" class="m-row"><span class="m-label">说明</span><span>{{ resolved.subtitle }}</span></div>
-        <div v-if="!resolved.valid" class="m-error">{{ resolved.invalidReason || '该二维码不可用' }}</div>
+        <div class="m-card-title">{{ resolved.title || $tt('识别结果') }}</div>
+        <div class="m-row"><span class="m-label">{{ $tt('类型') }}</span><span>{{ typeText }}</span></div>
+        <div v-if="resolved.subtitle" class="m-row"><span class="m-label">{{ $tt('说明') }}</span><span>{{ resolved.subtitle }}</span></div>
+        <div v-if="!resolved.valid" class="m-error">{{ resolved.invalidReason || $tt('该二维码不可用') }}</div>
         <div v-if="resolved.valid" class="m-actions">
-          <button class="m-btn m-btn-primary" @click="openTarget">打开</button>
+          <button class="m-btn m-btn-primary" @click="openTarget">{{ $tt('打开') }}</button>
         </div>
       </div>
 

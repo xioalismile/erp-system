@@ -1,6 +1,6 @@
 <template>
   <el-dropdown trigger="click" @command="onChange">
-    <span class="lang-switch" :class="{ 'is-light': light }" title="语言 / Language">
+    <span class="lang-switch" :class="{ 'is-light': light }" :title="$tt('语言')">
       <el-icon class="lang-icon"><Switch /></el-icon>
       <span class="lang-label">{{ label }}</span>
     </span>

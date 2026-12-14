@@ -26,14 +26,14 @@
       <el-table-column :label="$tf('是否管理员')" width="110" align="center">
         <template #default="{ row }">
           <el-tag :type="row.isAdmin ? 'danger' : 'info'" size="small">
-            {{ row.isAdmin ? '管理员' : '普通' }}
+            {{ row.isAdmin ? $tt('管理员') : $tt('普通') }}
           </el-tag>
         </template>
       </el-table-column>
       <el-table-column :label="$tf('状态')" width="90" align="center">
         <template #default="{ row }">
           <el-tag :type="row.isEnabled ? 'success' : 'info'" size="small">
-            {{ row.isEnabled ? '启用' : '禁用' }}
+            {{ row.isEnabled ? $tt('启用') : $tt('禁用') }}
           </el-tag>
         </template>
       </el-table-column>
@@ -53,7 +53,7 @@
 
     <!-- 新增/编辑弹窗 -->
     <el-dialog
-      :title="isEdit ? '编辑用户' : '新增用户'"
+      :title="isEdit ? $tt('编辑用户') : $tt('新增用户')"
       v-model="dialogVisible"
       width="680px"
       @close="onDialogClose"
@@ -139,9 +139,8 @@
     </el-dialog>
 
     <!-- 分配角色弹窗 -->
-    <el-dialog :title="$tf('分配角色')" v-model="roleDialogVisible" width="560px">
-      <div style="margin-bottom:8px;color:#666">
-        当前用户：{{ currentUser.username }} ({{ currentUser.realName }})
+    <el-dialog :title="$tf($tt('分配角色'))" v-model="roleDialogVisible" width="560px">
+      <div style="margin-bottom:8px;color:#666"> {{ $tt('当前用户：') }}{{ currentUser.username }} ({{ currentUser.realName }})
       </div>
       <el-checkbox-group v-model="selectedRoleIds">
         <div v-for="r in allRoles" :key="r.roleId" style="line-height:32px">

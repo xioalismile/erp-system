@@ -42,7 +42,7 @@ public class CustomerController extends BaseCrudController<Customer, Long> {
      */
     @Override
     @PostMapping
-    public Result<Void> save(@RequestBody Customer entity) {
+    public Result<Customer> save(@RequestBody Customer entity) {
         if (entity.getCustomerName() != null && !entity.getCustomerName().isBlank()) {
             sysParamValidator.validateCustomerNameDuplicate(entity.getCustomerName(),
                     customerService.existsByCustomerName(entity.getCustomerName()));

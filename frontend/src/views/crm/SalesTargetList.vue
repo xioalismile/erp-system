@@ -43,8 +43,7 @@
       <el-alert v-if="dashboard.needRecruit" type="warning" :closable="false" style="margin-top:12px;">
         <template #title>
           <el-icon><Warning /></el-icon>
-          {{ dashboard.message }} —— 建议在 {{ dashboard.year }} 年开始前完成目标分配与销售招聘
-        </template>
+          {{ dashboard.message }} {{ $tt('—— 建议在') }} {{ dashboard.year }} {{ $tt('年开始前完成目标分配与销售招聘') }} </template>
       </el-alert>
       <el-alert v-else-if="dashboard.hasCompanyTarget" type="success" :closable="false" style="margin-top:12px;">
         <template #title>{{ $tt("目标分配充足") }}</template>
@@ -58,8 +57,7 @@
         <el-tab-pane :label="$tf('公司年度目标')" name="company">
           <div class="toolbar">
             <el-button type="primary" v-permission="perm('add')" @click="openCompanyDialog()">
-              <el-icon><Plus /></el-icon>新增年度目标
-            </el-button>
+              <el-icon><Plus /></el-icon>{{ $tt('新增年度目标') }} </el-button>
             <el-input v-model="companyQuery.year" :placeholder="$tt('年度')" style="width:120px;margin-left:8px;" clearable />
             <el-button v-permission="perm('query')" @click="loadCompany">{{ $tt("查询") }}</el-button>
             <el-tooltip :content="$tt('列设置')" placement="top">
@@ -104,8 +102,7 @@
         <el-tab-pane :label="$tf('销售员目标分配')" name="employee">
           <div class="toolbar">
             <el-button type="primary" v-permission="perm('assign')" @click="openEmployeeDialog()">
-              <el-icon><Plus /></el-icon>分配销售目标
-            </el-button>
+              <el-icon><Plus /></el-icon>{{ $tt('分配销售目标') }} </el-button>
             <el-input v-model="empQuery.year" :placeholder="$tt('年度')" style="width:120px;margin-left:8px;" clearable />
             <el-select v-model="empQuery.quarter" :placeholder="$tt('季度')" style="width:110px;margin-left:8px;" clearable @change="loadEmployee">
               <el-option label="Q1" :value="1" />
@@ -113,7 +110,7 @@
               <el-option label="Q3" :value="3" />
               <el-option label="Q4" :value="4" />
             </el-select>
-            <span v-if="empQuery.quarter" class="quarter-hint">实际完成指标按 Q{{ empQuery.quarter }} 口径统计</span>
+            <span v-if="empQuery.quarter" class="quarter-hint">{{ $tt('实际完成指标按 Q') }}{{ empQuery.quarter }} {{ $tt('口径统计') }}</span>
             <el-select v-model="empQuery.allocationStatus" :placeholder="$tt('分配状态')" style="width:140px;margin-left:8px;" clearable>
               <el-option :label="$tf('已分配')" value="已分配" />
               <el-option :label="$tf('待分配')" value="待分配" />
@@ -203,14 +200,14 @@
     </el-tabs>
 
     <!-- 公司年度目标弹窗 -->
-    <el-dialog v-model="companyDialog.visible" :title="companyDialog.id ? '编辑年度目标' : '新增年度目标'" width="520px">
+    <el-dialog v-model="companyDialog.visible" :title="companyDialog.id ? $tt('编辑年度目标') : $tt('新增年度目标')" width="520px">
       <el-form :model="companyDialog.form" label-width="120px">
         <el-form-item :label="$tf('年度')" required>
           <el-input-number v-model="companyDialog.form.targetYear" :min="2020" :max="2099" />
         </el-form-item>
         <el-form-item :label="$tf('年度目标金额')" required>
           <el-input-number v-model="companyDialog.form.annualAmount" :precision="2" :step="100000" :min="0" />
-          <div style="color:#909399;font-size:12px;">单位：元（如 2000万 = 20000000）</div>
+          <div style="color:#909399;font-size:12px;">{{ $tt('单位：元（如 2000万 = 20000000）') }}</div>
         </el-form-item>
         <el-form-item :label="$tf('增长率(%)')">
           <el-input-number v-model="companyDialog.form.growthRate" :precision="2" :step="5" :min="0" :max="500" />
@@ -236,7 +233,7 @@
     </el-dialog>
 
     <!-- 销售员目标分配弹窗 -->
-    <el-dialog v-model="empDialog.visible" :title="empDialog.id ? '编辑销售目标' : '分配销售目标'" width="560px">
+    <el-dialog v-model="empDialog.visible" :title="empDialog.id ? $tt('编辑销售目标') : $tt('分配销售目标')" width="560px">
       <el-form :model="empDialog.form" label-width="120px">
         <el-form-item :label="$tf('年度')" required>
           <el-input-number v-model="empDialog.form.targetYear" :min="2020" :max="2099" />
@@ -275,15 +272,11 @@
         <el-divider content-position="left" style="margin: 8px 0;">{{ $tt("多指标目标") }}</el-divider>
         <el-form-item :label="$tf('新客户数目标(个)')">
           <el-input-number v-model="empDialog.form.newCustomerTarget" :step="5" :min="0" />
-          <span style="color:#909399;font-size:12px;margin-left:8px;">
-            年度内由该销售员负责的新增客户数量目标
-          </span>
+          <span style="color:#909399;font-size:12px;margin-left:8px;"> {{ $tt('年度内由该销售员负责的新增客户数量目标') }} </span>
         </el-form-item>
         <el-form-item :label="$tf('订单数目标(单)')">
           <el-input-number v-model="empDialog.form.orderCountTarget" :step="5" :min="0" />
-          <span style="color:#909399;font-size:12px;margin-left:8px;">
-            年度内该销售员已生效/已结案的销售订单数量目标
-          </span>
+          <span style="color:#909399;font-size:12px;margin-left:8px;"> {{ $tt('年度内该销售员已生效/已结案的销售订单数量目标') }} </span>
         </el-form-item>
         <el-form-item :label="$tf('备注')">
           <el-input v-model="empDialog.form.remark" type="textarea" />

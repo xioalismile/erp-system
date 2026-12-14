@@ -2,8 +2,8 @@
   <div class="login-container">
     <!-- 右上角工具条（2026-10-18）：官网入口 + 多语言切换，同一行对齐，未登录也可用 -->
     <div class="login-lang-switch">
-      <a class="site-entry" href="/promo.html" target="_blank" rel="noopener" title="打开楷煜官网">
-        <span>访问官网</span>
+      <a class="site-entry" href="/promo.html" target="_blank" rel="noopener" :title="$tt('打开楷煜官网')">
+        <span>{{ $tt('访问官网') }}</span>
         <span class="site-entry-arrow" aria-hidden="true">↗</span>
       </a>
       <span class="login-topbar-divider" aria-hidden="true"></span>
@@ -24,32 +24,32 @@
             <h1 class="nl-title">{{ cardTitle }}</h1>
             <el-form :model="form" @submit.prevent="handleLogin" label-width="0" class="nl-form">
               <div class="nl-row">
-                <label class="nl-label">{{ $t('login.username', '用户名') }}:</label>
-                <el-input v-model="form.username" :placeholder="$t('login.username', '用户名')" size="large"
+                <label class="nl-label">{{ $t('login.username', $tt('用户名')) }}:</label>
+                <el-input v-model="form.username" :placeholder="$t('login.username', $tt('用户名'))" size="large"
                   :autocomplete="rememberMe ? 'username' : 'off'" />
               </div>
               <div class="nl-row">
-                <label class="nl-label">{{ $t('login.password', '登录密码') }}:</label>
+                <label class="nl-label">{{ $t('login.password', $tt('登录密码')) }}:</label>
                 <!-- 记住密码（保留）：勾选时用标准 current-password，浏览器才肯保存并回填登录密码；
                      不勾选时 off，不保存。密码仍由浏览器密码管理器保管，系统只记账号、不存密码 -->
-                <el-input v-model="form.password" type="password" :placeholder="$t('login.password', '密码')" size="large"
+                <el-input v-model="form.password" type="password" :placeholder="$t('login.password', $tt('密码'))" size="large"
                   show-password :autocomplete="rememberMe ? 'current-password' : 'off'" />
               </div>
               <div class="nl-row">
-                <label class="nl-label">{{ $t('login.phone', '手机登录') }}:</label>
-                <el-input v-model="form.phone" :placeholder="$t('login.phone', '手机号')" size="large" autocomplete="off" />
+                <label class="nl-label">{{ $t('login.phone', $tt('手机登录')) }}:</label>
+                <el-input v-model="form.phone" :placeholder="$t('login.phone', $tt('手机号'))" size="large" autocomplete="off" />
               </div>
               <div class="nl-opt">
                 <div class="remember-wrap" @click.stop="toggleRemember" role="checkbox" :aria-checked="rememberMe">
                   <span class="custom-checkbox" :class="{ checked: rememberMe }">
                     <span v-if="rememberMe" class="check-mark">✔</span>
                   </span>
-                  <span class="check-label">{{ $t('login.rememberPwd', '记住账号密码') }}</span>
+                  <span class="check-label">{{ $t('login.rememberPwd', $tt('记住账号密码')) }}</span>
                 </div>
               </div>
               <div class="nl-btn-row">
                 <el-button class="nl-login-btn" native-type="submit" :loading="loading">
-                  {{ $t('login.submit', '登 录') }}
+                  {{ $t('login.submit', $tt('登 录')) }}
                 </el-button>
               </div>
             </el-form>
@@ -170,11 +170,11 @@
       <aside class="login-card" aria-label="登录表单">
         <el-form :model="form" @submit.prevent="handleLogin" label-width="0" class="login-form">
           <el-form-item>
-            <el-input v-model="form.username" :placeholder="$t('login.username', '用户名')" prefix-icon="User" size="large"
+            <el-input v-model="form.username" :placeholder="$t('login.username', $tt('用户名'))" prefix-icon="User" size="large"
               :autocomplete="rememberMe ? 'username' : 'off'" />
           </el-form-item>
           <el-form-item>
-            <el-input v-model="form.password" type="password" :placeholder="$t('login.password', '密码')" prefix-icon="Lock" size="large"
+            <el-input v-model="form.password" type="password" :placeholder="$t('login.password', $tt('密码'))" prefix-icon="Lock" size="large"
               show-password :autocomplete="rememberMe ? 'current-password' : 'off'" />
           </el-form-item>
           <div class="remember-row">
@@ -195,15 +195,15 @@
               <span class="custom-checkbox" :class="{ checked: rememberMe }">
                 <span v-if="rememberMe" class="check-mark">✔</span>
               </span>
-              <span class="check-label">{{ $t('login.rememberPwd', '记住账号密码') }}</span>
+              <span class="check-label">{{ $t('login.rememberPwd', $tt('记住账号密码')) }}</span>
             </div>
             <el-button class="phone-btn phone-inline" type="text" @click.stop="handlePhoneLogin">
-              {{ $t('login.phoneLogin', '手机号验证') }}
+              {{ $t('login.phoneLogin', $tt('手机号验证')) }}
             </el-button>
           </div>
           <div class="btn-row">
             <el-button class="login-btn" native-type="submit" :loading="loading">
-              {{ $t('login.submit', '登 录') }}
+              {{ $t('login.submit', $tt('登 录')) }}
             </el-button>
           </div>
         </el-form>
@@ -214,6 +214,7 @@
 </template>
 
 <script setup>
+import { tt } from '@/i18n'
 import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage, ElNotification } from 'element-plus'
@@ -508,7 +509,7 @@ function handlePhoneLogin() {
     })
     setTimeout(() => { try { close.close() } catch (_) {} }, 1000)
   } catch (_) {
-    ElMessage({ message: '手机号验证开发中，敬请期待', type: 'info', duration: 1000, showClose: false })
+    ElMessage({ message: tt('手机号验证开发中，敬请期待'), type: 'info', duration: 1000, showClose: false })
   }
 }
 

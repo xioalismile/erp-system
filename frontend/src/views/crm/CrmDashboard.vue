@@ -40,7 +40,7 @@
                 <div class="funnel-bar-fill"
                      :style="{ width: barWidth(stage.count) + '%', background: stage.color }">
                 </div>
-                <span class="funnel-count">{{ stage.count }} 个 · ¥{{ formatMoney(stage.amount) }}</span>
+                <span class="funnel-count">{{ stage.count }} {{ $tt('个 · ¥') }}{{ formatMoney(stage.amount) }}</span>
               </div>
             </div>
           </div>

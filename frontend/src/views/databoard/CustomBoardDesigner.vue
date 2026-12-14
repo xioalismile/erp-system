@@ -272,6 +272,7 @@
 </template>
 
 <script setup>
+import { tt } from '@/i18n'
 import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft } from '@element-plus/icons-vue'
@@ -612,7 +613,7 @@ async function previewAll() {
 
 async function save() {
   if (!cards.value.length) {
-    ElMessage.warning('至少添加一张卡片再保存')
+    ElMessage.warning(tt('至少添加一张卡片再保存'))
     return
   }
   saving.value = true
@@ -622,7 +623,7 @@ async function save() {
     } else {
       await updateBoard(boardId, { boardName: boardName.value || '未命名看板', cards: cards.value })
     }
-    ElMessage.success('已保存：刷新、重开、重新登录后均保持')
+    ElMessage.success(tt('已保存：刷新、重开、重新登录后均保持'))
   } catch (e) {
     ElMessage.error(e?.message || '保存失败')
   } finally {
@@ -656,7 +657,7 @@ onMounted(async () => {
     return
   }
   if (!boardId) {
-    ElMessage.error('缺少看板编号')
+    ElMessage.error(tt('缺少看板编号'))
     router.push({ path: '/dashboard' })
     return
   }

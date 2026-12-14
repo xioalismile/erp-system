@@ -26,9 +26,7 @@
                 <div class="param-label">
                   <el-tooltip :content="$tt('启用后系统每日凌晨1:00自动将长期未跟进/未开单的私海客户回收到公海')" placement="top">
                     <el-icon class="help-icon"><InfoFilled /></el-icon>
-                  </el-tooltip>
-                  启用公海自动回收
-                </div>
+                  </el-tooltip> {{ $tt('启用公海自动回收') }} </div>
                 <div class="param-control">
                   <el-switch v-model="poolConfig.isEnabled" />
                 </div>
@@ -39,9 +37,7 @@
                 <div class="param-label">
                   <el-tooltip :content="$tt('销售员每天最多可从公海池领取的客户数量，0表示不限制')" placement="top">
                     <el-icon class="help-icon"><InfoFilled /></el-icon>
-                  </el-tooltip>
-                  每人每日领取上限
-                </div>
+                  </el-tooltip> {{ $tt('每人每日领取上限') }} </div>
                 <div class="param-control">
                   <el-input-number v-model="claimLimit" :min="0" :max="999" controls-position="right" size="small" style="width:120px" />
                   <span class="param-suffix">{{ $tt("个/天") }}</span>
@@ -53,9 +49,7 @@
                 <div class="param-label">
                   <el-tooltip :content="$tt('超过该天数未跟进的私海客户，自动回收到公海池')" placement="top">
                     <el-icon class="help-icon"><InfoFilled /></el-icon>
-                  </el-tooltip>
-                  未跟进自动回收天数
-                </div>
+                  </el-tooltip> {{ $tt('未跟进自动回收天数') }} </div>
                 <div class="param-control">
                   <el-input-number v-model="poolConfig.noFollowDays" :min="7" :max="365" controls-position="right" size="small" style="width:120px" />
                   <span class="param-suffix">{{ $tt("天") }}</span>
@@ -69,9 +63,7 @@
                 <div class="param-label">
                   <el-tooltip :content="$tt('超过该天数未开单的私海客户，自动回收到公海池')" placement="top">
                     <el-icon class="help-icon"><InfoFilled /></el-icon>
-                  </el-tooltip>
-                  未开单自动回收天数
-                </div>
+                  </el-tooltip> {{ $tt('未开单自动回收天数') }} </div>
                 <div class="param-control">
                   <el-input-number v-model="poolConfig.noOrderDays" :min="30" :max="730" controls-position="right" size="small" style="width:120px" />
                   <span class="param-suffix">{{ $tt("天") }}</span>
@@ -83,9 +75,7 @@
                 <div class="param-label">
                   <el-tooltip :content="$tt('回收前N天向责任销售员发送预警提醒，0表示不提醒')" placement="top">
                     <el-icon class="help-icon"><InfoFilled /></el-icon>
-                  </el-tooltip>
-                  回收前预警提醒天数
-                </div>
+                  </el-tooltip> {{ $tt('回收前预警提醒天数') }} </div>
                 <div class="param-control">
                   <el-input-number v-model="poolConfig.warningDays" :min="0" :max="30" controls-position="right" size="small" style="width:120px" />
                   <span class="param-suffix">{{ $tt("天") }}</span>
@@ -120,8 +110,8 @@
             </el-table-column>
             <el-table-column :label="$tf('预警类型')" width="140">
               <template #default="{ row }">
-                <el-tag :type="row.tagType" size="small" effect="plain">{{ row.label }}</el-tag>
-                <div style="font-size:11px;color:#909399;margin-top:4px;">{{ row.desc }}</div>
+                <el-tag :type="row.tagType" size="small" effect="plain">{{ $tt(row.label) }}</el-tag>
+                <div style="font-size:11px;color:#909399;margin-top:4px;">{{ $tt(row.desc) }}</div>
               </template>
             </el-table-column>
             <el-table-column :label="$tf('阈值天数')" width="160">
@@ -177,9 +167,7 @@
                 <div class="param-label">
                   <el-tooltip :content="$tt('启用后预警列表中的提醒按钮会真实发送消息，否则仅记录日志')" placement="top">
                     <el-icon class="help-icon"><InfoFilled /></el-icon>
-                  </el-tooltip>
-                  启用一键提醒
-                </div>
+                  </el-tooltip> {{ $tt('启用一键提醒') }} </div>
                 <div class="param-control">
                   <el-switch v-model="remindEnabled" />
                 </div>
@@ -190,9 +178,7 @@
                 <div class="param-label">
                   <el-tooltip :content="$tt('同一客户N天内不重复发送提醒，避免骚扰')" placement="top">
                     <el-icon class="help-icon"><InfoFilled /></el-icon>
-                  </el-tooltip>
-                  提醒去重周期
-                </div>
+                  </el-tooltip> {{ $tt('提醒去重周期') }} </div>
                 <div class="param-control">
                   <el-input-number v-model="remindDedupDays" :min="0" :max="30" controls-position="right" size="small" style="width:120px" />
                   <span class="param-suffix">{{ $tt("天") }}</span>
@@ -204,9 +190,7 @@
                 <div class="param-label">
                   <el-tooltip :content="$tt('超过该天数的预警客户自动建议重新分配，0表示不自动建议')" placement="top">
                     <el-icon class="help-icon"><InfoFilled /></el-icon>
-                  </el-tooltip>
-                  自动建议重新分配阈值
-                </div>
+                  </el-tooltip> {{ $tt('自动建议重新分配阈值') }} </div>
                 <div class="param-control">
                   <el-input-number v-model="autoReassignDays" :min="0" :max="365" controls-position="right" size="small" style="width:120px" />
                   <span class="param-suffix">{{ $tt("天") }}</span>

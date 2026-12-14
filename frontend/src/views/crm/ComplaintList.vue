@@ -45,13 +45,13 @@
       <div class="filter-bar">
         <el-input v-model="search.keyword" :placeholder="$tt('投诉单号/客户名称/联系人')" style="width:240px;" clearable />
         <el-select v-model="search.handleStatus" :placeholder="$tt('处理状态')" style="width:130px;" clearable>
-          <el-option v-for="s in statusOptions" :key="s" :label="s" :value="s" />
+          <el-option v-for="s in statusOptions" :key="s" :label="$dt(s)" :value="s" />
         </el-select>
         <el-select v-model="search.complaintType" :placeholder="$tt('投诉类型')" style="width:130px;" clearable>
-          <el-option v-for="s in complaintTypeOptions" :key="s" :label="s" :value="s" />
+          <el-option v-for="s in complaintTypeOptions" :key="s" :label="$dt(s)" :value="s" />
         </el-select>
         <el-select v-model="search.severityLevel" :placeholder="$tt('严重程度')" style="width:120px;" clearable>
-          <el-option v-for="s in severityOptions" :key="s" :label="s" :value="s" />
+          <el-option v-for="s in severityOptions" :key="s" :label="$dt(s)" :value="s" />
         </el-select>
         <el-button type="primary" v-permission="perm('query')" @click="handleSearch">{{ $tt("查询") }}</el-button>
         <el-button v-permission="perm('reset')" @click="handleReset">{{ $tt("重置") }}</el-button>
@@ -128,7 +128,7 @@
     </el-card>
 
     <!-- 新增/编辑弹窗 -->
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑投诉' : '新增投诉'" width="780px" :close-on-click-modal="false">
+    <el-dialog v-model="dialogVisible" :title="isEdit ? $tt('编辑投诉') : $tt('新增投诉')" width="780px" :close-on-click-modal="false">
       <el-form ref="formRef" :model="formData" :rules="formRules" label-width="120px">
         <el-divider content-position="left">{{ $tt("客户信息") }}</el-divider>
         <el-row :gutter="20">
@@ -173,21 +173,21 @@
           <el-col :span="8">
             <el-form-item :label="$tf('投诉类型')" prop="complaintType">
               <el-select v-model="formData.complaintType" style="width:100%">
-                <el-option v-for="s in complaintTypeOptions" :key="s" :label="s" :value="s" />
+                <el-option v-for="s in complaintTypeOptions" :key="s" :label="$dt(s)" :value="s" />
               </el-select>
             </el-form-item>
           </el-col>
           <el-col :span="8">
             <el-form-item :label="$tf('投诉渠道')" prop="complaintChannel">
               <el-select v-model="formData.complaintChannel" style="width:100%">
-                <el-option v-for="s in complaintChannelOptions" :key="s" :label="s" :value="s" />
+                <el-option v-for="s in complaintChannelOptions" :key="s" :label="$dt(s)" :value="s" />
               </el-select>
             </el-form-item>
           </el-col>
           <el-col :span="8">
             <el-form-item :label="$tf('严重程度')" prop="severityLevel">
               <el-select v-model="formData.severityLevel" style="width:100%">
-                <el-option v-for="s in severityOptions" :key="s" :label="s" :value="s" />
+                <el-option v-for="s in severityOptions" :key="s" :label="$dt(s)" :value="s" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -222,7 +222,7 @@
     </el-dialog>
 
     <!-- 指派弹窗 -->
-    <el-dialog v-model="assignVisible" :title="$tf('指派处理人')" width="420px" :close-on-click-modal="false">
+    <el-dialog v-model="assignVisible" :title="$tf($tt('指派处理人'))" width="420px" :close-on-click-modal="false">
       <el-form label-width="100px">
         <el-form-item :label="$tf('投诉单号')">
           <span>{{ currentRow.complaintNo }}</span>
@@ -240,7 +240,7 @@
     </el-dialog>
 
     <!-- 处理弹窗 -->
-    <el-dialog v-model="resolveVisible" :title="$tf('处理投诉')" width="500px" :close-on-click-modal="false">
+    <el-dialog v-model="resolveVisible" :title="$tf($tt('处理投诉'))" width="500px" :close-on-click-modal="false">
       <el-form label-width="100px">
         <el-form-item :label="$tf('投诉单号')">
           <span>{{ currentRow.complaintNo }}</span>
@@ -256,7 +256,7 @@
     </el-dialog>
 
     <!-- 关闭弹窗 -->
-    <el-dialog v-model="closeVisible" :title="$tf('关闭投诉')" width="420px" :close-on-click-modal="false">
+    <el-dialog v-model="closeVisible" :title="$tf($tt('关闭投诉'))" width="420px" :close-on-click-modal="false">
       <el-form label-width="100px">
         <el-form-item :label="$tf('投诉单号')">
           <span>{{ currentRow.complaintNo }}</span>

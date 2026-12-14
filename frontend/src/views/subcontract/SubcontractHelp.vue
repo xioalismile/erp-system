@@ -5,7 +5,7 @@
         <el-icon :size="32" color="#E6A23C"><Tools /></el-icon>
         <div>
           <h1>{{ $tt("委外管理模块操作手册") }}</h1>
-          <p>委外管理覆盖委外加工单、委外发料、委外补料、委外退料与委外入库五类单据，实现将原料/半成品委托外部供应商加工、再回收完成件的全流程管理，与采购、库存、财务成本模块协同</p>
+          <p>{{ $tt('委外管理覆盖委外加工单、委外发料、委外补料、委外退料与委外入库五类单据，实现将原料/半成品委托外部供应商加工、再回收完成件的全流程管理，与采购、库存、财务成本模块协同') }}</p>
         </div>
       </div>
     </el-card>
@@ -21,8 +21,8 @@
               <div v-for="f in features" :key="f.label" class="feature-card" @click="goToDoc(f)" @keyup.enter="goToDoc(f)">
                 <div class="feature-icon">{{ f.icon }}</div>
                 <h4>{{ $tf(f.label) }}</h4>
-                <p>{{ f.desc }}</p>
-                <div class="feature-go">查看手册 -></div>
+                <p>{{ $tt(f.desc) }}</p>
+                <div class="feature-go">{{ $tt('查看手册 ->') }}</div>
               </div>
             </div>
 
@@ -45,7 +45,7 @@
 
             <h3>{{ $tt("四、通用操作及状态说明") }}</h3>
             <div class="op-table">
-              <el-table :data="commonOps" border size="default">
+              <el-table :data="$tv(commonOps)" border size="default">
                 <el-table-column prop="op" :label="$tf('操作 / 状态')" width="200" />
                 <el-table-column prop="desc" :label="$tf('说明')" />
               </el-table>
@@ -56,8 +56,8 @@
         <!-- ============ 委外单据 Tab ============ -->
         <el-tab-pane :label="$tf('委外单据')" name="subcontract-docs">
           <div v-for="(doc, idx) in groups[0].docs" :key="doc.key" :id="'doc-' + doc.key" class="doc-block">
-            <h2 class="doc-title">{{ idx + 1 }}、{{ doc.title }}</h2>
-            <p class="doc-intro">{{ doc.intro }}</p>
+            <h2 class="doc-title">{{ idx + 1 }}、{{ $tt(doc.title) }}</h2>
+            <p class="doc-intro">{{ $tt(doc.intro) }}</p>
 
             <h4 class="sub-title">{{ $tt("页面总览（列表页）") }}</h4>
             <div class="shot-wrap">
@@ -73,36 +73,36 @@
                 <el-image :src="'/manual/subcontract/' + doc.key + '-edit.png'"
                           :preview-src-list="['/manual/subcontract/' + doc.key + '-edit.png']"
                           fit="contain" hide-on-click-modal class="shot-img" />
-                <div class="shot-tip">{{ doc.editShot }}</div>
+                <div class="shot-tip">{{ $tt(doc.editShot) }}</div>
               </div>
             </template>
 
             <h4 class="sub-title">{{ $tt("核心字段说明") }}</h4>
-            <el-table :data="doc.fields" border size="small">
+            <el-table :data="$tv(doc.fields)" border size="small">
               <el-table-column prop="name" :label="$tf('字段')" width="170" />
               <el-table-column prop="desc" :label="$tf('说明')" />
             </el-table>
 
             <h4 class="sub-title">{{ $tt("操作步骤") }}</h4>
             <ol class="steps">
-              <li v-for="s in doc.steps" :key="s">{{ s }}</li>
+              <li v-for="s in doc.steps" :key="s">{{ $tt(s) }}</li>
             </ol>
 
             <h4 class="sub-title">{{ $tt("单据状态流转") }}</h4>
             <ol class="steps">
-              <li v-for="s in doc.status" :key="s">{{ s }}</li>
+              <li v-for="s in doc.status" :key="s">{{ $tt(s) }}</li>
             </ol>
 
             <h4 v-if="doc.push" class="sub-title">{{ $tt("单据下推") }}</h4>
-            <el-table v-if="doc.push" :data="doc.push" border size="small" style="margin-bottom:10px;">
+            <el-table v-if="doc.push" :data="$tv(doc.push)" border size="small" style="margin-bottom:10px;">
               <el-table-column prop="from" :label="$tf('来源单据')" width="180" />
               <el-table-column prop="arrow" label="" width="40" align="center" />
               <el-table-column prop="to" :label="$tf('目标单据')" width="180" />
               <el-table-column prop="desc" :label="$tf('说明')" />
             </el-table>
 
-            <el-alert v-if="doc.note" :title="doc.note" type="warning" :closable="false" show-icon style="margin:12px 0 24px;" />
-            <el-alert v-else-if="doc.goodNote" :title="doc.goodNote" type="success" :closable="false" show-icon style="margin:12px 0 24px;" />
+            <el-alert v-if="doc.note" :title="$tt(doc.note)" type="warning" :closable="false" show-icon style="margin:12px 0 24px;" />
+            <el-alert v-else-if="doc.goodNote" :title="$tt(doc.goodNote)" type="success" :closable="false" show-icon style="margin:12px 0 24px;" />
           </div>
         </el-tab-pane>
       </el-tabs>

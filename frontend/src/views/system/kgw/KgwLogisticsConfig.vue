@@ -25,8 +25,7 @@
       style="margin-bottom:16px;"
     >
       <div style="line-height:1.6;">
-        <strong>{{ $tt("授权码属于敏感信息，仅保存在数据库，不会以明文形式返回。") }}</strong><br />
-        未注册百递云API账号？<el-link type="primary" href="https://api.kuaidi100.com" target="_blank" :underline="false" style="vertical-align:baseline;">{{ $tt("前往百递云API开放平台注册 →") }}</el-link>
+        <strong>{{ $tt("授权码属于敏感信息，仅保存在数据库，不会以明文形式返回。") }}</strong><br /> {{ $tt('未注册百递云API账号？') }}<el-link type="primary" href="https://api.kuaidi100.com" target="_blank" :underline="false" style="vertical-align:baseline;">{{ $tt("前往百递云API开放平台注册 →") }}</el-link>
       </div>
     </el-alert>
 
@@ -36,7 +35,7 @@
         <div class="status-label">{{ $tt("查询功能") }}</div>
         <div class="status-value">
           <el-tag :type="credentials.enabled ? 'success' : 'info'" size="small">
-            {{ credentials.enabled ? '已启用' : '已关闭' }}
+            {{ credentials.enabled ? $tt('已启用') : $tt('已关闭') }}
           </el-tag>
         </div>
       </div>
@@ -44,7 +43,7 @@
         <div class="status-label">{{ $tt("授权码状态") }}</div>
         <div class="status-value">
           <el-tag :type="credentials.configured ? 'success' : 'danger'" size="small">
-            {{ credentials.configured ? '已配置' : '未配置' }}
+            {{ credentials.configured ? $tt('已配置') : $tt('未配置') }}
           </el-tag>
           <span v-if="credentials.configured" class="status-masked">{{ credentials.customerMasked }}</span>
         </div>
@@ -99,7 +98,7 @@
       :type="testResult.success ? 'success' : 'error'"
       :closable="false"
       style="margin-top:12px;"
-      :title="testResult.success ? '连接成功' : '连接失败'"
+      :title="testResult.success ? $tt('连接成功') : $tt('连接失败')"
     >
       {{ testResult.message }}
     </el-alert>
@@ -114,10 +113,7 @@
 
     <el-alert type="info" :closable="false" style="margin-bottom:16px;">
       <div style="line-height:1.6;">
-        <strong>{{ $tt("17TRACK 用于国际物流查询（DHL / UPS / FedEx / USPS / 国际EMS 等）。") }}</strong><br />
-        未注册？<el-link type="primary" href="https://api.17track.net" target="_blank" :underline="false" style="vertical-align:baseline;">{{ $tt("前往 17TRACK 开放平台注册 →") }}</el-link>
-        注册后登录后台「设置页」复制 API 密钥(17token)，填入下方保存即可。
-      </div>
+        <strong>{{ $tt("17TRACK 用于国际物流查询（DHL / UPS / FedEx / USPS / 国际EMS 等）。") }}</strong><br /> {{ $tt('未注册？') }}<el-link type="primary" href="https://api.17track.net" target="_blank" :underline="false" style="vertical-align:baseline;">{{ $tt("前往 17TRACK 开放平台注册 →") }}</el-link> {{ $tt('注册后登录后台「设置页」复制 API 密钥(17token)，填入下方保存即可。') }} </div>
     </el-alert>
 
     <div class="status-card">
@@ -125,7 +121,7 @@
         <div class="status-label">{{ $tt("国际查询功能") }}</div>
         <div class="status-value">
           <el-tag :type="t17.enabled ? 'success' : 'info'" size="small">
-            {{ t17.enabled ? '已启用' : '已关闭' }}
+            {{ t17.enabled ? $tt('已启用') : $tt('已关闭') }}
           </el-tag>
         </div>
       </div>
@@ -133,7 +129,7 @@
         <div class="status-label">{{ $tt("密钥状态") }}</div>
         <div class="status-value">
           <el-tag :type="t17.configured ? 'success' : 'danger'" size="small">
-            {{ t17.configured ? '已配置' : '未配置' }}
+            {{ t17.configured ? $tt('已配置') : $tt('未配置') }}
           </el-tag>
           <span v-if="t17.configured" class="status-masked">{{ t17.tokenMasked }}</span>
         </div>
@@ -184,7 +180,7 @@
       :type="t17TestResult.success ? 'success' : 'error'"
       :closable="false"
       style="margin-top:12px;"
-      :title="t17TestResult.success ? '连接成功' : '连接失败'"
+      :title="t17TestResult.success ? $tt('连接成功') : $tt('连接失败')"
     >
       {{ t17TestResult.message }}
     </el-alert>

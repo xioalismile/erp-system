@@ -1,3 +1,4 @@
+import { tt } from '@/i18n'
 import { ref, computed } from 'vue'
 import { listAllPaymentTerm, savePaymentTerm, disablePaymentTerm, enablePaymentTerm } from '@/api/basedata/payment-term'
 
@@ -70,7 +71,7 @@ export function usePaymentTermOptions () {
    */
   async function createTerm ({ name, paymentDays }) {
     const trimmed = String(name || '').trim()
-    if (!trimmed) throw new Error('请填写付款条件名称')
+    if (!trimmed) throw new Error(tt('请填写付款条件名称'))
     const days = Number(paymentDays) || 0
 
     // 已存在"同名 + 同账期"的未停用项 → 直接复用，不再造重复数据（脏数据就是这么来的）

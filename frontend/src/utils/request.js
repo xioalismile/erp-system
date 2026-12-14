@@ -4,7 +4,7 @@
 // ====================================================================
 import axios from 'axios'
 import { ElMessage, ElNotification } from 'element-plus'
-import { tt } from '@/i18n'
+import { tt, lang } from '@/i18n'
 import { useTagsViewStore } from '@/stores/tagsView'
 import { isAddPagePath } from '@/utils/addPage'
 
@@ -36,7 +36,7 @@ function showResponseWarnings(res) {
     if (!message) return
     ElNotification({
       title: tt('预警提示'),
-      message,
+      message: tt(message),
       type: 'warning',
       duration: 8000,
       showClose: true
@@ -53,6 +53,8 @@ const request = axios.create({
 request.interceptors.request.use(config => {
   const token = localStorage.getItem('token')
   if (token) config.headers.Authorization = `Bearer ${token}`
+  // 后端动态文案（Result.message/异常/预警/导出表头）按当前界面语言输出
+  config.headers['X-Lang'] = lang.value || 'zh-CN'
   return config
 })
 
@@ -83,7 +85,8 @@ function cleanErrorMessage(msg) {
   }
   // 限制消息长度
   if (cleaned.length > 120) cleaned = cleaned.substring(0, 120) + '...'
-  return cleaned || tt('操作失败')
+  // 后端返回的中文错误文案：语言包有整句译文时显示英文，未收录则保持原文
+  return tt(cleaned) || tt('操作失败')
 }
 
 // 响应拦截：统一处理Result<T>和错误码

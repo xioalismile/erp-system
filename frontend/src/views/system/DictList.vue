@@ -54,7 +54,7 @@
       <div class="dict-right">
         <div class="filter-bar">
           <span class="dict-right-title">
-            {{ currentType.dictTypeName ? `字典数据 - ${currentType.dictTypeName}` : '请选择左侧字典类型' }}
+            {{ currentType.dictTypeName ? `字典数据 - ${currentType.dictTypeName}` : $tt('请选择左侧字典类型') }}
           </span>
           <el-button v-permission="perm('addRow')"
             type="success"
@@ -76,7 +76,7 @@
           <el-table-column :label="$tf('启用')" width="80" align="center">
             <template #default="{ row }">
               <el-tag :type="row.isEnabled ? 'success' : 'info'" size="small">
-                {{ row.isEnabled ? '启用' : '禁用' }}
+                {{ row.isEnabled ? $tt('启用') : $tt('禁用') }}
               </el-tag>
             </template>
           </el-table-column>
@@ -89,7 +89,7 @@
 
     <!-- 字典类型 新增/编辑弹窗 -->
     <el-dialog
-      :title="typeIsEdit ? '编辑字典类型' : '新增字典类型'"
+      :title="typeIsEdit ? $tt('编辑字典类型') : $tt('新增字典类型')"
       v-model="typeDialogVisible"
       width="560px"
       @close="onTypeDialogClose"
@@ -122,7 +122,7 @@
 
     <!-- 字典数据 新增/编辑弹窗 -->
     <el-dialog
-      :title="dataIsEdit ? '编辑字典数据' : '新增字典数据'"
+      :title="dataIsEdit ? $tt('编辑字典数据') : $tt('新增字典数据')"
       v-model="dataDialogVisible"
       width="520px"
       @close="onDataDialogClose"

@@ -2,22 +2,22 @@
   <!-- 单据导入通用弹窗（2026-11-07）：与销售订单同款两步式，全站单据共用一份 -->
   <el-dialog
     v-model="visible"
-    :title="$tf(title || '导入')"
+    :title="$tf(title || $tt('导入'))"
     width="560px"
     :close-on-click-modal="false"
     append-to-body
   >
     <div class="bill-import-body">
       <div class="import-step">
-        <div class="step-title">第一步：下载导入模板</div>
-        <div class="step-desc">下载模板后按模板格式填写，支持 .xlsx / .xls 格式</div>
+        <div class="step-title">{{ $tt('第一步：下载导入模板') }}</div>
+        <div class="step-desc">{{ $tt('下载模板后按模板格式填写，支持 .xlsx / .xls 格式') }}</div>
         <el-button type="primary" :loading="downloading" @click="onDownload">
           {{ $tt("下载导入模板") }}
         </el-button>
       </div>
       <el-divider />
       <div class="import-step">
-        <div class="step-title">第二步：上传数据文件</div>
+        <div class="step-title">{{ $tt('第二步：上传数据文件') }}</div>
         <el-upload
           :auto-upload="false"
           :on-change="onFileChange"

@@ -5,7 +5,7 @@
         <div class="card-header">
           <div class="header-left">
             <span class="title">{{ $tt("我的待办") }}</span>
-            <el-tag type="warning" size="small">{{ tasks.length }} 条待办</el-tag>
+            <el-tag type="warning" size="small">{{ tasks.length }} {{ $tt('条待办') }}</el-tag>
           </div>
           <el-button :icon="Refresh" v-permission="perm('refresh')" @click="loadData">{{ $tt("刷新") }}</el-button>
         </div>
@@ -42,7 +42,7 @@
     </el-card>
 
     <!-- 审批弹窗 -->
-    <el-dialog v-model="approveDialogVisible" :title="$tf('审批通过')" width="500px">
+    <el-dialog v-model="approveDialogVisible" :title="$tf($tt('审批通过'))" width="500px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('单据')">{{ currentTask?.billNo }}</el-form-item>
         <el-form-item :label="$tf('节点')">{{ currentTask?.nodeName }}</el-form-item>
@@ -57,7 +57,7 @@
     </el-dialog>
 
     <!-- 驳回弹窗 -->
-    <el-dialog v-model="rejectDialogVisible" :title="$tf('审批驳回')" width="500px">
+    <el-dialog v-model="rejectDialogVisible" :title="$tf($tt('审批驳回'))" width="500px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('单据')">{{ currentTask?.billNo }}</el-form-item>
         <el-form-item :label="$tf('节点')">{{ currentTask?.nodeName }}</el-form-item>
@@ -72,7 +72,7 @@
     </el-dialog>
 
     <!-- 转交弹窗 -->
-    <el-dialog v-model="transferDialogVisible" :title="$tf('转交审批')" width="500px">
+    <el-dialog v-model="transferDialogVisible" :title="$tf($tt('转交审批'))" width="500px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('单据')">{{ currentTask?.billNo }}</el-form-item>
         <el-form-item :label="$tf('转交给')">
@@ -101,9 +101,7 @@
               </div>
             </el-option>
           </el-select>
-          <div class="transfer-tip">
-            提示：值使用员工姓名（与运行时审批匹配字段保持一致），与当前"候选人姓名数组"策略兼容
-          </div>
+          <div class="transfer-tip"> {{ $tt('提示：值使用员工姓名（与运行时审批匹配字段保持一致），与当前"候选人姓名数组"策略兼容') }} </div>
         </el-form-item>
         <el-form-item :label="$tf('转交说明')">
           <el-input v-model="transferComment" type="textarea" :rows="3" :placeholder="$tt('转交说明')" />

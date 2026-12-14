@@ -10,7 +10,7 @@
         <div class="title-area">
           <div class="title-row">
             <el-icon class="title-icon"><Document /></el-icon>
-            <span class="page-title">{{ form.strategyId ? '采购价格策略' : '新增采购价格策略' }}</span>
+            <span class="page-title">{{ form.strategyId ? $tt('采购价格策略') : $tt('新增采购价格策略') }}</span>
             <span v-if="form.strategyCode" class="order-no">
               <el-icon><Collection /></el-icon>
               {{ form.strategyCode }}
@@ -113,8 +113,8 @@
       v-if="form.targetType === 'material'"
       v-model="form.items"
       page-key="PurchasePriceStrategyEdit_material"
-      title="价格明细"
-      hint="每个物料一行，各自设数量区间与价格；点「从物料库选择」可批量加行。"
+      :title="$tt('价格明细')"
+      :hint="$tt('每个物料一行，各自设数量区间与价格；点「从物料库选择」可批量加行。')"
       :extra-columns="materialExtraColumns"
       :row-defaults="materialRowDefaults"
       @change="onMaterialItemsChange"
@@ -126,9 +126,9 @@
       v-model:collapsed="collapsed.items"
       :items="form.items"
       page-key="PurchasePriceStrategyEdit_items"
-      title="价格明细"
-      subtitle="每个对象一行，各自设数量区间与价格"
-      col-setting-title="价格明细列设置"
+      :title="$tt('价格明细')"
+      :subtitle="$tt('每个对象一行，各自设数量区间与价格')"
+      :col-setting-title="$tt('价格明细列设置')"
       :columns="detailColumns"
       :custom-columns="materialCustomColumns"
       :summary-items="[]"
@@ -205,7 +205,7 @@
     <MaterialPickerDialog v-model="pickerVisible" @confirm="onMaterialPicked" />
 
     <!-- 驳回弹窗 -->
-    <el-dialog v-model="rejectDialog" :title="$tf('驳回单据')" width="420px">
+    <el-dialog v-model="rejectDialog" :title="$tf($tt('驳回单据'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('驳回原因')">
           <el-input v-model="rejectReason" type="textarea" :rows="3" :placeholder="$tt('请输入驳回原因')" />
@@ -218,7 +218,7 @@
     </el-dialog>
 
     <!-- 作废弹窗 -->
-    <el-dialog v-model="voidDialog" :title="$tf('作废单据')" width="420px">
+    <el-dialog v-model="voidDialog" :title="$tf($tt('作废单据'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('作废原因')">
           <el-input v-model="voidReason" type="textarea" :rows="3" :placeholder="$tt('请输入作废原因')" />

@@ -8,11 +8,11 @@
           <span class="back-text">{{ $tt("返回列表") }}</span>
         </div>
         <div class="title-group">
-          <div class="page-title">{{ isEdit ? '编辑BOM' : '新增BOM' }}</div>
+          <div class="page-title">{{ isEdit ? $tt('编辑BOM') : $tt('新增BOM') }}</div>
           <div class="page-sub">
             <span>{{ $tt("填写BOM物料清单，带") }} <span class="req">*</span> {{ $tt("为必填项") }}</span>
             <el-tag v-if="isEdit" :type="statusTagType(form.status)" size="small" style="margin-left:8px;">{{ $dt(form.status) }}</el-tag>
-            <el-tag v-if="isEdit && form.approvalStatus" type="warning" size="small" style="margin-left:4px;">审核: {{ $dt(form.approvalStatus) }}</el-tag>
+            <el-tag v-if="isEdit && form.approvalStatus" type="warning" size="small" style="margin-left:4px;">{{ $tt('审核:') }} {{ $dt(form.approvalStatus) }}</el-tag>
           </div>
         </div>
       </div>
@@ -209,7 +209,7 @@
         v-model:collapsed="detailCollapsed"
         :items="form.items"
         page-key="BomEdit_items"
-        title="BOM明细（子件）"
+        :title="$tt('BOM明细（子件）')"
         :columns="detailColumns"
         :custom-columns="itemCustomColumns"
         :readonly="!isDraft"
@@ -221,11 +221,9 @@
         <!-- 标题行右侧按钮：从物料库选择 / 添加子件（列设置齿轮由通用组件自带） -->
         <template #actions>
           <el-button v-permission="perm('pick')" type="success" size="small" @click="openMaterialSelector">
-            <el-icon><Collection /></el-icon> 从物料库选择
-          </el-button>
+            <el-icon><Collection /></el-icon> {{ $tt('从物料库选择') }} </el-button>
           <el-button v-permission="perm('addRow')" type="primary" size="small" @click="addItem">
-            <el-icon><Plus /></el-icon> 添加子件
-          </el-button>
+            <el-icon><Plus /></el-icon> {{ $tt('添加子件') }} </el-button>
         </template>
 
         <!-- 展开行：该子件是半成品时，展开显示它的下级 BOM 构成 -->
@@ -233,7 +231,7 @@
           <div v-if="row.materialCode && childBomData[row.materialCode]" class="child-bom-expand">
             <div class="child-bom-title">
               <el-icon><Connection /></el-icon>
-              <span>下级 BOM 明细（{{ row.materialName }}）</span>
+              <span>{{ $tt('下级 BOM 明细（') }}{{ row.materialName }}）</span>
             </div>
             <el-table :data="childBomData[row.materialCode].items || []" size="small" border style="width:100%;margin-top:8px;">
               <el-table-column type="index" :label="$tf('行号')" width="60" />
@@ -244,9 +242,7 @@
               <el-table-column prop="quantity" :label="$tf('用量')" width="100" />
               <el-table-column prop="scrapRate" :label="$tf('损耗率(%)')" width="90" />
             </el-table>
-            <div v-if="!childBomData[row.materialCode].items || childBomData[row.materialCode].items.length === 0" style="padding:20px;text-align:center;color:#909399;">
-              暂无下级BOM明细
-            </div>
+            <div v-if="!childBomData[row.materialCode].items || childBomData[row.materialCode].items.length === 0" style="padding:20px;text-align:center;color:#909399;"> {{ $tt('暂无下级BOM明细') }} </div>
           </div>
           <div v-else-if="row.materialCode && childBomLoading[row.materialCode]" style="padding:20px;text-align:center;">
             <el-icon class="is-loading" style="font-size:20px;"><Loading /></el-icon>
@@ -324,11 +320,9 @@
         </div>
         <div class="card-actions">
           <el-button v-permission="perm('view')" type="primary" size="small" @click="loadBomTree" :loading="treeLoading">
-            <el-icon><Refresh /></el-icon> BOM展开
-          </el-button>
+            <el-icon><Refresh /></el-icon> {{ $tt('BOM展开') }} </el-button>
           <el-button v-permission="perm('view')" size="small" @click="loadBomFlatten" :loading="flattenLoading">
-            <el-icon><List /></el-icon> 扁平化视图
-          </el-button>
+            <el-icon><List /></el-icon> {{ $tt('扁平化视图') }} </el-button>
         </div>
         <div v-if="bomTree" class="bom-tree-view">
           <div class="tree-node root-node">
@@ -371,13 +365,13 @@
     <!-- 子件选择：沿用原弹窗标题；排除「成品」（成品不能做子件），与明细行下拉 childMaterials 同口径 -->
     <MaterialPickerDialog
       v-model="materialSelectorVisible"
-      :title="$tf('从物料库选择子件')"
+      :title="$tf($tt('从物料库选择子件'))"
       :exclude-fn="(m) => m.materialType === '成品'"
       @confirm="onMaterialPicked"
     />
 
     <!-- 驳回弹窗 -->
-    <el-dialog v-model="rejectDialog" :title="$tf('驳回单据')" width="420px">
+    <el-dialog v-model="rejectDialog" :title="$tf($tt('驳回单据'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('驳回原因')">
           <el-input v-model="rejectReason" type="textarea" :rows="3" :placeholder="$tt('请输入驳回原因')" />
@@ -390,7 +384,7 @@
     </el-dialog>
 
     <!-- 作废弹窗 -->
-    <el-dialog v-model="voidDialog" :title="$tf('作废单据')" width="420px">
+    <el-dialog v-model="voidDialog" :title="$tf($tt('作废单据'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('作废原因')">
           <el-input v-model="voidReason" type="textarea" :rows="3" :placeholder="$tt('请输入作废原因')" />

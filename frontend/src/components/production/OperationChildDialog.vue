@@ -21,7 +21,7 @@
             <span class="ocd-ring" :class="clsOf(op)">
               <span v-if="isDone(op)" class="ocd-chk"></span>
               <span v-else class="ocd-pct">{{ pctOf(op) }}%</span>
-              <span v-if="childCountOf(op) > 0" class="ocd-badge">总·{{ childCountOf(op) }}</span>
+              <span v-if="childCountOf(op) > 0" class="ocd-badge">{{ $tt('总·') }}{{ childCountOf(op) }}</span>
               <span v-if="op.isCritical === 1" class="ocd-star" :title="$tt('关键工序')">★</span>
             </span>
             <span class="ocd-cap" :title="op.operationName">{{ op.operationName }}</span>

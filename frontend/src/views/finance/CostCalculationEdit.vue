@@ -10,7 +10,7 @@
         <div class="title-area">
           <div class="title-row">
             <el-icon class="title-icon"><DataAnalysis /></el-icon>
-            <span class="page-title">{{ isEdit ? '成本核算单' : '新增成本核算单' }}</span>
+            <span class="page-title">{{ isEdit ? $tt('成本核算单') : $tt('新增成本核算单') }}</span>
             <span v-if="form.calcName" class="order-no">
               <el-icon><Collection /></el-icon>
               {{ form.calcName }}
@@ -57,8 +57,7 @@
           <!-- 单据信息 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>单据信息
-            </div>
+              <span class="section-bar"></span>{{ $tt('单据信息') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('核算名称')" prop="calcName" required>
                 <el-input v-model="form.calcName" :placeholder="$tt('请输入核算名称')" class="field-input" :disabled="!editable" />
@@ -74,7 +73,7 @@
                 </el-select>
               </el-form-item>
               <el-form-item :label="$tf('状态')">
-                <el-tag :type="statusType(form.status)" size="default">{{ $dt(form.status || '草稿') }}</el-tag>
+                <el-tag :type="statusType(form.status)" size="default">{{ $dt(form.status || $tt('草稿')) }}</el-tag>
               </el-form-item>
               <el-form-item v-if="taxEnabled" :label="$tf('计税方式')">
                 <el-select v-model="form.taxCalcMethod" class="field-input" :disabled="!editable" @change="onTaxCalcMethodChange">
@@ -87,8 +86,7 @@
           <!-- 商品信息 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>商品信息
-            </div>
+              <span class="section-bar"></span>{{ $tt('商品信息') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('商品')">
                 <el-input v-model="form.materialName" :placeholder="$tt('请输入商品名称')" class="field-input" :disabled="!editable" />
@@ -105,8 +103,7 @@
           <!-- 备注 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>其他
-            </div>
+              <span class="section-bar"></span>{{ $tt('其他') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('备注')" class="span-all">
                 <el-input v-model="form.remark" type="textarea" :rows="2" class="field-input" :disabled="!editable" :placeholder="$tt('请输入备注信息')" />
@@ -123,9 +120,9 @@
       v-model:collapsed="collapsed.items"
       :items="items"
       page-key="CostCalculationEdit_items"
-      title="成本明细"
-      subtitle="成本明细"
-      col-setting-title="成本明细列设置"
+      :title="$tt('成本明细')"
+      :subtitle="$tt('成本明细')"
+      :col-setting-title="$tt('成本明细列设置')"
       :columns="detailColumns"
       :custom-columns="[]"
       :readonly="!editable"
@@ -135,8 +132,7 @@
     >
       <template #actions>
         <el-button v-permission="perm('addRow')" size="small" type="primary" @click="addItem" :disabled="!editable">
-          <el-icon><Plus /></el-icon>添加行
-        </el-button>
+          <el-icon><Plus /></el-icon>{{ $tt('添加行') }} </el-button>
       </template>
       <template #cell-amount="{ row }">
         <span class="net-amount">¥{{ calcRowAmount(row) }}</span>
@@ -191,8 +187,8 @@
           v-model="form.attachmentUrls"
           type="cost-calculation"
           :disabled="!editable"
-          button-text="上传附件"
-          tip-text="支持图片、PDF、Word、Excel 等文件"
+          :button-text="$tt('上传附件')"
+          :tip-text="$tt('支持图片、PDF、Word、Excel 等文件')"
         />
       </div>
     </div>
@@ -208,7 +204,7 @@
   </div>
 
     <!-- 驳回弹窗 -->
-    <el-dialog v-model="rejectDialog" :title="$tf('驳回单据')" width="420px">
+    <el-dialog v-model="rejectDialog" :title="$tf($tt('驳回单据'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('驳回原因')">
           <el-input v-model="rejectReason" type="textarea" :rows="3" :placeholder="$tt('请输入驳回原因')" />
@@ -221,7 +217,7 @@
     </el-dialog>
 
     <!-- 作废弹窗 -->
-    <el-dialog v-model="voidDialog" :title="$tf('作废单据')" width="420px">
+    <el-dialog v-model="voidDialog" :title="$tf($tt('作废单据'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('作废原因')">
           <el-input v-model="voidReason" type="textarea" :rows="3" :placeholder="$tt('请输入作废原因')" />

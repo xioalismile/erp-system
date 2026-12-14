@@ -4,23 +4,23 @@
     <div class="sw-bar">
       <div class="sw-item clickable" :class="{ on: !search.status && !search.level }" @click="quickFilter('', '')">
         <div class="sw-label">{{ $tt("未处理") }}</div>
-        <div class="sw-val">{{ summary['未处理'] || 0 }}</div>
+        <div class="sw-val">{{ summary[$tt('未处理')] || 0 }}</div>
       </div>
       <div class="sw-item clickable" :class="{ on: search.level === '红' }" @click="quickFilter('红', '')">
         <div class="sw-label">{{ $tt("红色 · 严重") }}</div>
-        <div class="sw-val red">{{ summary['红'] || 0 }}</div>
+        <div class="sw-val red">{{ summary[$tt('红')] || 0 }}</div>
       </div>
       <div class="sw-item clickable" :class="{ on: search.level === '橙' }" @click="quickFilter('橙', '')">
         <div class="sw-label">{{ $tt("橙色 · 警告") }}</div>
-        <div class="sw-val orange">{{ summary['橙'] || 0 }}</div>
+        <div class="sw-val orange">{{ summary[$tt('橙')] || 0 }}</div>
       </div>
       <div class="sw-item clickable" :class="{ on: search.level === '黄' }" @click="quickFilter('黄', '')">
         <div class="sw-label">{{ $tt("黄色 · 提醒") }}</div>
-        <div class="sw-val yellow">{{ summary['黄'] || 0 }}</div>
+        <div class="sw-val yellow">{{ summary[$tt('黄')] || 0 }}</div>
       </div>
       <div class="sw-item clickable" :class="{ on: search.status === '已处理待确认' }" @click="quickFilter('', '已处理待确认')">
         <div class="sw-label">{{ $tt("已处理待确认") }}</div>
-        <div class="sw-val">{{ summary['已处理待确认'] || 0 }}</div>
+        <div class="sw-val">{{ summary[$tt('已处理待确认')] || 0 }}</div>
       </div>
       <div style="flex:1"></div>
       <div class="sw-actions">
@@ -33,14 +33,14 @@
     <!-- 筛选 -->
     <div class="erp-search-bar">
       <el-select v-model="search.level" :placeholder="$tt('等级')" style="width:120px;" clearable>
-        <el-option v-for="l in ['红','橙','黄']" :key="l" :label="l" :value="l" />
+        <el-option v-for="l in ['红','橙','黄']" :key="l" :label="$dt(l)" :value="l" />
       </el-select>
       <el-select v-model="search.status" :placeholder="$tt('状态')" style="width:140px;" clearable>
-        <el-option v-for="s in ['待处理','处理中','已处理待确认','已关闭']" :key="s" :label="s" :value="s" />
+        <el-option v-for="s in ['待处理','处理中','已处理待确认','已关闭']" :key="s" :label="$dt(s)" :value="s" />
       </el-select>
       <!-- 文档 4.2 页头要求：类型筛选 -->
       <el-select v-model="search.warningType" :placeholder="$tt('预警类型')" style="width:170px;" clearable filterable>
-        <el-option v-for="t in WARNING_TYPES" :key="t" :label="t" :value="t" />
+        <el-option v-for="t in WARNING_TYPES" :key="t" :label="$dt(t)" :value="t" />
       </el-select>
       <el-input v-model="search.keyword" :placeholder="$tt('预警编号/对象/负责人')" style="width:200px;" clearable />
       <el-button type="primary" @click="handleSearch">{{ $tt("查询") }}</el-button>
@@ -69,7 +69,7 @@
       <el-table-column prop="status" :label="$tf('状态')" width="110">
         <template #default="{ row }">
           <el-tag size="small" :type="row.status === '已关闭' ? 'info' : (row.status === '已处理待确认' ? 'success' : 'warning')">
-            {{ row.status }}
+            {{ $dt(row.status) }}
           </el-tag>
         </template>
       </el-table-column>
@@ -111,7 +111,7 @@
     </div>
 
     <!-- 处理 / 关闭弹窗 -->
-    <el-dialog v-model="dialogVisible" :title="dialogMode === 'handle' ? '登记处理结果' : '关闭预警'" width="620px" :close-on-click-modal="false">
+    <el-dialog v-model="dialogVisible" :title="dialogMode === 'handle' ? $tt('登记处理结果') : $tt('关闭预警')" width="620px" :close-on-click-modal="false">
       <el-alert v-if="dialogMode === 'handle'" type="info" :closable="false" style="margin-bottom:12px;"
                 :title="$tt('处理 = 回到出问题的页面把数据补上')"
                 :description="handleTip(current || {})" />
@@ -121,7 +121,7 @@
         </el-form-item>
         <el-form-item :label="$tf('处理说明')" required>
           <el-input v-model="form.remark" type="textarea" :rows="3"
-                    :placeholder="dialogMode === 'handle' ? '写清在哪个页面补了什么、结果如何' : '写清关闭原因（已沟通、客户已流失等）'" />
+                    :placeholder="dialogMode === 'handle' ? $tt('写清在哪个页面补了什么、结果如何') : $tt('写清关闭原因（已沟通、客户已流失等）')" />
         </el-form-item>
         <el-form-item :label="$tf('凭证')">
           <ImageUploader v-model="form.attachment" />

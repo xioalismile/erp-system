@@ -18,8 +18,7 @@
       </div>
       <div class="filter-actions">
         <el-button type="primary" @click="goCreate">
-          <el-icon><Plus /></el-icon> 新建报表
-        </el-button>
+          <el-icon><Plus /></el-icon> {{ $tt('新建报表') }} </el-button>
       </div>
     </div>
 

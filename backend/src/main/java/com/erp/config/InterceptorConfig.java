@@ -11,9 +11,14 @@ public class InterceptorConfig implements WebMvcConfigurer {
 
     private final AuthInterceptor authInterceptor;
     private final ButtonPermissionInterceptor buttonPermissionInterceptor;
+    private final LangInterceptor langInterceptor;
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+        // 语言上下文最先建立：后续拦截器/控制器/异常处理器都依赖它输出多语言文案
+        registry.addInterceptor(langInterceptor)
+                .addPathPatterns("/api/**")
+                .order(0);
         registry.addInterceptor(authInterceptor)
                 .addPathPatterns("/api/**")
                 .excludePathPatterns(

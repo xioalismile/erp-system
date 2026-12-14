@@ -1,14 +1,12 @@
 <template>
   <el-dialog
     v-model="visible"
-    :title="$tf('替代出库')"
+    :title="$tf($tt('替代出库'))"
     width="min(720px, 94vw)"
     :close-on-click-modal="false"
     @open="onOpen"
   >
-    <div class="replace-tip">
-      仓库按实际库存在这里换替代品；系统保持与原销售订单的关联，不产生退货，单价默认订单价、可手工修改。
-    </div>
+    <div class="replace-tip"> {{ $tt('仓库按实际库存在这里换替代品；系统保持与原销售订单的关联，不产生退货，单价默认订单价、可手工修改。') }} </div>
 
     <el-descriptions :column="2" size="small" border class="replace-desc">
       <el-descriptions-item label="原货品">{{ originLabel }}</el-descriptions-item>

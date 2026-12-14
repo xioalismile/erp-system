@@ -3,7 +3,7 @@
     <div class="board-header">
       <div class="board-title">
         <h2>{{ $tt("仓储数据看板") }}</h2>
-        <span class="board-sub">口径：现存量(inventory_current) × 成本 / 库存台账(inventory_ledger)出库·入库 / 物料安全库存（真实单据汇总）。周转率分母=平均库存金额(期初+期末)/2；可销天数=当前库存数量÷日均销量</span>
+        <span class="board-sub">{{ $tt('口径：现存量(inventory_current) × 成本 / 库存台账(inventory_ledger)出库·入库 / 物料安全库存（真实单据汇总）。周转率分母=平均库存金额(期初+期末)/2；可销天数=当前库存数量÷日均销量') }}</span>
       </div>
       <div class="board-actions">
         <el-radio-group v-model="period" size="default" @change="loadData">
@@ -29,7 +29,7 @@
         <div v-else class="kpi-card clickable" @click="go('/inventory/current')">
           <div class="kpi-label">{{ $tt("库存总金额") }} <span class="drill-arrow">›</span></div>
           <div class="kpi-value">{{ fmt(d.stockTotalAmount) }}</div>
-          <div class="kpi-foot">总数量 {{ fmt(d.stockTotalQuantity) }}</div>
+          <div class="kpi-foot">{{ $tt('总数量') }} {{ fmt(d.stockTotalQuantity) }}</div>
         </div>
       </el-col>
       <el-col v-if="L.show('kpiTurnover')" :xs="L.xsOf('kpiTurnover', 6)" :sm="L.sizeOf('kpiTurnover', 6)" :lg="L.sizeOf('kpiTurnover', 6)">
@@ -37,14 +37,14 @@
         <div v-else class="kpi-card clickable" @click="goLedger()">
           <div class="kpi-label">{{ $tt("库存周转率（年化）") }} <span class="drill-arrow">›</span></div>
           <div class="kpi-value">{{ fmt(d.turnoverRate) }}</div>
-          <div class="kpi-foot">平均库存 {{ fmt(d.avgStockAmount) }} / {{ d.periodLabel }}出库 {{ fmt(d.periodOutAmount) }}</div>
+          <div class="kpi-foot">{{ $tt('平均库存') }} {{ fmt(d.avgStockAmount) }} / {{ d.periodLabel }}{{ $tt('出库') }} {{ fmt(d.periodOutAmount) }}</div>
         </div>
       </el-col>
       <el-col v-if="L.show('kpiTurnoverDays')" :xs="L.xsOf('kpiTurnoverDays', 6)" :sm="L.sizeOf('kpiTurnoverDays', 6)" :lg="L.sizeOf('kpiTurnoverDays', 6)">
         <BoardCard v-if="L.isOverride('kpiTurnoverDays')" :card="L.cardCfg('kpiTurnoverDays')" :data="L.dataOf('kpiTurnoverDays')" :error="L.errOf('kpiTurnoverDays')" />
         <div v-else class="kpi-card clickable" @click="goLedger()">
           <div class="kpi-label">{{ $tt("库存周转天数") }} <span class="drill-arrow">›</span></div>
-          <div class="kpi-value">{{ fmt(d.turnoverDays) }} 天</div>
+          <div class="kpi-value">{{ fmt(d.turnoverDays) }} {{ $tt('天') }}</div>
           <div class="kpi-foot">{{ $tt("365 / 年化周转率") }}</div>
         </div>
       </el-col>
@@ -52,8 +52,8 @@
         <BoardCard v-if="L.isOverride('kpiSaleableDays')" :card="L.cardCfg('kpiSaleableDays')" :data="L.dataOf('kpiSaleableDays')" :error="L.errOf('kpiSaleableDays')" />
         <div v-else class="kpi-card clickable" @click="goLedger()">
           <div class="kpi-label">{{ $tt("平均可销天数") }} <span class="drill-arrow">›</span></div>
-          <div class="kpi-value">{{ fmt(d.avgSaleableDays) }} 天</div>
-          <div class="kpi-foot">当前库存 ÷ 日均销量（{{ d.periodLabel }}销量 {{ fmt(d.periodSaleQty) }}）</div>
+          <div class="kpi-value">{{ fmt(d.avgSaleableDays) }} {{ $tt('天') }}</div>
+          <div class="kpi-foot">{{ $tt('当前库存 ÷ 日均销量（') }}{{ d.periodLabel }}{{ $tt('销量') }} {{ fmt(d.periodSaleQty) }}）</div>
         </div>
       </el-col>
     </el-row>
@@ -65,7 +65,7 @@
         <div v-else class="kpi-card clickable" :class="{ warn: nvl(d.longAgeAmount) > 0 }" @click="go('/inventory/current', { ageOver: '90' })">
           <div class="kpi-label">{{ $tt("90天以上长库龄金额") }} <span class="drill-arrow">›</span></div>
           <div class="kpi-value" :class="{ 'warn-text': nvl(d.longAgeAmount) > 0 }">{{ fmt(d.longAgeAmount) }}</div>
-          <div class="kpi-foot">涉及物料 {{ fmt(d.longAgeCount) }} 种</div>
+          <div class="kpi-foot">{{ $tt('涉及物料') }} {{ fmt(d.longAgeCount) }} {{ $tt('种') }}</div>
         </div>
       </el-col>
       <el-col v-if="L.show('kpiStale')" :xs="L.xsOf('kpiStale', 6)" :sm="L.sizeOf('kpiStale', 6)" :lg="L.sizeOf('kpiStale', 6)">
@@ -73,7 +73,7 @@
         <div v-else class="kpi-card clickable" :class="{ warn: nvl(d.staleAmount) > 0 }" @click="go('/inventory/current', { staleOnly: '1' })">
           <div class="kpi-label">{{ $tt("呆滞物料金额（180天+未流动）") }} <span class="drill-arrow">›</span></div>
           <div class="kpi-value" :class="{ 'warn-text': nvl(d.staleAmount) > 0 }">{{ fmt(d.staleAmount) }}</div>
-          <div class="kpi-foot">涉及物料 {{ fmt(d.staleCount) }} 种</div>
+          <div class="kpi-foot">{{ $tt('涉及物料') }} {{ fmt(d.staleCount) }} {{ $tt('种') }}</div>
         </div>
       </el-col>
       <el-col v-if="L.show('kpiShortage')" :xs="L.xsOf('kpiShortage', 6)" :sm="L.sizeOf('kpiShortage', 6)" :lg="L.sizeOf('kpiShortage', 6)">
@@ -122,9 +122,7 @@
         <el-card v-else shadow="never" class="chart-card">
           <template #header>
             <div style="display:flex;align-items:center;justify-content:space-between;">
-              <span>
-                缺货预警（低于安全库存 TOP10）
-                <el-tag v-if="nvl(d.shortageSkuCount) > 0" type="danger" size="small" style="margin-left:8px">{{ d.shortageSkuCount }} 种缺货</el-tag>
+              <span> {{ $tt('缺货预警（低于安全库存 TOP10）') }} <el-tag v-if="nvl(d.shortageSkuCount) > 0" type="danger" size="small" style="margin-left:8px">{{ d.shortageSkuCount }} {{ $tt('种缺货') }}</el-tag>
               </span>
               <el-tooltip :content="$tt('列设置')" placement="top">
                 <el-button :icon="Setting" circle size="small" @click="openColumnSetting" />

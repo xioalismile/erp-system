@@ -128,4 +128,15 @@ public class I18nServiceImpl extends ServiceImpl<SysI18nMapper, SysI18n> impleme
         log.info("保存多语言译文: lang 批量 {} 条", affected);
         return affected;
     }
+
+    @Override
+    public Map<String, Long> langStats() {
+        Map<String, Long> stats = new LinkedHashMap<>();
+        for (SysI18n row : list(new QueryWrapper<SysI18n>().select("lang"))) {
+            if (row.getLang() != null) {
+                stats.merge(row.getLang(), 1L, Long::sum);
+            }
+        }
+        return stats;
+    }
 }

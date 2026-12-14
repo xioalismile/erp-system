@@ -280,6 +280,7 @@
 </template>
 
 <script setup>
+import { tt } from '@/i18n'
 import { ref, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import BoardCard from '@/components/board/BoardCard.vue'
@@ -470,7 +471,7 @@ function popFormulaToken () {
 function insertConstant () {
   const v = (constantValue.value || '').trim()
   if (!/^-?\d+(\.\d+)?$/.test(v)) {
-    ElMessage.warning('请输入数字')
+    ElMessage.warning(tt('请输入数字'))
     return
   }
   pushFormulaToken(v)
@@ -797,11 +798,11 @@ async function onOpened() {
 function confirm() {
   if (isMulti.value) {
     const items = draft.value.items || []
-    if (!items.length) { ElMessage.warning('请至少添加一个取数项'); return }
+    if (!items.length) { ElMessage.warning(tt('请至少添加一个取数项')); return }
     const names = items.map(i => (i.name || '').trim())
-    if (names.some(n => !n)) { ElMessage.warning('取数项名称不能为空'); return }
-    if (new Set(names).size !== names.length) { ElMessage.warning('取数项名称不能重复'); return }
-    if (!formulaTokens.value.length) { ElMessage.warning('请设置计算公式'); return }
+    if (names.some(n => !n)) { ElMessage.warning(tt('取数项名称不能为空')); return }
+    if (new Set(names).size !== names.length) { ElMessage.warning(tt('取数项名称不能重复')); return }
+    if (!formulaTokens.value.length) { ElMessage.warning(tt('请设置计算公式')); return }
     const valid = new Set(names)
     const bad = formulaTokens.value.find(t =>
       !valid.has(t) && !operators.includes(t) && !/^-?\d+(\.\d+)?$/.test(String(t))
@@ -809,7 +810,7 @@ function confirm() {
     if (bad) { ElMessage.warning(`公式里的变量「${bad}」不存在，请删除或改名`); return }
     syncFormula()
   } else if (!draft.value.source) {
-    ElMessage.warning('请先选择数据源')
+    ElMessage.warning(tt('请先选择数据源'))
     return
   }
   if (!draft.value.title) draft.value.title = props.defaultTitle || '未命名卡片'

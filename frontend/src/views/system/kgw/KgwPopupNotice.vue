@@ -18,7 +18,7 @@
           <div class="kgw-label">{{ $tt("启用弹窗提醒：") }}</div>
           <div class="kgw-control">
             <el-switch v-model="cfg.popupEnabled" />
-            <span class="kgw-desc">{{ cfg.popupEnabled ? '已启用' : '已关闭' }}，{{ cfg.popupEnabled ? '有新提醒时屏幕右下角弹出提醒卡片' : '只在顶栏铃铛里显示红点，不弹窗' }}</span>
+            <span class="kgw-desc">{{ cfg.popupEnabled ? $tt('已启用') : $tt('已关闭') }}，{{ cfg.popupEnabled ? $tt('有新提醒时屏幕右下角弹出提醒卡片') : $tt('只在顶栏铃铛里显示红点，不弹窗') }}</span>
           </div>
         </div>
         <div class="kgw-tip">
@@ -42,7 +42,7 @@
           <div class="kgw-control kgw-control-col">
             <div class="kgw-control-line">
               <el-switch v-model="cfg[t.enabledField]" />
-              <span class="kgw-desc">{{ t.desc }}</span>
+              <span class="kgw-desc">{{ $tt(t.desc) }}</span>
             </div>
             <div class="kgw-control-line kgw-template-line">
               <span class="kgw-template-label">{{ $tt("弹窗内容") }}</span>
@@ -68,10 +68,10 @@
       </div>
       <div class="kgw-card-body">
         <ul class="kgw-help-list">
-          <li><strong>{数量}</strong> —— 该类提醒当前的未读条数</li>
-          <li><strong>{单据类型}</strong> —— 最新一条提醒的单据中文名，如 销售订单</li>
-          <li><strong>{单号}</strong> —— 最新一条提醒的单据编号</li>
-          <li><strong>{内容}</strong> —— 该条提醒的正文摘要</li>
+          <li><strong>{{ $tt('{数量}') }}</strong> {{ $tt('—— 该类提醒当前的未读条数') }}</li>
+          <li><strong>{{ $tt('{单据类型}') }}</strong> {{ $tt('—— 最新一条提醒的单据中文名，如 销售订单') }}</li>
+          <li><strong>{{ $tt('{单号}') }}</strong> {{ $tt('—— 最新一条提醒的单据编号') }}</li>
+          <li><strong>{{ $tt('{内容}') }}</strong> {{ $tt('—— 该条提醒的正文摘要') }}</li>
         </ul>
       </div>
     </div>

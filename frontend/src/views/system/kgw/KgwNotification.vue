@@ -18,7 +18,7 @@
           <div class="kgw-label">{{ $tt("启用消息通知：") }}</div>
           <div class="kgw-control">
             <el-switch v-model="cfg.enabled" />
-            <span class="kgw-desc">{{ cfg.enabled ? '已启用' : '已关闭' }}，{{ cfg.enabled ? '铃铛会显示未读数' : '铃铛不再推送未读数' }}</span>
+            <span class="kgw-desc">{{ cfg.enabled ? $tt('已启用') : $tt('已关闭') }}，{{ cfg.enabled ? $tt('铃铛会显示未读数') : $tt('铃铛不再推送未读数') }}</span>
           </div>
         </div>
       </div>
@@ -38,7 +38,7 @@
           </div>
           <div class="kgw-control">
             <el-switch v-model="cfg[t.key]" />
-            <span class="kgw-desc">{{ t.desc }}</span>
+            <span class="kgw-desc">{{ $tt(t.desc) }}</span>
           </div>
         </div>
 
@@ -88,7 +88,7 @@
           <div class="kgw-label">{{ $tt("启用语音提醒：") }}</div>
           <div class="kgw-control">
             <el-switch v-model="cfg.voiceEnabled" />
-            <span class="kgw-desc">{{ cfg.voiceEnabled ? '已启用' : '已关闭' }}，{{ cfg.voiceEnabled ? 'AI 小助手会用本机语音播报新的待审批单据' : '不会发出任何声音' }}</span>
+            <span class="kgw-desc">{{ cfg.voiceEnabled ? $tt('已启用') : $tt('已关闭') }}，{{ cfg.voiceEnabled ? $tt('AI 小助手会用本机语音播报新的待审批单据') : $tt('不会发出任何声音') }}</span>
           </div>
         </div>
         <div class="kgw-row">
@@ -129,15 +129,10 @@
       <div class="kgw-card-body">
         <ul class="kgw-help-list">
           <li>{{ $tt("系统消息通知功能由右上角铃铛图标集中展示，支持未读 / 已读状态切换。") }}</li>
-          <li>通知类型包括：
-            <strong>{{ $tt("待审批") }}</strong>（等待您审批的单据）、
-            <strong>{{ $tt("已超期") }}</strong>（已超过约定日期）、
-            <strong>{{ $tt("即将超期") }}</strong>（剩余天数 ≤ 阈值）、
-            <strong>{{ $tt("应收应付跟进") }}</strong>（财务场景，已生效未结清且过到期日）。
-          </li>
-          <li>覆盖的业务模块：销售（订单/出库/退货/发票）、采购（订单/入库/退货/发票）、库存（调拨/盘点）、生产（工单/工序汇报/生产入库/工艺路线工序）、财务（应收/应付）。</li>
+          <li>{{ $tt('通知类型包括：') }} <strong>{{ $tt("待审批") }}</strong>{{ $tt('（等待您审批的单据）、') }} <strong>{{ $tt("已超期") }}</strong>{{ $tt('（已超过约定日期）、') }} <strong>{{ $tt("即将超期") }}</strong>{{ $tt('（剩余天数 ≤ 阈值）、') }} <strong>{{ $tt("应收应付跟进") }}</strong>{{ $tt('（财务场景，已生效未结清且过到期日）。') }} </li>
+          <li>{{ $tt('覆盖的业务模块：销售（订单/出库/退货/发票）、采购（订单/入库/退货/发票）、库存（调拨/盘点）、生产（工单/工序汇报/生产入库/工艺路线工序）、财务（应收/应付）。') }}</li>
           <li>{{ $tt("点击铃铛中的通知项会自动标记为已读并跳转到对应单据详情页。") }}</li>
-          <li>"标记全部已读"按钮会一次性将当前所有未读通知标记为已读。</li>
+          <li>{{ $tt('"标记全部已读"按钮会一次性将当前所有未读通知标记为已读。') }}</li>
         </ul>
       </div>
     </div>

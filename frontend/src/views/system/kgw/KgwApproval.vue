@@ -30,10 +30,7 @@
             <span>{{ $tt("全局审批总开关") }}</span>
             <el-tag size="small" type="warning" effect="plain" style="margin-left:8px">{{ $tt("最高优先级") }}</el-tag>
           </div>
-          <div class="global-switch-desc">
-            关闭后：所有单据提交将直接生效（自动到「已生效」），不进入任何审批流程，单据级开关不再起作用。<br>
-            开启后：按每个单据的开关决定是否需要审批（开关 OFF 的单据仍然免审批）。
-          </div>
+          <div class="global-switch-desc"> {{ $tt('关闭后：所有单据提交将直接生效（自动到「已生效」），不进入任何审批流程，单据级开关不再起作用。') }}<br> {{ $tt('开启后：按每个单据的开关决定是否需要审批（开关 OFF 的单据仍然免审批）。') }} </div>
         </div>
         <div class="global-switch-right">
           <el-switch
@@ -80,9 +77,9 @@
         <div class="kgw-main">
           <div v-if="currentBill" class="bill-config-panel">
             <div class="panel-header">
-              <h3>{{ currentBill.billName }} 审批设置</h3>
+              <h3>{{ currentBill.billName }} {{ $tt('审批设置') }}</h3>
               <div class="header-actions">
-                <span class="switch-label">{{ globalApprovalEnabled ? '是否需要审批：' : '全局审批总开关已关闭：' }}</span>
+                <span class="switch-label">{{ globalApprovalEnabled ? $tt('是否需要审批：') : $tt('全局审批总开关已关闭：') }}</span>
                 <el-switch
                   v-model="currentBill.enabled"
                   @change="onToggleBill(currentBill)"
@@ -92,12 +89,8 @@
               </div>
             </div>
 
-            <el-alert v-if="!globalApprovalEnabled" type="warning" :closable="false" show-icon style="margin-bottom:12px">
-              当前「全局审批总开关」为关闭状态：<strong>{{ $tt("所有单据提交后直接生效，无需人工审批") }}</strong>，此处单据级开关不生效。
-            </el-alert>
-            <el-alert v-else-if="!currentBill.enabled" type="info" :closable="false" show-icon>
-              当前单据未启用审批。开启后，提交此单据时将进入审批流程。
-            </el-alert>
+            <el-alert v-if="!globalApprovalEnabled" type="warning" :closable="false" show-icon style="margin-bottom:12px"> {{ $tt('当前「全局审批总开关」为关闭状态：') }}<strong>{{ $tt("所有单据提交后直接生效，无需人工审批") }}</strong>{{ $tt('，此处单据级开关不生效。') }} </el-alert>
+            <el-alert v-else-if="!currentBill.enabled" type="info" :closable="false" show-icon> {{ $tt('当前单据未启用审批。开启后，提交此单据时将进入审批流程。') }} </el-alert>
 
             <div v-else class="bill-flow-info">
               <el-empty v-if="!currentBill.flowId" :description="$tt('尚未配置审批流程')">
@@ -107,12 +100,10 @@
                 <el-descriptions :column="2" border size="small">
                   <el-descriptions-item :label="$tf('审批流程')">{{ currentBill.flowName || '—' }}</el-descriptions-item>
                   <el-descriptions-item :label="$tf('流程编码')">{{ currentBill.flowCode || '—' }}</el-descriptions-item>
-                  <el-descriptions-item :label="$tf('节点数量')">{{ currentBill.nodeCount || 0 }} 级</el-descriptions-item>
-                  <el-descriptions-item :label="$tf('条件模板')">{{ currentBill.hasCondition ? '已配置' : '未配置' }}</el-descriptions-item>
+                  <el-descriptions-item :label="$tf('节点数量')">{{ currentBill.nodeCount || 0 }} {{ $tt('级') }}</el-descriptions-item>
+                  <el-descriptions-item :label="$tf('条件模板')">{{ currentBill.hasCondition ? $tt('已配置') : $tt('未配置') }}</el-descriptions-item>
                 </el-descriptions>
-                <el-button v-permission="perm('edit')" type="primary" size="small" plain @click="goToFlowEditor(currentBill.flowId)">
-                  编辑审批流程
-                </el-button>
+                <el-button v-permission="perm('edit')" type="primary" size="small" plain @click="goToFlowEditor(currentBill.flowId)"> {{ $tt('编辑审批流程') }} </el-button>
               </div>
             </div>
           </div>
@@ -122,7 +113,7 @@
     </div>
 
     <!-- ====== 内联：审批流程编辑弹窗 ====== -->
-    <el-dialog v-model="flowDialogVisible" :title="flowIsEdit ? '编辑审批流程' : '新建审批流程'" width="95%" top="2vh"
+    <el-dialog v-model="flowDialogVisible" :title="flowIsEdit ? $tt('编辑审批流程') : $tt('新建审批流程')" width="95%" top="2vh"
                :close-on-click-modal="false" destroy-on-close>
       <div class="flow-edit-wrap">
         <!-- 基础信息 -->
@@ -216,7 +207,7 @@
                   <el-option :label="$tf('依次审批')" value="sequence" />
                   <el-option :label="$tf('系统自动通过')" value="auto" />
                 </el-select>
-                <span class="node-order">顺序: {{ node.nodeOrder }}</span>
+                <span class="node-order">{{ $tt('顺序:') }} {{ node.nodeOrder }}</span>
                 <el-button :icon="ArrowUp" size="small" circle @click="moveNodeUp(idx)" :disabled="idx === 0" />
                 <el-button :icon="ArrowDown" size="small" circle @click="moveNodeDown(idx)"
                            :disabled="idx === flowFormData.nodes.length - 1" />
@@ -261,17 +252,11 @@
                     </el-option>
                   </el-select>
                 </div>
-                <div class="approver-tip" v-if="node.approverMode === 'any'">
-                  提示：任选一人模式，运行时由提交人从候选中选择一个审批人
-                </div>
-                <div class="approver-tip" v-else-if="node.approverMode === 'sequence'">
-                  提示：依次审批模式，所有候选人按顺序都需要审批
-                </div>
+                <div class="approver-tip" v-if="node.approverMode === 'any'"> {{ $tt('提示：任选一人模式，运行时由提交人从候选中选择一个审批人') }} </div>
+                <div class="approver-tip" v-else-if="node.approverMode === 'sequence'"> {{ $tt('提示：依次审批模式，所有候选人按顺序都需要审批') }} </div>
               </div>
               <div class="node-approvers" v-if="node.approverMode === 'auto'">
-                <div class="approver-tip">
-                  提示：系统自动通过节点，无需人工审批。流程路由条件命中该流程时单据直接放行生效（如配置条件「客户付款管控分类 = 现结」即可实现现结免审）
-                </div>
+                <div class="approver-tip"> {{ $tt('提示：系统自动通过节点，无需人工审批。流程路由条件命中该流程时单据直接放行生效（如配置条件「客户付款管控分类 = 现结」即可实现现结免审）') }} </div>
               </div>
             </div>
             <el-empty v-if="flowFormData.nodes.length === 0" :description="$tt('暂无节点，请点击「添加节点」创建')" />
@@ -295,12 +280,9 @@
     </el-dialog>
 
     <!-- 条件模板弹窗（通用字段编辑：表头全部字段 + 自定义字段，按类型切换操作符/值控件） -->
-    <el-dialog v-model="conditionDialogVisible" :title="$tf('条件审批模板')" width="960px" append-to-body>
+    <el-dialog v-model="conditionDialogVisible" :title="$tf($tt('条件审批模板'))" width="960px" append-to-body>
       <div class="conditions-wrap">
-        <div class="conditions-tip">
-          条件审批：根据单据表头字段值决定起始审批节点，可用全部表头字段与自定义字段。
-          例如：金额 ≥ 50000 直接走总经理审批节点；「联系人」等于「张三」从财务节点开始审批。
-        </div>
+        <div class="conditions-tip"> {{ $tt('条件审批：根据单据表头字段值决定起始审批节点，可用全部表头字段与自定义字段。 例如：金额 ≥ 50000 直接走总经理审批节点；「联系人」等于「张三」从财务节点开始审批。') }} </div>
         <el-table :data="flowConditions" border style="width: 100%">
           <el-table-column :label="$tf('字段')" min-width="220">
             <template #default="{ row }">
@@ -1194,7 +1176,7 @@ async function handleDeleteFlow() {
   if (!flowId) return
   try {
     await ElMessageBox.confirm(
-      `${tt("确定删除流程「")}${flowFormData.flowName || flowFormData.flowCode}${tt("」吗？\\n删除后该单据类型将回到「未配置审批流程」状态，操作不可恢复；若存在运行中的审批任务，相关任务将一并失效。")}`,
+      `${tt("确定删除流程「")}${flowFormData.flowName || flowFormData.flowCode}${(tt("」吗？") + String.fromCharCode(10) + tt("删除后该单据类型将回到「未配置审批流程」状态，操作不可恢复；若存在运行中的审批任务，相关任务将一并失效。"))}`,
       tt('删除审批流程'),
       { type: 'warning', confirmButtonText: tt('确认删除'), cancelButtonText: tt('取消') }
     )

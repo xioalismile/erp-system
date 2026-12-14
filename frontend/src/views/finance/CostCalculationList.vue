@@ -4,9 +4,7 @@
     <div class="page-header">
       <div class="header-left">
         <div class="title-group">
-          <div class="page-title">
-            成本核算单
-            <span class="title-badge">COST CALCULATION</span>
+          <div class="page-title"> {{ $tt('成本核算单') }} <span class="title-badge">COST CALCULATION</span>
           </div>
           <div class="page-sub">{{ $tt("归集当期成本 · 自动计算单位成本") }}</div>
         </div>
@@ -123,12 +121,12 @@
 
       <!-- 分页 -->
       <div class="pagination-wrap">
-        <div class="pagination-info">共 {{ filteredReportData.length }} 条记录</div>
+        <div class="pagination-info">{{ $tt('共') }} {{ filteredReportData.length }} {{ $tt('条记录') }}</div>
       </div>
     </div>
 
     <!-- 当期核算确认弹窗 -->
-    <el-dialog v-model="periodCalcVisible" :title="$tf('当期核算')" width="480px" :close-on-click-modal="false">
+    <el-dialog v-model="periodCalcVisible" :title="$tf($tt('当期核算'))" width="480px" :close-on-click-modal="false">
       <el-alert :title="$tt('当期核算将自动归集指定期间所有已生效的费用分摊、领料单、报工单数据，为每个有成本数据的物料自动计算成本。')" type="info" :closable="false" show-icon style="margin-bottom: 20px;" />
       <el-form label-width="100px">
         <el-form-item :label="$tf('核算期间')" required>

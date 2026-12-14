@@ -6,7 +6,7 @@
       <span class="num">3</span>
     </div>
     <h2>{{ $tt("您没有权限访问该页面") }}</h2>
-    <p>当前角色：{{ roles.join(', ') || '未登录' }}</p>
+    <p>{{ $tt('当前角色：') }}{{ roles.join(', ') || $tt('未登录') }}</p>
     <p class="hint">{{ $tt("请使用具备对应模块权限的账号登录，或联系管理员调整权限") }}</p>
     <el-button type="primary" @click="$router.push('/dashboard')">{{ $tt("返回工作台") }}</el-button>
   </div>

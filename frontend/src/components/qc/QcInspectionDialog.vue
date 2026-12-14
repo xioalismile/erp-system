@@ -2,38 +2,37 @@
   <el-dialog v-model="visible" :title="dialogTitle" width="1180px" top="6vh" destroy-on-close>
     <div v-loading="loading" class="qc-inspection">
       <div class="qc-toolbar">
-        <span class="qc-label">质检模板</span>
-        <el-select v-model="templateId" style="width: 280px" placeholder="选择单据质检模板" @change="onTemplateChange">
+        <span class="qc-label">{{ $tt('质检模板') }}</span>
+        <el-select v-model="templateId" style="width: 280px" :placeholder="$tt('选择单据质检模板')" @change="onTemplateChange">
           <el-option v-for="t in templates" :key="t.templateId" :label="t.templateName" :value="t.templateId" />
         </el-select>
-        <span class="qc-summary">
-          送检 {{ totalQty }} · 合格 {{ totalQualified }} · 不合格 {{ totalRejected }}
+        <span class="qc-summary"> {{ $tt('送检') }} {{ totalQty }} {{ $tt('· 合格') }} {{ totalQualified }} {{ $tt('· 不合格') }} {{ totalRejected }}
         </span>
       </div>
 
       <el-table :data="rows" border size="small" max-height="460" class="qc-table">
-        <el-table-column prop="lineNo" label="行号" width="60" align="center" />
-        <el-table-column prop="materialCode" label="物料编码" width="130" show-overflow-tooltip />
-        <el-table-column prop="materialName" label="物料名称" min-width="150" show-overflow-tooltip />
-        <el-table-column prop="specification" label="规格型号" width="120" show-overflow-tooltip />
-        <el-table-column label="送检数量" width="110" align="right">
+        <el-table-column prop="lineNo" :label="$tt('行号')" width="60" align="center" />
+        <el-table-column prop="materialCode" :label="$tt('物料编码')" width="130" show-overflow-tooltip />
+        <el-table-column prop="materialName" :label="$tt('物料名称')" min-width="150" show-overflow-tooltip />
+        <el-table-column prop="specification" :label="$tt('规格型号')" width="120" show-overflow-tooltip />
+        <el-table-column :label="$tt('送检数量')" width="110" align="right">
           <template #default="{ row }">{{ formatWith(row.quantity, scaleFor('qty'), trimZero.value) }}</template>
         </el-table-column>
-        <el-table-column label="合格数量" width="130">
+        <el-table-column :label="$tt('合格数量')" width="130">
           <template #default="{ row }">
             <el-input-number v-model="row.qualifiedQuantity" :min="0" :max="row.quantity" :precision="scaleFor('qty')"
                              :controls="false" size="small" style="width:100%"
                              @change="v => onQualifiedChange(row, v)" />
           </template>
         </el-table-column>
-        <el-table-column label="不合格数量" width="130">
+        <el-table-column :label="$tt('不合格数量')" width="130">
           <template #default="{ row }">
             <el-input-number v-model="row.rejectedQuantity" :min="0" :max="row.quantity" :precision="scaleFor('qty')"
                              :controls="false" size="small" style="width:100%"
                              @change="v => onRejectedChange(row, v)" />
           </template>
         </el-table-column>
-        <el-table-column label="不合格处理" width="150">
+        <el-table-column :label="$tt('不合格处理')" width="150">
           <template #default="{ row }">
             <el-select v-model="row.handlingType" size="small" style="width:100%"
                        :disabled="Number(row.rejectedQuantity) <= 0">
@@ -43,11 +42,11 @@
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column label="报废仓" width="160">
+        <el-table-column :label="$tt('报废仓')" width="160">
           <template #default="{ row }">
             <el-select v-model="row.scrapWarehouseId" size="small" style="width:100%" clearable
                        :disabled="row.handlingType !== 'SCRAP'"
-                       :placeholder="row.handlingType === 'SCRAP' ? '选择报废仓' : ''">
+                       :placeholder="row.handlingType === 'SCRAP' ? $tt('选择报废仓') : ''">
               <el-option v-for="w in warehouses" :key="w.stockId" :label="w.stockName" :value="w.stockId" />
             </el-select>
           </template>
@@ -57,19 +56,19 @@
             <el-input v-model="row.extData[f.itemName]" size="small" :placeholder="f.standardValue || ''" />
           </template>
         </el-table-column>
-        <el-table-column label="不合格原因" min-width="150">
+        <el-table-column :label="$tt('不合格原因')" min-width="150">
           <template #default="{ row }">
-            <el-input v-model="row.rejectReason" size="small" placeholder="填写不合格原因" />
+            <el-input v-model="row.rejectReason" size="small" :placeholder="$tt('填写不合格原因')" />
           </template>
         </el-table-column>
       </el-table>
 
-      <el-input v-model="remark" type="textarea" :rows="2" class="qc-remark" placeholder="整单质检备注" />
+      <el-input v-model="remark" type="textarea" :rows="2" class="qc-remark" :placeholder="$tt('整单质检备注')" />
     </div>
 
     <template #footer>
-      <el-button @click="visible = false">取消</el-button>
-      <el-button type="primary" :loading="saving" @click="handleSave">保存质检</el-button>
+      <el-button @click="visible = false">{{ $tt('取消') }}</el-button>
+      <el-button type="primary" :loading="saving" @click="handleSave">{{ $tt('保存质检') }}</el-button>
     </template>
   </el-dialog>
 </template>

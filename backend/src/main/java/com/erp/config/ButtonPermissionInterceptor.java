@@ -37,6 +37,10 @@ import java.util.Map;
 @Component
 public class ButtonPermissionInterceptor implements HandlerInterceptor {
 
+    /** 显示层翻译：按钮拒绝提示跟随请求语言 */
+    @org.springframework.beans.factory.annotation.Autowired
+    private MessageTranslator messageTranslator;
+
     /** URL 前缀（去掉 /api 后）→ 按钮权限对象码。前缀取自各单据 Controller 的 @RequestMapping 实测值。 */
     private static final Map<String, String> OBJECT_BY_PREFIX = new LinkedHashMap<>();
     /** URL 前缀 → 单据中文名（拒绝提示用） */
@@ -400,6 +404,7 @@ public class ButtonPermissionInterceptor implements HandlerInterceptor {
             response.setContentType("application/json;charset=UTF-8");
             String msg = "无权限执行该操作：请在【设置中心 → 角色权限设置 → 按钮权限】为该角色勾选「"
                     + billLabel + "」的「" + actionLabel + "」权限";
+            msg = messageTranslator.translate(msg).replace("\\", "\\\\").replace("\"", "\\\"");
             response.getWriter().write("{\"code\":403,\"message\":\"" + msg + "\",\"data\":null}");
             response.getWriter().flush();
         } catch (Exception e) {

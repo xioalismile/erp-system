@@ -55,9 +55,9 @@
     <div v-if="recordId != null" class="qc-result">
       <span class="qc-item"><b>{{ tt('检验结论') }}</b></span>
       <el-radio-group v-model="result">
-        <el-radio label="合格" />
-        <el-radio label="不合格" />
-        <el-radio label="让步接收" />
+        <el-radio label="合格">{{ tt('合格') }}</el-radio>
+        <el-radio label="不合格">{{ tt('不合格') }}</el-radio>
+        <el-radio label="让步接收">{{ tt('让步接收') }}</el-radio>
       </el-radio-group>
       <el-input v-model="remark" :placeholder="tt('检验备注')" clearable style="width: 220px" />
     </div>

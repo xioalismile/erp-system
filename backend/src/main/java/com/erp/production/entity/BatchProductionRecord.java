@@ -1,6 +1,7 @@
 package com.erp.production.entity;
 
 import com.baomidou.mybatisplus.annotation.*;
+import com.erp.common.handler.JsonbStringTypeHandler;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -37,10 +38,10 @@ public class BatchProductionRecord {
     @TableField("batch_no")
     private String batchNo;
 
-    @TableField("bom_snapshot")
+    @TableField(value = "bom_snapshot", typeHandler = JsonbStringTypeHandler.class)
     private String bomSnapshot;
 
-    @TableField("routing_snapshot")
+    @TableField(value = "routing_snapshot", typeHandler = JsonbStringTypeHandler.class)
     private String routingSnapshot;
 
     @TableField("env_temperature")

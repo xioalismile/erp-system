@@ -24,6 +24,13 @@ public final class RequestWarningUtils {
     /** 响应头名称（前端 request.js 统一读取） */
     public static final String HEADER_NAME = "X-Erp-Warning";
 
+    /** 由 MessageTranslator 在启动时注入；静态工具类无请求上下文时保持 null */
+    private static volatile java.util.function.Function<String, String> TRANSLATOR;
+
+    public static void setTranslator(java.util.function.Function<String, String> translator) {
+        TRANSLATOR = translator;
+    }
+
     /** 请求级累积属性名 */
     private static final String ATTR_NAME = "ERP_REQUEST_WARNINGS";
 
@@ -38,6 +45,14 @@ public final class RequestWarningUtils {
      */
     public static void warn(String message) {
         if (message == null || message.isBlank()) return;
+        // 显示层翻译：跟随本次请求语言；翻译失败/无上下文时保持原文
+        if (TRANSLATOR != null) {
+            try {
+                message = TRANSLATOR.apply(message);
+            } catch (Exception ignored) {
+                // 保持原文
+            }
+        }
         try {
             ServletRequestAttributes attrs =
                     (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();

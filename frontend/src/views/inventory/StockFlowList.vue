@@ -6,10 +6,10 @@
     back-path="/inventory"
     :title="$tt('库存流水')"
     badge="STOCK FLOW"
-    sub-title="实时记录库存变动 · 全链路出入库追溯"
+    :sub-title="$tt('实时记录库存变动 · 全链路出入库追溯')"
     :stats="stats"
     :active-stat-key="activeStatKey"
-    search-placeholder="输入单据号/来源单号/备注搜索"
+    :search-placeholder="$tt('输入单据号/来源单号/备注搜索')"
     keyword-label="单据编号"
     date-label="交易日期"
     :page-sizes="[20, 50, 100, 200]"
@@ -56,7 +56,7 @@
       <div class="filter-item">
         <span class="filter-label">{{ $tt('来源单据') }}</span>
         <el-select v-model="query.sourceBillType" :placeholder="$tt('来源单据类型')" clearable filterable class="search-select" @change="onSearch">
-          <el-option v-for="t in sourceBillTypeOptions" :key="t" :label="t" :value="t" />
+          <el-option v-for="t in sourceBillTypeOptions" :key="t" :label="$dt(t)" :value="t" />
         </el-select>
       </div>
       <!-- 物料自定义字段「可搜索」项（通用件）：设置中心勾了「可搜索」的字段才渲染，未勾选时渲染 0 个节点 -->
@@ -115,7 +115,7 @@
           <template v-else-if="col.type === 'custom'">
             <span v-if="col.fieldType === 'number'" class="amount-text">{{ formatCustomNumber(row[col.prop], col.precision) }}</span>
             <span v-else-if="col.fieldType === 'select'">{{ resolveCustomOption(col, row[col.prop]) }}</span>
-            <span v-else-if="col.fieldType === 'switch'">{{ row[col.prop] === 1 ? '是' : (row[col.prop] === 0 ? '否' : '') }}</span>
+            <span v-else-if="col.fieldType === 'switch'">{{ row[col.prop] === 1 ? $tt('是') : (row[col.prop] === 0 ? $tt('否') : '') }}</span>
             <span v-else>{{ row[col.prop] ?? '' }}</span>
           </template>
         </template>

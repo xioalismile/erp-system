@@ -7,7 +7,7 @@
       <div class="provider-card-title">{{ $tt("内置服务商") }}</div>
       <div v-for="c in builtinChannels" :key="c.channel" class="provider-row">
         <el-tag :type="c.hasApiKey ? 'success' : 'info'" size="small" effect="plain">
-          {{ c.hasApiKey ? '已配置' : '未配置' }}
+          {{ c.hasApiKey ? $tt('已配置') : $tt('未配置') }}
         </el-tag>
         <span class="provider-name">{{ c.name }}</span>
         <span class="provider-model">{{ c.model }}</span>
@@ -15,8 +15,7 @@
       </div>
 
       <div v-if="editingBuiltin && currentChannelInfo" class="provider-form">
-        <div class="apply-link" v-if="currentChannelInfo.applyUrl">
-          申请地址：<a :href="currentChannelInfo.applyUrl" target="_blank" rel="noopener">{{ currentChannelInfo.applyUrl }}</a>
+        <div class="apply-link" v-if="currentChannelInfo.applyUrl"> {{ $tt('申请地址：') }}<a :href="currentChannelInfo.applyUrl" target="_blank" rel="noopener">{{ currentChannelInfo.applyUrl }}</a>
         </div>
         <el-form label-width="90px" size="small">
           <el-form-item label="API Key">
@@ -44,7 +43,7 @@
         <el-divider content-position="left">{{ $tt("租户自有Key（费用自理·免配额）") }}</el-divider>
         <div class="tenant-key-status">
           <el-tag :type="currentChannelInfo.hasTenantApiKey ? 'success' : 'info'" size="small">
-            {{ currentChannelInfo.hasTenantApiKey ? '已配置自有Key' : '未配置（使用平台Key）' }}
+            {{ currentChannelInfo.hasTenantApiKey ? $tt('已配置自有Key') : $tt('未配置（使用平台Key）') }}
           </el-tag>
           <span v-if="currentChannelInfo.hasTenantApiKey" class="masked-key">
               {{ $tt("已配置（界面不回显任何字符）") }}
@@ -80,15 +79,13 @@
         <span>{{ $tt("自定义服务商") }}</span>
         <el-button size="small" type="primary" plain v-permission="perm('add')" @click="openProviderForm(null)">{{ $tt("+ 新增服务商") }}</el-button>
       </div>
-      <div v-if="customProviders.length === 0" class="provider-empty">
-        还没有自定义服务商。点右上角"新增服务商"可接入任意 OpenAI 兼容接口（如火山方舟）。
-      </div>
+      <div v-if="customProviders.length === 0" class="provider-empty"> {{ $tt('还没有自定义服务商。点右上角"新增服务商"可接入任意 OpenAI 兼容接口（如火山方舟）。') }} </div>
       <div v-for="p in customProviders" :key="p.id" class="provider-row">
         <el-tag :type="p.hasApiKey ? 'success' : 'info'" size="small" effect="plain">
-          {{ p.hasApiKey ? '已配置' : '未配置' }}
+          {{ p.hasApiKey ? $tt('已配置') : $tt('未配置') }}
         </el-tag>
         <span class="provider-name">{{ p.name }}</span>
-        <span class="provider-model">{{ (p.models || []).length }} 个模型</span>
+        <span class="provider-model">{{ (p.models || []).length }} {{ $tt('个模型') }}</span>
         <a v-if="p.applyUrl" :href="p.applyUrl" target="_blank" rel="noopener" class="provider-link">{{ $tt("控制台") }}</a>
         <el-button size="small" text type="primary" v-permission="perm('edit')" @click="openProviderForm(p)">{{ $tt("编辑") }}</el-button>
         <el-button size="small" text type="danger" v-permission="perm('delete')" @click="deleteProvider(p)">{{ $tt("删除") }}</el-button>
@@ -108,7 +105,7 @@
               type="password"
               show-password
               autocomplete="new-password"
-              :placeholder="providerForm.id ? '留空不修改' : '请输入API Key'"
+              :placeholder="providerForm.id ? $tt('留空不修改') : $tt('请输入API Key')"
               clearable />
           </el-form-item>
           <el-form-item :label="$tf('模型列表')" required>
@@ -206,7 +203,7 @@
             <el-select v-model="voiceName" class="pref-select" style="flex:1;" @change="onVoiceNameChange">
               <el-option v-for="v in voiceList" :key="v.value" :value="v.value" :label="$tf(v.label)" />
             </el-select>
-            <el-button size="small" @click="previewVoice">{{ $tf('试听') }}</el-button>
+            <el-button size="small" @click="previewVoice">{{ $tf($tt('试听')) }}</el-button>
           </div>
           <div class="pref-hint">{{ $tt("选了就立刻生效；服务器离线引擎没启动时自动退回到浏览器内置音色") }}</div>
         </el-form-item>

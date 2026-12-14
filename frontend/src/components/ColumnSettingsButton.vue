@@ -36,7 +36,7 @@
         >
           <el-icon class="drag-handle"><Rank /></el-icon>
           <el-checkbox v-model="col.visible" @change="emitUpdate">{{ $tf(col.label) }}</el-checkbox>
-          <el-tooltip :content="col.fixed ? '取消固定' : '固定列'" placement="top">
+          <el-tooltip :content="col.fixed ? $tt('取消固定') : $tt('固定列')" placement="top">
             <el-icon
               class="fixed-icon"
               :class="{ active: col.fixed }"
@@ -50,7 +50,7 @@
       </div>
       <el-divider style="margin:8px 0;" />
       <div class="panel-footer">
-        <span class="footer-info">已选 {{ visibleCount }}/{{ localConfig.length }} 列</span>
+        <span class="footer-info">{{ $tt('已选') }} {{ visibleCount }}/{{ localConfig.length }} {{ $tt('列') }}</span>
         <el-button type="primary" size="small" v-permission="perm('apply')" @click="apply">{{ $tt("应用") }}</el-button>
       </div>
     </div>

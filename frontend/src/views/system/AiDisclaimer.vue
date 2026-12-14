@@ -4,40 +4,37 @@
       <div class="page-header">
         <h2 class="page-title">{{ DISCLAIMER_TITLE }}</h2>
         <div class="meta-line">
-          <span>版本 v{{ DISCLAIMER_VERSION }}</span>
+          <span>{{ $tt('版本 v') }}{{ DISCLAIMER_VERSION }}</span>
           <span class="meta-sep">·</span>
-          <span>更新日期 {{ DISCLAIMER_UPDATED_AT }}</span>
-          <el-button v-permission="perm('print')" type="primary" size="small" class="print-btn" @click="onPrint">🖨 打印留存</el-button>
+          <span>{{ $tt('更新日期') }} {{ DISCLAIMER_UPDATED_AT }}</span>
+          <el-button v-permission="perm('print')" type="primary" size="small" class="print-btn" @click="onPrint">{{ $tt('🖨 打印留存') }}</el-button>
         </div>
         <div class="status-line" :class="statusClass">
-          <template v-if="loading">正在读取同意状态…</template>
-          <template v-else-if="loadError">状态读取失败，请刷新重试</template>
-          <template v-else-if="status.accepted">✅ 已于 {{ status.acceptedAt }} 同意 v{{ status.acceptedVersion }}</template>
-          <template v-else>⏳ 尚未同意：下次打开小楷助手时会弹出本协议，勾选同意后即可使用</template>
+          <template v-if="loading">{{ $tt('正在读取同意状态…') }}</template>
+          <template v-else-if="loadError">{{ $tt('状态读取失败，请刷新重试') }}</template>
+          <template v-else-if="status.accepted">{{ $tt('✅ 已于') }} {{ status.acceptedAt }} {{ $tt('同意 v') }}{{ status.acceptedVersion }}</template>
+          <template v-else>{{ $tt('⏳ 尚未同意：下次打开小楷助手时会弹出本协议，勾选同意后即可使用') }}</template>
         </div>
       </div>
 
       <!-- 重要提示：核心免责/管辖条款的显著提示（格式条款硬要求） -->
       <div class="key-block">
-        <div class="key-block-title">重要提示</div>
-        <div class="key-block-txt">
-          本协议含<b>免除或限制提供方责任</b>的条款及<b>争议管辖约定</b>，以下条款已显著提示，请务必阅读：
-        </div>
+        <div class="key-block-title">{{ $tt('重要提示') }}</div>
+        <div class="key-block-txt"> {{ $tt('本协议含') }}<b>{{ $tt('免除或限制提供方责任') }}</b>{{ $tt('的条款及') }}<b>{{ $tt('争议管辖约定') }}</b>{{ $tt('，以下条款已显著提示，请务必阅读：') }} </div>
         <div v-for="c in keyClauses" :key="c.no" class="key-item">
-          <div class="key-item-t">第{{ c.no }}条 {{ c.title }}<span class="key-tag">核心条款</span></div>
+          <div class="key-item-t">{{ $tt('第') }}{{ c.no }}{{ $tt('条') }} {{ c.title }}<span class="key-tag">{{ $tt('核心条款') }}</span></div>
           <div class="key-item-b">{{ c.text }}</div>
         </div>
       </div>
 
       <!-- 完整协议正文 -->
       <el-divider content-position="left">
-        <span class="divider-text">完整协议全文（共 {{ DISCLAIMER_CLAUSES.length }} 条）</span>
+        <span class="divider-text">{{ $tt('完整协议全文（共') }} {{ DISCLAIMER_CLAUSES.length }} {{ $tt('条）') }}</span>
       </el-divider>
       <div class="clause-list">
         <div v-for="c in DISCLAIMER_CLAUSES" :key="c.no" class="clause">
-          <div class="clause-t" :class="{ key: c.key }">
-            第{{ c.no }}条 {{ c.title }}
-            <span v-if="c.key" class="key-tag">核心条款</span>
+          <div class="clause-t" :class="{ key: c.key }"> {{ $tt('第') }}{{ c.no }}{{ $tt('条') }} {{ c.title }}
+            <span v-if="c.key" class="key-tag">{{ $tt('核心条款') }}</span>
           </div>
           <div class="clause-b" :class="{ key: c.key }">{{ c.text }}</div>
         </div>

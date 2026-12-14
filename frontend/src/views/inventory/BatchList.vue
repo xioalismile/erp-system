@@ -4,9 +4,7 @@
     <div class="page-header">
       <div class="header-left">
         <div class="title-group">
-          <div class="page-title">
-            批次档案
-            <span class="title-badge">BATCH</span>
+          <div class="page-title"> {{ $tt('批次档案') }} <span class="title-badge">BATCH</span>
           </div>
           <div class="page-sub">{{ $tt("全程追溯物料批次 · 智能预警临期库存") }}</div>
         </div>
@@ -83,7 +81,7 @@
               </el-tag>
               <div v-else-if="col.type === 'status'" class="status-cell">
                 <span :class="['status-dot', statusDotClass(row.status)]"></span>
-                <el-tag size="small" :type="getStatusTagType(row.status)" effect="light" class="status-tag">{{ $dt(row.status || '正常') }}</el-tag>
+                <el-tag size="small" :type="getStatusTagType(row.status)" effect="light" class="status-tag">{{ $dt(row.status || $tt('正常')) }}</el-tag>
               </div>
               <!-- 化妆品批记录：批次质量状态（待检/合格/不合格/已放行/已冻结） -->
               <el-tag v-else-if="col.type === 'qc'" size="small" effect="light" :type="getQcTagType(row.qcStatus)">
@@ -93,7 +91,7 @@
               <template v-else-if="col.type === 'custom'">
                 <span v-if="col.fieldType === 'number'" class="amount-text">{{ formatCustomNumber(row[col.prop], col.precision) }}</span>
                 <span v-else-if="col.fieldType === 'select'">{{ resolveCustomOption(col, row[col.prop]) }}</span>
-                <span v-else-if="col.fieldType === 'switch'">{{ row[col.prop] === 1 ? '是' : (row[col.prop] === 0 ? '否' : '') }}</span>
+                <span v-else-if="col.fieldType === 'switch'">{{ row[col.prop] === 1 ? $tt('是') : (row[col.prop] === 0 ? $tt('否') : '') }}</span>
                 <span v-else>{{ row[col.prop] ?? '' }}</span>
               </template>
             </template>
@@ -110,7 +108,7 @@
 
       <!-- 分页 -->
       <div class="pagination-wrap">
-        <div class="pagination-info">共 {{ total }} 条记录</div>
+        <div class="pagination-info">{{ $tt('共') }} {{ total }} {{ $tt('条记录') }}</div>
         <el-pagination
           v-model:current-page="query.current"
           v-model:page-size="query.size"
@@ -124,7 +122,7 @@
     </div>
 
     <!-- 临期预警弹窗 -->
-    <el-dialog :title="$tf('临期预警（30天内到期）')" v-model="showExpiring" width="980px" class="tech-dialog">
+    <el-dialog :title="$tf($tt('临期预警（30天内到期）'))" v-model="showExpiring" width="980px" class="tech-dialog">
       <el-table :data="expiringData" class="tech-table" border :header-cell-style="headerCellStyle">
         <el-table-column prop="batchNo" :label="$tf('批次号')" min-width="150" sortable="custom"/>
         <el-table-column prop="materialCode" :label="$tf('物料编码')" min-width="130" sortable="custom"/>
@@ -134,8 +132,7 @@
         <el-table-column prop="daysLeft" :label="$tf('剩余天数')" width="110" sortable="custom">
           <template #default="{ row }">
             <el-tag :type="row.daysLeft <= 7 ? 'danger' : 'warning'" size="small">
-              {{ row.daysLeft }} 天
-            </el-tag>
+              {{ row.daysLeft }} {{ $tt('天') }} </el-tag>
           </template>
         </el-table-column>
       </el-table>

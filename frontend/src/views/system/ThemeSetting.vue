@@ -5,7 +5,7 @@
       <el-button v-permission="perm('save')" type="primary" @click="onSave" :loading="saving" size="small">{{ $tt("保存") }}</el-button>
       <el-button v-permission="perm('resetDefault')" @click="onReset" size="small">{{ $tt("恢复默认") }}</el-button>
       <el-button v-permission="perm('refresh')" @click="onReload" size="small">{{ $tt("刷新") }}</el-button>
-      <span class="toolbar-tip">修改后即时预览，点击"保存"后同步到服务器</span>
+      <span class="toolbar-tip">{{ $tt('修改后即时预览，点击"保存"后同步到服务器') }}</span>
     </div>
 
     <!-- 1. 预设主题 -->

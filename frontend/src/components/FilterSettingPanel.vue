@@ -7,7 +7,7 @@
     <transition name="fs-slide">
       <div v-if="visible" class="fs-panel" :style="{ top: panelTop + 'px', zIndex: panelZIndex }" @click.stop>
         <div class="fs-header">
-          <span class="fs-title">{{ $tt(title || '筛选设置') }}</span>
+          <span class="fs-title">{{ $tt(title || $tt('筛选设置')) }}</span>
           <div class="fs-header-actions">
             <el-button text type="warning" v-permission="perm('resetDefault')" @click="handleReset">{{ $tt("恢复默认") }}</el-button>
             <el-button v-permission="perm('dlgCancel')" @click="handleClose">{{ $tt("取消") }}</el-button>

@@ -36,7 +36,7 @@
         <el-table-column :label="$tf('状态')" width="110">
           <template #default="{ row }">
             <span :style="{ color: opStatusColor(row.operationStatus), fontWeight: 600 }">
-              {{ $dt(row.operationStatus || '待派工') }}
+              {{ $dt(row.operationStatus || $tt('待派工')) }}
             </span>
           </template>
         </el-table-column>

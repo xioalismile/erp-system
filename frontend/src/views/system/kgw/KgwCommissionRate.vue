@@ -103,8 +103,8 @@
       <div class="kgw-section">
         <div class="kgw-section-title">{{ $tt("说明") }}</div>
         <ul class="doc-list">
-          <li>每次新增版本都会自动留痕：旧版本的"失效日期"被设置为"新版本生效日期 - 1天"，新版本成为当前生效版本。</li>
-          <li>销售提成报表按订单的"下单日期"自动匹配当时生效的版本计算提成，跨月分段计算。</li>
+          <li>{{ $tt('每次新增版本都会自动留痕：旧版本的"失效日期"被设置为"新版本生效日期 - 1天"，新版本成为当前生效版本。') }}</li>
+          <li>{{ $tt('销售提成报表按订单的"下单日期"自动匹配当时生效的版本计算提成，跨月分段计算。') }}</li>
           <li>{{ $tt("历史版本不可修改、不可删除，仅用于回溯和审计。") }}</li>
           <li>{{ $tt("新版本生效日期必须晚于当前版本的生效日期，且不能与当前版本相同。") }}</li>
         </ul>
@@ -112,7 +112,7 @@
     </div>
 
     <!-- 新增版本对话框 -->
-    <el-dialog v-model="dialogVisible" :title="$tf('新增提成率版本')" width="520px" :close-on-click-modal="false">
+    <el-dialog v-model="dialogVisible" :title="$tf($tt('新增提成率版本'))" width="520px" :close-on-click-modal="false">
       <el-form :model="form" :rules="rules" ref="formRef" label-width="120px" size="default">
         <el-form-item :label="$tf('计算基础')" prop="basis">
           <el-radio-group v-model="form.basis">
@@ -135,7 +135,7 @@
         </el-form-item>
         <el-form-item :label="$tf('生效日期')" prop="effectiveDate">
           <el-date-picker v-model="form.effectiveDate" type="date" :placeholder="$tt('选择生效日期')" value-format="YYYY-MM-DD" style="width:180px" />
-          <span class="form-hint">必须晚于当前版本生效日期（{{ currentVersion?.effectiveDate || '-' }}）</span>
+          <span class="form-hint">{{ $tt('必须晚于当前版本生效日期（') }}{{ currentVersion?.effectiveDate || '-' }}）</span>
         </el-form-item>
         <el-form-item :label="$tf('备注')" prop="remark">
           <el-input v-model="form.remark" type="textarea" :rows="2" maxlength="200" show-word-limit :placeholder="$tt('如：2026Q3调整方案')" />

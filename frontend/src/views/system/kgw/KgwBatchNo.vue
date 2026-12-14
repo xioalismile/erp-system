@@ -7,7 +7,7 @@
         <el-button v-permission="perm('resetDefault')" size="small" @click="onReset">{{ $tt("重置默认") }}</el-button>
       </div>
       <div class="kgw-info">
-        <el-tag type="info" size="small">当前分类：{{ currentCatName }}</el-tag>
+        <el-tag type="info" size="small">{{ $tt('当前分类：') }}{{ currentCatName }}</el-tag>
       </div>
     </div>
 
@@ -50,7 +50,7 @@
               <span class="unit">{{ $tt("月") }}</span>
               <el-input-number v-model="cfg.expireDay" :min="0" :max="365" controls-position="right" />
               <span class="unit">{{ $tt("天") }}</span>
-              <span class="tip">（入库日期 + 此时长 = 过期日期，0 表示永不过期）</span>
+              <span class="tip">{{ $tt('（入库日期 + 此时长 = 过期日期，0 表示永不过期）') }}</span>
             </el-form-item>
 
             <el-divider content-position="left">{{ $tt("批次号生成规则") }}</el-divider>

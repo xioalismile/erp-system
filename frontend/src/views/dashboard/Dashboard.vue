@@ -11,8 +11,8 @@
       <el-card class="welcome-card" shadow="never">
         <div class="welcome-inner">
           <div class="welcome-text" v-show="!isCollapsed('welcome')">
-            <div class="hello">{{ greeting }}，{{ displayName }}</div>
-            <div class="sub">{{ todayText }} · 共 {{ totalTaskCount }} 项任务待处理</div>
+            <div class="hello">{{ $tt(greeting) }}{{ helloComma }}{{ displayName }}</div>
+            <div class="sub">{{ todayText }} {{ $tt('· 共') }} {{ totalTaskCount }} {{ $tt('项任务待处理') }}</div>
           </div>
           <div class="welcome-right">
             <el-icon class="collapse-caret welcome-caret" @click="toggleCard('welcome')">
@@ -67,7 +67,7 @@
                 <div class="perf-value">¥{{ formatNumber(p.value) }}</div>
               </div>
               <div class="perf-right">
-                <el-tag :type="p.tagType" effect="plain" size="small">{{ p.tagText }}</el-tag>
+                <el-tag :type="p.tagType" effect="plain" size="small">{{ $tt(p.tagText) }}</el-tag>
               </div>
             </div>
           </el-card>
@@ -97,9 +97,7 @@
                        type="success" size="small" :icon="Check"
                        :loading="approving.batch"
                        v-permission="perm('audit')"
-                       @click="handleBatchApprove">
-              一键审批
-            </el-button>
+                       @click="handleBatchApprove"> {{ $tt('一键审批') }} </el-button>
             <el-icon class="collapse-caret" @click="toggleCard('pending')">
               <component :is="isCollapsed('pending') ? ArrowDown : ArrowUp" />
             </el-icon>
@@ -116,11 +114,11 @@
           <div class="task-left">
             <el-tag :type="getTypeTagType(item.type)" size="small" effect="light">{{ $dt(item.typeName) }}</el-tag>
             <div class="task-content">
-              <div class="task-title">{{ item.title }} <span class="bill-no">{{ item.billNo }}</span></div>
+              <div class="task-title">{{ transTitle(item.title) }} <span class="bill-no">{{ item.billNo }}</span></div>
               <div class="task-meta">
                 <span v-if="item.partyName">{{ item.partyName }}</span>
                 <span v-if="item.partyName" class="meta-divider">·</span>
-                <span>{{ item.creator || '系统' }}</span>
+                <span>{{ item.creator || $tt('系统') }}</span>
                 <span class="meta-divider">·</span>
                 <span>{{ formatTime(item.createTime) }}</span>
                 <span v-if="item.amount" class="meta-divider">·</span>
@@ -133,21 +131,15 @@
             <el-button type="success" size="small" :icon="Check"
                        :loading="approving.single && approving.processingId === item.id"
                        v-permission="perm('audit')"
-                       @click="handleApprove(item, $event)">
-              通过
-            </el-button>
+                       @click="handleApprove(item, $event)"> {{ $tt('通过') }} </el-button>
             <el-button type="danger" size="small" plain
                        :loading="approving.rejecting && approving.processingId === item.id"
                        v-permission="perm('reject')"
-                       @click="handleReject(item, $event)">
-              驳回
-            </el-button>
+                       @click="handleReject(item, $event)"> {{ $tt('驳回') }} </el-button>
           </div>
         </div>
         <div v-if="filteredPendingApprovals.length > 8" class="show-more"
-             @click="goToList('/approval')">
-          查看全部 {{ filteredPendingApprovals.length }} 条
-        </div>
+             @click="goToList('/approval')"> {{ $tt('查看全部') }} {{ filteredPendingApprovals.length }} {{ $tt('条') }} </div>
       </div>
     </el-card>
     </div>
@@ -188,9 +180,9 @@
             </el-tag>
             <el-tag :type="getTypeTagType(item.type)" size="small" effect="plain">{{ $dt(item.typeName) }}</el-tag>
             <div class="task-content">
-              <div class="task-title">{{ item.title }} <span class="bill-no">{{ item.billNo }}</span></div>
+              <div class="task-title">{{ transTitle(item.title) }} <span class="bill-no">{{ item.billNo }}</span></div>
               <div class="task-meta">
-                <span>到期日: {{ formatDate(item.dueDate) }}</span>
+                <span>{{ $tt('到期日:') }} {{ formatDate(item.dueDate) }}</span>
                 <span class="meta-divider">·</span>
                 <span :class="getRemainingClass(item.remainingDays)">
                   {{ getRemainingText(item.remainingDays) }}
@@ -205,9 +197,7 @@
           </div>
         </div>
         <div v-if="filteredOverdueTasks.length > 8" class="show-more"
-             @click="goToList('/dashboard/overdue')">
-          查看全部 {{ filteredOverdueTasks.length }} 条
-        </div>
+             @click="goToList('/dashboard/overdue')"> {{ $tt('查看全部') }} {{ filteredOverdueTasks.length }} {{ $tt('条') }} </div>
       </div>
     </el-card>
     </div>
@@ -288,7 +278,7 @@
             <div class="task-content">
               <div class="task-title">{{ item.partyName }} <span class="bill-no">{{ item.billNo }}</span></div>
               <div class="task-meta">
-                <span>到期: {{ formatDate(item.dueDate) }}</span>
+                <span>{{ $tt('到期:') }} {{ formatDate(item.dueDate) }}</span>
                 <span class="meta-divider">·</span>
                 <span class="amount-due">¥{{ formatNumber(item.amount) }}</span>
               </div>
@@ -309,12 +299,11 @@
         <div class="card-header">
           <div class="title-wrap" @click="toggleCard('charts')">
             <el-icon class="title-icon" color="#409eff"><TrendCharts /></el-icon>
-            <span class="card-title">报表图表 · {{ defaultDashName }}</span>
+            <span class="card-title">{{ $tt('报表图表 ·') }} {{ defaultDashName }}</span>
           </div>
           <div class="header-right-wrap">
             <el-button v-if="defaultDashId" size="small" link type="primary" v-permission="perm('view')"
-                       @click="goToList(`/report/dashboard/view/${defaultDashId}`)">
-              查看仪表盘<el-icon><ArrowRight /></el-icon>
+                       @click="goToList(`/report/dashboard/view/${defaultDashId}`)"> {{ $tt('查看仪表盘') }}<el-icon><ArrowRight /></el-icon>
             </el-button>
             <el-icon class="collapse-caret" @click="toggleCard('charts')">
               <component :is="isCollapsed('charts') ? ArrowDown : ArrowUp" />
@@ -408,7 +397,7 @@ import {
   Setting,
   TrendCharts
 } from '@element-plus/icons-vue'
-import { tt } from '@/i18n'
+import { tt, lang } from '@/i18n'
 import { usePagePerm } from '@/utils/pagePerm'
 import { scopedGetJSON, scopedSetJSON } from '@/utils/userScopedStorage'
 import DashboardCardSetting from '@/components/dashboard/DashboardCardSetting.vue'
@@ -616,7 +605,7 @@ async function deleteCustomCard (settingId) {
   delete m[cardId]
   wbData.value = m
   await persistWbCards()
-  ElMessage.success('自定义卡片已删除')
+  ElMessage.success(tt('自定义卡片已删除'))
 }
 
 /** 保存设置：顺序 + 显隐立即生效（折叠状态保留） */
@@ -694,15 +683,21 @@ const displayName = computed(() => {
 
 const greeting = computed(() => {
   const h = new Date().getHours()
-  if (h < 6) return '夜深了'
-  if (h < 11) return '上午好'
-  if (h < 14) return '中午好'
-  if (h < 18) return '下午好'
-  return '晚上好'
+  if (h < 6) return tt('夜深了')
+  if (h < 11) return tt('上午好')
+  if (h < 14) return tt('中午好')
+  if (h < 18) return tt('下午好')
+  return tt('晚上好')
 })
 
-const todayText = computed(() => {
-  const d = new Date()
+const helloComma = computed(() => (lang.value === 'en' ? ', ' : '，'))
+
+const todayText = computed(() => {  const d = new Date()
+  if (lang.value === 'en') {
+    const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+    return `${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()} ${weekdays[d.getDay()]}`
+  }
   const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
   return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${weekdays[d.getDay()]}`
 })
@@ -857,17 +852,28 @@ const getUrgencyTagType = (urgency) => {
   return { OVERDUE: 'danger', URGENT: 'warning', SOON: 'primary', NORMAL: 'info' }[urgency] || 'info'
 }
 
+function transTitle(t) {
+  if (!t) return t
+  const i = t.lastIndexOf(' - ')
+  if (i >= 0) {
+    const head = t.slice(0, i)
+    const tail = tt(t.slice(i + 3))
+    return `${head} - ${tail}`
+  }
+  return tt(t)
+}
+
 const getUrgencyText = (urgency, days) => {
-  if (urgency === 'OVERDUE') return `已超期 ${Math.abs(days)} 天`
-  if (urgency === 'URGENT') return `${days} 天内到期`
-  if (urgency === 'SOON') return `${days} 天内到期`
-  return '正常'
+  if (urgency === 'OVERDUE') return tt('已超期 {n} 天').replace('{n}', Math.abs(days))
+  if (urgency === 'URGENT') return tt('{n} 天内到期').replace('{n}', days)
+  if (urgency === 'SOON') return tt('{n} 天内到期').replace('{n}', days)
+  return tt('正常')
 }
 
 const getRemainingText = (days) => {
-  if (days < 0) return `已超期 ${Math.abs(days)} 天`
-  if (days === 0) return '今日到期'
-  return `还剩 ${days} 天`
+  if (days < 0) return tt('已超期 {n} 天').replace('{n}', Math.abs(days))
+  if (days === 0) return tt('今日到期')
+  return tt('还剩 {n} 天').replace('{n}', days)
 }
 
 const getRemainingClass = (days) => {

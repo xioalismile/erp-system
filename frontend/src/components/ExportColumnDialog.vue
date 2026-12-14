@@ -1,7 +1,7 @@
 <template>
   <el-dialog
     v-model="visible"
-    :title="$tf('自定义导出列')"
+    :title="$tf($tt('自定义导出列'))"
     width="500px"
     :close-on-click-modal="false"
     @close="handleClose"
@@ -11,7 +11,7 @@
       <div class="dialog-toolbar">
         <el-checkbox v-model="checkAll" :indeterminate="isIndeterminate" @change="handleCheckAll">{{ $tt("全选") }}</el-checkbox>
         <el-button size="small" link type="primary" v-permission="perm('columnSetting')" @click="handleInvert">{{ $tt("反选") }}</el-button>
-        <span class="selected-count">已选 {{ selectedFields.length }} / {{ fields.length }}</span>
+        <span class="selected-count">{{ $tt('已选') }} {{ selectedFields.length }} / {{ fields.length }}</span>
       </div>
 
       <el-divider style="margin: 8px 0;" />
@@ -30,16 +30,14 @@
 
       <div v-if="fields.length === 0" class="empty-tip">
         <el-icon><InfoFilled /></el-icon>
-        <span>{{ loading ? '加载中...' : '暂无可导出字段' }}</span>
+        <span>{{ loading ? $tt('加载中...') : $tt('暂无可导出字段') }}</span>
       </div>
     </div>
 
     <template #footer>
       <el-button v-permission="perm('dlgCancel')" @click="visible = false">{{ $tt("取消") }}</el-button>
       <el-button v-permission="perm('reset')" @click="handleReset">{{ $tt("重置") }}</el-button>
-      <el-button type="primary" v-permission="perm('export')" :loading="exporting" @click="handleExport">
-        导出选中列
-      </el-button>
+      <el-button type="primary" v-permission="perm('export')" :loading="exporting" @click="handleExport"> {{ $tt('导出选中列') }} </el-button>
     </template>
   </el-dialog>
 </template>

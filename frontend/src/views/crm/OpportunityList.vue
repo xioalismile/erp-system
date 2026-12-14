@@ -4,17 +4,14 @@
     <div class="page-header">
       <div class="header-left">
         <div class="title-group">
-          <div class="page-title">
-            商机管理
-            <span class="title-badge">OPPORTUNITY</span>
+          <div class="page-title"> {{ $tt('商机管理') }} <span class="title-badge">OPPORTUNITY</span>
           </div>
           <div class="page-sub">{{ $tt("销售机会全流程跟踪 · 阶段化推进提升赢单率") }}</div>
         </div>
       </div>
       <div class="header-actions">
         <el-button type="primary" class="btn-primary-glow" v-permission="perm('add')" @click="handleAdd">
-          <el-icon><Plus /></el-icon> 新增商机
-        </el-button>
+          <el-icon><Plus /></el-icon> {{ $tt('新增商机') }} </el-button>
         <el-button type="success" :icon="Download" v-permission="perm('export')" @click="handleExport">{{ $tt("导出") }}</el-button>
         <el-upload
           :show-file-list="false"
@@ -61,7 +58,7 @@
             <template #prefix><el-icon><Search /></el-icon></template>
           </el-input>
           <el-select v-model="search.salesStage" :placeholder="$tt('销售阶段')" style="width:130px;" clearable @change="handleSearch">
-            <el-option v-for="s in salesStageOptions" :key="s" :label="s" :value="s" />
+            <el-option v-for="s in salesStageOptions" :key="s" :label="$dt(s)" :value="s" />
           </el-select>
           <!-- 自定义字段：勾了「可搜索」的字段 → 各一个搜索框（无字段时渲染 0 个节点） -->
           <CustomFieldSearchBar :fields="cf.searchFields.value" :model="cf.values" @change="cf.setValue" @search="handleSearch" />
@@ -108,7 +105,7 @@
               <div v-else-if="col.type === 'custom' && col.prop === 'closeStatus'" class="status-cell">
                 <span :class="['status-dot', row.isClosed === 1 ? 'dot-info' : 'dot-success']"></span>
                 <el-tag size="small" :type="row.isClosed === 1 ? 'info' : 'success'" effect="plain">
-                  {{ row.isClosed === 1 ? '已关闭' : '进行中' }}
+                  {{ row.isClosed === 1 ? $tt('已关闭') : $tt('进行中') }}
                 </el-tag>
               </div>
             </template>
@@ -136,7 +133,7 @@
 
       <!-- 分页 -->
       <div class="pagination-wrap">
-        <div class="pagination-info">共 {{ page.total }} 条记录</div>
+        <div class="pagination-info">{{ $tt('共') }} {{ page.total }} {{ $tt('条记录') }}</div>
         <el-pagination
           v-model:current-page="page.current"
           v-model:page-size="page.size"
@@ -150,7 +147,7 @@
     </div>
 
     <!-- 新增/编辑弹窗 -->
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑商机' : '新增商机'" width="1100px" :close-on-click-modal="false" class="tech-dialog">
+    <el-dialog v-model="dialogVisible" :title="isEdit ? $tt('编辑商机') : $tt('新增商机')" width="1100px" :close-on-click-modal="false" class="tech-dialog">
       <el-form ref="formRef" :model="formData" :rules="formRules" label-width="120px">
         <el-divider content-position="left">{{ $tt("基本信息") }}</el-divider>
         <el-row :gutter="20">
@@ -167,7 +164,7 @@
           <el-col :span="8">
             <el-form-item :label="$tf('销售阶段')">
               <el-select v-model="formData.salesStage" style="width:100%" @change="onStageChange">
-                <el-option v-for="s in salesStageOptions" :key="s" :label="s" :value="s" />
+                <el-option v-for="s in salesStageOptions" :key="s" :label="$dt(s)" :value="s" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -262,8 +259,7 @@
           <span style="font-size:12px;color:#909399;">{{ $tt("选择商机涉及的物料，可填写预计数量与单价，金额自动累计到「预计金额」") }}</span>
           <div>
             <el-button type="primary" size="small" v-permission="perm('pick')" @click="openMaterialPicker" :disabled="!isEditable">
-              <el-icon><Plus /></el-icon> 从物料库选择
-            </el-button>
+              <el-icon><Plus /></el-icon> {{ $tt('从物料库选择') }} </el-button>
             <el-button text type="primary" size="small" v-permission="perm('addRow')" @click="addMaterialRow" :disabled="!isEditable">{{ $tt("+ 手动新增行") }}</el-button>
           </div>
         </div>
@@ -360,14 +356,14 @@
     <MaterialPickerDialog v-model="materialPickerVisible" @confirm="onMaterialPicked" />
 
     <!-- 更改阶段弹窗 -->
-    <el-dialog v-model="stageDialogVisible" :title="$tf('更改销售阶段')" width="500px">
+    <el-dialog v-model="stageDialogVisible" :title="$tf($tt('更改销售阶段'))" width="500px">
       <el-form :model="stageForm" label-width="100px">
         <el-form-item :label="$tf('商机名称')">
           <span>{{ stageForm.opportunityName }}</span>
         </el-form-item>
         <el-form-item :label="$tf('销售阶段')">
           <el-select v-model="stageForm.salesStage" style="width:100%" @change="onStageDialogChange">
-            <el-option v-for="s in salesStageOptions" :key="s" :label="s" :value="s" />
+            <el-option v-for="s in salesStageOptions" :key="s" :label="$dt(s)" :value="s" />
           </el-select>
         </el-form-item>
         <el-form-item v-if="stageForm.salesStage === '成交'" :label="$tf('赢单原因')">
@@ -392,7 +388,7 @@
     </el-dialog>
 
     <!-- 关闭商机弹窗 -->
-    <el-dialog v-model="closeDialogVisible" :title="$tf('关闭商机')" width="500px">
+    <el-dialog v-model="closeDialogVisible" :title="$tf($tt('关闭商机'))" width="500px">
       <el-form :model="closeForm" label-width="100px">
         <el-form-item :label="$tf('商机名称')">
           <span>{{ closeForm.opportunityName }}</span>

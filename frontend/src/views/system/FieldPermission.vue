@@ -11,17 +11,15 @@
           </div>
           <!-- 统计面板（Step6） -->
           <div class="stat-bar" v-if="fieldList.length > 0">
-            <el-tag type="info" effect="plain" size="small">共 {{ fieldList.length }} 字段</el-tag>
-            <el-tag type="success" effect="plain" size="small">可见 {{ visibleCount }}</el-tag>
-            <el-tag type="warning" effect="plain" size="small">隐藏 {{ hiddenCount }}</el-tag>
-            <el-tag type="success" effect="light" size="small">可编辑 {{ editableCount }}</el-tag>
-            <el-tag type="warning" effect="light" size="small">只读 {{ readonlyCount }}</el-tag>
-            <el-tag type="danger" effect="plain" size="small">必填 {{ requiredCount }}</el-tag>
-            <el-tag type="primary" effect="dark" size="small">🔒 默认必填 {{ defaultRequiredCount }}</el-tag>
+            <el-tag type="info" effect="plain" size="small">{{ $tt('共') }} {{ fieldList.length }} {{ $tt('字段') }}</el-tag>
+            <el-tag type="success" effect="plain" size="small">{{ $tt('可见') }} {{ visibleCount }}</el-tag>
+            <el-tag type="warning" effect="plain" size="small">{{ $tt('隐藏') }} {{ hiddenCount }}</el-tag>
+            <el-tag type="success" effect="light" size="small">{{ $tt('可编辑') }} {{ editableCount }}</el-tag>
+            <el-tag type="warning" effect="light" size="small">{{ $tt('只读') }} {{ readonlyCount }}</el-tag>
+            <el-tag type="danger" effect="plain" size="small">{{ $tt('必填') }} {{ requiredCount }}</el-tag>
+            <el-tag type="primary" effect="dark" size="small">{{ $tt('🔒 默认必填') }} {{ defaultRequiredCount }}</el-tag>
             <!-- 脏数据提示（Step7） -->
-            <el-tag v-if="dirtyCount > 0" type="danger" effect="dark" size="small" class="dirty-tag">
-              📝 有未保存变更 {{ dirtyCount }} 处
-            </el-tag>
+            <el-tag v-if="dirtyCount > 0" type="danger" effect="dark" size="small" class="dirty-tag"> {{ $tt('📝 有未保存变更') }} {{ dirtyCount }} {{ $tt('处') }} </el-tag>
           </div>
           <div>
             <el-button v-permission="perm('save')" type="primary" @click="onSave" :disabled="!canSave || dirtyCount === 0">{{ $tt("保存配置") }}</el-button>
@@ -209,7 +207,7 @@
             />
             <el-empty
               v-else-if="filteredFieldList.length === 0"
-              :description="`筛选结果为空（共${fieldList.length}个字段），请尝试调整筛选条件`"
+              :description="$tt('筛选结果为空（共 {count} 个字段），请尝试调整筛选条件').replace('{count}', fieldList.length)"
             />
 
             <!-- 批量操作 -->
@@ -227,7 +225,7 @@
     </el-card>
 
     <!-- 复制权限 Dialog -->
-    <el-dialog :title="$tf('复制权限到目标角色')" v-model="copyDialogVisible" width="460px" :close-on-click-modal="false">
+    <el-dialog :title="$tf($tt('复制权限到目标角色'))" v-model="copyDialogVisible" width="460px" :close-on-click-modal="false">
       <el-form label-width="100px">
         <el-form-item :label="$tf('源角色')">
           <span style="color:#374151;font-weight:500;">{{ currentRoleName || '—' }}</span>
@@ -247,9 +245,7 @@
           </el-select>
         </el-form-item>
         <el-form-item :label="$tf('说明')">
-          <span style="color: #909399; font-size: 13px">
-            将【源角色】的<strong>{{ $tt("所有页面字段权限") }}</strong>（含隐藏/只读/必填配置）完整复制到目标角色，已有配置会被覆盖。
-          </span>
+          <span style="color: #909399; font-size: 13px"> {{ $tt('将【源角色】的') }}<strong>{{ $tt("所有页面字段权限") }}</strong>{{ $tt('（含隐藏/只读/必填配置）完整复制到目标角色，已有配置会被覆盖。') }} </span>
         </el-form-item>
       </el-form>
       <template #footer>

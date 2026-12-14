@@ -70,7 +70,7 @@
             <el-select
               v-else-if="col.editor === 'select'"
               v-model="row[col.prop]" size="small" clearable
-              :placeholder="$tt(col.placeholder || '请选择')" style="width:100%" :disabled="readonly"
+              :placeholder="$tt(col.placeholder || $tt('请选择'))" style="width:100%" :disabled="readonly"
             >
               <el-option v-for="o in (col.options || [])" :key="o.value" :label="$tf(o.label)" :value="o.value" />
             </el-select>
@@ -94,7 +94,7 @@
     <slot name="footer" />
 
     <MaterialPickerDialog v-model="pickerVisible" :title="$tt('从物料库选择')" :exclude-fn="excludeFn" @confirm="onPicked" />
-    <ColumnSettingDrawer v-model="columnSettingVisible" :page-key="pageKey" :columns="allColumns" :title="$tt(title + '列设置')" />
+    <ColumnSettingDrawer v-model="columnSettingVisible" :page-key="pageKey" :columns="allColumns" :title="$tt(title + $tt('列设置'))" />
   </div>
 </template>
 

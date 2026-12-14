@@ -3,9 +3,7 @@
     <div class="dashboard-header">
       <div class="header-left">
         <h1 class="main-title">
-          <el-icon :size="32" color="#409eff"><Monitor /></el-icon>
-          智能生产看板
-        </h1>
+          <el-icon :size="32" color="#409eff"><Monitor /></el-icon> {{ $tt('智能生产看板') }} </h1>
       </div>
       <div class="header-center">
         <div class="current-time">{{ currentTime }}</div>
@@ -47,7 +45,7 @@
               :stroke-width="6"
               :color="card.progressColor"
             />
-            <span class="progress-text">目标完成 {{ card.progress }}%</span>
+            <span class="progress-text">{{ $tt('目标完成') }} {{ card.progress }}%</span>
           </div>
         </div>
       </div>
@@ -58,9 +56,7 @@
         <div class="panel">
           <div class="panel-header">
             <span class="panel-title">
-              <el-icon><List /></el-icon>
-              生产进度
-            </span>
+              <el-icon><List /></el-icon> {{ $tt('生产进度') }} </span>
             <span class="panel-subtitle">{{ $tt("实时更新") }}</span>
           </div>
           <div class="progress-table-container" ref="progressTableRef">
@@ -112,9 +108,7 @@
         <div class="panel">
           <div class="panel-header">
             <span class="panel-title">
-              <el-icon><PieChart /></el-icon>
-              生产单状态统计
-            </span>
+              <el-icon><PieChart /></el-icon> {{ $tt('生产单状态统计') }} </span>
           </div>
           <div ref="orderStatusChart" class="chart-container"></div>
         </div>
@@ -125,9 +119,7 @@
       <div class="bottom-panel">
         <div class="panel-header">
           <span class="panel-title">
-            <el-icon><TrendCharts /></el-icon>
-            今日产量趋势
-          </span>
+            <el-icon><TrendCharts /></el-icon> {{ $tt('今日产量趋势') }} </span>
         </div>
         <div ref="todayTrendChart" class="chart-container"></div>
       </div>
@@ -135,9 +127,7 @@
       <div class="bottom-panel">
         <div class="panel-header">
           <span class="panel-title">
-            <el-icon><Histogram /></el-icon>
-            车间产量统计
-          </span>
+            <el-icon><Histogram /></el-icon> {{ $tt('车间产量统计') }} </span>
         </div>
         <div ref="workshopChart" class="chart-container"></div>
       </div>
@@ -145,9 +135,7 @@
       <div class="bottom-panel">
         <div class="panel-header">
           <span class="panel-title">
-            <el-icon><Trophy /></el-icon>
-            员工产量排行
-          </span>
+            <el-icon><Trophy /></el-icon> {{ $tt('员工产量排行') }} </span>
         </div>
         <div class="ranking-list">
           <div
@@ -157,12 +145,12 @@
           >
             <div class="rank-badge" :class="'rank-' + (index + 1)">{{ index + 1 }}</div>
             <div class="rank-info">
-              <div class="rank-name">{{ item.employeeName || '未知' }}</div>
-              <div class="rank-hours">工时: {{ item.workHours || 0 }}h</div>
+              <div class="rank-name">{{ item.employeeName || $tt('未知') }}</div>
+              <div class="rank-hours">{{ $tt('工时:') }} {{ item.workHours || 0 }}h</div>
             </div>
             <div class="rank-data">
-              <div class="rank-qty">{{ item.outputQty || 0 }} 件</div>
-              <div class="rank-eff">效率 {{ item.efficiency || 0 }}%</div>
+              <div class="rank-qty">{{ item.outputQty || 0 }} {{ $tt('件') }}</div>
+              <div class="rank-eff">{{ $tt('效率') }} {{ item.efficiency || 0 }}%</div>
             </div>
           </div>
           <div v-if="employeeRanking.length === 0" class="empty-ranking">

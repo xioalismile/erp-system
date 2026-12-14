@@ -1,15 +1,13 @@
 <template>
   <el-dialog
     v-model="visible"
-    :title="$tf('销售替代出库')"
+    :title="$tf($tt('销售替代出库'))"
     width="min(1180px, 94vw)"
     :close-on-click-modal="false"
     class="sale-exchange-dialog"
     @open="handleOpen"
   >
-    <div class="dialog-tip">
-      勾选需要替换的订单行，填写替换数量与替换货品；替换数量回写原订单行，已发货部分形成待退回数量。
-    </div>
+    <div class="dialog-tip"> {{ $tt('勾选需要替换的订单行，填写替换数量与替换货品；替换数量回写原订单行，已发货部分形成待退回数量。') }} </div>
 
     <el-table
       ref="tableRef"
@@ -22,20 +20,20 @@
       @selection-change="onSelectionChange"
     >
       <el-table-column type="selection" width="46" :selectable="rowSelectable" reserve-selection />
-      <el-table-column prop="lineNo" label="行号" width="60" align="center" />
-      <el-table-column label="原货品" min-width="200">
+      <el-table-column prop="lineNo" :label="$tt('行号')" width="60" align="center" />
+      <el-table-column :label="$tt('原货品')" min-width="200">
         <template #default="{ row }">
           <span class="opt-code">{{ row.materialCode }}</span>
           <span class="opt-name">{{ row.materialName }}</span>
         </template>
       </el-table-column>
-      <el-table-column prop="orderQuantity" label="订单数量" width="90" align="right" />
-      <el-table-column prop="deliveredQuantity" label="已发货" width="80" align="right" />
-      <el-table-column prop="returnedQuantity" label="已退货" width="80" align="right" />
-      <el-table-column prop="exchangedQuantity" label="已换货" width="80" align="right" />
-      <el-table-column prop="pendingReturnQuantity" label="待退回" width="80" align="right" />
-      <el-table-column prop="replaceableQuantity" label="可替换" width="80" align="right" />
-      <el-table-column label="替换数量" width="120" align="center">
+      <el-table-column prop="orderQuantity" :label="$tt('订单数量')" width="90" align="right" />
+      <el-table-column prop="deliveredQuantity" :label="$tt('已发货')" width="80" align="right" />
+      <el-table-column prop="returnedQuantity" :label="$tt('已退货')" width="80" align="right" />
+      <el-table-column prop="exchangedQuantity" :label="$tt('已换货')" width="80" align="right" />
+      <el-table-column prop="pendingReturnQuantity" :label="$tt('待退回')" width="80" align="right" />
+      <el-table-column prop="replaceableQuantity" :label="$tt('可替换')" width="80" align="right" />
+      <el-table-column :label="$tt('替换数量')" width="120" align="center">
         <template #default="{ row }">
           <el-input-number
             v-model="row._quantity"
@@ -50,7 +48,7 @@
           />
         </template>
       </el-table-column>
-      <el-table-column label="替换货品" min-width="240">
+      <el-table-column :label="$tt('替换货品')" min-width="240">
         <template #default="{ row }">
           <div class="substitute-cell">
             <el-select
@@ -79,11 +77,11 @@
               type="primary"
               :disabled="!row._selected || Number(row.replaceableQuantity || 0) <= 0"
               @click="openManualPicker(row)"
-            >手动选择其它货品</el-button>
+            >{{ $tt('手动选择其它货品') }}</el-button>
           </div>
         </template>
       </el-table-column>
-      <el-table-column label="单价" width="110" align="center">
+      <el-table-column :label="$tt('单价')" width="110" align="center">
         <template #default="{ row }">
           <el-input-number
             v-model="row._unitPrice"
@@ -97,7 +95,7 @@
           />
         </template>
       </el-table-column>
-      <el-table-column label="金额" width="110" align="right">
+      <el-table-column :label="$tt('金额')" width="110" align="right">
         <template #default="{ row }">
           <span class="amount-text">{{ amountText(row) }}</span>
         </template>

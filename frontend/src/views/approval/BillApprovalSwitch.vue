@@ -14,9 +14,7 @@
       <div class="global-switch-bar">
         <span class="label">{{ $tt("全局审批功能:") }}</span>
         <el-switch v-model="globalEnabled" @change="saveGlobalEnabled" :active-text="$tt('启用')" :inactive-text="$tt('停用')" />
-        <span class="tip" v-if="!globalEnabled" style="color:#f56c6c;">
-          注意：全局审批已停用，所有单据都不会进入审批流程
-        </span>
+        <span class="tip" v-if="!globalEnabled" style="color:#f56c6c;"> {{ $tt('注意：全局审批已停用，所有单据都不会进入审批流程') }} </span>
       </div>
 
       <el-table :data="billTypes" v-loading="loading" border stripe style="width: 100%; margin-top: 16px;">
@@ -34,13 +32,13 @@
         <el-table-column :label="$tf('状态')" width="100" align="center">
           <template #default="{ row }">
             <el-tag :type="row.enabled ? 'success' : 'info'" size="small">
-              {{ row.enabled ? '需要审批' : '免审批' }}
+              {{ row.enabled ? $tt('需要审批') : $tt('免审批') }}
             </el-tag>
           </template>
         </el-table-column>
         <el-table-column :label="$tf('说明')">
           <template #default="{ row }">
-            <span class="desc">{{ row.enabled ? '该单据创建后需提交审批才能生效' : '该单据创建后直接生效，无需审批' }}</span>
+            <span class="desc">{{ row.enabled ? $tt('该单据创建后需提交审批才能生效') : $tt('该单据创建后直接生效，无需审批') }}</span>
           </template>
         </el-table-column>
       </el-table>

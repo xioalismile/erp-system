@@ -16,13 +16,13 @@
         <el-tab-pane :label="$tf('快速入门')" name="quickstart">
           <div class="help-section">
             <h3>{{ $tt("一、模块概览") }}</h3>
-            <p>基础资料共包含 14 类档案，分为 5 大类：基础设置、组织与人员、仓储档案、物料档案、往来单位。业务单据开单时会自动引用这里维护的编码、名称、价格、账期等信息。</p>
+            <p>{{ $tt('基础资料共包含 14 类档案，分为 5 大类：基础设置、组织与人员、仓储档案、物料档案、往来单位。业务单据开单时会自动引用这里维护的编码、名称、价格、账期等信息。') }}</p>
             <div class="feature-grid">
               <div v-for="f in features" :key="f.label" class="feature-card" @click="goToDoc(f)">
                 <div class="feature-icon">{{ f.icon }}</div>
                 <h4>{{ $tf(f.label) }}</h4>
-                <p>{{ f.desc }}</p>
-                <div class="feature-go">查看手册 -></div>
+                <p>{{ $tt(f.desc) }}</p>
+                <div class="feature-go">{{ $tt('查看手册 ->') }}</div>
               </div>
             </div>
 
@@ -43,7 +43,7 @@
 
             <h3>{{ $tt("三、通用操作说明（所有档案页面一致）") }}</h3>
             <div class="op-table">
-              <el-table :data="commonOps" border size="default">
+              <el-table :data="$tv(commonOps)" border size="default">
                 <el-table-column prop="op" :label="$tf('操作')" width="140" />
                 <el-table-column prop="desc" :label="$tf('说明')" />
               </el-table>
@@ -54,8 +54,8 @@
         <!-- ============ 各档案页 ============ -->
         <el-tab-pane v-for="group in groups" :key="group.name" :label="$tf(group.label)" :name="group.name">
           <div v-for="(doc, idx) in group.docs" :key="doc.key" :id="'doc-' + doc.key" class="doc-block">
-            <h2 class="doc-title">{{ idx + 1 }}、{{ doc.title }}</h2>
-            <p class="doc-intro">{{ doc.intro }}</p>
+            <h2 class="doc-title">{{ idx + 1 }}、{{ $tt(doc.title) }}</h2>
+            <p class="doc-intro">{{ $tt(doc.intro) }}</p>
 
             <h4 class="sub-title">{{ $tt("页面总览（列表页）") }}</h4>
             <div class="shot-wrap">
@@ -71,22 +71,22 @@
                 <el-image :src="'/manual/basedata/' + doc.key + '-edit.png'"
                           :preview-src-list="['/manual/basedata/' + doc.key + '-edit.png']"
                           fit="contain" hide-on-click-modal class="shot-img" />
-                <div class="shot-tip">{{ doc.editShot }}</div>
+                <div class="shot-tip">{{ $tt(doc.editShot) }}</div>
               </div>
             </template>
 
             <h4 class="sub-title">{{ $tt("核心字段说明") }}</h4>
-            <el-table :data="doc.fields" border size="small">
+            <el-table :data="$tv(doc.fields)" border size="small">
               <el-table-column prop="name" :label="$tf('字段')" width="150" />
               <el-table-column prop="desc" :label="$tf('说明')" />
             </el-table>
 
             <h4 class="sub-title">{{ $tt("操作步骤") }}</h4>
             <ol class="steps">
-              <li v-for="s in doc.steps" :key="s">{{ s }}</li>
+              <li v-for="s in doc.steps" :key="s">{{ $tt(s) }}</li>
             </ol>
 
-            <el-alert v-if="doc.note" :title="doc.note" type="warning" :closable="false" show-icon style="margin:12px 0 24px;" />
+            <el-alert v-if="doc.note" :title="$tt(doc.note)" type="warning" :closable="false" show-icon style="margin:12px 0 24px;" />
           </div>
         </el-tab-pane>
       </el-tabs>

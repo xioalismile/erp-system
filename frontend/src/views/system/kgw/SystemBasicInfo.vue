@@ -5,8 +5,7 @@
         <div class="card-header">
           <span>{{ $tt("基础信息设置") }}</span>
           <el-button v-permission="perm('save')" type="primary" size="small" @click="onSave" :loading="saving">
-            <el-icon style="margin-right:4px"><Check /></el-icon>保存设置
-          </el-button>
+            <el-icon style="margin-right:4px"><Check /></el-icon>{{ $tt('保存设置') }} </el-button>
         </div>
       </template>
 
@@ -39,8 +38,7 @@
             <div class="logo-tip">
               <div>{{ $tt("建议图片：正方形，透明底PNG效果最佳") }}</div>
               <el-button v-permission="perm('resetDefault')" v-if="logoPreviewUrl" type="danger" size="small" plain link @click="onClearLogo">
-                <el-icon><Delete /></el-icon>移除Logo，恢复内置图标
-              </el-button>
+                <el-icon><Delete /></el-icon>{{ $tt('移除Logo，恢复内置图标') }} </el-button>
             </div>
           </div>
         </el-form-item>

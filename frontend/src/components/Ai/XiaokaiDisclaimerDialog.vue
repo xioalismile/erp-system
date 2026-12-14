@@ -14,11 +14,8 @@
     <!-- ① 首屏：显著提示 + 核心条款摘要（不替代全文） -->
     <div v-if="!showFull" class="dk-body">
       <div class="dk-alert">
-        <div class="dk-alert-tag">重要提示</div>
-        <div class="dk-alert-txt">
-          本协议含<b>免除或限制提供方责任</b>的条款（第七条 数据与第三方模型服务、第八条 数据安全与泄露免责、
-          第十一条 责任限制、第十二条 使用方赔偿义务）及<b>争议管辖约定</b>（第十六条），已加粗提示，请务必阅读。
-        </div>
+        <div class="dk-alert-tag">{{ $tt('重要提示') }}</div>
+        <div class="dk-alert-txt"> {{ $tt('本协议含') }}<b>{{ $tt('免除或限制提供方责任') }}</b>{{ $tt('的条款（第七条 数据与第三方模型服务、第八条 数据安全与泄露免责、 第十一条 责任限制、第十二条 使用方赔偿义务）及') }}<b>{{ $tt('争议管辖约定') }}</b>{{ $tt('（第十六条），已加粗提示，请务必阅读。') }} </div>
       </div>
 
       <div v-for="s in DISCLAIMER_SUMMARY" :key="s.title" class="dk-item">
@@ -26,33 +23,29 @@
         <div class="dk-item-b">{{ s.text }}</div>
       </div>
 
-      <el-button class="dk-open-full" type="primary" plain v-permission="perm('view')" @click="openFull">
-        📄 查看完整协议全文（共 {{ DISCLAIMER_CLAUSES.length }} 条 · 滚动到正文底部才能勾选）
-      </el-button>
-      <div class="dk-sub">
-        版本 {{ DISCLAIMER_VERSION }} · 更新日期 {{ DISCLAIMER_UPDATED_AT }}
+      <el-button class="dk-open-full" type="primary" plain v-permission="perm('view')" @click="openFull"> {{ $tt('📄 查看完整协议全文（共') }} {{ DISCLAIMER_CLAUSES.length }} {{ $tt('条 · 滚动到正文底部才能勾选）') }} </el-button>
+      <div class="dk-sub"> {{ $tt('版本') }} {{ DISCLAIMER_VERSION }} {{ $tt('· 更新日期') }} {{ DISCLAIMER_UPDATED_AT }}
       </div>
     </div>
 
     <!-- ② 全文阅读器：滚到底解锁勾选 -->
     <div v-else class="dk-body">
       <div class="dk-reader-head">
-        <span class="dk-reader-title">完整协议全文</span>
-        <el-button link type="primary" size="small" v-permission="perm('dlgCancel')" @click="backToSummary">← 返回摘要</el-button>
+        <span class="dk-reader-title">{{ $tt('完整协议全文') }}</span>
+        <el-button link type="primary" size="small" v-permission="perm('dlgCancel')" @click="backToSummary">{{ $tt('← 返回摘要') }}</el-button>
       </div>
       <div ref="scrollBox" class="dk-scroll" @scroll="onScroll">
         <div v-for="c in DISCLAIMER_CLAUSES" :key="c.no" class="dk-clause">
-          <div class="dk-clause-t" :class="{ key: c.key }">
-            第{{ c.no }}条 {{ c.title }}
-            <span v-if="c.key" class="dk-key-tag">核心条款</span>
+          <div class="dk-clause-t" :class="{ key: c.key }"> {{ $tt('第') }}{{ c.no }}{{ $tt('条') }} {{ c.title }}
+            <span v-if="c.key" class="dk-key-tag">{{ $tt('核心条款') }}</span>
           </div>
           <div class="dk-clause-b" :class="{ key: c.key }">{{ c.text }}</div>
         </div>
-        <div class="dk-end">— 正文结束 —</div>
+        <div class="dk-end">{{ $tt('— 正文结束 —') }}</div>
       </div>
       <div class="dk-read-tip" :class="{ done: readToEnd }">
-        <template v-if="readToEnd">✓ 已滚动到正文底部，勾选框已解锁</template>
-        <template v-else>请继续向下滚动阅读剩余条款，阅读到正文底部后勾选框才会解锁</template>
+        <template v-if="readToEnd">{{ $tt('✓ 已滚动到正文底部，勾选框已解锁') }}</template>
+        <template v-else>{{ $tt('请继续向下滚动阅读剩余条款，阅读到正文底部后勾选框才会解锁') }}</template>
       </div>
     </div>
 
@@ -62,10 +55,8 @@
           {{ DISCLAIMER_CHECKBOX_TEXT }}
         </el-checkbox>
         <div class="dk-btns">
-          <el-button v-permission="perm('dlgCancel')" @click="onDecline">不同意</el-button>
-          <el-button type="primary" :disabled="!checked" v-permission="perm('dlgConfirm')" :loading="saving" @click="onAccept">
-            同意并开始使用
-          </el-button>
+          <el-button v-permission="perm('dlgCancel')" @click="onDecline">{{ $tt('不同意') }}</el-button>
+          <el-button type="primary" :disabled="!checked" v-permission="perm('dlgConfirm')" :loading="saving" @click="onAccept"> {{ $tt('同意并开始使用') }} </el-button>
         </div>
       </div>
     </template>
@@ -73,6 +64,7 @@
 </template>
 
 <script setup>
+import { tt } from '@/i18n'
 /**
  * 小楷助手《AI 服务使用协议与免责声明》首次使用弹窗（闸门）。
  *
@@ -166,12 +158,12 @@ async function onAccept() {
   try {
     const res = await acceptDisclaimer(DISCLAIMER_VERSION)
     const acceptedAt = res && res.acceptedAt ? res.acceptedAt : ''
-    ElMessage.success('已记录你的同意' + (acceptedAt ? '（' + acceptedAt + '）' : ''))
+    ElMessage.success(tt('已记录你的同意') + (acceptedAt ? '（' + acceptedAt + '）' : ''))
     emit('accepted', { version: DISCLAIMER_VERSION, acceptedAt })
     visible.value = false
   } catch (e) {
     // 写入失败不放行：不关闭弹窗，用户可重试（宁可多弹，不可漏放）
-    ElMessage.error('同意记录保存失败，请重试；未保存成功前无法使用小楷')
+    ElMessage.error(tt('同意记录保存失败，请重试；未保存成功前无法使用小楷'))
   } finally {
     saving.value = false
   }

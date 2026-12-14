@@ -58,13 +58,13 @@ public class MaterialCategoryController extends BaseCrudController<MaterialCateg
     /** 新增：同级（同一父分类下）编码唯一。分类编码为本位段，如 01 可同时存在于 E、M 系列 */
     @Override
     @PostMapping
-    public Result<Void> save(@RequestBody MaterialCategory entity) {
+    public Result<MaterialCategory> save(@RequestBody MaterialCategory entity) {
         if (entity.getCategoryCode() != null && !entity.getCategoryCode().isBlank()
                 && materialCategoryService.existsUnderParent(entity.getCategoryCode(), entity.getParentId(), null)) {
             return Result.error(409, "同级下已存在该分类编码");
         }
         materialCategoryService.save(entity);
-        return Result.success();
+        return Result.success(entity);
     }
 
     /** 编辑：同级编码唯一（排除自身） */

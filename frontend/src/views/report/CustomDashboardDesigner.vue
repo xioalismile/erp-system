@@ -4,12 +4,12 @@
     <div class="designer-header">
       <div class="header-left">
         <el-button size="small" @click="goBack"><el-icon><Back /></el-icon> {{ $tt("返回") }}</el-button>
-        <span class="title-text">{{ isEdit ? '编辑仪表盘' : '新建仪表盘' }}</span>
+        <span class="title-text">{{ isEdit ? $tt('编辑仪表盘') : $tt('新建仪表盘') }}</span>
         <el-tag v-if="dashCode" size="small" type="info">{{ dashCode }}</el-tag>
       </div>
       <div class="header-right">
         <el-button type="primary" :loading="saving" @click="handleSave">
-          <el-icon><Check /></el-icon> {{ isEdit ? '保存' : '保存仪表盘' }}
+          <el-icon><Check /></el-icon> {{ isEdit ? $tt('保存') : $tt('保存仪表盘') }}
         </el-button>
       </div>
     </div>
@@ -46,7 +46,7 @@
 
       <!-- ========== 2. 报表卡片 ========== -->
       <div class="section">
-        <div class="section-title"><span class="step-no">2</span> 报表卡片（{{ cards.length }}/{{ MAX_CARDS }})
+        <div class="section-title"><span class="step-no">2</span> {{ $tt('报表卡片（') }}{{ cards.length }}/{{ MAX_CARDS }})
           <span class="title-tip">{{ $tt("组合多个自定义报表到一页网格展示，汇总模式报表自动渲染图表，明细模式报表展示前 10 行迷你表格") }}</span>
         </div>
         <div class="section-content">
@@ -67,8 +67,7 @@
             </el-select>
             <el-input v-model="newCardTitle" :placeholder="$tt('卡片标题（可选，缺省用报表名）')" maxlength="30" style="width: 240px" />
             <el-button type="primary" plain :disabled="!newCardReport" @click="addCard">
-              <el-icon><Plus /></el-icon> 添加卡片
-            </el-button>
+              <el-icon><Plus /></el-icon> {{ $tt('添加卡片') }} </el-button>
           </div>
           <el-empty v-if="!cards.length" :description="$tt('请至少添加一张报表卡片')" :image-size="60" />
 
@@ -77,7 +76,7 @@
             <span class="card-index">{{ idx + 1 }}</span>
             <span class="card-name">{{ reportNameOf(c.reportId) }}</span>
             <el-tag size="small" :type="reportModeOf(c.reportId) === 'summary' ? 'warning' : 'info'">
-              {{ reportModeOf(c.reportId) === 'summary' ? '汇总' : '明细' }}
+              {{ reportModeOf(c.reportId) === 'summary' ? $tt('汇总') : $tt('明细') }}
             </el-tag>
             <el-input v-model="c.title" :placeholder="$tt('覆盖标题（可选）')" maxlength="30" style="width: 220px" />
             <span class="card-actions">
@@ -98,8 +97,7 @@
 
       <!-- ========== 3. 共享设置 ========== -->
       <div class="section">
-        <div class="section-title"><span class="step-no">3</span> 共享设置
-          <span class="title-tip">{{ $tt("共享后，所选角色下的用户也能查看该仪表盘（卡片数据仍按报表自身权限双重校验）") }}</span>
+        <div class="section-title"><span class="step-no">3</span> {{ $tt('共享设置') }} <span class="title-tip">{{ $tt("共享后，所选角色下的用户也能查看该仪表盘（卡片数据仍按报表自身权限双重校验）") }}</span>
         </div>
         <div class="section-content">
           <el-form label-width="90px" label-position="right">

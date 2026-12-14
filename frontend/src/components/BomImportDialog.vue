@@ -4,7 +4,7 @@
   -->
   <el-dialog
     v-model="visible"
-    :title="$tf('BOM多级导入')"
+    :title="$tf($tt('BOM多级导入'))"
     width="800px"
     :close-on-click-modal="false"
     @closed="resetDialog"
@@ -15,17 +15,13 @@
         <el-icon><Download /></el-icon>
         <span>{{ $tt("第一步：下载导入模板") }}</span>
       </div>
-      <div class="step-desc">
-        推荐使用【精简18列统一模板】：左半 9 列为 BOM 主属性（同一母件只需在第1行填写，后续行自动继承），右半 9 列为子件明细，同时兼容一级 BOM 和多级 BOM 导入。
-      </div>
+      <div class="step-desc"> {{ $tt('推荐使用【精简18列统一模板】：左半 9 列为 BOM 主属性（同一母件只需在第1行填写，后续行自动继承），右半 9 列为子件明细，同时兼容一级 BOM 和多级 BOM 导入。') }} </div>
       <div class="step-desc" style="color:#f56c6c;">{{ $tt("提示：模板中带") }} <b>*</b> {{ $tt("标记的字段为系统必填字段（锁定不可取消，下载模板时自动带上），其余字段可按需勾选") }}</div>
       <div class="template-download-group">
         <el-button type="primary" v-permission="perm('downloadTemplate')" @click="handleDownloadUnifiedTemplate" :loading="downloadingTemplateUnified">
-          <el-icon><Star /></el-icon> 下载精简18列统一模板（推荐）
-        </el-button>
+          <el-icon><Star /></el-icon> {{ $tt('下载精简18列统一模板（推荐）') }} </el-button>
         <el-button v-permission="perm('downloadTemplate')" @click="handleDownloadLegacyTemplate" :loading="downloadingTemplateLegacy">
-          <el-icon><Download /></el-icon> 下载旧版兼容模板（11列树形）
-        </el-button>
+          <el-icon><Download /></el-icon> {{ $tt('下载旧版兼容模板（11列树形）') }} </el-button>
       </div>
 
       <!-- 自定义模板字段折叠面板 -->
@@ -33,9 +29,7 @@
         <el-collapse-item name="custom">
           <template #title>
             <span style="font-weight:500;">
-              <el-icon style="vertical-align:-2px;margin-right:4px;"><Setting /></el-icon>
-              自定义模板字段（已选 {{ selectedFieldLabels.length }} 列，其中锁定必填 3 列）
-            </span>
+              <el-icon style="vertical-align:-2px;margin-right:4px;"><Setting /></el-icon> {{ $tt('自定义模板字段（已选') }} {{ selectedFieldLabels.length }} {{ $tt('列，其中锁定必填 3 列）') }} </span>
           </template>
           <div class="field-custom-container">
             <div class="field-custom-actions">
@@ -87,8 +81,7 @@
 
             <div class="field-custom-download" style="margin-top:16px;text-align:right;">
               <el-button type="success" v-permission="perm('download')" @click="handleDownloadCustomTemplate" :loading="downloadingTemplateCustom">
-                <el-icon><Download /></el-icon> 按勾选下载（含3个必填锁定列自动兜底）
-              </el-button>
+                <el-icon><Download /></el-icon> {{ $tt('按勾选下载（含3个必填锁定列自动兜底）') }} </el-button>
             </div>
           </div>
         </el-collapse-item>
@@ -116,13 +109,10 @@
         :limit="1"
       >
         <el-icon class="el-icon--upload"><Upload /></el-icon>
-        <div class="el-upload__text">
-          将文件拖到此处，或<em>{{ $tt("点击上传") }}</em>
+        <div class="el-upload__text"> {{ $tt('将文件拖到此处，或') }}<em>{{ $tt("点击上传") }}</em>
         </div>
         <template #tip>
-          <div class="el-upload__tip">
-            请上传 .xlsx / .xls 格式文件，文件大小不超过 10MB
-          </div>
+          <div class="el-upload__tip"> {{ $tt('请上传 .xlsx / .xls 格式文件，文件大小不超过 10MB') }} </div>
         </template>
       </el-upload>
     </div>
@@ -163,15 +153,13 @@
       <div v-if="checkResult.conflictBoms && checkResult.conflictBoms.length > 0" class="conflict-section">
         <el-alert type="warning" :closable="false" show-icon class="conflict-alert">
           <template #title>
-            <span class="alert-title">
-              发现 <b>{{ checkResult.conflictBoms.length }}</b> 个母件在系统中已存在 BOM
-            </span>
+            <span class="alert-title"> {{ $tt('发现') }} <b>{{ checkResult.conflictBoms.length }}</b> {{ $tt('个母件在系统中已存在 BOM') }} </span>
           </template>
           <template #default>
             <div class="alert-content">
               <p>{{ $tt("同一母件可保存多条 BOM，但") }}<b>{{ $tt("默认 BOM（用于生产/MRP展开）只能有一个") }}</b>{{ $tt("。请选择处理方式：") }}</p>
               <ul>
-                <li><strong>{{ $tt("覆盖现有 BOM") }}</strong>：保留原有 BOM 编号和"默认 BOM"状态，删除原明细后写入新明细</li>
+                <li><strong>{{ $tt("覆盖现有 BOM") }}</strong>{{ $tt('：保留原有 BOM 编号和"默认 BOM"状态，删除原明细后写入新明细') }}</li>
                 <li><strong>{{ $tt("新建该母件的另一版本 BOM") }}</strong>{{ $tt("（推荐）：新增一条非默认 BOM，不影响现有默认，后续可在 BOM 列表手动切换默认") }}</li>
                 <li><strong>{{ $tt("跳过冲突母件") }}</strong>{{ $tt("：忽略这些母件下的所有行，其它母件仍正常导入") }}</li>
               </ul>
@@ -192,7 +180,7 @@
           <el-table-column prop="isDefault" :label="$tf('是否默认')" width="90" align="center">
             <template #default="{ row }">
               <el-tag :type="row.isDefault ? 'success' : 'info'" size="small">
-                {{ row.isDefault ? '默认BOM' : '非默认' }}
+                {{ row.isDefault ? $tt('默认BOM') : $tt('非默认') }}
               </el-tag>
             </template>
           </el-table-column>
@@ -202,17 +190,11 @@
         <div class="action-buttons">
           <el-radio-group v-model="conflictPolicy" size="large">
             <el-radio-button label="COVER">
-              <el-icon><RefreshRight /></el-icon>
-              覆盖现有 BOM
-            </el-radio-button>
+              <el-icon><RefreshRight /></el-icon> {{ $tt('覆盖现有 BOM') }} </el-radio-button>
             <el-radio-button label="NEW_VERSION">
-              <el-icon><Plus /></el-icon>
-              新建该母件的另一版本 BOM
-            </el-radio-button>
+              <el-icon><Plus /></el-icon> {{ $tt('新建该母件的另一版本 BOM') }} </el-radio-button>
             <el-radio-button label="SKIP">
-              <el-icon><Minus /></el-icon>
-              跳过冲突母件
-            </el-radio-button>
+              <el-icon><Minus /></el-icon> {{ $tt('跳过冲突母件') }} </el-radio-button>
           </el-radio-group>
         </div>
       </div>
@@ -226,9 +208,7 @@
           class="missing-alert"
         >
           <template #title>
-            <span class="alert-title">
-              发现 {{ checkResult.missingMaterialCount }} 个物料在基础资料库中不存在
-            </span>
+            <span class="alert-title"> {{ $tt('发现') }} {{ checkResult.missingMaterialCount }} {{ $tt('个物料在基础资料库中不存在') }} </span>
           </template>
           <template #default>
             <div class="alert-content">
@@ -276,9 +256,7 @@
             v-permission="perm('import')"
             @click="syncMissingMaterials"
           >
-            <el-icon><Plus /></el-icon>
-            一键同步 {{ checkResult.missingMaterialCount }} 个缺失物料到物料库
-          </el-button>
+            <el-icon><Plus /></el-icon> {{ $tt('一键同步') }} {{ checkResult.missingMaterialCount }} {{ $tt('个缺失物料到物料库') }} </el-button>
           <span class="sync-tip">{{ $tt("同步后可在「基础资料 - 物料管理」查看/补充信息，无需先单独导入物料，再导入BOM") }}</span>
         </div>
 
@@ -287,7 +265,7 @@
           <el-table-column prop="materialCode" :label="$tf('物料编码')" width="120" />
           <el-table-column prop="materialName" :label="$tf('物料名称')" min-width="120">
             <template #default="{ row }">
-              <span>{{ row.materialName || '(未填写)' }}</span>
+              <span>{{ row.materialName || $tt('(未填写)') }}</span>
             </template>
           </el-table-column>
           <el-table-column prop="specification" :label="$tf('规格')" width="100">
@@ -310,7 +288,7 @@
           </el-table-column>
           <el-table-column prop="suggestedUnit" :label="$tf('单位')" width="80">
             <template #default="{ row }">
-              <span>{{ row.suggestedUnit || '个' }}</span>
+              <span>{{ row.suggestedUnit || $tt('个') }}</span>
             </template>
           </el-table-column>
           <el-table-column prop="categoryCode" :label="$tf('分类编码')" width="100" align="center">
@@ -325,17 +303,11 @@
         <div class="action-buttons">
           <el-radio-group v-model="handleMissingMode" size="large">
             <el-radio-button label="autoCreate">
-              <el-icon><Plus /></el-icon>
-              自动创建缺失物料
-            </el-radio-button>
+              <el-icon><Plus /></el-icon> {{ $tt('自动创建缺失物料') }} </el-radio-button>
             <el-radio-button label="skip">
-              <el-icon><Minus /></el-icon>
-              仅导入已有物料
-            </el-radio-button>
+              <el-icon><Minus /></el-icon> {{ $tt('仅导入已有物料') }} </el-radio-button>
             <el-radio-button label="cancel">
-              <el-icon><Close /></el-icon>
-              取消导入
-            </el-radio-button>
+              <el-icon><Close /></el-icon> {{ $tt('取消导入') }} </el-radio-button>
           </el-radio-group>
         </div>
       </div>
@@ -383,8 +355,7 @@
       <el-row v-if="importResult.skipCount" :gutter="16" style="margin-top: 12px;">
         <el-col :span="24">
           <el-alert type="info" :closable="false" show-icon>
-            <template #title>
-              已跳过 {{ importResult.skipCount }} 行{{ importResult.message ? '：' + importResult.message : '' }}
+            <template #title> {{ $tt('已跳过') }} {{ importResult.skipCount }} {{ $tt('行') }}{{ importResult.message ? '：' + importResult.message : '' }}
             </template>
           </el-alert>
         </el-col>
@@ -396,10 +367,9 @@
         :closable="false"
         class="import-error-alert"
       >
-        <template #title>有 {{ importResult.failCount }} 条记录导入失败</template>
+        <template #title>{{ $tt('有') }} {{ importResult.failCount }} {{ $tt('条记录导入失败') }}</template>
         <div class="error-list">
-          <div v-for="(err, idx) in (importResult.errors || []).slice(0, 10)" :key="idx" class="error-item">
-            第 {{ err.rowIndex }} 行 {{ err.fieldName ? '[' + err.fieldName + ']' : '' }}: {{ err.message }}
+          <div v-for="(err, idx) in (importResult.errors || []).slice(0, 10)" :key="idx" class="error-item"> {{ $tt('第') }} {{ err.rowIndex }} {{ $tt('行') }} {{ err.fieldName ? '[' + err.fieldName + ']' : '' }}: {{ err.message }}
           </div>
         </div>
       </el-alert>
@@ -410,8 +380,8 @@
         :closable="false"
         class="created-material-alert"
       >
-        <template #title>已自动创建 {{ importResult.createdMaterialCount }} 个新物料</template>
-        <div>您可以在"基础资料 - 物料管理"中补充这些物料的详细信息（价格、供应商、库存等）</div>
+        <template #title>{{ $tt('已自动创建') }} {{ importResult.createdMaterialCount }} {{ $tt('个新物料') }}</template>
+        <div>{{ $tt('您可以在"基础资料 - 物料管理"中补充这些物料的详细信息（价格、供应商、库存等）') }}</div>
       </el-alert>
     </div>
 
@@ -427,7 +397,7 @@
           :disabled="handleMissingMode === 'cancel' || hasMissingCategory"
         >
           <el-icon><Upload /></el-icon>
-          {{ handleMissingMode === 'autoCreate' ? '自动创建并导入' : '确认导入' }}
+          {{ handleMissingMode === 'autoCreate' ? $tt('自动创建并导入') : $tt('确认导入') }}
         </el-button>
         <el-button
           v-else-if="checkResult && checkResult.parseSuccess && checkResult.missingMaterialCount === 0"
@@ -437,9 +407,7 @@
           :loading="importing"
           :disabled="hasMissingCategory"
         >
-          <el-icon><Upload /></el-icon>
-          开始导入
-        </el-button>
+          <el-icon><Upload /></el-icon> {{ $tt('开始导入') }} </el-button>
         <el-button
           v-else
           type="primary"
@@ -448,9 +416,7 @@
           :loading="checking"
           :disabled="!selectedFile"
         >
-          <el-icon><Search /></el-icon>
-          检查文件
-        </el-button>
+          <el-icon><Search /></el-icon> {{ $tt('检查文件') }} </el-button>
       </div>
     </template>
   </el-dialog>

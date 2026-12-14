@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS sys_i18n (
     id          BIGSERIAL PRIMARY KEY,
     i18n_key    VARCHAR(512) NOT NULL,
     lang        VARCHAR(10)  NOT NULL,
-    text        VARCHAR(500) NOT NULL DEFAULT '',
+    text        VARCHAR(4000) NOT NULL DEFAULT '',
     module      VARCHAR(50)  NOT NULL DEFAULT 'common',
     updated_by  VARCHAR(50),
     updated_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP

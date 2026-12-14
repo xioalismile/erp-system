@@ -33,9 +33,7 @@
 
       <!-- 右侧：当前分组的菜单项编辑 -->
       <div class="kgw-main" v-if="currentGroup">
-        <el-alert type="info" :closable="false" style="margin-bottom:12px;">
-          自定义左侧菜单的显示名称，留空则使用默认名称。修改后保存并刷新页面生效。
-        </el-alert>
+        <el-alert type="info" :closable="false" style="margin-bottom:12px;"> {{ $tt('自定义左侧菜单的显示名称，留空则使用默认名称。修改后保存并刷新页面生效。') }} </el-alert>
 
         <!-- 分组名称 -->
         <div class="group-name-row">
@@ -70,7 +68,7 @@
         <!-- 子菜单项（报表等折叠菜单） -->
         <template v-for="item in currentGroup.items" :key="item.itemKey">
           <div v-if="item.children && item.children.length" class="sub-items-block">
-            <div class="sub-items-title">{{ item.label }} - 子菜单</div>
+            <div class="sub-items-title">{{ item.label }} {{ $tt('- 子菜单') }}</div>
             <el-table :data="item.children" border stripe size="small">
               <el-table-column :label="$tf('默认名称')" prop="label" width="200" />
               <el-table-column :label="$tf('自定义名称')">

@@ -10,7 +10,7 @@
           v-if="op"
           class="op-dlg-badge"
           :style="{ color: style.color, borderColor: style.color }"
-        >{{ $dt(op.operationStatus || '待派工') }}</span>
+        >{{ $dt(op.operationStatus || $tt('待派工')) }}</span>
         <span class="op-dlg-grow"></span>
         <!-- 列设置（工序明细列 + 物料明细列一处配置；不用固定定位，跟着按钮自适应） -->
         <el-popover v-model:visible="colSettingVisible" trigger="click" placement="bottom-end" :width="430">

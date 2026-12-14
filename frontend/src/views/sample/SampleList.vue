@@ -6,10 +6,10 @@
     page-class="erp-page"
     back-path="/sample"
     :title="$tt('打样单')"
-    sub-title="打样进度跟踪与转BOM管理"
+    :sub-title="$tt('打样进度跟踪与转BOM管理')"
     create-path="/sample/edit"
     :active-stat-key="activeStatKey"
-    search-placeholder="打样单号/样品名称/客户/物料"
+    :search-placeholder="$tt('打样单号/样品名称/客户/物料')"
     keyword-label="单据编号"
     :filters="['status']"
     :status-options="statusOptions"
@@ -88,7 +88,7 @@
   </BillListPage>
 
   <!-- 导入（表头 + 子件明细，模板来自通用登记表） -->
-  <BillImportDialog v-model="importVisible" entity-name="sampleOrder" :title="$tf('打样单导入')" @done="loadData" />
+  <BillImportDialog v-model="importVisible" entity-name="sampleOrder" :title="$tf($tt('打样单导入'))" @done="loadData" />
 </template>
 
 <script setup>
@@ -403,7 +403,7 @@ async function onCancel(row) {
 /** 打样转BOM：核心功能，将已确认的打样单推送生成正式BOM */
 async function onConvertBom(row) {
   await ElMessageBox.confirm(
-    `${tt("确认将打样单 ")}${row.sampleNo}${tt(" 转化为正式BOM？\\n\\n转化后：\\n1. 系统将以样品为父项，子件清单为BOM子项生成新BOM（草稿状态）\\n2. 打样单状态变更为\"已转BOM\"\\n3. 该操作不可重复执行")}`,
+    `${tt("确认将打样单 ")}${row.sampleNo}${(tt(" 转化为正式BOM？") + String.fromCharCode(10, 10) + tt("转化后：") + String.fromCharCode(10) + "1. " + tt("系统将以样品为父项，子件清单为BOM子项生成新BOM（草稿状态）") + String.fromCharCode(10) + "2. " + tt("打样单状态变更为") + tt("「已转BOM」") + String.fromCharCode(10) + "3. " + tt("该操作不可重复执行"))}`,
     tt('打样转BOM'), { type: 'warning', confirmButtonText: tt('确认转BOM') }
   )
   try {

@@ -48,6 +48,7 @@ import java.io.IOException;
 public class TenantContextFilter implements Filter {
 
     private final TenantContextResolver tenantContextResolver;
+    private final com.erp.config.MessageTranslator messageTranslator;
 
     @Override
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
@@ -57,12 +58,12 @@ public class TenantContextFilter implements Filter {
             tenantContextResolver.resolve(httpRequest);
             if (Boolean.TRUE.equals(httpRequest.getAttribute(TenantContextResolver.TENANT_EXPIRED_ATTR))
                     && !isExpiryExempt(httpRequest.getRequestURI())) {
-                writeExpired((HttpServletResponse) response);
+                writeExpired((HttpServletResponse) response, httpRequest);
                 return;
             }
             if (requiresTenantContext(httpRequest) && hasBearerToken(httpRequest)
                     && TenantContextHolder.getTenantDbName() == null) {
-                writeTenantRequired((HttpServletResponse) response);
+                writeTenantRequired((HttpServletResponse) response, httpRequest);
                 return;
             }
             chain.doFilter(request, response);
@@ -117,17 +118,33 @@ public class TenantContextFilter implements Filter {
         return header != null && header.startsWith("Bearer ");
     }
 
-    private void writeTenantRequired(HttpServletResponse response) throws IOException {
-        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-        response.setContentType("application/json;charset=UTF-8");
-        response.setCharacterEncoding("UTF-8");
-        response.getWriter().write("{\"code\":403,\"message\":\"缺少租户上下文，请先选择公司后再操作\",\"data\":null}");
+    private void writeTenantRequired(HttpServletResponse response, HttpServletRequest request) throws IOException {
+        writeForbidden(response, translateForRequest("缺少租户上下文，请先选择公司后再操作", request));
     }
 
-    private void writeExpired(HttpServletResponse response) throws IOException {
+    private void writeExpired(HttpServletResponse response, HttpServletRequest request) throws IOException {
+        writeForbidden(response, translateForRequest("该客户已到期，请联系服务商续费", request));
+    }
+
+    private void writeForbidden(HttpServletResponse response, String message) throws IOException {
+        String out = message == null ? "" : message.replace("\\", "\\\\").replace("\"", "\\\"");
         response.setStatus(HttpServletResponse.SC_FORBIDDEN);
         response.setContentType("application/json;charset=UTF-8");
         response.setCharacterEncoding("UTF-8");
-        response.getWriter().write("{\"code\":403,\"message\":\"该客户已到期，请联系服务商续费\",\"data\":null}");
+        response.getWriter().write("{\"code\":403,\"message\":\"" + out + "\",\"data\":null}");
+    }
+
+    /** Filter 阶段尚未经过 LangInterceptor，按请求头临时建立语言上下文后翻译 */
+    private String translateForRequest(String text, HttpServletRequest request) {
+        String lang = request.getHeader(com.erp.config.LangInterceptor.HEADER);
+        String previous = com.erp.config.LangContext.get();
+        com.erp.config.LangContext.set(lang);
+        try {
+            String out = messageTranslator.translate(text);
+            return (out == null || out.isBlank()) ? text : out;
+        } finally {
+            if (previous == null) com.erp.config.LangContext.clear();
+            else com.erp.config.LangContext.set(previous);
+        }
     }
 }

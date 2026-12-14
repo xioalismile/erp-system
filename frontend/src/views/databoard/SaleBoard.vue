@@ -3,7 +3,7 @@
     <div class="board-header">
       <div class="board-title">
         <h2>{{ $tt("销售数据看板") }}</h2>
-        <span class="board-sub">口径：已生效销售订单 / 订单未收余额 / 商机（数据均为真实单据汇总）；区域维度取自客户自定义字段「区域」，未维护的客户归入"未填写"</span>
+<span class="board-sub">{{ $tt('口径：已生效销售订单 / 订单未收余额 / 商机（数据均为真实单据汇总）；区域维度取自客户自定义字段「区域」，未维护的客户归入"未填写"') }}</span>
       </div>
       <div class="board-actions">
         <el-radio-group v-model="period" size="default" @change="loadData">
@@ -27,9 +27,9 @@
       <el-col v-if="L.show('kpiSale')" :xs="L.xsOf('kpiSale', 6)" :sm="L.sizeOf('kpiSale', 6)" :lg="L.sizeOf('kpiSale', 6)">
         <BoardCard v-if="L.isOverride('kpiSale')" :card="L.cardCfg('kpiSale')" :data="L.dataOf('kpiSale')" :error="L.errOf('kpiSale')" />
         <div v-else class="kpi-card clickable" @click="drillOrders()">
-          <div class="kpi-label">{{ d.periodLabel }}销售额 <span class="drill-arrow">›</span></div>
+          <div class="kpi-label">{{ d.periodLabel }}{{ $tt('销售额') }} <span class="drill-arrow">›</span></div>
           <div class="kpi-value">{{ fmt(d.periodSale) }}</div>
-          <div class="kpi-foot">今日 {{ fmt(d.todaySale) }} / 本月 {{ fmt(d.monthSale) }}</div>
+          <div class="kpi-foot">{{ $tt('今日') }} {{ fmt(d.todaySale) }} {{ $tt('/ 本月') }} {{ fmt(d.monthSale) }}</div>
         </div>
       </el-col>
       <el-col v-if="canSee('/crm/sales-target') && L.show('kpiTarget')" :xs="L.xsOf('kpiTarget', 6)" :sm="L.sizeOf('kpiTarget', 6)" :lg="L.sizeOf('kpiTarget', 6)">
@@ -37,7 +37,7 @@
         <div v-else class="kpi-card clickable" :class="{ warn: d.targetWarn }" @click="go('/crm/sales-target', { year: String(new Date().getFullYear()) })">
           <div class="kpi-label">{{ $tt("销售目标完成率") }} <span class="drill-arrow">›</span></div>
           <div class="kpi-value" :class="{ 'warn-text': d.targetWarn }">{{ fmtRate(d.targetRate) }}</div>
-          <div class="kpi-foot">目标 {{ fmt(d.targetAmount) }}{{ d.targetWarn ? '（低于85%预警）' : '' }}</div>
+          <div class="kpi-foot">{{ $tt('目标') }} {{ fmt(d.targetAmount) }}{{ d.targetWarn ? $tt('（低于85%预警）') : '' }}</div>
         </div>
       </el-col>
       <el-col v-if="L.show('kpiOrder')" :xs="L.xsOf('kpiOrder', 6)" :sm="L.sizeOf('kpiOrder', 6)" :lg="L.sizeOf('kpiOrder', 6)">
@@ -45,7 +45,7 @@
         <div v-else class="kpi-card clickable" @click="drillOrders()">
           <div class="kpi-label">{{ $tt("订单量 / 平均客单价") }} <span class="drill-arrow">›</span></div>
           <div class="kpi-value">{{ fmt(d.orderCount) }}</div>
-          <div class="kpi-foot">平均客单价 {{ fmt(d.avgOrderAmount) }}</div>
+          <div class="kpi-foot">{{ $tt('平均客单价') }} {{ fmt(d.avgOrderAmount) }}</div>
         </div>
       </el-col>
       <el-col v-if="L.show('kpiPayback')" :xs="L.xsOf('kpiPayback', 6)" :sm="L.sizeOf('kpiPayback', 6)" :lg="L.sizeOf('kpiPayback', 6)">
@@ -53,7 +53,7 @@
         <div v-else class="kpi-card clickable" @click="goAr()">
           <div class="kpi-label">{{ $tt("销售回款率") }} <span class="drill-arrow">›</span></div>
           <div class="kpi-value">{{ fmtRate(d.paybackRate) }}</div>
-          <div class="kpi-foot" :class="{ 'warn-text': nvl(d.arOverdue) > 0 }">逾期应收 {{ fmt(d.arOverdue) }}</div>
+          <div class="kpi-foot" :class="{ 'warn-text': nvl(d.arOverdue) > 0 }">{{ $tt('逾期应收') }} {{ fmt(d.arOverdue) }}</div>
         </div>
       </el-col>
     </el-row>
@@ -65,7 +65,7 @@
         <div v-else class="kpi-card clickable" @click="go('/crm/opportunity', { isClosed: '0' })">
           <div class="kpi-label">{{ $tt("商机储备（在谈）") }} <span class="drill-arrow">›</span></div>
           <div class="kpi-value">{{ fmt(d.pipelineAmount) }}</div>
-          <div class="kpi-foot">未关闭商机 {{ fmt(d.pipelineCount) }} 条</div>
+          <div class="kpi-foot">{{ $tt('未关闭商机') }} {{ fmt(d.pipelineCount) }} {{ $tt('条') }}</div>
         </div>
       </el-col>
       <el-col v-if="canSee('/finance/operation-expense') && L.show('kpiExpense')" :xs="L.xsOf('kpiExpense', 8)" :sm="L.sizeOf('kpiExpense', 8)" :lg="L.sizeOf('kpiExpense', 8)">
@@ -80,8 +80,8 @@
         <BoardCard v-if="L.isOverride('kpiNewCustomer')" :card="L.cardCfg('kpiNewCustomer')" :data="L.dataOf('kpiNewCustomer')" :error="L.errOf('kpiNewCustomer')" />
         <div v-else class="kpi-card clickable" @click="go('/basedata/customer', customerCreatedQuery())">
           <div class="kpi-label">{{ $tt("新客户贡献") }} <span class="drill-arrow">›</span></div>
-          <div class="kpi-value sm">{{ fmt(newOldAmount('新客户')) }}</div>
-          <div class="kpi-foot">占比 {{ fmtRate(newCustomerRate) }} / 老客户 {{ fmt(newOldAmount('老客户')) }}（{{ d.periodLabel }}口径）</div>
+          <div class="kpi-value sm">{{ fmt(newOldAmount($tt('新客户'))) }}</div>
+          <div class="kpi-foot">{{ $tt('占比') }} {{ fmtRate(newCustomerRate) }} {{ $tt('/ 老客户') }} {{ fmt(newOldAmount($tt('老客户'))) }}（{{ d.periodLabel }}{{ $tt('口径）') }}</div>
         </div>
       </el-col>
     </el-row>
@@ -195,9 +195,7 @@
         <el-card v-else shadow="never" class="chart-card">
           <template #header>
             <div style="display:flex;align-items:center;justify-content:space-between;">
-              <span>
-                逾期应收账款（按客户 TOP10）
-                <el-tag v-if="nvl(d.arOverdue) > 0" type="danger" size="small" style="margin-left:8px">逾期 {{ fmt(d.arOverdue) }}</el-tag>
+              <span> {{ $tt('逾期应收账款（按客户 TOP10）') }} <el-tag v-if="nvl(d.arOverdue) > 0" type="danger" size="small" style="margin-left:8px">{{ $tt('逾期') }} {{ fmt(d.arOverdue) }}</el-tag>
               </span>
               <el-tooltip :content="$tt('列设置')" placement="top">
                 <el-button :icon="Setting" circle size="small" @click="openColumnSetting" />
@@ -255,6 +253,7 @@
 </template>
 
 <script setup>
+import { tt } from '@/i18n'
 import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { Refresh, Setting } from '@element-plus/icons-vue'
@@ -374,7 +373,7 @@ function toggleRankField(key) {
   const fields = rankCfg.value.fields
   const idx = fields.indexOf(key)
   if (idx >= 0) {
-    if (fields.length === 1) { ElMessage.warning('至少保留一个展示字段'); return }
+    if (fields.length === 1) { ElMessage.warning(tt('至少保留一个展示字段')); return }
     fields.splice(idx, 1)
   } else {
     fields.push(key)

@@ -1,3 +1,4 @@
+import { tt } from '@/i18n'
 // 库存预警规则 API（设置中心 → 库存预警设置）
 import request from '@/utils/request'
 
@@ -44,7 +45,7 @@ export function downloadWarningRuleTemplate() {
   const headers = token ? { Authorization: `Bearer ${token}` } : {}
   // 注意：fetch 不会自动补 axios 的 baseURL('/api')，这里必须写全 /api 前缀，否则 404
   return fetch(`/api${BASE}/rule/template`, { headers }).then(async (resp) => {
-    if (!resp.ok) throw new Error('模板下载失败')
+    if (!resp.ok) throw new Error(tt('模板下载失败'))
     const blob = await resp.blob()
     const url = window.URL.createObjectURL(blob)
     const a = document.createElement('a')

@@ -21,8 +21,8 @@
             <el-icon><Tickets /></el-icon>
             {{ currentSource.docName }}：<strong>{{ currentSource.no }}</strong>
           </span>
-          <span class="src-meta">日期 {{ currentSource.date || '—' }}</span>
-          <span class="src-meta">状态 {{ $dt(currentSource.status || '—') }}</span>
+          <span class="src-meta">{{ $tt('日期') }} {{ currentSource.date || '—' }}</span>
+          <span class="src-meta">{{ $tt('状态') }} {{ $dt(currentSource.status || '—') }}</span>
           <el-button
             v-if="canJump(currentSource.docType) && currentSource.id"
             v-permission="perm('view')"
@@ -76,7 +76,7 @@
         </div>
 
         <div v-if="currentSource.matchedByMaterial" class="note-tip">
-          来源明细与本单明细未建立行级关联（该链路下推时只记了表头来源），上表的"本单下推数量/单价"按物料编码匹配统计。
+          {{ $tt('来源明细与本单明细未建立行级关联（该链路下推时只记了表头来源），上表的"本单下推数量/单价"按物料编码匹配统计。') }}
         </div>
       </template>
     </template>
@@ -125,7 +125,7 @@
                   <!-- 对应上级单据哪一行 + 上级该行还剩多少（未下推） -->
                   <el-table-column :label="$tf('对应上级行')" width="110" align="center">
                     <template #default="{ row: it }">
-                      <span v-if="it.srcLineNo !== null && it.srcLineNo !== undefined">第 {{ it.srcLineNo }} 行</span>
+                      <span v-if="it.srcLineNo !== null && it.srcLineNo !== undefined">{{ $tt('第') }} {{ it.srcLineNo }} {{ $tt('行') }}</span>
                       <span v-else class="muted">—</span>
                     </template>
                   </el-table-column>
@@ -150,7 +150,7 @@
           <el-table-column type="index" label="#" width="50" />
           <el-table-column :label="$tf('层级')" width="76" align="center">
             <template #default="{ row }">
-              <el-tag v-if="Number(row.level) > 1" size="mini" type="warning" effect="plain">第{{ row.level }}级</el-tag>
+              <el-tag v-if="Number(row.level) > 1" size="mini" type="warning" effect="plain">{{ $tt('第') }}{{ row.level }}{{ $tt('级') }}</el-tag>
               <span v-else class="muted">{{ $tt("直接") }}</span>
             </template>
           </el-table-column>

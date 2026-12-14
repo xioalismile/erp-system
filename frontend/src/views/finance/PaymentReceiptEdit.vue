@@ -10,7 +10,7 @@
         <div class="title-area">
           <div class="title-row">
             <el-icon class="title-icon"><Wallet /></el-icon>
-            <span class="page-title">{{ isEdit ? '收款单' : '新增收款单' }}</span>
+            <span class="page-title">{{ isEdit ? $tt('收款单') : $tt('新增收款单') }}</span>
             <span v-if="form.receiptNo" class="order-no">
               <el-icon><Collection /></el-icon>
               {{ form.receiptNo }}
@@ -61,8 +61,7 @@
           <!-- 单据信息 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>单据信息
-            </div>
+              <span class="section-bar"></span>{{ $tt('单据信息') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('单号')">
                 <el-input v-model="form.receiptNo" :placeholder="docCodePlaceholder" :disabled="!isDraft" class="field-input" />
@@ -79,8 +78,7 @@
           <!-- 客户信息 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>客户信息
-            </div>
+              <span class="section-bar"></span>{{ $tt('客户信息') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('客户')" prop="customerId" required>
                 <el-select v-model="form.customerId" filterable :placeholder="$tt('选择客户')" class="field-input" :disabled="!editable" @change="onCustomerChange">
@@ -106,8 +104,7 @@
           <!-- 交易信息 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>交易信息
-            </div>
+              <span class="section-bar"></span>{{ $tt('交易信息') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('币种')" prop="currencyId" required>
                 <el-select v-model="form.currencyId" :placeholder="$tt('选择币种')" class="field-input" :disabled="!editable || !foreignCurrencyEnabled" @change="onCurrencyChange">
@@ -133,8 +130,7 @@
           <!-- 其他 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>其他
-            </div>
+              <span class="section-bar"></span>{{ $tt('其他') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('备注')" class="span-all">
                 <el-input v-model="form.remark" type="textarea" :rows="2" class="field-input" :disabled="!editable" :placeholder="$tt('请输入备注信息')" />
@@ -150,8 +146,8 @@
       v-model:collapsed="collapsed.items"
       :items="combinedDetailRows"
       page-key="PaymentReceiptEdit_items"
-      title="① 收款明细"
-      col-setting-title="收款明细列设置"
+      :title="$tt('① 收款明细')"
+      :col-setting-title="$tt('收款明细列设置')"
       :columns="detailColumns"
       :readonly="!editable"
       :show-total-qty="false"
@@ -161,14 +157,11 @@
     >
       <template #actions>
         <el-button v-permission="perm('writeOff')" size="small" type="warning" plain @click="openPreSourcePicker" :disabled="!editable">
-          <el-icon><Wallet /></el-icon>预收冲抵
-        </el-button>
+          <el-icon><Wallet /></el-icon>{{ $tt('预收冲抵') }} </el-button>
         <el-button v-permission="perm('addRow')" size="small" type="primary" @click="addItem" :disabled="!editable">
-          <el-icon><Plus /></el-icon>添加明细
-        </el-button>
+          <el-icon><Plus /></el-icon>{{ $tt('添加明细') }} </el-button>
         <el-button v-permission="perm('deleteRow')" size="small" type="danger" plain @click="clearItems" :disabled="!editable || !form.items.length">
-          <el-icon><Delete /></el-icon>删除明细
-        </el-button>
+          <el-icon><Delete /></el-icon>{{ $tt('删除明细') }} </el-button>
       </template>
       <template #cell-sourceNo="{ row }">
         <el-link v-if="isPreRow(row)" type="primary" :underline="false">{{ row.sourceNo || '-' }}</el-link>
@@ -215,12 +208,11 @@
         <div class="header-left">
           <el-icon class="collapse-icon" :class="{ active: collapsed.writeoff }"><ArrowRight /></el-icon>
           <span class="card-title">{{ $tt("② 核销明细") }}</span>
-          <span class="item-count">共 {{ allWriteOffRows.length }} 行</span>
+          <span class="item-count">{{ $tt('共') }} {{ allWriteOffRows.length }} {{ $tt('行') }}</span>
         </div>
         <div class="header-actions" @click.stop>
           <el-button v-permission="perm('pick')" size="small" type="primary" @click="openSourcePicker" :disabled="!editable">
-            <el-icon><Search /></el-icon>选择来源单
-          </el-button>
+            <el-icon><Search /></el-icon>{{ $tt('选择来源单') }} </el-button>
         </div>
       </div>
       <div v-show="collapsed.writeoff" class="card-body no-padding">
@@ -389,14 +381,14 @@
           <el-row :gutter="16">
             <el-col :span="8" v-for="field in section.fields" :key="field.prop">
               <el-form-item :label="$tf(field.label)" :required="field.required || isFieldRequired(field.prop)">
-                <el-input v-if="field.type === 'input'" v-model="form[field.prop]" :placeholder="field.placeholder || '请输入'" :disabled="!editable" />
+                <el-input v-if="field.type === 'input'" v-model="form[field.prop]" :placeholder="field.placeholder || $tt('请输入')" :disabled="!editable" />
                 <el-input-number v-else-if="field.type === 'number'" v-model="form[field.prop]" :precision="field.precision" :min="0" :step="0.1" controls-position="right" style="width:100%" :disabled="!editable" />
-                <el-input v-else-if="field.type === 'textarea'" v-model="form[field.prop]" type="textarea" :rows="2" :placeholder="field.placeholder || '请输入'" :disabled="!editable" />
+                <el-input v-else-if="field.type === 'textarea'" v-model="form[field.prop]" type="textarea" :rows="2" :placeholder="field.placeholder || $tt('请输入')" :disabled="!editable" />
                 <el-select v-else-if="field.type === 'select'" v-model="form[field.prop]" :placeholder="$tt('请选择')" style="width:100%" :disabled="!editable">
                   <el-option v-for="opt in (field.options || [])" :key="opt.value" :label="$tf(opt.label)" :value="opt.value" />
                 </el-select>
                 <el-date-picker v-else-if="field.type === 'date'" v-model="form[field.prop]" type="date" value-format="YYYY-MM-DD" :placeholder="$tt('选择日期')" style="width:100%" :disabled="!editable" />
-                <el-input v-else v-model="form[field.prop]" :placeholder="field.placeholder || '请输入'" :disabled="!editable" />
+                <el-input v-else v-model="form[field.prop]" :placeholder="field.placeholder || $tt('请输入')" :disabled="!editable" />
               </el-form-item>
             </el-col>
           </el-row>
@@ -417,8 +409,8 @@
           v-model="form.attachmentUrls"
           type="payment-receipt"
           :disabled="!editable"
-          button-text="上传附件"
-          tip-text="支持图片、PDF、Word、Excel 等文件"
+          :button-text="$tt('上传附件')"
+          :tip-text="$tt('支持图片、PDF、Word、Excel 等文件')"
         />
       </div>
     </div>
@@ -524,7 +516,7 @@
     <ColumnSettingDrawer v-model="pickerColumnSettingVisible" page-key="PaymentReceiptPicker" :columns="pickerColumns" :title="$tt('选单弹窗列设置')" />
 
     <!-- 驳回弹窗 -->
-    <el-dialog v-model="rejectDialog" :title="$tf('驳回单据')" width="420px">
+    <el-dialog v-model="rejectDialog" :title="$tf($tt('驳回单据'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('驳回原因')">
           <el-input v-model="rejectReason" type="textarea" :rows="3" :placeholder="$tt('请输入驳回原因')" />
@@ -537,7 +529,7 @@
     </el-dialog>
 
     <!-- 作废弹窗 -->
-    <el-dialog v-model="voidDialog" :title="$tf('作废单据')" width="420px">
+    <el-dialog v-model="voidDialog" :title="$tf($tt('作废单据'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('作废原因')">
           <el-input v-model="voidReason" type="textarea" :rows="3" :placeholder="$tt('请输入作废原因')" />

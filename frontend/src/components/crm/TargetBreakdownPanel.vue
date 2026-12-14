@@ -36,9 +36,9 @@
       <div class="tb-month-grid">
         <div v-for="m in data.months" :key="m.month" class="tb-month" :class="{ manual: m.manual }"
              @click="openEdit(m)">
-          <div class="tb-month-no">{{ m.month }} 月</div>
+          <div class="tb-month-no">{{ m.month }} {{ $tt('月') }}</div>
           <div class="tb-month-val">{{ money(m.target) }}</div>
-          <div class="tb-month-tag">{{ m.manual ? '手工' : '公式' }}</div>
+          <div class="tb-month-tag">{{ m.manual ? $tt('手工') : $tt('公式') }}</div>
         </div>
       </div>
     </div>
@@ -53,7 +53,7 @@
     <el-dialog v-model="dialogVisible" :title="$tt('手工覆盖月度目标')" width="460px">
       <el-form label-width="110px">
         <el-form-item :label="$tf('月份')">
-          <span>{{ editRow?.month }} 月（当前 {{ money(editRow?.target) }}）</span>
+          <span>{{ editRow?.month }} {{ $tt('月（当前') }} {{ money(editRow?.target) }}）</span>
         </el-form-item>
         <el-form-item :label="$tf('目标金额')">
           <el-input-number v-model="editAmount" :min="0" :step="10000" controls-position="right" style="width:100%" />

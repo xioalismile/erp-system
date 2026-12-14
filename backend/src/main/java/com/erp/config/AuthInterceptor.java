@@ -30,6 +30,7 @@ import java.util.stream.Collectors;
 public class AuthInterceptor implements HandlerInterceptor {
 
     private final JwtUtil jwtUtil;
+    private final MessageTranslator messageTranslator;
     private final SysUserRoleMapper sysUserRoleMapper;
     private final SysRoleMapper sysRoleMapper;
     private final SysUserMapper sysUserMapper;
@@ -282,9 +283,12 @@ public class AuthInterceptor implements HandlerInterceptor {
      */
     private void writeJsonError(HttpServletResponse response, int status, String message) {
         try {
+            String out = messageTranslator.translate(message);
+            if (out == null) out = message;
+            out = out.replace("\\", "\\\\").replace("\"", "\\\"");
             response.setStatus(status);
             response.setContentType("application/json;charset=UTF-8");
-            response.getWriter().write("{\"code\":" + status + ",\"message\":\"" + message + "\",\"data\":null}");
+            response.getWriter().write("{\"code\":" + status + ",\"message\":\"" + out + "\",\"data\":null}");
             response.getWriter().flush();
         } catch (Exception e) {
             log.warn("写鉴权失败响应体异常: {}", e.getMessage());

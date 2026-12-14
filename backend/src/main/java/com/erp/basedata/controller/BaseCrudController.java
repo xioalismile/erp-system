@@ -212,7 +212,7 @@ public abstract class BaseCrudController<T, ID extends Serializable> {
     }
 
     @PostMapping
-    public Result<Void> save(@RequestBody T entity) {
+    public Result<T> save(@RequestBody T entity) {
         // 编码唯一性校验
         if (getCodeField() != null) {
             try {
@@ -231,7 +231,8 @@ public abstract class BaseCrudController<T, ID extends Serializable> {
             }
         }
         getService().save(entity);
-        return Result.success();
+        // 返回落库后的实体（含自增 id）：BaseEdit 新增时要用它拿到新 id 继续保存自定义字段值
+        return Result.success(entity);
     }
 
     @PutMapping

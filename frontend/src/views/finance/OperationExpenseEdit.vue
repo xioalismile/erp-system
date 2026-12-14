@@ -10,7 +10,7 @@
         <div class="title-area">
           <div class="title-row">
             <el-icon class="title-icon"><Document /></el-icon>
-            <span class="page-title">{{ isEdit ? '费用分摊' : '新增费用分摊' }}</span>
+            <span class="page-title">{{ isEdit ? $tt('费用分摊') : $tt('新增费用分摊') }}</span>
             <span v-if="form.expenseNo" class="order-no">
               <el-icon><Collection /></el-icon>
               {{ form.expenseNo }}
@@ -56,8 +56,7 @@
           <!-- 单据信息 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>单据信息
-            </div>
+              <span class="section-bar"></span>{{ $tt('单据信息') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('费用单号')">
                 <el-input v-model="form.expenseNo" :placeholder="docCodePlaceholder" :disabled="!isDraft" class="field-input" />
@@ -74,8 +73,7 @@
           <!-- 申请人信息 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>申请人信息
-            </div>
+              <span class="section-bar"></span>{{ $tt('申请人信息') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('申请人')">
                 <el-input v-model="form.applicantName" :placeholder="$tt('自动带出当前用户')" readonly class="field-input" />
@@ -94,8 +92,7 @@
           <!-- 其他 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>其他
-            </div>
+              <span class="section-bar"></span>{{ $tt('其他') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('备注')" class="span-all">
                 <el-input v-model="form.remark" type="textarea" :rows="2" class="field-input" :disabled="!isDraft" :placeholder="$tt('费用说明')" />
@@ -111,8 +108,8 @@
       v-model:collapsed="collapsed.items"
       :items="form.expenseLines"
       page-key="OperationExpenseEdit_items"
-      title="费用明细"
-      col-setting-title="费用明细列设置"
+      :title="$tt('费用明细')"
+      :col-setting-title="$tt('费用明细列设置')"
       :columns="expenseLineColumns"
       :readonly="!isDraft"
       :show-total-qty="false"
@@ -122,8 +119,7 @@
     >
       <template #actions>
         <el-button v-permission="perm('addRow')" size="small" type="primary" @click="addExpenseLine" :disabled="!isDraft">
-          <el-icon><Plus /></el-icon>新增费用行
-        </el-button>
+          <el-icon><Plus /></el-icon>{{ $tt('新增费用行') }} </el-button>
       </template>
       <template #cell-remark="{ row }">
         <el-input v-model="row.remark" size="small" :disabled="!isDraft" :placeholder="$tt('费用说明')" />
@@ -135,8 +131,8 @@
       v-model:collapsed="collapsed.allocations"
       :items="form.allocations"
       page-key="OperationExpenseEdit_allocations"
-      title="分摊明细"
-      col-setting-title="分摊明细列设置"
+      :title="$tt('分摊明细')"
+      :col-setting-title="$tt('分摊明细列设置')"
       :columns="allocationColumns"
       :readonly="!isDraft"
       :show-total-qty="false"
@@ -147,8 +143,7 @@
       <template #actions>
         <el-button v-permission="perm('allocateCost')" size="small" type="success" @click="autoAllocate" :disabled="!isDraft || !form.allocationMethod">{{ $tt("自动分摊") }}</el-button>
         <el-button v-permission="perm('addRow')" size="small" type="primary" @click="addAllocation" :disabled="!isDraft">
-          <el-icon><Plus /></el-icon>新增分摊行
-        </el-button>
+          <el-icon><Plus /></el-icon>{{ $tt('新增分摊行') }} </el-button>
       </template>
       <template #cell-remark="{ row }">
         <el-input v-model="row.remark" size="small" :disabled="!isDraft" :placeholder="$tt('说明')" />
@@ -163,12 +158,10 @@
             <span class="diff-sep">/</span>
             <span class="diff-label">{{ $tt("费用合计：") }}</span>
             <span class="diff-value">¥{{ expenseTotal.toFixed(2) }}</span>
-            <el-tag v-if="allocDiff !== 0" type="danger" size="small" style="margin-left:8px;">差额 ¥{{ allocDiff.toFixed(2) }}</el-tag>
+            <el-tag v-if="allocDiff !== 0" type="danger" size="small" style="margin-left:8px;">{{ $tt('差额 ¥') }}{{ allocDiff.toFixed(2) }}</el-tag>
             <el-tag v-else-if="form.allocations.length > 0" type="success" size="small" style="margin-left:8px;">{{ $tt("已平") }}</el-tag>
           </div>
-          <div class="tip-bar">
-            提示：关联"入库类型单据"（生产入库/采购入库/销售退货）的费用，审核后将自动汇总到对应产品的成本核算单
-          </div>
+          <div class="tip-bar"> {{ $tt('提示：关联"入库类型单据"（生产入库/采购入库/销售退货）的费用，审核后将自动汇总到对应产品的成本核算单') }} </div>
         </div>
       </template>
     </BillItemsTable>
@@ -186,8 +179,8 @@
           v-model="form.attachmentUrls"
           type="operation-expense"
           :disabled="!isDraft"
-          button-text="上传附件"
-          tip-text="支持图片、PDF、Word、Excel 等文件"
+          :button-text="$tt('上传附件')"
+          :tip-text="$tt('支持图片、PDF、Word、Excel 等文件')"
         />
       </div>
     </div>
@@ -196,7 +189,7 @@
     <ApprovalFlowTimeline bill-type="OPERATION_EXPENSE" :bill-id="form.id" :status="form.status" />
 
     <!-- 驳回弹窗 -->
-    <el-dialog v-model="rejectDialog" :title="$tf('驳回单据')" width="420px">
+    <el-dialog v-model="rejectDialog" :title="$tf($tt('驳回单据'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('驳回原因')">
           <el-input v-model="rejectReason" type="textarea" :rows="3" :placeholder="$tt('请输入驳回原因')" />
@@ -209,7 +202,7 @@
     </el-dialog>
 
     <!-- 作废弹窗 -->
-    <el-dialog v-model="voidDialog" :title="$tf('作废单据')" width="420px">
+    <el-dialog v-model="voidDialog" :title="$tf($tt('作废单据'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('作废原因')">
           <el-input v-model="voidReason" type="textarea" :rows="3" :placeholder="$tt('请输入作废原因')" />

@@ -549,12 +549,34 @@ function validate() {
   return true
 }
 
+/**
+ * 从保存接口返回值里取新记录的 id。
+ * 后端两种既有约定都要兼容：整条实体（BaseCrudController 的 save 返回落库实体）、
+ * 以及只回传 id 的（如员工 saveWithUser 返回 employeeId）。
+ */
+function extractSavedId(saved) {
+  if (saved === null || saved === undefined) return null
+  if (typeof saved === 'object') {
+    // request.js 拦截器成功时已剥掉一层 data；这里再兜一层 { data: ... } 结构
+    const entity = saved.data !== undefined ? saved.data : saved
+    if (entity === null || entity === undefined) return null
+    if (typeof entity !== 'object') return entity
+    return entity[props.idField] ?? entity.id ?? null
+  }
+  return saved
+}
+
 async function saveAndBack() {
   if (saving.value) return
   if (!validate()) return
   saving.value = true
   try {
-    await props.onSave({ ...form }, isEdit.value)
+    const saved = await props.onSave({ ...form }, isEdit.value)
+    // 新增模式：用返回的新 id 补进 form，否则下面 `form[idField]` 为空 → 新建时自定义字段值永远不会保存
+    if (props.customFieldEntity && !form[props.idField]) {
+      const id = extractSavedId(saved)
+      if (id) form[props.idField] = id
+    }
     // 保存自定义字段值（编辑模式下，新增模式由 onSave 返回 id 后处理）
     if (props.customFieldEntity && form[props.idField]) {
       // 收集自定义字段值
@@ -612,7 +634,11 @@ async function saveDraft() {
   try {
     if (saving.value) return
     saving.value = true
-    await props.onSave({ ...form }, isEdit.value)
+    const saved = await props.onSave({ ...form }, isEdit.value)
+    if (props.customFieldEntity && !form[props.idField]) {
+      const id = extractSavedId(saved)
+      if (id) form[props.idField] = id
+    }
     if (props.customFieldEntity && form[props.idField]) {
       const cfValues = {}
       customFieldMap.value.forEach((def, key) => {

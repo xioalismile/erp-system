@@ -23,23 +23,23 @@
       <div class="sw-bar">
         <div class="sw-item clickable" @click="goPage()">
           <div class="sw-label">{{ $tt("未处理") }}</div>
-          <div class="sw-val">{{ summary['未处理'] || 0 }}</div>
+          <div class="sw-val">{{ summary[$tt('未处理')] || 0 }}</div>
         </div>
         <div class="sw-item clickable" @click="goPage()">
           <div class="sw-label">{{ $tt("红色 · 严重") }}</div>
-          <div class="sw-val red">{{ summary['红'] || 0 }}</div>
+          <div class="sw-val red">{{ summary[$tt('红')] || 0 }}</div>
         </div>
         <div class="sw-item clickable" @click="goPage()">
           <div class="sw-label">{{ $tt("橙色 · 警告") }}</div>
-          <div class="sw-val orange">{{ summary['橙'] || 0 }}</div>
+          <div class="sw-val orange">{{ summary[$tt('橙')] || 0 }}</div>
         </div>
         <div class="sw-item clickable" @click="goPage()">
           <div class="sw-label">{{ $tt("黄色 · 提醒") }}</div>
-          <div class="sw-val yellow">{{ summary['黄'] || 0 }}</div>
+          <div class="sw-val yellow">{{ summary[$tt('黄')] || 0 }}</div>
         </div>
         <div class="sw-item clickable" @click="goPage()">
           <div class="sw-label">{{ $tt("已处理待确认") }}</div>
-          <div class="sw-val">{{ summary['已处理待确认'] || 0 }}</div>
+          <div class="sw-val">{{ summary[$tt('已处理待确认')] || 0 }}</div>
         </div>
       </div>
 
@@ -61,7 +61,7 @@
         <el-table-column prop="status" :label="$tf('状态')" width="100">
           <template #default="{ row }">
             <el-tag size="small" :type="row.status === '已关闭' ? 'info' : (row.status === '已处理待确认' ? 'success' : 'warning')">
-              {{ row.status }}
+              {{ $dt(row.status) }}
             </el-tag>
           </template>
         </el-table-column>

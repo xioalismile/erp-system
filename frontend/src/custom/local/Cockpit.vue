@@ -13,8 +13,8 @@
           <el-switch :model-value="autoRefresh" size="small" @change="onAuto" />
           <span>30 秒刷新</span>
         </label>
-        <el-button size="small" @click="reload">刷新</el-button>
-        <el-button size="small" type="primary" plain @click="toScreen">投屏</el-button>
+        <el-button size="small" @click="reload">{{ $tt('刷新') }}</el-button>
+        <el-button size="small" type="primary" plain @click="toScreen">{{ $tt('投屏') }}</el-button>
       </div>
     </header>
 
@@ -86,7 +86,7 @@
                   @click="select(t, r)"
                 >
                   <td v-for="c in t.columns" :key="c.key" :class="{ right: c.align === 'right', link: c.link }">
-                    <span v-if="c.status" class="tag" :class="statusClass(r[c.key])">{{ r[c.key] || '未知' }}</span>
+                    <span v-if="c.status" class="tag" :class="statusClass(r[c.key])">{{ r[c.key] || $tt('未知') }}</span>
                     <template v-else-if="c.money">{{ r[c.key] === null || r[c.key] === undefined ? '' : '¥' + fmtMoney(r[c.key]) }}</template>
                     <template v-else-if="c.date">{{ fmtDate(r[c.key]) }}</template>
                     <template v-else>{{ r[c.key] === null || r[c.key] === undefined || r[c.key] === '' ? '' : r[c.key] }}</template>
@@ -104,7 +104,7 @@
       <aside class="ov-detail">
         <template v-if="selected">
           <header class="dt-head">
-            <span class="tag" :class="statusClass(selected.row.status)">{{ selected.row.status || '未知状态' }}</span>
+            <span class="tag" :class="statusClass(selected.row.status)">{{ selected.row.status || $tt('未知状态') }}</span>
             <span class="dt-type">{{ selected.table.title }}</span>
           </header>
           <div class="dt-no">{{ selected.row[selected.table.idLabelKey] || selected.row[selected.table.columns[0].key] }}</div>
@@ -112,7 +112,7 @@
             <div v-for="c in selected.table.columns" :key="c.key" class="dt-row">
               <dt>{{ c.label }}</dt>
               <dd>
-                <span v-if="c.status" class="tag" :class="statusClass(selected.row[c.key])">{{ selected.row[c.key] || '未知' }}</span>
+                <span v-if="c.status" class="tag" :class="statusClass(selected.row[c.key])">{{ selected.row[c.key] || $tt('未知') }}</span>
                 <template v-else-if="c.money">{{ selected.row[c.key] === null || selected.row[c.key] === undefined ? '' : '¥' + fmtMoney(selected.row[c.key]) }}</template>
                 <template v-else-if="c.date">{{ fmtDate(selected.row[c.key]) }}</template>
                 <template v-else>{{ selected.row[c.key] === null || selected.row[c.key] === undefined || selected.row[c.key] === '' ? '' : selected.row[c.key] }}</template>
@@ -124,8 +124,8 @@
             <span>{{ selected.row.remark }}</span>
           </div>
           <div class="dt-actions">
-            <el-button type="primary" size="small" @click="openBill">打开单据</el-button>
-            <el-button size="small" @click="goList(selected.table)">去列表</el-button>
+            <el-button type="primary" size="small" @click="openBill">{{ $tt('打开单据') }}</el-button>
+            <el-button size="small" @click="goList(selected.table)">{{ $tt('去列表') }}</el-button>
           </div>
         </template>
         <div v-else class="dt-empty">

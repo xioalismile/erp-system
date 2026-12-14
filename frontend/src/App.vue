@@ -13,7 +13,10 @@ import { lang, ensureLangPack } from '@/i18n'
 import { useThemeStore } from '@/stores/theme'
 
 // 多语言（L1）：ElementPlus 组件内置文案随语言切换（弹窗按钮/分页/空态等）
-const elLocale = computed(() => (lang.value === 'en' ? en : zhCn))
+// 新增语言：在下方登记该语言的 Element Plus locale（import 对应 dist/locale/<lang>.mjs），
+// 再调用 i18n.registerLanguage(code, label)，语言切换器会自动出现该项。
+const ELEMENT_LOCALES = { 'zh-CN': zhCn, en }
+const elLocale = computed(() => ELEMENT_LOCALES[lang.value] || en)
 watch(lang, (l) => { ensureLangPack(l) })
 
 onMounted(() => {

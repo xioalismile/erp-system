@@ -34,7 +34,7 @@
     <!-- 统计条 -->
     <div class="stat-bar">
       <template v-if="keyword">
-        <span class="hit">关键词「{{ keyword }}」</span>
+        <span class="hit">{{ $tt('关键词「') }}{{ keyword }}」</span>
         <span>{{ $tt("匹配") }} <b>{{ visibleRules.length }}</b> {{ $tt("条规则") }}</span>
       </template>
       <template v-else>
@@ -50,7 +50,7 @@
       <div class="section-head">
         <div>
           <h3 class="section-title">{{ $tt("物料编码规则") }}</h3>
-          <p class="section-desc">{{ $tt("按物料分类配置编码规则，") }}<b>{{ $tt("新建物料时优先生效") }}</b>；编码 = 前缀 + 各级分类编码 + 日期 + 流水号</p>
+          <p class="section-desc">{{ $tt("按物料分类配置编码规则，") }}<b>{{ $tt("新建物料时优先生效") }}</b>{{ $tt('；编码 = 前缀 + 各级分类编码 + 日期 + 流水号') }}</p>
         </div>
         <div style="display:flex;align-items:center;gap:8px;">
           <el-button v-permission="perm('addRow')" type="primary" size="small" @click="openMaterialDialog(null)">{{ $tt("+ 新增规则") }}</el-button>
@@ -75,18 +75,18 @@
           >
             <template v-if="col.type" #default="{ row }">
               <template v-if="col.type === 'category'">
-                <el-link type="primary" :underline="false" class="doc-name" @click="openMaterialDialog(row)">{{ row.categoryName || '通用规则' }}</el-link>
+                <el-link type="primary" :underline="false" class="doc-name" @click="openMaterialDialog(row)">{{ row.categoryName || $tt('通用规则') }}</el-link>
                 <el-tag v-if="!row.categoryId" size="small" type="warning" style="margin-left: 6px">{{ $tt("兜底") }}</el-tag>
               </template>
               <template v-else-if="col.type === 'operation'">
                 <el-link v-permission="perm('save')" type="primary" :underline="false" @click="openMaterialDialog(row)">{{ $tt("编辑") }}</el-link>
               </template>
-              <span v-else-if="col.type === 'code'" class="code-text">{{ row.prefix || '（空）' }}</span>
+              <span v-else-if="col.type === 'code'" class="code-text">{{ row.prefix || $tt('（空）') }}</span>
               <el-tag v-else-if="col.type === 'includeCategoryCode'" :type="row.includeCategoryCode === 1 ? 'primary' : 'info'" size="small" effect="plain">
-                {{ row.includeCategoryCode === 1 ? '拼接' : '不拼接' }}
+                {{ row.includeCategoryCode === 1 ? $tt('拼接') : $tt('不拼接') }}
               </el-tag>
               <el-tag v-else-if="col.type === 'includeDate'" :type="row.includeDate === 1 ? 'primary' : 'info'" size="small" effect="plain">
-                {{ row.includeDate === 1 ? '含日期' : '无日期' }}
+                {{ row.includeDate === 1 ? $tt('含日期') : $tt('无日期') }}
               </el-tag>
               <el-switch v-else-if="col.type === 'materialEnabled'" v-model="row.isEnabled" :active-value="1" :inactive-value="0" @change="onMaterialEnabledChange($event, row)" />
             </template>
@@ -99,8 +99,8 @@
     <div class="rule-section">
       <div class="section-head">
         <div>
-          <h3 class="section-title">{{ keyword ? '搜索结果' : currentDomainLabel + ' · 编号规则' }}</h3>
-          <p v-if="keyword" class="section-desc">跨全部分组匹配「{{ keyword }}」</p>
+          <h3 class="section-title">{{ keyword ? $tt('搜索结果') : currentDomainLabel + $tt(' · 编号规则') }}</h3>
+          <p v-if="keyword" class="section-desc">{{ $tt('跨全部分组匹配「') }}{{ keyword }}」</p>
           <p v-else-if="activeDomain === 'basic'" class="section-desc">{{ $tt("基础资料编号规则；物料未命中分类规则时，回退使用") }} <b>{{ $tt("物料档案（MAT）") }}</b> {{ $tt("兜底规则") }}</p>
           <p v-else class="section-desc">{{ $tt("当前分组的单据编号规则，均支持实时预览与测试生成") }}</p>
         </div>
@@ -157,7 +157,7 @@
     </div>
 
     <!-- 编辑弹窗 -->
-    <el-dialog :title="$tf('编辑编号规则')" v-model="dialogVisible" width="640px" @close="onDialogClose">
+    <el-dialog :title="$tf($tt('编辑编号规则'))" v-model="dialogVisible" width="640px" @close="onDialogClose">
       <el-form :model="form" :rules="formRules" ref="formRef" label-width="96px" class="edit-form">
         <div class="dlg-grid">
           <el-form-item :label="$tf('单据名称')">
@@ -230,11 +230,11 @@
         </el-form-item>
         <el-form-item :label="$tf('前缀')" prop="prefix">
           <el-input v-model="materialForm.prefix" :placeholder="$tt('如：RM（开启拼接分类编码时可留空）')" maxlength="20" />
-          <div class="form-hint">编码开头部分；若开启"拼接分类编码"可留空</div>
+          <div class="form-hint">{{ $tt('编码开头部分；若开启"拼接分类编码"可留空') }}</div>
         </el-form-item>
         <el-form-item :label="$tf('拼接分类编码')">
           <el-switch v-model="materialForm.includeCategoryCode" :active-value="1" :inactive-value="0" />
-          <div class="form-hint">开启后编码 = 前缀 + 各级分类编码依次拼接 + [日期] + 流水号</div>
+          <div class="form-hint">{{ $tt('开启后编码 = 前缀 + 各级分类编码依次拼接 + [日期] + 流水号') }}</div>
         </el-form-item>
         <el-form-item :label="$tf('包含日期')">
           <el-switch v-model="materialForm.includeDate" :active-value="1" :inactive-value="0" />
@@ -255,7 +255,7 @@
     </el-dialog>
 
     <!-- 测试生成弹窗 -->
-    <el-dialog :title="$tf('测试生成编号')" v-model="testDialogVisible" width="480px">
+    <el-dialog :title="$tf($tt('测试生成编号'))" v-model="testDialogVisible" width="480px">
       <el-form label-width="90px">
         <el-form-item :label="$tf('单据')">
           <span>{{ testRow?.docName }}（<span class="code-text">{{ testRow?.docType }}</span>）</span>

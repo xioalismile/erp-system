@@ -36,10 +36,10 @@
       <div class="filter-bar">
         <el-input v-model="search.keyword" :placeholder="$tt('跟进单号/来源名称/联系人/摘要')" style="width:240px;" clearable />
         <el-select v-model="search.sourceType" :placeholder="$tt('来源类型')" style="width:130px;" clearable>
-          <el-option v-for="s in sourceTypeOptions" :key="s" :label="s" :value="s" />
+          <el-option v-for="s in sourceTypeOptions" :key="s" :label="$dt(s)" :value="s" />
         </el-select>
         <el-select v-model="search.followUpType" :placeholder="$tt('跟进方式')" style="width:130px;" clearable>
-          <el-option v-for="s in followUpTypeOptions" :key="s" :label="s" :value="s" />
+          <el-option v-for="s in followUpTypeOptions" :key="s" :label="$dt(s)" :value="s" />
         </el-select>
         <el-select v-model="search.importantFlag" :placeholder="$tt('重要程度')" style="width:120px;" clearable>
           <el-option :label="$tf('全部')" :value="null" />
@@ -109,7 +109,7 @@
     </el-card>
 
     <!-- 新增/编辑弹窗 -->
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑跟进记录' : '新增跟进记录'" width="780px" :close-on-click-modal="false">
+    <el-dialog v-model="dialogVisible" :title="isEdit ? $tt('编辑跟进记录') : $tt('新增跟进记录')" width="780px" :close-on-click-modal="false">
       <el-form ref="formRef" :model="formData" :rules="formRules" label-width="120px">
         <el-divider content-position="left">{{ $tt("来源信息") }}</el-divider>
         <el-row :gutter="20">
@@ -121,7 +121,7 @@
           <el-col :span="8">
             <el-form-item :label="$tf('来源类型')" prop="sourceType">
               <el-select v-model="formData.sourceType" style="width:100%">
-                <el-option v-for="s in sourceTypeOptions" :key="s" :label="s" :value="s" />
+                <el-option v-for="s in sourceTypeOptions" :key="s" :label="$dt(s)" :value="s" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -151,7 +151,7 @@
           <el-col :span="8">
             <el-form-item :label="$tf('跟进方式')" prop="followUpType">
               <el-select v-model="formData.followUpType" style="width:100%">
-                <el-option v-for="s in followUpTypeOptions" :key="s" :label="s" :value="s" />
+                <el-option v-for="s in followUpTypeOptions" :key="s" :label="$dt(s)" :value="s" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -470,7 +470,7 @@ const handleStatClick = (key) => {
     search.importantFlag = null
     page.current = 1
     loadData()
-    ElMessage.info('已筛选今日待跟进（请查看tt("下次跟进日期")为今天的记录）')
+    ElMessage.info(tt('已筛选今日待跟进（请查看{field}为今天的记录）').replace('{field}', tt('下次跟进日期')))
   } else if (key === 'important') {
     search.importantFlag = 1
     search.keyword = ''; search.sourceType = ''; search.followUpType = ''

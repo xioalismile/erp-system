@@ -26,20 +26,18 @@
           type="warning"
           @click="openResetPwdDialog"
         >
-          <el-icon><Key /></el-icon>重置密码
-        </el-button>
+          <el-icon><Key /></el-icon>{{ $tt('重置密码') }} </el-button>
         <el-button
           v-if="employeeForm.userId"
           v-permission="perm('edit')"
           size="small"
           @click="openChangePwdDialog"
         >
-          <el-icon><Lock /></el-icon>修改密码
-        </el-button>
+          <el-icon><Lock /></el-icon>{{ $tt('修改密码') }} </el-button>
       </template>
     </BaseEdit>
 
-    <el-dialog v-model="resetPwdVisible" :title="$tf('重置用户密码')" width="420px" :close-on-click-modal="false">
+    <el-dialog v-model="resetPwdVisible" :title="$tf($tt('重置用户密码'))" width="420px" :close-on-click-modal="false">
       <el-alert
         :title="$tt('重置后密码将被设置为默认密码：123456789，员工登录后可自行修改。')"
         type="warning"
@@ -47,21 +45,17 @@
         show-icon
         style="margin-bottom: 18px;"
       />
-      <div style="padding: 0 6px 10px; color: #4b5563; font-size: 13px;">
-        目标用户：<b>{{ usernameLabel }}</b>
-        <span v-if="employeeForm.employeeName" style="margin-left: 8px; color: #9ca3af;">
-          （员工：{{ employeeForm.employeeName }}）
+      <div style="padding: 0 6px 10px; color: #4b5563; font-size: 13px;"> {{ $tt('目标用户：') }}<b>{{ usernameLabel }}</b>
+        <span v-if="employeeForm.employeeName" style="margin-left: 8px; color: #9ca3af;"> {{ $tt('（员工：') }}{{ employeeForm.employeeName }}）
         </span>
       </div>
       <template #footer>
         <el-button v-permission="perm('dlgCancel')" @click="resetPwdVisible = false">{{ $tt("取消") }}</el-button>
-        <el-button v-permission="perm('dlgConfirm')" type="warning" :loading="resetting" @click="doResetPwd">
-          确认重置为 123456789
-        </el-button>
+        <el-button v-permission="perm('dlgConfirm')" type="warning" :loading="resetting" @click="doResetPwd"> {{ $tt('确认重置为 123456789') }} </el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="changePwdVisible" :title="$tf('修改用户密码')" width="420px" :close-on-click-modal="false">
+    <el-dialog v-model="changePwdVisible" :title="$tf($tt('修改用户密码'))" width="420px" :close-on-click-modal="false">
       <el-form :model="pwdForm" :rules="pwdRules" ref="pwdFormRef" label-width="90px">
         <el-form-item :label="$tf('用户名')">
           <el-input :model-value="employeeForm.username" disabled />
@@ -100,8 +94,6 @@ import { usePagePerm } from '@/utils/pagePerm'
 import { tt } from '@/i18n'
 // 按钮权限：员工编辑属 /basedata/employee 子页面，显式指定对象码
 const perm = usePagePerm('basedata:employee')
-
-const DEFAULT_PASSWORD = '123456789'
 
 const baseEditRef = ref(null)
 const route = useRoute()
@@ -220,7 +212,7 @@ async function checkUsername(val) {
     return true
   }
   if (v.toLowerCase() === 'admin') {
-    throw new Error('不允许使用「admin」作为员工用户名，它是系统超级管理员保留账号')
+    throw new Error(tt('不允许使用「admin」作为员工用户名，它是系统超级管理员保留账号'))
   }
   usernameChecking.value = true
   try {
@@ -259,7 +251,7 @@ async function onSave(data, isEdit) {
   if (data && typeof data === 'object') {
     const u = String(data.username || '').trim().toLowerCase()
     if (u === 'admin') {
-      throw new Error('不允许使用「admin」作为员工用户名，它是系统超级管理员保留账号。')
+      throw new Error(tt('不允许使用「admin」作为员工用户名，它是系统超级管理员保留账号。'))
     }
     if (!isEdit && !data.password) data.password = ''
     // 保存前强制查重（防抖还没来得及触发也没关系）

@@ -33,7 +33,7 @@
         </el-table-column>
         <el-table-column prop="pageSize" :label="$tf('纸张')" width="80" sortable="custom"/>
         <el-table-column prop="pageOrientation" :label="$tf('方向')" width="80" sortable="custom">
-          <template #default="{ row }">{{ row.pageOrientation === 'landscape' ? '横向' : '纵向' }}</template>
+          <template #default="{ row }">{{ row.pageOrientation === 'landscape' ? $tt('横向') : $tt('纵向') }}</template>
         </el-table-column>
         <el-table-column :label="$tf('默认')" width="80" align="center">
           <template #default="{ row }">
@@ -42,7 +42,7 @@
         </el-table-column>
         <el-table-column :label="$tf('状态')" width="80" align="center">
           <template #default="{ row }">
-            <el-tag :type="row.status === 1 ? 'success' : 'info'" size="small">{{ $dt(row.status === 1 ? '启用' : '停用') }}</el-tag>
+            <el-tag :type="row.status === 1 ? 'success' : 'info'" size="small">{{ $dt(row.status === 1 ? $tt('启用') : $tt('停用')) }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="sortOrder" :label="$tf('排序')" width="70" sortable="custom"/>
@@ -64,47 +64,47 @@
     </el-card>
 
     <!-- 编辑弹窗：自由画布设计器 -->
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑模板' : '新增模板'" width="98%" top="1vh"
+    <el-dialog v-model="dialogVisible" :title="isEdit ? $tt('编辑模板') : $tt('新增模板')" width="98%" top="1vh"
       :close-on-click-modal="false" :close-on-press-escape="false" destroy-on-close class="tpl-edit-dialog">
       <!-- 基础信息条：两行布局，统一标签宽度与间距 -->
       <div class="pt-meta-bar">
         <div class="pt-meta-row">
           <div class="pt-meta-item">
-            <span class="pt-meta-cap">模板名称</span>
+            <span class="pt-meta-cap">{{ $tt('模板名称') }}</span>
             <el-input v-model="formData.templateName" class="pt-w200" />
           </div>
           <div class="pt-meta-item">
-            <span class="pt-meta-cap">单据类型</span>
-            <el-select v-model="formData.docType" class="pt-w150" placeholder="选择单据类型" @change="onDocTypeChange">
+            <span class="pt-meta-cap">{{ $tt('单据类型') }}</span>
+            <el-select v-model="formData.docType" class="pt-w150" :placeholder="$tt('选择单据类型')" @change="onDocTypeChange">
               <el-option v-for="t in docTypeOptions" :key="t.value" :label="$tf(t.label)" :value="t.value" />
             </el-select>
           </div>
           <div class="pt-meta-item">
-            <span class="pt-meta-cap">模板编码</span>
+            <span class="pt-meta-cap">{{ $tt('模板编码') }}</span>
             <el-input v-model="formData.templateCode" class="pt-w190" @input="templateCodeAuto = false" />
           </div>
           <div class="pt-meta-item">
-            <span class="pt-meta-cap">纸张</span>
+            <span class="pt-meta-cap">{{ $tt('纸张') }}</span>
             <el-select v-model="formData.pageSize" class="pt-w80"><el-option label="A4" value="A4" /><el-option label="A5" value="A5" /></el-select>
             <el-select v-model="formData.pageOrientation" class="pt-w90"><el-option label="纵向" value="portrait" /><el-option label="横向" value="landscape" /></el-select>
           </div>
           <div class="pt-meta-item">
-            <span class="pt-meta-cap">设为默认</span>
+            <span class="pt-meta-cap">{{ $tt('设为默认') }}</span>
             <el-switch v-model="formData.isDefault" :active-value="1" :inactive-value="0" />
           </div>
           <div class="pt-meta-item">
-            <span class="pt-meta-cap">状态</span>
+            <span class="pt-meta-cap">{{ $tt('状态') }}</span>
             <el-switch v-model="formData.status" :active-value="1" :inactive-value="0" />
           </div>
         </div>
         <div class="pt-meta-row pt-meta-row-sub">
           <div class="pt-meta-item">
-            <span class="pt-meta-cap">页边距</span>
-            <span class="pt-margin-cell"><em>上</em><el-input-number v-model="formData.marginTop" :min="0" :max="50" size="small" controls-position="right" class="pt-w64" /></span>
-            <span class="pt-margin-cell"><em>下</em><el-input-number v-model="formData.marginBottom" :min="0" :max="50" size="small" controls-position="right" class="pt-w64" /></span>
-            <span class="pt-margin-cell"><em>左</em><el-input-number v-model="formData.marginLeft" :min="0" :max="50" size="small" controls-position="right" class="pt-w64" /></span>
-            <span class="pt-margin-cell"><em>右</em><el-input-number v-model="formData.marginRight" :min="0" :max="50" size="small" controls-position="right" class="pt-w64" /></span>
-            <span class="pt-meta-unit">毫米</span>
+            <span class="pt-meta-cap">{{ $tt('页边距') }}</span>
+            <span class="pt-margin-cell"><em>{{ $tt('上') }}</em><el-input-number v-model="formData.marginTop" :min="0" :max="50" size="small" controls-position="right" class="pt-w64" /></span>
+            <span class="pt-margin-cell"><em>{{ $tt('下') }}</em><el-input-number v-model="formData.marginBottom" :min="0" :max="50" size="small" controls-position="right" class="pt-w64" /></span>
+            <span class="pt-margin-cell"><em>{{ $tt('左') }}</em><el-input-number v-model="formData.marginLeft" :min="0" :max="50" size="small" controls-position="right" class="pt-w64" /></span>
+            <span class="pt-margin-cell"><em>{{ $tt('右') }}</em><el-input-number v-model="formData.marginRight" :min="0" :max="50" size="small" controls-position="right" class="pt-w64" /></span>
+            <span class="pt-meta-unit">{{ $tt('毫米') }}</span>
           </div>
         </div>
       </div>
@@ -127,13 +127,13 @@
         @reload-fields="loadFieldMap" />
       <template #footer>
         <div class="dialog-footer">
-          <el-button v-permission="perm('dlgCancel')" @click="dialogVisible = false">取消</el-button>
+          <el-button v-permission="perm('dlgCancel')" @click="dialogVisible = false">{{ $tt('取消') }}</el-button>
         </div>
       </template>
     </el-dialog>
 
     <!-- 预览弹窗 -->
-    <el-dialog v-model="previewDialogVisible" :title="$tf('打印预览')" width="900px" top="5vh" destroy-on-close>
+    <el-dialog v-model="previewDialogVisible" :title="$tf($tt('打印预览'))" width="900px" top="5vh" destroy-on-close>
       <iframe ref="previewIframeRef" class="preview-iframe"></iframe>
     </el-dialog>
 

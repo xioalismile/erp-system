@@ -6,11 +6,11 @@
     back-path="/production"
     :title="$tt('生产组装单')"
     badge="ASSEMBLE"
-    sub-title="管理产品组装业务 · 追踪物料消耗"
+    :sub-title="$tt('管理产品组装业务 · 追踪物料消耗')"
     create-path="/production/assemble/new"
     :stats="stats"
     :active-stat-key="activeStatKey"
-    search-placeholder="输入单据编号搜索"
+    :search-placeholder="$tt('输入单据编号搜索')"
     keyword-label="单据编号"
     :filters="['status', 'date']"
     :status-options="statusOptions"
@@ -93,7 +93,7 @@
   </BillListPage>
 
   <!-- 审批弹窗（业务弹窗留在壳外） -->
-  <el-dialog v-model="approveDialog" :title="$tf('审批')" width="400px">
+  <el-dialog v-model="approveDialog" :title="$tf($tt('审批'))" width="400px">
     <el-form label-width="80px">
       <el-form-item :label="$tf('审批意见')">
         <el-radio-group v-model="approveAction">
@@ -112,7 +112,7 @@
   </el-dialog>
 
   <!-- 打印预览/列设置抽屉已由 BillListPage 壳统一渲染（bill-type / storage-key 传入） -->
-  <BillImportDialog v-model="importVisible" entity-name="produceAssemble" title="生产组装单导入" @done="fetchData" />
+  <BillImportDialog v-model="importVisible" entity-name="produceAssemble" :title="$tt('生产组装单导入')" @done="fetchData" />
 </template>
 
 <script setup>

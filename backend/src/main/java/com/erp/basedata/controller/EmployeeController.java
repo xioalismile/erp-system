@@ -52,20 +52,19 @@ public class EmployeeController extends BaseCrudController<Employee, Long> {
      * 重写save: 同步创建系统账号
      * 2026-09-02 修复：回传新员工 employeeId，前端同步后二次保存查重才能排除自身，
      * 否则保存成功后再点保存会被自己的用户名判定"已被占用"。
-     * 父类签名固定 Result<Void>（不能协变到 Result<Long>，改重载会导致 URL 双映射 Ambiguous），
-     * 故用泛型擦除把 employeeId 放进 data —— Jackson 序列化后前端拿到的仍是 {"data": <id>}。
+     * 父类签名已改为 Result<T>，但仍只回传 employeeId（EmployeeEdit 前端按数字 id 做二次保存），
+     * 不能返回整个实体把返回值结构改掉。
      */
     @Override
     @PostMapping
-    public Result<Void> save(@RequestBody Employee employee) {
+    public Result<Employee> save(@RequestBody Employee employee) {
         // 编码唯一性校验（编码留空 = 由 saveWithUser 按编号规则自动生成，不能拿空串查重）
         if (employee.getEmployeeCode() != null && !employee.getEmployeeCode().isBlank()
                 && employeeService.existsByCode(employee.getEmployeeCode())) {
             return Result.error(409, "编码已存在");
         }
         employeeService.saveWithUser(employee);
-        // 泛型擦除：raw Result 携带 employeeId（父类签名固定 Result<Void>，
-        // 不能协变 Result<Long>，重载会导致同 URL 双映射 Ambiguous）
+        // 泛型擦除：raw Result 携带 employeeId（签名是 Result<Employee>，data 实际放 Long）
         @SuppressWarnings({"unchecked", "rawtypes"})
         Result result = Result.success(employee.getEmployeeId());
         return result;

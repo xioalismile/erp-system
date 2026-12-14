@@ -9,14 +9,14 @@
   >
     <div class="bdd-tip">
       <div v-if="multiItems.length > 1" class="bdd-item">
-        <span>取数项</span>
+        <span>{{ $tt('取数项') }}</span>
         <el-select v-model="itemIndex" size="small" style="width: 180px" @change="load">
           <el-option v-for="(it, i) in multiItems" :key="i" :label="it.name || ('取数项' + (i + 1))" :value="i" />
         </el-select>
       </div>
-      <span v-if="criteria">统计口径：{{ criteria }}</span>
-      <span v-if="truncated">共 {{ total }} 条，当前显示前 {{ rows.length }} 条</span>
-      <span v-if="!rows.length && !loading">本期没有符合条件的单据</span>
+      <span v-if="criteria">{{ $tt('统计口径：') }}{{ criteria }}</span>
+      <span v-if="truncated">{{ $tt('共') }} {{ total }} {{ $tt('条，当前显示前') }} {{ rows.length }} {{ $tt('条') }}</span>
+      <span v-if="!rows.length && !loading">{{ $tt('本期没有符合条件的单据') }}</span>
     </div>
     <el-table v-loading="loading" :data="rows" size="small" border height="440" style="width: 100%">
       <el-table-column
@@ -41,6 +41,7 @@
 </template>
 
 <script setup>
+import { tt } from '@/i18n'
 import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -135,7 +136,7 @@ async function load() {
 function openBill(row) {
   const route = resolveBillRoute(docType.value, row.billId)
   if (!route) {
-    ElMessage.warning('该单据暂无可打开的编辑页')
+    ElMessage.warning(tt('该单据暂无可打开的编辑页'))
     return
   }
   router.push(route)

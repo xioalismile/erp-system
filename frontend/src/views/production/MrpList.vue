@@ -4,16 +4,15 @@
     <div class="page-header">
       <div class="header-left">
         <h3>{{ $tt("MRP 物料需求计划运算") }}</h3>
-        <div class="header-sub">净需求 = 毛需求 - 现有库存 - 在途量 + 安全库存</div>
+        <div class="header-sub">{{ $tt('净需求 = 毛需求 - 现有库存 - 在途量 + 安全库存') }}</div>
       </div>
       <div class="header-right">
         <!-- 2026-09-20 入口改造：本页已降级为「新增」页，提供返回 MRP计划列表 的出口 -->
         <router-link to="/production/mrp" style="margin-right:8px;">
-          <el-button v-permission="perm('dlgCancel')">返回列表</el-button>
+          <el-button v-permission="perm('dlgCancel')">{{ $tt('返回列表') }}</el-button>
         </router-link>
         <el-button type="primary" v-permission="perm('view')" @click="showHistoryDialog">
-          <el-icon><Clock /></el-icon> 运算历史
-        </el-button>
+          <el-icon><Clock /></el-icon> {{ $tt('运算历史') }} </el-button>
       </div>
     </div>
 
@@ -27,8 +26,7 @@
         <div class="header-actions">
           <el-input v-model="calcConfig.planName" size="small" style="width: 240px" :placeholder="$tt('方案名称，如：2026年7月第1周MRP')" />
           <el-button type="primary" size="small" v-permission="perm('start')" @click="executeCalc" :loading="calculating">
-            <el-icon><Cpu /></el-icon> 执行MRP运算
-          </el-button>
+            <el-icon><Cpu /></el-icon> {{ $tt('执行MRP运算') }} </el-button>
         </div>
       </div>
 
@@ -109,8 +107,8 @@
           <el-radio-button label="saleOrder">{{ $tt("销售订单") }}</el-radio-button>
           <el-radio-button label="manual">{{ $tt("手工录入") }}</el-radio-button>
         </el-radio-group>
-        <el-tag v-if="demandSourceType === 'manual'" type="info" size="small">共 {{ manualDemands.length }} 条</el-tag>
-        <el-tag v-else type="info" size="small">已选 {{ selectedMaterialItems.length }} 行物料</el-tag>
+        <el-tag v-if="demandSourceType === 'manual'" type="info" size="small">{{ $tt('共') }} {{ manualDemands.length }} {{ $tt('条') }}</el-tag>
+        <el-tag v-else type="info" size="small">{{ $tt('已选') }} {{ selectedMaterialItems.length }} {{ $tt('行物料') }}</el-tag>
       </div>
 
       <!-- 销售订单来源：明细同样用全站通用明细表（含物料自定义字段列），不再是手写表格 -->
@@ -119,7 +117,7 @@
         v-model:collapsed="saleSourceOpen"
         :items="selectedMaterialItems"
         page-key="MrpCalc_saleSource"
-        title="来源物料明细"
+        :title="$tt('来源物料明细')"
         :columns="saleSourceColumns"
         @row-change="onDemandRowChange"
       >
@@ -132,7 +130,7 @@
             size="small"
             @pick="onSaleOrderSourcePicked"
           />
-          <el-button size="small" v-permission="perm('reset')" :disabled="selectedMaterialItems.length === 0" @click="clearMaterialItems">清空</el-button>
+          <el-button size="small" v-permission="perm('reset')" :disabled="selectedMaterialItems.length === 0" @click="clearMaterialItems">{{ $tt('清空') }}</el-button>
         </template>
         <!-- 标准物料列（与手工录入、全站单据明细同一套） -->
         <template #cell-materialId="{ row }">
@@ -157,7 +155,7 @@
             filterable
             clearable
             class="table-select"
-            :placeholder="bomsOfMaterial(row.materialId).length ? '选择BOM' : '该物料无BOM'"
+            :placeholder="bomsOfMaterial(row.materialId).length ? $tt('选择BOM') : $tt('该物料无BOM')"
             @change="(v) => onRowBomChange(row, v)"
           >
             <el-option
@@ -169,7 +167,7 @@
           </el-select>
         </template>
         <template #cell-hasBom="{ row }">
-          <el-tag :type="row.hasBom ? 'success' : 'danger'" size="small">{{ row.hasBom ? '已有' : '无' }}</el-tag>
+          <el-tag :type="row.hasBom ? 'success' : 'danger'" size="small">{{ row.hasBom ? $tt('已有') : $tt('无') }}</el-tag>
         </template>
         <template #operation="{ index }">
           <el-button size="small" link type="danger" @click="removeMaterialItem(index)">{{ $tt("移除") }}</el-button>
@@ -186,15 +184,14 @@
           v-model:collapsed="manualOpen"
           :items="manualDemands"
           page-key="MrpCalc_manual"
-          title="手工需求明细"
+          :title="$tt('手工需求明细')"
           :columns="manualColumns"
           @row-change="onDemandRowChange"
         >
           <template #actions>
             <el-button type="success" size="small" v-permission="perm('addRow')" @click="addManualDemand">{{ $tt("+ 添加明细") }}</el-button>
             <el-button type="primary" plain size="small" v-permission="perm('query')" @click="materialPickerVisible = true">
-              <el-icon><Grid /></el-icon> 从物料库选择
-            </el-button>
+              <el-icon><Grid /></el-icon> {{ $tt('从物料库选择') }} </el-button>
             <el-button size="small" v-permission="perm('clear')" @click="clearManualDemands">{{ $tt("清空") }}</el-button>
           </template>
           <!-- 标准物料列：与全站单据明细同一套（绑物料ID + 自定义字段搜索；下拉里直接显示自定义字段） -->
@@ -220,7 +217,7 @@
               filterable
               clearable
               class="table-select"
-              :placeholder="bomsOfMaterial(row.materialId).length ? '选择BOM' : '该物料无BOM'"
+              :placeholder="bomsOfMaterial(row.materialId).length ? $tt('选择BOM') : $tt('该物料无BOM')"
               @change="(v) => onRowBomChange(row, v)"
             >
               <el-option
@@ -253,7 +250,7 @@
           <span class="card-title">{{ $tt("物料需求展开") }}</span>
           <div class="header-actions">
             <el-tag v-if="expandLoading" type="info" size="small">{{ $tt("展开中...") }}</el-tag>
-            <el-tag v-else type="info" size="small">共 {{ expandedRows.length }} 行</el-tag>
+            <el-tag v-else type="info" size="small">{{ $tt('共') }} {{ expandedRows.length }} {{ $tt('行') }}</el-tag>
             <el-tag v-if="calcResult.materialCount" type="success" size="small">{{ $tt("已计算") }}</el-tag>
           </div>
         </div>
@@ -342,8 +339,8 @@
         <div class="card-header-row">
           <span class="card-title">{{ $tt("运算结果") }}</span>
           <div class="header-actions">
-            <el-tag type="success" size="small">运算方案：{{ calcConfig.planName || '临时运算' }}</el-tag>
-            <el-tag type="info" size="small">运算时间：{{ calcResult.calcTime || '--' }}</el-tag>
+            <el-tag type="success" size="small">{{ $tt('运算方案：') }}{{ calcConfig.planName || $tt('临时运算') }}</el-tag>
+            <el-tag type="info" size="small">{{ $tt('运算时间：') }}{{ calcResult.calcTime || '--' }}</el-tag>
             <el-button size="small" v-permission="perm('view')" @click="showDetailDialog(null)">{{ $tt("查看完整明细") }}</el-button>
           </div>
         </div>
@@ -385,13 +382,12 @@
       <div class="step-footer">
         <el-button v-permission="perm('reset')" @click="currentStep = 0">{{ $tt("重新运算") }}</el-button>
         <el-button type="primary" v-permission="perm('save')" @click="saveCurrentToHistory">
-          <el-icon><FolderOpened /></el-icon> 保存到历史记录
-        </el-button>
+          <el-icon><FolderOpened /></el-icon> {{ $tt('保存到历史记录') }} </el-button>
       </div>
     </el-card>
 
     <!-- 物料明细弹窗 -->
-    <el-dialog v-model="detailDialog.visible" :title="$tf('物料需求分析明细')" width="900px" :close-on-click-modal="false">
+    <el-dialog v-model="detailDialog.visible" :title="$tf($tt('物料需求分析明细'))" width="900px" :close-on-click-modal="false">
       <template v-if="detailDialog.item">
         <el-descriptions :column="3" border class="detail-desc">
           <el-descriptions-item :label="$tf('物料编码')">{{ detailDialog.item.materialCode }}</el-descriptions-item>
@@ -401,7 +397,7 @@
             <el-tag :type="materialTypeColor(detailDialog.item.materialType)" size="small">{{ detailDialog.item.materialType }}</el-tag>
           </el-descriptions-item>
           <el-descriptions-item :label="$tf('单位')">{{ detailDialog.item.unit }}</el-descriptions-item>
-          <el-descriptions-item :label="$tf('提前期')">{{ detailDialog.item.leadTime }} 天</el-descriptions-item>
+          <el-descriptions-item :label="$tf('提前期')">{{ detailDialog.item.leadTime }} {{ $tt('天') }}</el-descriptions-item>
         </el-descriptions>
 
         <el-divider content-position="left">{{ $tt("需求计算过程") }}</el-divider>
@@ -437,7 +433,7 @@
               <div class="process-value net-demand">{{ formatNum(detailDialog.item.netDemand) }}</div>
               <div class="process-note">
                 <el-tag :type="detailDialog.item.netDemand > 0 ? 'danger' : 'success'" size="small">
-                  {{ detailDialog.item.netDemand > 0 ? '需要补货' : '库存满足' }}
+                  {{ detailDialog.item.netDemand > 0 ? $tt('需要补货') : $tt('库存满足') }}
                 </el-tag>
               </div>
             </div>
@@ -452,7 +448,7 @@
               <template #header>
                 <span>
                   <el-tag type="warning" size="small">{{ $tt("采购建议") }}</el-tag>
-                  {{ detailDialog.item.suggestType === 'PURCHASE' ? '推荐' : '可选' }}
+                  {{ detailDialog.item.suggestType === 'PURCHASE' ? $tt('推荐') : $tt('可选') }}
                 </span>
               </template>
               <el-form label-width="100px" size="small">
@@ -474,7 +470,7 @@
               <template #header>
                 <span>
                   <el-tag type="success" size="small">{{ $tt("生产建议") }}</el-tag>
-                  {{ detailDialog.item.suggestType === 'PRODUCE' ? '推荐' : '可选' }}
+                  {{ detailDialog.item.suggestType === 'PRODUCE' ? $tt('推荐') : $tt('可选') }}
                 </span>
               </template>
               <el-form label-width="100px" size="small">
@@ -521,7 +517,7 @@
           <el-table-column prop="suggestType" :label="$tf('建议类型')" width="90">
             <template #default="{ row }">
               <el-tag v-if="row.netDemand > 0" :type="row.suggestType === 'PURCHASE' ? 'warning' : 'success'" size="small">
-                {{ row.suggestType === 'PURCHASE' ? '采购' : '生产' }}
+                {{ row.suggestType === 'PURCHASE' ? $tt('采购') : $tt('生产') }}
               </el-tag>
               <span v-else>--</span>
             </template>
@@ -533,7 +529,7 @@
     </el-dialog>
 
     <!-- 运算历史弹窗 -->
-    <el-dialog v-model="historyDialog.visible" :title="$tf('MRP运算历史记录')" width="1000px" :close-on-click-modal="false">
+    <el-dialog v-model="historyDialog.visible" :title="$tf($tt('MRP运算历史记录'))" width="1000px" :close-on-click-modal="false">
       <div class="toolbar-row">
         <el-date-picker v-model="historyDialog.dateRange" type="daterange" :range-separator="$tt('至')" :start-placeholder="$tt('开始日期')" :end-placeholder="$tt('结束日期')" value-format="YYYY-MM-DD" style="width:260px" />
         <el-select v-model="historyDialog.status" :placeholder="$tt('状态')" clearable style="width:120px">
@@ -574,7 +570,7 @@
     </el-dialog>
 
     <!-- 批量修改数量弹窗 -->
-    <el-dialog v-model="batchEditDialog.visible" :title="$tf('批量修改下推数量')" width="600px">
+    <el-dialog v-model="batchEditDialog.visible" :title="$tf($tt('批量修改下推数量'))" width="600px">
       <el-form label-width="120px">
         <el-form-item :label="$tf('调整方式')">
           <el-radio-group v-model="batchEditDialog.mode">
@@ -590,7 +586,7 @@
         </el-form-item>
       </el-form>
       <div class="preview-section">
-        <div class="preview-title">调整预览（共 {{ selectedShortages.length }} 条）</div>
+        <div class="preview-title">{{ $tt('调整预览（共') }} {{ selectedShortages.length }} {{ $tt('条）') }}</div>
         <el-table :data="batchEditPreview" border size="small" max-height="200">
           <el-table-column prop="materialCode" :label="$tf('物料编码')" width="120" />
           <el-table-column prop="materialName" :label="$tf('物料名称')" min-width="120" />
@@ -609,7 +605,7 @@
     </el-dialog>
 
     <!-- 下推进度弹窗 -->
-    <el-dialog v-model="pushProgress.visible" :title="$tf('下推进度')" width="500px" :close-on-click-modal="false">
+    <el-dialog v-model="pushProgress.visible" :title="$tf($tt('下推进度'))" width="500px" :close-on-click-modal="false">
       <el-progress :percentage="pushProgress.percent" :status="pushProgress.status" />
       <div class="progress-log">
         <div v-for="(log, idx) in pushProgress.logs" :key="idx" :class="['log-item', log.type]">

@@ -16,8 +16,7 @@
         <el-input-number v-model="quantity" :min="0.0001" :step="1" :precision="scaleFor('qty')" size="small"
           style="width:140px" @change="loadData" />
       </div>
-      <div v-if="rootInfo" class="root-info">
-        母件：<b>{{ rootInfo.materialCode }}</b> {{ rootInfo.materialName }}
+      <div v-if="rootInfo" class="root-info"> {{ $tt('母件：') }}<b>{{ rootInfo.materialCode }}</b> {{ rootInfo.materialName }}
         <el-tag v-if="rootInfo.bomCode" size="small" type="primary" style="margin-left:8px">BOM: {{ rootInfo.bomCode }}</el-tag>
       </div>
     </div>

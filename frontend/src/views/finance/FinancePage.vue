@@ -247,7 +247,7 @@
                 <span class="label">{{ $tt("净应收:") }}</span>
                 <span class="value" :class="{ danger: summary.netReceivable < 0 }">{{ summary.netReceivable?.toFixed(2) }}</span>
               </div>
-              <p class="tip">净应收 = 应收账款余额 - 应付账款余额</p>
+              <p class="tip">{{ $tt('净应收 = 应收账款余额 - 应付账款余额') }}</p>
             </el-card>
           </el-col>
         </el-row>
@@ -266,7 +266,7 @@
     </el-tabs>
 
     <!-- 收款对话框 -->
-    <el-dialog :title="$tf('收款登记')" v-model="showReceiveDialog" width="400px">
+    <el-dialog :title="$tf($tt('收款登记'))" v-model="showReceiveDialog" width="400px">
       <el-form :model="receiveForm" label-width="100px">
         <el-form-item :label="$tf('应收单号')">{{ receiveForm.arNo }}</el-form-item>
         <el-form-item :label="$tf('客户名称')">{{ receiveForm.customerName }}</el-form-item>
@@ -290,7 +290,7 @@
     </el-dialog>
 
     <!-- 付款对话框 -->
-    <el-dialog :title="$tf('付款登记')" v-model="showPaymentDialog" width="400px">
+    <el-dialog :title="$tf($tt('付款登记'))" v-model="showPaymentDialog" width="400px">
       <el-form :model="paymentForm" label-width="100px">
         <el-form-item :label="$tf('应付单号')">{{ paymentForm.apNo }}</el-form-item>
         <el-form-item :label="$tf('供应商名称')">{{ paymentForm.supplierName }}</el-form-item>
@@ -490,7 +490,7 @@ const viewApDetail = (row) => {
 // Confirm receipt
 const confirmReceipt = async (row) => {
   try {
-    await ElMessageBox.confirm(tt('确认此收款记录?'), '提示')
+    await ElMessageBox.confirm(tt('确认此收款记录?'), tt('提示'))
     await api.post(`/finance/receipts/${row.receiptId}/confirm`)
     ElMessage.success(tt('确认成功'))
     loadReceipts()
@@ -500,7 +500,7 @@ const confirmReceipt = async (row) => {
 // Confirm voucher
 const confirmVoucher = async (row) => {
   try {
-    await ElMessageBox.confirm(tt('确认此付款记录?'), '提示')
+    await ElMessageBox.confirm(tt('确认此付款记录?'), tt('提示'))
     await api.post(`/finance/vouchers/${row.paymentId}/confirm`)
     ElMessage.success(tt('确认成功'))
     loadVouchers()

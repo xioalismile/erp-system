@@ -1,3 +1,4 @@
+import { tt } from '@/i18n'
 /**
  * 通用 CSV 导出工具（纯前端，不依赖后端接口）
  *
@@ -52,7 +53,7 @@ export function exportReportAsSeen({ columns, rows, fileName, summary }) {
 
 export function exportCsv(columns, data, filename) {
   if (!Array.isArray(columns) || columns.length === 0) {
-    throw new Error('导出列定义不能为空')
+    throw new Error(tt('导出列定义不能为空'))
   }
   const rows = Array.isArray(data) ? data : []
 

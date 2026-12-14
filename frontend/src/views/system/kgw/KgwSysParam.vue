@@ -33,7 +33,7 @@
                     </template>
                     <!-- 下拉选择 -->
                     <template v-else-if="item.configType === 'select'">
-                      <el-select v-model="cfgValues[item.configKey]" size="small" style="width:200px" :placeholder="'请选择'" @change="onSelectChange(item)">
+                      <el-select v-model="cfgValues[item.configKey]" size="small" style="width:200px" :placeholder="$tt('请选择')" @change="onSelectChange(item)">
                         <el-option
                           v-for="opt in parseOptions(item.configOptions)"
                           :key="opt.value"
@@ -51,7 +51,7 @@
                         collapse-tags-tooltip
                         size="small"
                         style="width:360px"
-                        :placeholder="'请选择'"
+                        :placeholder="$tt('请选择')"
                         :loading="fieldOptionsLoading[optionSource(item)]"
                       >
                         <el-option-group

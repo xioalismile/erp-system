@@ -26,7 +26,7 @@
             <el-tag v-for="(v, k) in dashboard.intentionLevelDist || {}" :key="k"
                     :type="intentionLevelType(k)" size="large" class="dist-tag dist-tag-clickable"
                     @click="handleDistClick('intentionLevel', k)">
-              {{ k }}级: {{ v }}
+              {{ k }}{{ $tt('级:') }} {{ v }}
             </el-tag>
           </div>
         </div>
@@ -38,7 +38,7 @@
       <div class="filter-bar">
         <el-input v-model="search.keyword" :placeholder="$tt('线索编号/名称/公司/联系人/电话')" style="width:260px;" clearable />
         <el-select v-model="search.leadStatus" :placeholder="$tt('线索状态')" style="width:130px;" clearable>
-          <el-option v-for="s in leadStatusOptions" :key="s" :label="s" :value="s" />
+          <el-option v-for="s in leadStatusOptions" :key="s" :label="$dt(s)" :value="s" />
         </el-select>
         <el-select v-model="search.intentionLevel" :placeholder="$tt('意向等级')" style="width:110px;" clearable>
           <el-option v-for="s in intentionLevelOptions" :key="s" :label="s + '级'" :value="s" />
@@ -132,7 +132,7 @@
     </el-card>
 
     <!-- 新增/编辑弹窗 -->
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑线索' : '新增线索'" width="900px" :close-on-click-modal="false">
+    <el-dialog v-model="dialogVisible" :title="isEdit ? $tt('编辑线索') : $tt('新增线索')" width="900px" :close-on-click-modal="false">
       <el-form ref="formRef" :model="formData" :rules="formRules" label-width="120px">
         <el-divider content-position="left">{{ $tt("基本信息") }}</el-divider>
         <el-row :gutter="20">
@@ -197,7 +197,7 @@
           <el-col :span="8">
             <el-form-item :label="$tf('线索类型')">
               <el-select v-model="formData.leadType" style="width:100%">
-                <el-option v-for="s in leadTypeOptions" :key="s" :label="s" :value="s" />
+                <el-option v-for="s in leadTypeOptions" :key="s" :label="$dt(s)" :value="s" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -230,7 +230,7 @@
           <el-col :span="8">
             <el-form-item :label="$tf('公司规模')">
               <el-select v-model="formData.companyScale" style="width:100%" clearable>
-                <el-option v-for="s in companyScaleOptions" :key="s" :label="s" :value="s" />
+                <el-option v-for="s in companyScaleOptions" :key="s" :label="$dt(s)" :value="s" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -284,7 +284,7 @@
     </el-dialog>
 
     <!-- 跟进登记弹窗 -->
-    <el-dialog v-model="followUpVisible" :title="$tf('线索跟进登记')" width="600px">
+    <el-dialog v-model="followUpVisible" :title="$tf($tt('线索跟进登记'))" width="600px">
       <el-form :model="followUpForm" label-width="100px">
         <el-form-item :label="$tf('线索')">{{ followUpForm.leadName }}</el-form-item>
         <el-row :gutter="12">
@@ -354,7 +354,7 @@
     </el-dialog>
 
     <!-- 线索详情弹窗 -->
-    <el-dialog v-model="leadDetailVisible" :title="$tf('线索详情')" width="800px" append-to-body>
+    <el-dialog v-model="leadDetailVisible" :title="$tf($tt('线索详情'))" width="800px" append-to-body>
       <el-tabs v-model="detailActiveTab">
         <el-tab-pane :label="$tf('基本信息')" name="basic">
           <el-descriptions :column="2" border>
@@ -366,7 +366,7 @@
             <el-descriptions-item :label="$tf('线索类型')">{{ leadDetail.leadType || '-' }}</el-descriptions-item>
             <el-descriptions-item :label="$tf('联系人')">{{ leadDetail.contactPerson }}</el-descriptions-item>
             <el-descriptions-item :label="$tf('联系电话')">{{ leadDetail.contactPhone }}</el-descriptions-item>
-            <el-descriptions-item :label="$tf('意向等级')">{{ leadDetail.intentionLevel }}级</el-descriptions-item>
+            <el-descriptions-item :label="$tf('意向等级')">{{ leadDetail.intentionLevel }}{{ $tt('级') }}</el-descriptions-item>
             <el-descriptions-item :label="$tf('来源')">{{ leadDetail.sourceType || '-' }}</el-descriptions-item>
             <el-descriptions-item :label="$tf('跟进次数')">{{ leadDetail.followUpCount || 0 }}</el-descriptions-item>
             <el-descriptions-item :label="$tf('最后跟进')">{{ leadDetail.lastFollowUpDate || '-' }}</el-descriptions-item>
@@ -386,8 +386,8 @@
                   <span v-if="item.importantFlag === 1" class="important-badge">{{ $tt("重要") }}</span>
                 </div>
                 <div class="follow-content">{{ item.content }}</div>
-                <div v-if="item.result" class="follow-result">结果：{{ $dt(item.result) }}</div>
-                <div v-if="item.nextPlan" class="follow-next">下次计划：{{ item.nextPlan }}</div>
+                <div v-if="item.result" class="follow-result">{{ $tt('结果：') }}{{ $dt(item.result) }}</div>
+                <div v-if="item.nextPlan" class="follow-next">{{ $tt('下次计划：') }}{{ item.nextPlan }}</div>
                 <div v-if="item.attachment" class="follow-attachments">
                   <div class="attach-label">{{ $tt("附件：") }}</div>
                   <div class="attach-list">
@@ -399,7 +399,7 @@
                   </div>
                 </div>
                 <div class="timeline-footer">
-                  <span class="follow-staff">{{ item.followUpStaffName || '未知' }}</span>
+                  <span class="follow-staff">{{ item.followUpStaffName || $tt('未知') }}</span>
                   <span class="follow-create-time">{{ item.createDate }}</span>
                 </div>
               </div>
@@ -414,7 +414,7 @@
       <el-form label-width="100px">
         <el-form-item :label="quickActionLabel">
           <el-select v-if="quickActionType === 'status'" v-model="quickActionValue" style="width:100%">
-            <el-option v-for="s in leadStatusOptions" :key="s" :label="s" :value="s" />
+            <el-option v-for="s in leadStatusOptions" :key="s" :label="$dt(s)" :value="s" />
           </el-select>
           <el-select v-else-if="quickActionType === 'assign'" v-model="quickActionValue" :placeholder="$tt('请选择员工')" filterable clearable style="width:100%">
             <el-option v-for="opt in employeeOptions" :key="opt.value" :label="$tf(opt.label)" :value="opt.value" />
@@ -634,7 +634,7 @@ const handleStatClick = (key) => {
   page.current = 1
   if (key === 'today') {
     loadData()
-    ElMessage.info('已筛选今日待跟进线索（请查看tt("下次联系日期")为今天的记录）')
+    ElMessage.info(tt('已筛选今日待跟进线索（请查看{field}为今天的记录）').replace('{field}', tt('下次联系日期')))
   } else if (key === 'total') {
     loadData()
     ElMessage.info(tt('已显示全部线索明细'))

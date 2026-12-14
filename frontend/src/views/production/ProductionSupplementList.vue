@@ -6,10 +6,10 @@
     back-path="/production"
     :title="$tt('生产补料单')"
     badge="SUPPLEMENT"
-    sub-title="管理生产过程中的物料补料 · 确保生产顺利进行"
+    :sub-title="$tt('管理生产过程中的物料补料 · 确保生产顺利进行')"
     :stats="stats"
     :active-stat-key="activeStatKey"
-    search-placeholder="输入补料单号搜索"
+    :search-placeholder="$tt('输入补料单号搜索')"
     keyword-label="单据编号"
     :filters="['status', 'date', 'employee']"
     :status-options="statusOptions"
@@ -85,7 +85,7 @@
     <AuditColumns />
   </BillListPage>
 
-  <BillImportDialog v-model="importVisible" entity-name="materialRequisition" bill-type="SUPPLEMENT" title="生产补料单导入" @done="loadData" />
+  <BillImportDialog v-model="importVisible" entity-name="materialRequisition" bill-type="SUPPLEMENT" :title="$tt('生产补料单导入')" @done="loadData" />
 </template>
 
 <script setup>

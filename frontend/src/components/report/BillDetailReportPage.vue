@@ -28,7 +28,7 @@
         <div class="search-cols">
           <div class="search-filters">
             <div v-for="f in visibleFilters" :key="f.key" class="filter-item" :class="'fi-' + f.type">
-              <span class="filter-label" :title="f.label">{{ $tf(f.label) }}</span>
+              <span class="filter-label" :title="$tf(f.label)">{{ $tf(f.label) }}</span>
 
               <!-- 日期区间 -->
               <el-date-picker
@@ -78,7 +78,7 @@
                 @change="onSearch"
                 @visible-change="(open) => open && ensureOptions(f)"
               >
-                <el-option v-for="o in optionsOf(f)" :key="o.value" :label="o.label" :value="o.value" />
+                <el-option v-for="o in optionsOf(f)" :key="o.value" :label="optLabel(o)" :value="o.value" />
               </el-select>
 
               <!-- 文本模糊 -->
@@ -143,16 +143,16 @@
           show-overflow-tooltip
         >
           <template #default="{ row }">
-            <el-tag v-if="col.type === 'status'" :type="statusTagType(row[col.prop])" size="small">{{ row[col.prop] ?? '' }}</el-tag>
+            <el-tag v-if="col.type === 'status'" :type="statusTagType(row[col.prop])" size="small">{{ $dt(row[col.prop] ?? '') }}</el-tag>
             <span v-else-if="col.type === 'amount'">{{ fmtAmount(row[col.prop]) }}</span>
             <span v-else-if="col.type === 'number'">{{ fmtNumber(row[col.prop]) }}</span>
-            <span v-else>{{ row[col.prop] ?? '' }}</span>
+            <span v-else>{{ cellText(row, col) }}</span>
           </template>
         </el-table-column>
         <template #empty>
           <div class="empty-guide">
             <el-icon class="empty-icon"><Document /></el-icon>
-            <div class="empty-title">{{ $tf('当前筛选条件下没有' + title + '数据') }}</div>
+            <div class="empty-title">{{ $tf($tt('当前筛选条件下没有') + title + $tt('数据')) }}</div>
             <div class="empty-sub">{{ $tt('请放宽单据日期区间，或清空客户 / 商品等条件后重试。') }}</div>
           </div>
         </template>
@@ -228,7 +228,7 @@ import FilterSettingPanel from '@/components/FilterSettingPanel.vue'
 import { useColumnSetting } from '@/composables/useColumnSetting'
 import { useFilterSetting } from '@/composables/useFilterSetting'
 import { usePagePerm } from '@/utils/pagePerm'
-import { tt } from '@/i18n'
+import { tt, dictT } from '@/i18n'
 import { createBillDetailReportApi } from '@/api/report/billDetailReport'
 import { customerSelectOptions } from '@/api/basedata/customer'
 import { employeeSelectOptions } from '@/api/basedata/employee'
@@ -590,6 +590,28 @@ function fmtNumber(v) {
 }
 
 /** 金额：空值留空（不出现孤零零的 ¥ 占位符） */
+function optLabel(o) {
+  if (!o) return ''
+  return o.value === o.label ? dictT(String(o.label)) : o.label
+}
+
+function remarkText(v) {
+  const s = String(v ?? '')
+  let m = s.match(/^退货审核自动生成，关联退货单:\s*(.+)$/)
+  if (m) return tt('退货审核自动生成，关联退货单:') + ' ' + m[1]
+  m = s.match(/^由(.+?)\s+(\S+)\s+下推生成$/)
+  if (m) return tt('由') + tt(m[1]) + ' ' + m[2] + ' ' + tt('下推生成')
+  if (s === '退货红字发票自动生成') return tt(s)
+  return s
+}
+
+function cellText(row, col) {
+  const v = row[col.prop]
+  if (v === null || v === undefined || v === '') return ''
+  if (col.type === 'dict' || /(status|state|type|level)/i.test(col.prop)) return dictT(String(v))
+  return remarkText(v)
+}
+
 function fmtAmount(v) {
   if (v === null || v === undefined || v === '') return ''
   const n = Number(v)

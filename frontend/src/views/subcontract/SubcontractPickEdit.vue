@@ -10,7 +10,7 @@
         <div class="title-area">
           <div class="title-row">
             <el-icon class="title-icon"><Document /></el-icon>
-            <span class="page-title">{{ isEdit ? '委外发料单' : '新增委外发料单' }}</span>
+            <span class="page-title">{{ isEdit ? $tt('委外发料单') : $tt('新增委外发料单') }}</span>
             <span v-if="form.pickNo" class="order-no">
               <el-icon><Collection /></el-icon>
               {{ form.pickNo }}
@@ -62,8 +62,7 @@
           <!-- 单据信息 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>单据信息
-            </div>
+              <span class="section-bar"></span>{{ $tt('单据信息') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('领料单号')" v-if="isFieldVisible('pickNo')" :required="isFieldRequired('pickNo')">
                 <el-input v-model="form.pickNo" :placeholder="docCodePlaceholder" :disabled="!isDraft" class="field-input" />
@@ -80,8 +79,7 @@
           <!-- 委外来源 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>委外来源
-            </div>
+              <span class="section-bar"></span>{{ $tt('委外来源') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('委外加工单')" prop="orderId" required v-if="isFieldVisible('orderId')">
                 <el-select v-model="form.orderId" filterable :placeholder="$tt('选择委外加工单')" class="field-input" :disabled="!isStatus(form.status, 0)" @change="onOrderChange">
@@ -100,8 +98,7 @@
           <!-- 其他 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>其他
-            </div>
+              <span class="section-bar"></span>{{ $tt('其他') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('备注')" class="span-all" v-if="isFieldVisible('remark')" :required="isFieldRequired('remark')">
                 <el-input v-model="form.remark" type="textarea" :rows="2" class="field-input" :disabled="!isStatus(form.status, 0)" :placeholder="$tt('请输入备注信息')" />
@@ -125,7 +122,7 @@
                   <el-select
                     v-if="field.type === 'select'"
                     v-model="form[field.prop]"
-                    :placeholder="field.placeholder || '请选择'"
+                    :placeholder="field.placeholder || $tt('请选择')"
                     :filterable="field.filterable !== false"
                     class="field-input"
                     :disabled="!isDraft"
@@ -154,7 +151,7 @@
                     v-model="form[field.prop]"
                     type="date"
                     value-format="YYYY-MM-DD"
-                    :placeholder="field.placeholder || '选择日期'"
+                    :placeholder="field.placeholder || $tt('选择日期')"
                     class="field-input"
                     :disabled="!isDraft"
                   />
@@ -163,14 +160,14 @@
                     v-model="form[field.prop]"
                     type="textarea"
                     :rows="field.rows || 3"
-                    :placeholder="field.placeholder || '请输入'"
+                    :placeholder="field.placeholder || $tt('请输入')"
                     class="field-input"
                     :disabled="!isDraft"
                   />
                   <el-input
                     v-else
                     v-model="form[field.prop]"
-                    :placeholder="field.placeholder || '请输入'"
+                    :placeholder="field.placeholder || $tt('请输入')"
                     class="field-input"
                     :disabled="!isDraft"
                   />
@@ -187,8 +184,8 @@
       v-model:collapsed="collapsed.items"
       :items="form.items"
       page-key="SubcontractPickEdit_items"
-      title="发料明细"
-      col-setting-title="发料明细列设置"
+      :title="$tt('发料明细')"
+      :col-setting-title="$tt('发料明细列设置')"
       :columns="detailColumns"
       :custom-columns="itemCustomColumns"
       :readonly="!isStatus(form.status, 0)"
@@ -201,8 +198,7 @@
         <!-- 委外加工单状态是数字（2=已生效 3=已下达），选单接口按数字状态过滤 -->
         <SourcePicker ref="sourcePickerRef" target-type="SubcontractPick" :source-status="[2, 3]" @pick="onSourcePicked" :disabled="!isStatus(form.status, 0)" btn-type="success" size="small" />
         <el-button v-permission="perm('addRow')" size="small" type="primary" @click="addLine" :disabled="!isStatus(form.status, 0)">
-          <el-icon><Plus /></el-icon>添加明细
-        </el-button>
+          <el-icon><Plus /></el-icon>{{ $tt('添加明细') }} </el-button>
       </template>
       <template #cell-materialId="{ row }">
         <el-select
@@ -246,8 +242,8 @@
           v-model="form.attachmentUrls"
           type="subcontract-pick"
           :disabled="!isStatus(form.status, 0)"
-          button-text="上传附件"
-          tip-text="支持图片、PDF、Word、Excel 等文件"
+          :button-text="$tt('上传附件')"
+          :tip-text="$tt('支持图片、PDF、Word、Excel 等文件')"
         />
       </div>
     </div>
@@ -261,7 +257,7 @@
     <!-- 操作日志弹窗 -->
     <ChangeRecordDialog v-model="changeRecordVisible" bill-type="委外发料单" :bill-no="form.pickNo || ''" />
     <!-- 驳回弹窗 -->
-    <el-dialog v-model="rejectDialog" :title="$tf('驳回单据')" width="420px">
+    <el-dialog v-model="rejectDialog" :title="$tf($tt('驳回单据'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('驳回原因')">
           <el-input v-model="rejectReason" type="textarea" :rows="3" :placeholder="$tt('请输入驳回原因')" />
@@ -274,7 +270,7 @@
     </el-dialog>
 
     <!-- 作废弹窗 -->
-    <el-dialog v-model="voidDialog" :title="$tf('作废单据')" width="420px">
+    <el-dialog v-model="voidDialog" :title="$tf($tt('作废单据'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('作废原因')">
           <el-input v-model="voidReason" type="textarea" :rows="3" :placeholder="$tt('请输入作废原因')" />

@@ -11,14 +11,11 @@
       </div>
       <div class="header-right">
         <el-button size="small" @click="loadData" :loading="loading">
-          <el-icon><Refresh /></el-icon>刷新
-        </el-button>
+          <el-icon><Refresh /></el-icon>{{ $tt('刷新') }} </el-button>
         <el-button size="small" type="success" :loading="exporting" @click="handleExport">
-          <el-icon><Download /></el-icon>导出
-        </el-button>
+          <el-icon><Download /></el-icon>{{ $tt('导出') }} </el-button>
         <el-button size="small" type="primary" plain @click="openColumnSetting">
-          <el-icon><Setting /></el-icon>列设置
-        </el-button>
+          <el-icon><Setting /></el-icon>{{ $tt('列设置') }} </el-button>
       </div>
     </div>
 
@@ -63,8 +60,7 @@
           <el-option :label="$tf('个人供应商')" value="个人供应商" />
         </el-select>
         <el-button type="primary" @click="loadData">
-          <el-icon><Search /></el-icon>查询
-        </el-button>
+          <el-icon><Search /></el-icon>{{ $tt('查询') }} </el-button>
         <el-button @click="resetFilter">{{ $tt("重置") }}</el-button>
       </div>
     </div>
@@ -73,7 +69,7 @@
     <div class="data-section">
       <div class="data-header">
         <span class="report-title">{{ $tt("汇总明细") }}</span>
-        <span class="data-tip">共 {{ tableData.length }} 条</span>
+        <span class="data-tip">{{ $tt('共') }} {{ tableData.length }} {{ $tt('条') }}</span>
       </div>
 
       <el-table

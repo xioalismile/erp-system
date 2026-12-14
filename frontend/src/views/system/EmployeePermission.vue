@@ -49,8 +49,7 @@
         <template v-if="currentEmployee.employeeId">
           <div class="config-header">
             <span class="config-title">
-              {{ currentEmployee.employeeName }} - 权限补充设置
-            </span>
+              {{ currentEmployee.employeeName }} {{ $tt('- 权限补充设置') }} </span>
             <div>
               <el-button v-permission="perm('save')" type="primary" @click="onSave" :loading="saving">{{ $tt("保存配置") }}</el-button>
               <el-button v-permission="perm('clear')" @click="onClear">{{ $tt("清空配置") }}</el-button>
@@ -65,7 +64,7 @@
                 <el-button v-permission="perm('columnSetting')" size="small" @click="onSelectAll('warehouse')">{{ $tt("全选") }}</el-button>
                 <el-button v-permission="perm('invertSelect')" size="small" @click="onInvertSelect('warehouse')">{{ $tt("反选") }}</el-button>
                 <el-button v-permission="perm('clear')" size="small" @click="onClearSelect('warehouse')">{{ $tt("清空") }}</el-button>
-                <span class="select-count">已选 {{ permData.warehouseIds.length }} 个</span>
+                <span class="select-count">{{ $tt('已选') }} {{ permData.warehouseIds.length }} {{ $tt('个') }}</span>
               </div>
               <el-checkbox-group v-model="permData.warehouseIds" class="checkbox-grid">
                 <el-checkbox
@@ -87,7 +86,7 @@
                 <el-button v-permission="perm('columnSetting')" size="small" @click="onSelectAll('customer')">{{ $tt("全选") }}</el-button>
                 <el-button v-permission="perm('invertSelect')" size="small" @click="onInvertSelect('customer')">{{ $tt("反选") }}</el-button>
                 <el-button v-permission="perm('clear')" size="small" @click="onClearSelect('customer')">{{ $tt("清空") }}</el-button>
-                <span class="select-count">已选 {{ permData.customerIds.length }} 个</span>
+                <span class="select-count">{{ $tt('已选') }} {{ permData.customerIds.length }} {{ $tt('个') }}</span>
               </div>
               <el-checkbox-group v-model="permData.customerIds" class="checkbox-grid">
                 <el-checkbox
@@ -109,7 +108,7 @@
                 <el-button v-permission="perm('columnSetting')" size="small" @click="onSelectAll('supplier')">{{ $tt("全选") }}</el-button>
                 <el-button v-permission="perm('invertSelect')" size="small" @click="onInvertSelect('supplier')">{{ $tt("反选") }}</el-button>
                 <el-button v-permission="perm('clear')" size="small" @click="onClearSelect('supplier')">{{ $tt("清空") }}</el-button>
-                <span class="select-count">已选 {{ permData.supplierIds.length }} 个</span>
+                <span class="select-count">{{ $tt('已选') }} {{ permData.supplierIds.length }} {{ $tt('个') }}</span>
               </div>
               <el-checkbox-group v-model="permData.supplierIds" class="checkbox-grid">
                 <el-checkbox
@@ -134,7 +133,7 @@
                 </div>
                 <el-button v-permission="perm('selectAll')" size="small" @click="onSelectAll('category')">{{ $tt("全选") }}</el-button>
                 <el-button v-permission="perm('invertSelect')" size="small" @click="onInvertSelect('category')">{{ $tt("反选") }}</el-button>
-                <span class="select-count">已选 {{ permData.categoryIds.length }} 个</span>
+                <span class="select-count">{{ $tt('已选') }} {{ permData.categoryIds.length }} {{ $tt('个') }}</span>
               </div>
               <el-tree
                 ref="categoryTreeRef"

@@ -3,11 +3,7 @@
     <div class="board-header">
       <div class="board-title">
         <h2>{{ $tt("财务数据看板") }}</h2>
-        <span class="board-sub">
-          口径：已生效销售订单 / 收付款单 / 费用单（真实单据汇总）。
-          营收、毛利率、费用率统一按不含税口径；成本为三级兜底（单据/核算/库存/采购价），成本缺失行不参与毛利并单独标注。
-          应收按销售订单未收余额（价税合计 − 已收），逾期按发货日 + 付款条件天数计算；区域维度取自客户自定义字段「区域」。
-        </span>
+        <span class="board-sub">{{ $tt('口径：已生效销售订单 / 收付款单 / 费用单（真实单据汇总）。 营收、毛利率、费用率统一按不含税口径；成本为三级兜底（单据/核算/库存/采购价），成本缺失行不参与毛利并单独标注。 应收按销售订单未收余额（价税合计 − 已收），逾期按发货日 + 付款条件天数计算；区域维度取自客户自定义字段「区域」。') }}</span>
       </div>
       <div class="board-actions">
         <el-radio-group v-model="period" size="default" @change="loadData">
@@ -31,9 +27,9 @@
       <el-col v-if="L.show('kpiRevenue')" :xs="L.xsOf('kpiRevenue', 6)" :sm="L.sizeOf('kpiRevenue', 6)" :lg="L.sizeOf('kpiRevenue', 6)">
         <BoardCard v-if="L.isOverride('kpiRevenue')" :card="L.cardCfg('kpiRevenue')" :data="L.dataOf('kpiRevenue')" :error="L.errOf('kpiRevenue')" />
         <div v-else class="kpi-card clickable" @click="drillOrders()">
-          <div class="kpi-label">{{ d.periodLabel }}营收（不含税） <span class="drill-arrow">›</span></div>
+          <div class="kpi-label">{{ d.periodLabel }}{{ $tt('营收（不含税）') }} <span class="drill-arrow">›</span></div>
           <div class="kpi-value">{{ fmt(d.periodRevenue) }}</div>
-          <div class="kpi-foot">今日 {{ fmt(d.todayRevenue) }} / 本月 {{ fmt(d.monthRevenue) }}</div>
+          <div class="kpi-foot">{{ $tt('今日') }} {{ fmt(d.todayRevenue) }} {{ $tt('/ 本月') }} {{ fmt(d.monthRevenue) }}</div>
         </div>
       </el-col>
       <el-col v-if="L.show('kpiGross')" :xs="L.xsOf('kpiGross', 6)" :sm="L.sizeOf('kpiGross', 6)" :lg="L.sizeOf('kpiGross', 6)">
@@ -67,7 +63,7 @@
         <div v-else class="kpi-card clickable" :class="{ warn: d.targetWarn }" @click="go('/crm/sales-target', { year: String(new Date().getFullYear()) })">
           <div class="kpi-label">{{ $tt("营收目标达成率") }} <span class="drill-arrow">›</span></div>
           <div class="kpi-value" :class="{ 'warn-text': d.targetWarn }">{{ fmtRate(d.targetRate) }}</div>
-          <div class="kpi-foot">目标 {{ fmt(d.targetAmount) }}{{ d.targetWarn ? '（低于85%预警）' : '' }}</div>
+          <div class="kpi-foot">{{ $tt('目标') }} {{ fmt(d.targetAmount) }}{{ d.targetWarn ? $tt('（低于85%预警）') : '' }}</div>
         </div>
       </el-col>
     </el-row>
@@ -79,7 +75,7 @@
         <div v-else class="kpi-card clickable" @click="goAr()">
           <div class="kpi-label">{{ $tt("应收账款余额") }} <span class="drill-arrow">›</span></div>
           <div class="kpi-value">{{ fmt(d.arBalance) }}</div>
-          <div class="kpi-foot">周转天数 {{ fmt(d.arTurnoverDays) }} 天（销售订单未收余额口径）</div>
+          <div class="kpi-foot">{{ $tt('周转天数') }} {{ fmt(d.arTurnoverDays) }} {{ $tt('天（销售订单未收余额口径）') }}</div>
         </div>
       </el-col>
       <el-col v-if="L.show('kpiArOverdue')" :xs="L.xsOf('kpiArOverdue', 6)" :sm="L.sizeOf('kpiArOverdue', 6)" :lg="L.sizeOf('kpiArOverdue', 6)">
@@ -95,7 +91,7 @@
         <div v-else class="kpi-card clickable" @click="go('/finance/receipt', periodRange())">
           <div class="kpi-label">{{ $tt("经营现金流净额") }} <span class="drill-arrow">›</span></div>
           <div class="kpi-value" :class="{ negative: nvl(d.cashFlowNet) < 0 }">{{ fmt(d.cashFlowNet) }}</div>
-          <div class="kpi-foot">流入 {{ fmt(d.cashIn) }} / 流出 {{ fmt(d.cashOut) }}</div>
+          <div class="kpi-foot">{{ $tt('流入') }} {{ fmt(d.cashIn) }} {{ $tt('/ 流出') }} {{ fmt(d.cashOut) }}</div>
         </div>
       </el-col>
       <el-col v-if="L.show('kpiRisk')" :xs="L.xsOf('kpiRisk', 6)" :sm="L.sizeOf('kpiRisk', 6)" :lg="L.sizeOf('kpiRisk', 6)">
@@ -103,7 +99,7 @@
         <div v-else class="kpi-card clickable" :class="{ warn: nvl(d.riskAmount) > 0 }" @click="goAging(181, null)">
           <div class="kpi-label">{{ $tt("坏账风险预警（180天+）") }} <span class="drill-arrow">›</span></div>
           <div class="kpi-value" :class="{ 'warn-text': nvl(d.riskAmount) > 0 }">{{ fmt(d.riskAmount) }}</div>
-          <div class="kpi-foot">占应收 {{ fmtRate(d.riskRate) }}</div>
+          <div class="kpi-foot">{{ $tt('占应收') }} {{ fmtRate(d.riskRate) }}</div>
         </div>
       </el-col>
     </el-row>
@@ -115,7 +111,7 @@
         <div v-else class="kpi-card clickable" @click="go('/finance/operation-expense', { expenseType: '销售费用', ...periodRange() })">
           <div class="kpi-label">{{ $tt("销售费用 / 费用率") }} <span class="drill-arrow">›</span></div>
           <div class="kpi-value sm">{{ fmt(d.expenseSale) }}</div>
-          <div class="kpi-foot">费用率 {{ fmtRate(d.saleExpenseRate) }}</div>
+          <div class="kpi-foot">{{ $tt('费用率') }} {{ fmtRate(d.saleExpenseRate) }}</div>
         </div>
       </el-col>
       <el-col v-if="L.show('kpiExpManage')" :xs="L.xsOf('kpiExpManage', 6)" :sm="L.sizeOf('kpiExpManage', 6)" :lg="L.sizeOf('kpiExpManage', 6)">
@@ -123,7 +119,7 @@
         <div v-else class="kpi-card clickable" @click="go('/finance/operation-expense', periodRange())">
           <div class="kpi-label">{{ $tt("管理费用 / 费用率") }} <span class="drill-arrow">›</span></div>
           <div class="kpi-value sm">{{ fmt(d.expenseManage) }}</div>
-          <div class="kpi-foot">费用率 {{ fmtRate(d.manageExpenseRate) }}</div>
+          <div class="kpi-foot">{{ $tt('费用率') }} {{ fmtRate(d.manageExpenseRate) }}</div>
         </div>
       </el-col>
       <el-col v-if="L.show('kpiExpFinance')" :xs="L.xsOf('kpiExpFinance', 6)" :sm="L.sizeOf('kpiExpFinance', 6)" :lg="L.sizeOf('kpiExpFinance', 6)">
@@ -131,7 +127,7 @@
         <div v-else class="kpi-card clickable" @click="go('/finance/operation-expense', { expenseType: '财务费用', ...periodRange() })">
           <div class="kpi-label">{{ $tt("财务费用 / 费用率") }} <span class="drill-arrow">›</span></div>
           <div class="kpi-value sm">{{ fmt(d.financeExpense) }}</div>
-          <div class="kpi-foot">费用率 {{ fmtRate(d.financeExpenseRate) }}（费用分摊单按"财务费用"类型统计）</div>
+          <div class="kpi-foot">{{ $tt('费用率') }} {{ fmtRate(d.financeExpenseRate) }}{{ $tt('（费用分摊单按"财务费用"类型统计）') }}</div>
         </div>
       </el-col>
       <el-col v-if="L.show('kpiExpPurchase')" :xs="L.xsOf('kpiExpPurchase', 6)" :sm="L.sizeOf('kpiExpPurchase', 6)" :lg="L.sizeOf('kpiExpPurchase', 6)">
@@ -139,7 +135,7 @@
         <div v-else class="kpi-card clickable" @click="go('/finance/operation-expense', periodRange())">
           <div class="kpi-label">{{ $tt("采购费用 / 税金") }} <span class="drill-arrow">›</span></div>
           <div class="kpi-value sm">{{ fmt(d.expensePurchase) }} / {{ fmt(d.taxAmount) }}</div>
-          <div class="kpi-foot">费用合计 {{ fmt(d.expenseTotal) }}</div>
+          <div class="kpi-foot">{{ $tt('费用合计') }} {{ fmt(d.expenseTotal) }}</div>
         </div>
       </el-col>
     </el-row>
@@ -200,22 +196,22 @@
     <el-dialog v-model="breakdownVisible" :title="$tt('毛利与净利润构成')" width="640px" top="8vh" append-to-body>
       <table class="breakdown-table">
         <tbody>
-          <tr><td>不含税营收</td><td>{{ fmt(d.grossBaseNet) }}</td></tr>
-          <tr><td>销售成本</td><td>{{ fmt(d.periodCost) }}</td></tr>
-          <tr class="strong"><td>毛利</td><td>{{ fmt(d.grossProfit) }}</td></tr>
-          <tr><td>销售费用</td><td>{{ fmt(d.expenseSale) }}</td></tr>
-          <tr><td>采购费用单金额</td><td>{{ fmt(d.expensePurchase) }}</td></tr>
-          <tr><td>税金</td><td>{{ fmt(d.taxAmount) }}</td></tr>
-          <tr class="strong"><td>净利润</td><td>{{ fmt(d.netProfit) }}</td></tr>
+          <tr><td>{{ $tt('不含税营收') }}</td><td>{{ fmt(d.grossBaseNet) }}</td></tr>
+          <tr><td>{{ $tt('销售成本') }}</td><td>{{ fmt(d.periodCost) }}</td></tr>
+          <tr class="strong"><td>{{ $tt('毛利') }}</td><td>{{ fmt(d.grossProfit) }}</td></tr>
+          <tr><td>{{ $tt('销售费用') }}</td><td>{{ fmt(d.expenseSale) }}</td></tr>
+          <tr><td>{{ $tt('采购费用单金额') }}</td><td>{{ fmt(d.expensePurchase) }}</td></tr>
+          <tr><td>{{ $tt('税金') }}</td><td>{{ fmt(d.taxAmount) }}</td></tr>
+          <tr class="strong"><td>{{ $tt('净利润') }}</td><td>{{ fmt(d.netProfit) }}</td></tr>
         </tbody>
       </table>
       <div class="breakdown-cost">
-        <div>成本明细行数：{{ nvl(costStats.totalRows) }}</div>
-        <div :class="{ 'warn-text': nvl(costStats.missingRows) > 0 }">成本缺失：{{ nvl(costStats.missingRows) }} 行</div>
-        <div :class="{ 'warn-text': nvl(costStats.abnormalRows) > 0 }">成本异常：{{ nvl(costStats.abnormalRows) }} 行</div>
-        <div v-if="costSourceText">成本来源：{{ costSourceText }}</div>
-        <div class="breakdown-tip">毛利按已取得成本的明细计算，成本缺失的明细不参与。</div>
-        <div class="breakdown-tip">成本顺序：单据成本、成本核算单、库存移动平均成本、最近采购价。</div>
+        <div>{{ $tt('成本明细行数：') }}{{ nvl(costStats.totalRows) }}</div>
+        <div :class="{ 'warn-text': nvl(costStats.missingRows) > 0 }">{{ $tt('成本缺失：') }}{{ nvl(costStats.missingRows) }} {{ $tt('行') }}</div>
+        <div :class="{ 'warn-text': nvl(costStats.abnormalRows) > 0 }">{{ $tt('成本异常：') }}{{ nvl(costStats.abnormalRows) }} {{ $tt('行') }}</div>
+        <div v-if="costSourceText">{{ $tt('成本来源：') }}{{ costSourceText }}</div>
+        <div class="breakdown-tip">{{ $tt('毛利按已取得成本的明细计算，成本缺失的明细不参与。') }}</div>
+        <div class="breakdown-tip">{{ $tt('成本顺序：单据成本、成本核算单、库存移动平均成本、最近采购价。') }}</div>
       </div>
     </el-dialog>
 

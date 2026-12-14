@@ -2,9 +2,9 @@
   <BillDetailReportPage
     api-base="/report/inventory/stock-check-detail"
     page-key="StockCheckDetailReport"
-    title="库存盘点单明细报表"
+    :title="$tt('库存盘点单明细报表')"
     badge="STOCK CHECK DETAIL"
-    sub-title="库存单据主表与商品明细拍平成一张表 · 全部字段可勾选 · 全部字段可筛选 · 默认加载本月"
+    :sub-title="$tt('库存单据主表与商品明细拍平成一张表 · 全部字段可勾选 · 全部字段可筛选 · 默认加载本月')"
     back-path="/inventory/stock-checks"
     export-name="库存盘点单明细报表"
   />

@@ -9,7 +9,7 @@
       <div v-if="visible" class="cs-panel" :style="{ top: panelTop + 'px', zIndex: panelZIndex }" @click.stop>
         <!-- 头部 -->
         <div class="cs-header">
-          <span class="cs-title">{{ title || '列设置' }}</span>
+          <span class="cs-title">{{ title || $tt('列设置') }}</span>
           <el-icon class="cs-close-btn" @click="handleClose"><Close /></el-icon>
         </div>
 

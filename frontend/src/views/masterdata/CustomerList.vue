@@ -5,10 +5,10 @@
       <div class="filter-bar">
         <el-input v-model="search.keyword" :placeholder="$tt('客户编码/名称')" style="width:220px;" clearable @keyup.enter="handleSearch" />
         <el-select v-model="search.crmStatus" :placeholder="$tt('CRM状态')" style="width:140px;" clearable filterable>
-          <el-option v-for="s in crmStatusOptions" :key="s" :label="s" :value="s" />
+          <el-option v-for="s in crmStatusOptions" :key="s" :label="$dt(s)" :value="s" />
         </el-select>
         <el-select v-model="search.industry" :placeholder="$tt('所属行业')" style="width:140px;" clearable filterable>
-          <el-option v-for="s in industryOptions" :key="s" :label="s" :value="s" />
+          <el-option v-for="s in industryOptions" :key="s" :label="$dt(s)" :value="s" />
         </el-select>
         <el-button type="primary" v-permission="perm('query')" @click="handleSearch">{{ $tt("查询") }}</el-button>
         <el-button v-permission="perm('reset')" @click="handleReset">{{ $tt("重置") }}</el-button>
@@ -60,7 +60,7 @@
     </el-card>
 
     <!-- 新增/编辑弹窗 -->
-    <el-dialog v-model="dialogVisible" :title="editForm.customerId ? '编辑客户' : '新增客户'" width="680px" @close="resetForm">
+    <el-dialog v-model="dialogVisible" :title="editForm.customerId ? $tt('编辑客户') : $tt('新增客户')" width="680px" @close="resetForm">
       <el-form :model="editForm" :rules="rules" ref="formRef" label-width="100px">
         <el-divider content-position="left">{{ $tt("基础信息") }}</el-divider>
         <el-row :gutter="16">
@@ -84,7 +84,7 @@
           <el-col :span="12">
             <el-form-item :label="$tf('所属行业')">
               <el-select v-model="editForm.industry" :placeholder="$tt('请选择行业')" filterable clearable style="width:100%">
-                <el-option v-for="s in industryOptions" :key="s" :label="s" :value="s" />
+                <el-option v-for="s in industryOptions" :key="s" :label="$dt(s)" :value="s" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -144,7 +144,7 @@
           <el-col :span="12">
             <el-form-item :label="$tf('CRM状态')">
               <el-select v-model="editForm.crmStatus" style="width:100%">
-                <el-option v-for="s in crmStatusOptions" :key="s" :label="s" :value="s" />
+                <el-option v-for="s in crmStatusOptions" :key="s" :label="$dt(s)" :value="s" />
               </el-select>
             </el-form-item>
           </el-col>

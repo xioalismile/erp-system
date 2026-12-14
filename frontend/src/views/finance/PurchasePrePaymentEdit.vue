@@ -10,7 +10,7 @@
         <div class="title-area">
           <div class="title-row">
             <el-icon class="title-icon"><Document /></el-icon>
-            <span class="page-title">{{ isEdit ? '采购预付款单' : '新增采购预付款单' }}</span>
+            <span class="page-title">{{ isEdit ? $tt('采购预付款单') : $tt('新增采购预付款单') }}</span>
             <span v-if="form.paymentNo" class="order-no">
               <el-icon><Collection /></el-icon>
               {{ form.paymentNo }}
@@ -61,8 +61,7 @@
           <!-- 单据信息 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>单据信息
-            </div>
+              <span class="section-bar"></span>{{ $tt('单据信息') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('单号')">
                 <el-input v-model="form.paymentNo" :placeholder="docCodePlaceholder" :disabled="!isDraft" class="field-input" />
@@ -83,8 +82,7 @@
           <!-- 供应商信息 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>供应商信息
-            </div>
+              <span class="section-bar"></span>{{ $tt('供应商信息') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('供应商')" prop="supplierId" required>
                 <el-input v-model="form.supplierName" :placeholder="$tt('选择供应商')" readonly class="field-input" :disabled="!isDraft">
@@ -107,8 +105,7 @@
           <!-- 交易信息 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>交易信息
-            </div>
+              <span class="section-bar"></span>{{ $tt('交易信息') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('币别')">
                 <el-select v-model="form.currencyCode" :placeholder="$tt('选择币别')" class="field-input" :disabled="!isDraft || !foreignCurrencyEnabled" @change="onCurrencyChange">
@@ -130,8 +127,7 @@
           <!-- 备注 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>其他
-            </div>
+              <span class="section-bar"></span>{{ $tt('其他') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('备注')" class="span-all">
                 <el-input v-model="form.remark" type="textarea" :rows="2" class="field-input" :disabled="!isDraft" :placeholder="$tt('请输入备注信息')" />
@@ -147,9 +143,9 @@
       v-model:collapsed="collapsed.items"
       :items="form.items"
       page-key="PurchasePrePaymentEdit_items"
-      title="核销明细"
-      subtitle="核销明细"
-      col-setting-title="核销明细列设置"
+      :title="$tt('核销明细')"
+      :subtitle="$tt('核销明细')"
+      :col-setting-title="$tt('核销明细列设置')"
       :columns="detailColumns"
       :custom-columns="[]"
       :readonly="!isDraft"
@@ -159,8 +155,7 @@
     >
       <template #actions>
         <el-button v-permission="perm('addRow')" size="small" type="primary" @click="addItem" :disabled="!isDraft">
-          <el-icon><Plus /></el-icon>添加明细
-        </el-button>
+          <el-icon><Plus /></el-icon>{{ $tt('添加明细') }} </el-button>
       </template>
       <template #cell-accountName="{ row }">
         <el-select v-model="row.accountId" size="small" filterable clearable :placeholder="$tt('选择银行账户')" :disabled="!isDraft" style="width:100%" @change="(v) => onPickDetailAccount(row, v)">
@@ -195,8 +190,8 @@
           v-model="form.attachmentUrls"
           type="purchase-pre-payment"
           :disabled="!isDraft"
-          button-text="上传附件"
-          tip-text="支持图片、PDF、Word、Excel 等文件"
+          :button-text="$tt('上传附件')"
+          :tip-text="$tt('支持图片、PDF、Word、Excel 等文件')"
         />
       </div>
     </div>
@@ -214,14 +209,14 @@
           <el-row :gutter="16">
             <el-col :span="8" v-for="field in section.fields" :key="field.prop">
               <el-form-item :label="$tf(field.label)" :required="field.required || isFieldRequired(field.prop)">
-                <el-input v-if="field.type === 'input'" v-model="form[field.prop]" :placeholder="field.placeholder || '请输入'" :disabled="!isDraft" />
+                <el-input v-if="field.type === 'input'" v-model="form[field.prop]" :placeholder="field.placeholder || $tt('请输入')" :disabled="!isDraft" />
                 <el-input-number v-else-if="field.type === 'number'" v-model="form[field.prop]" :precision="field.precision" :min="0" :step="0.1" controls-position="right" style="width:100%" :disabled="!isDraft" />
-                <el-input v-else-if="field.type === 'textarea'" v-model="form[field.prop]" type="textarea" :rows="2" :placeholder="field.placeholder || '请输入'" :disabled="!isDraft" />
+                <el-input v-else-if="field.type === 'textarea'" v-model="form[field.prop]" type="textarea" :rows="2" :placeholder="field.placeholder || $tt('请输入')" :disabled="!isDraft" />
                 <el-select v-else-if="field.type === 'select'" v-model="form[field.prop]" :placeholder="$tt('请选择')" style="width:100%" :disabled="!isDraft">
                   <el-option v-for="opt in (field.options || [])" :key="opt.value" :label="$tf(opt.label)" :value="opt.value" />
                 </el-select>
                 <el-date-picker v-else-if="field.type === 'date'" v-model="form[field.prop]" type="date" value-format="YYYY-MM-DD" :placeholder="$tt('选择日期')" style="width:100%" :disabled="!isDraft" />
-                <el-input v-else v-model="form[field.prop]" :placeholder="field.placeholder || '请输入'" :disabled="!isDraft" />
+                <el-input v-else v-model="form[field.prop]" :placeholder="field.placeholder || $tt('请输入')" :disabled="!isDraft" />
               </el-form-item>
             </el-col>
           </el-row>
@@ -233,7 +228,7 @@
     <ApprovalFlowTimeline bill-type="PURCHASE_PRE_PAYMENT" :bill-id="form.id" :status="form.status" />
 
     <!-- 供应商选择弹窗 -->
-    <el-dialog v-model="supplierPickerVisible" :title="$tf('选择供应商')" width="700px">
+    <el-dialog v-model="supplierPickerVisible" :title="$tf($tt('选择供应商'))" width="700px">
       <el-input v-model="supplierKeyword" :placeholder="$tt('输入供应商名称搜索')" clearable style="margin-bottom:10px;">
         <template #prefix><el-icon><Search /></el-icon></template>
       </el-input>
@@ -247,7 +242,7 @@
     </el-dialog>
 
     <!-- 订单选择弹窗（占位：使用采购订单接口，若无则手动输入） -->
-    <el-dialog v-model="orderPickerVisible" :title="$tf('选择采购订单')" width="700px" @open="searchOrders">
+    <el-dialog v-model="orderPickerVisible" :title="$tf($tt('选择采购订单'))" width="700px" @open="searchOrders">
       <div class="muted-tip">{{ $tt("提示：从已生效的采购订单中选择关联订单") }}</div>
       <el-input v-model="orderKeyword" :placeholder="$tt('输入订单号搜索')" clearable style="margin:10px 0;" @keyup.enter="searchOrders">
         <template #prefix><el-icon><Search /></el-icon></template>
@@ -266,7 +261,7 @@
     </el-dialog>
 
     <!-- 核销弹窗 -->
-    <el-dialog v-model="writeOffDialog" :title="$tf('核销预付款单')" width="700px" :close-on-click-modal="false">
+    <el-dialog v-model="writeOffDialog" :title="$tf($tt('核销预付款单'))" width="700px" :close-on-click-modal="false">
       <div class="write-off-info">
         <div class="info-line"><span class="label">{{ $tt("单号：") }}</span>{{ form.paymentNo }}</div>
         <div class="info-line"><span class="label">{{ $tt("供应商：") }}</span>{{ form.supplierName }}</div>
@@ -302,8 +297,7 @@
         </el-table-column>
       </el-table>
       <el-button v-permission="perm('addRow')" size="small" type="primary" plain style="margin-top:8px;" @click="writeOffItems.push({ sourceId: null, sourceNo: '', sourceType: 'purchase_order', amount: 0 })">
-        <el-icon><Plus /></el-icon>添加核销行
-      </el-button>
+        <el-icon><Plus /></el-icon>{{ $tt('添加核销行') }} </el-button>
       <template #footer>
         <el-button v-permission="perm('dlgCancel')" @click="writeOffDialog = false">{{ $tt("取消") }}</el-button>
         <el-button v-permission="perm('dlgConfirm')" type="primary" @click="confirmWriteOff">{{ $tt("确认核销") }}</el-button>
@@ -311,7 +305,7 @@
     </el-dialog>
 
     <!-- 驳回弹窗 -->
-    <el-dialog v-model="rejectDialog" :title="$tf('驳回单据')" width="420px">
+    <el-dialog v-model="rejectDialog" :title="$tf($tt('驳回单据'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('驳回原因')">
           <el-input v-model="rejectReason" type="textarea" :rows="3" :placeholder="$tt('请输入驳回原因')" />
@@ -324,7 +318,7 @@
     </el-dialog>
 
     <!-- 作废弹窗 -->
-    <el-dialog v-model="voidDialog" :title="$tf('作废单据')" width="420px">
+    <el-dialog v-model="voidDialog" :title="$tf($tt('作废单据'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('作废原因')">
           <el-input v-model="voidReason" type="textarea" :rows="3" :placeholder="$tt('请输入作废原因')" />

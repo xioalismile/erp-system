@@ -40,22 +40,20 @@
         <el-table-column prop="categoryName" :label="$tf('分类名称')" min-width="200" show-overflow-tooltip />
         <el-table-column :label="$tf('层级')" width="90" align="center">
           <template #default="{ row }">
-            <el-tag :type="levelTagType(row.categoryLevel)" size="small">{{ row.categoryLevel }}级</el-tag>
+            <el-tag :type="levelTagType(row.categoryLevel)" size="small">{{ row.categoryLevel }}{{ $tt('级') }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="sortOrder" :label="$tf('排序')" width="90" align="center" />
         <el-table-column :label="$tf('状态')" width="100" align="center">
           <template #default="{ row }">
-            <el-tag :type="row.status === '启用' ? 'success' : 'info'" size="small">{{ $dt(row.status || '启用') }}</el-tag>
+            <el-tag :type="row.status === '启用' ? 'success' : 'info'" size="small">{{ $dt(row.status || $tt('启用')) }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="remark" :label="$tf('备注')" min-width="160" show-overflow-tooltip />
       </el-table>
 
       <div class="tree-tip">
-        <el-icon><InfoFilled /></el-icon>
-        共 {{ total }} 条分类，已默认展开全部层级。点击「新增子分类」可在选中分类下级创建，编码规则：1位系列码 + 2位型号码 + 3位芯片类型码 + 4位流水号。
-      </div>
+        <el-icon><InfoFilled /></el-icon> {{ $tt('共') }} {{ total }} {{ $tt('条分类，已默认展开全部层级。点击「新增子分类」可在选中分类下级创建，编码规则：1位系列码 + 2位型号码 + 3位芯片类型码 + 4位流水号。') }} </div>
     </el-card>
   </div>
 </template>

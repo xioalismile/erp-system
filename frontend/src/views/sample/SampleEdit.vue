@@ -10,7 +10,7 @@
         <div class="title-area">
           <div class="title-row">
             <el-icon class="title-icon"><Document /></el-icon>
-            <span class="page-title">{{ isEdit ? '打样单' : '新增打样单' }}</span>
+            <span class="page-title">{{ isEdit ? $tt('打样单') : $tt('新增打样单') }}</span>
             <span v-if="form.sampleNo" class="order-no">
               <el-icon><Collection /></el-icon>
               {{ form.sampleNo }}
@@ -59,8 +59,7 @@
           <!-- 单据信息 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>单据信息
-            </div>
+              <span class="section-bar"></span>{{ $tt('单据信息') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('打样单号')">
                 <el-input v-model="form.sampleNo" :placeholder="docCodePlaceholder" :disabled="!isDraft" class="field-input" />
@@ -102,8 +101,7 @@
           <!-- 客户与物料 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>客户与物料
-            </div>
+              <span class="section-bar"></span>{{ $tt('客户与物料') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('客户')" prop="customerId">
                 <el-select v-model="form.customerId" filterable clearable :placeholder="$tt('选择客户')" class="field-input" :disabled="!isDraft" @change="onCustomerChange">
@@ -144,8 +142,7 @@
           <!-- 进度与安排 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>进度与安排
-            </div>
+              <span class="section-bar"></span>{{ $tt('进度与安排') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('打样进度')">
                 <el-select :model-value="form.progress" filterable allow-create default-first-option :placeholder="$tt('选择或输入进度')" class="field-input" :disabled="!canEditProgress" @change="onProgressChange">
@@ -182,8 +179,7 @@
           <!-- 其他 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>其他
-            </div>
+              <span class="section-bar"></span>{{ $tt('其他') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('备注')" class="span-all">
                 <el-input v-model="form.remark" type="textarea" :rows="2" class="field-input" :disabled="!isDraft" :placeholder="$tt('备注说明')" />
@@ -201,7 +197,7 @@
                 <el-select
                   v-if="field.type === 'select'"
                   v-model="form[field.prop]"
-                  :placeholder="field.placeholder || '请选择'"
+                  :placeholder="field.placeholder || $tt('请选择')"
                   :filterable="field.filterable !== false"
                   class="field-input"
                   :disabled="!isDraft"
@@ -229,7 +225,7 @@
                   v-model="form[field.prop]"
                   type="date"
                   value-format="YYYY-MM-DD"
-                  :placeholder="field.placeholder || '选择日期'"
+                  :placeholder="field.placeholder || $tt('选择日期')"
                   class="field-input"
                   :disabled="!isDraft"
                 />
@@ -238,14 +234,14 @@
                   v-model="form[field.prop]"
                   type="textarea"
                   :rows="field.rows || 3"
-                  :placeholder="field.placeholder || '请输入'"
+                  :placeholder="field.placeholder || $tt('请输入')"
                   class="field-input"
                   :disabled="!isDraft"
                 />
                 <el-input
                   v-else
                   v-model="form[field.prop]"
-                  :placeholder="field.placeholder || '请输入'"
+                  :placeholder="field.placeholder || $tt('请输入')"
                   class="field-input"
                   :disabled="!isDraft"
                 />
@@ -261,8 +257,8 @@
       v-model:collapsed="collapsed.items"
       :items="form.items"
       page-key="SampleEdit_items"
-      title="样品BOM（子件清单）"
-      col-setting-title="样品BOM列设置"
+      :title="$tt('样品BOM（子件清单）')"
+      :col-setting-title="$tt('样品BOM列设置')"
       :columns="itemColumns"
       :custom-columns="itemCustomColumns"
       :readonly="!isDraft"
@@ -272,11 +268,9 @@
     >
       <template #actions>
         <el-button v-permission="perm('pick')" size="small" @click="openMaterialSelector" :disabled="!isDraft">
-          <el-icon><Grid /></el-icon>从物料库选择
-        </el-button>
+          <el-icon><Grid /></el-icon>{{ $tt('从物料库选择') }} </el-button>
         <el-button v-permission="perm('addRow')" size="small" type="primary" @click="addItem" :disabled="!isDraft">
-          <el-icon><Plus /></el-icon>添加子件
-        </el-button>
+          <el-icon><Plus /></el-icon>{{ $tt('添加子件') }} </el-button>
       </template>
       <template #cell-childMaterialId="{ row }">
         <el-select v-model="row.childMaterialId" filterable :placeholder="materialSelectPlaceholder" style="width: 100%" size="small" :disabled="!isDraft" @change="(v) => onItemMaterialChange(row, v)" :filter-method="(val) => materialFilterMethod(val, row, childMaterialOptions)" popper-class="material-select-popper">
@@ -303,8 +297,8 @@
           v-model="form.attachmentUrls"
           type="sample"
           :disabled="!isDraft"
-          button-text="上传附件"
-          tip-text="支持图片、PDF、Word、Excel 等文件"
+          :button-text="$tt('上传附件')"
+          :tip-text="$tt('支持图片、PDF、Word、Excel 等文件')"
         />
       </div>
     </div>
@@ -313,7 +307,7 @@
     <ApprovalFlowTimeline bill-type="SAMPLE_ORDER" :bill-id="form.sampleId" :status="form.status" />
 
     <!-- 取消弹窗 -->
-    <el-dialog v-model="cancelDialog" :title="$tf('取消打样单')" width="420px">
+    <el-dialog v-model="cancelDialog" :title="$tf($tt('取消打样单'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('取消原因')">
           <el-input v-model="cancelReason" type="textarea" :rows="3" :placeholder="$tt('请输入取消原因')" />
@@ -329,7 +323,7 @@
     <!-- 子件选择：沿用原弹窗标题；排除「成品」（成品不能做子件），与明细行下拉 childMaterialOptions 同口径 -->
     <MaterialPickerDialog
       v-model="materialSelectorVisible"
-      :title="$tf('从物料库选择子件')"
+      :title="$tf($tt('从物料库选择子件'))"
       :exclude-fn="(m) => m.materialType === '成品'"
       @confirm="onMaterialPicked"
     />
@@ -338,12 +332,12 @@
     <!-- 主物料为单选：@confirm 回调取 rows[0] 写回表单，业务含义与旧弹窗一致 -->
     <MaterialPickerDialog
       v-model="mainMaterialSelectorVisible"
-      :title="$tf('从物料库选择主物料')"
+      :title="$tf($tt('从物料库选择主物料'))"
       @confirm="onMainMaterialPicked"
     />
 
     <!-- 驳回弹窗 -->
-    <el-dialog v-model="rejectDialog" :title="$tf('驳回单据')" width="420px">
+    <el-dialog v-model="rejectDialog" :title="$tf($tt('驳回单据'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('驳回原因')">
           <el-input v-model="rejectReason" type="textarea" :rows="3" :placeholder="$tt('请输入驳回原因')" />
@@ -356,7 +350,7 @@
     </el-dialog>
 
     <!-- 作废弹窗 -->
-    <el-dialog v-model="voidDialog" :title="$tf('作废单据')" width="420px">
+    <el-dialog v-model="voidDialog" :title="$tf($tt('作废单据'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('作废原因')">
           <el-input v-model="voidReason" type="textarea" :rows="3" :placeholder="$tt('请输入作废原因')" />
@@ -1049,7 +1043,7 @@ async function onConfirm() {
 async function onConvertBom() {
   try {
     await ElMessageBox.confirm(
-      `${tt("确认将打样单 ")}${form.sampleNo}${tt(" 转化为正式BOM？\\n\\n转化后：\\n1. 系统将以样品为父项，子件清单为BOM子项生成新BOM（草稿状态）\\n2. 打样单状态变更为\"已转BOM\"\\n3. 该操作不可重复执行")}`,
+      `${tt("确认将打样单 ")}${form.sampleNo}${(tt(" 转化为正式BOM？") + String.fromCharCode(10, 10) + tt("转化后：") + String.fromCharCode(10) + "1. " + tt("系统将以样品为父项，子件清单为BOM子项生成新BOM（草稿状态）") + String.fromCharCode(10) + "2. " + tt("打样单状态变更为") + tt("「已转BOM」") + String.fromCharCode(10) + "3. " + tt("该操作不可重复执行"))}`,
       tt('打样转BOM'),
       { type: 'warning', confirmButtonText: tt('确认转BOM'), cancelButtonText: tt('取消') }
     )

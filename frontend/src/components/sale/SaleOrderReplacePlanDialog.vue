@@ -1,14 +1,12 @@
 <template>
   <el-dialog
     v-model="visible"
-    :title="$tf('替换发货指示')"
+    :title="$tf($tt('替换发货指示'))"
     width="min(980px, 94vw)"
     :close-on-click-modal="false"
     @open="onOpen"
   >
-    <div class="plan-tip">
-      销售在这里指定"这一行发多少、用哪个替代品"；仓库下推或选单时自动按指示展开，不改变订单行的货品、数量和金额。
-    </div>
+    <div class="plan-tip"> {{ $tt('销售在这里指定"这一行发多少、用哪个替代品"；仓库下推或选单时自动按指示展开，不改变订单行的货品、数量和金额。') }} </div>
 
     <el-descriptions :column="4" size="small" border class="plan-desc">
       <el-descriptions-item label="订单行">{{ item ? item.lineNo : '' }}</el-descriptions-item>
@@ -22,37 +20,37 @@
     </el-descriptions>
 
     <el-table :data="activePlans" size="small" border class="plan-table" v-loading="loading">
-      <el-table-column label="替代货品" min-width="240">
+      <el-table-column :label="$tt('替代货品')" min-width="240">
         <template #default="{ row }">
           <span class="opt-code">{{ row.substituteMaterialCode }}</span>
           <span class="opt-name">{{ row.substituteMaterialName }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="指示数量" width="100" align="right">
+      <el-table-column :label="$tt('指示数量')" width="100" align="right">
         <template #default="{ row }">{{ fmt(row.quantity) }}</template>
       </el-table-column>
-      <el-table-column label="已执行" width="100" align="right">
+      <el-table-column :label="$tt('已执行')" width="100" align="right">
         <template #default="{ row }">{{ fmt(row.turnedDeliveryQuantity) }}</template>
       </el-table-column>
-      <el-table-column label="待执行" width="100" align="right">
+      <el-table-column :label="$tt('待执行')" width="100" align="right">
         <template #default="{ row }">{{ fmt(pendingOf(row)) }}</template>
       </el-table-column>
-      <el-table-column label="单价" width="100" align="right">
+      <el-table-column :label="$tt('单价')" width="100" align="right">
         <template #default="{ row }">{{ fmt(row.unitPrice) }}</template>
       </el-table-column>
-      <el-table-column prop="remark" label="备注" min-width="140" show-overflow-tooltip />
-      <el-table-column label="操作" width="140" align="center">
+      <el-table-column prop="remark" :label="$tt('备注')" min-width="140" show-overflow-tooltip />
+      <el-table-column :label="$tt('操作')" width="140" align="center">
         <template #default="{ row }">
-          <el-button text type="primary" size="small" :disabled="num(row.turnedDeliveryQuantity) > 0" @click="editPlan(row)">编辑</el-button>
-          <el-button text type="warning" size="small" @click="cancelPlan(row)">取消剩余</el-button>
+          <el-button text type="primary" size="small" :disabled="num(row.turnedDeliveryQuantity) > 0" @click="editPlan(row)">{{ $tt('编辑') }}</el-button>
+          <el-button text type="warning" size="small" @click="cancelPlan(row)">{{ $tt('取消剩余') }}</el-button>
         </template>
       </el-table-column>
     </el-table>
 
-    <el-divider content-position="left">{{ editingId ? '编辑指示' : '新增指示' }}</el-divider>
+    <el-divider content-position="left">{{ editingId ? $tt('编辑指示') : $tt('新增指示') }}</el-divider>
 
     <el-form :model="form" inline label-width="76px" class="plan-form">
-      <el-form-item label="替代货品" required>
+      <el-form-item :label="$tt('替代货品')" required>
         <el-select v-model="form.materialId" filterable clearable :placeholder="$tt('选择替代货品')" style="width:260px">
           <el-option
             v-for="c in candidates"
@@ -62,20 +60,20 @@
             :disabled="candidateDisabled(c)"
           />
         </el-select>
-        <el-button size="small" text type="primary" @click="manualVisible = true">手动选择其它货品</el-button>
+        <el-button size="small" text type="primary" @click="manualVisible = true">{{ $tt('手动选择其它货品') }}</el-button>
       </el-form-item>
-      <el-form-item label="数量" required>
+      <el-form-item :label="$tt('数量')" required>
         <el-input-number v-model="form.quantity" :min="0" :max="available" :precision="4" :controls="false" style="width:130px" />
       </el-form-item>
-      <el-form-item label="单价">
+      <el-form-item :label="$tt('单价')">
         <el-input-number v-model="form.unitPrice" :min="0" :precision="4" :controls="false" style="width:130px" />
       </el-form-item>
-      <el-form-item label="备注">
-        <el-input v-model="form.remark" placeholder="改价时建议写明原因" style="width:260px" maxlength="500" />
+      <el-form-item :label="$tt('备注')">
+        <el-input v-model="form.remark" :placeholder="$tt('改价时建议写明原因')" style="width:260px" maxlength="500" />
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" :loading="saving" @click="save">保存指示</el-button>
-        <el-button v-if="editingId" @click="resetForm">取消编辑</el-button>
+        <el-button type="primary" :loading="saving" @click="save">{{ $tt('保存指示') }}</el-button>
+        <el-button v-if="editingId" @click="resetForm">{{ $tt('取消编辑') }}</el-button>
       </el-form-item>
     </el-form>
 

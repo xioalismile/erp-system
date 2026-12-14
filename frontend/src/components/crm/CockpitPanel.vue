@@ -31,7 +31,7 @@
           <div class="ck-funnel-label">{{ s.name }}</div>
           <div class="ck-funnel-bar">
             <i :style="{ width: funnelBarW(s.count), background: s.color }"></i>
-            <span class="ck-funnel-count">{{ s.count }} 个</span>
+            <span class="ck-funnel-count">{{ s.count }} {{ $tt('个') }}</span>
           </div>
         </div>
       </div>
@@ -68,7 +68,7 @@
 
     <!-- 收口一行：预警 + 在途运单/物流异常 + 奖金 -->
     <div class="ck-foot">
-      <span>{{ $tt("待处理预警") }} <b>{{ warn['未处理'] || 0 }}</b> 条（{{ $tt("红") }} {{ warn['红'] || 0 }} / {{ $tt("橙") }} {{ warn['橙'] || 0 }} / {{ $tt("黄") }} {{ warn['黄'] || 0 }}）</span>
+      <span>{{ $tt("待处理预警") }} <b>{{ warn[$tt('未处理')] || 0 }}</b> {{ $tt('条（') }}{{ $tt("红") }} {{ warn[$tt('红')] || 0 }} / {{ $tt("橙") }} {{ warn[$tt('橙')] || 0 }} / {{ $tt("黄") }} {{ warn[$tt('黄')] || 0 }}）</span>
       <span class="ck-sep">|</span>
       <span>
         {{ $tt("我的在途运单") }}
@@ -80,7 +80,7 @@
         <span v-else class="ck-muted">{{ $tt("暂无数据") }}</span>
       </span>
       <span class="ck-sep">|</span>
-      <span>{{ $tt("本月过程奖金预测") }} <b>{{ bonus.bonusAmount || 0 }}</b> 元</span>
+      <span>{{ $tt("本月过程奖金预测") }} <b>{{ bonus.bonusAmount || 0 }}</b> {{ $tt('元') }}</span>
       <div style="flex:1"></div>
       <el-button link type="primary" @click="$router.push('/crm/warning')">{{ $tt("去处理预警") }}</el-button>
       <el-button link type="primary" @click="$router.push({ path: '/crm/sales-activity', query: { tab: 'daily' } })">{{ $tt("看每日任务") }}</el-button>
@@ -91,7 +91,7 @@
       <span>{{ $tt("每周") }} {{ showRate(bonus.weeklyRate) }}</span>
       <span>{{ $tt("私海联系率") }} {{ showRate(bonus.privateContactRate) }}</span>
       <span>{{ $tt("RFID 覆盖") }} {{ showRate(bonus.rfidRate) }}</span>
-      <span :class="bonus.allPass ? 'ok' : 'bad'">{{ bonus.allPass ? '四项全达标' : '未全达标（奖金 0 元）' }}</span>
+      <span :class="bonus.allPass ? 'ok' : 'bad'">{{ bonus.allPass ? $tt('四项全达标') : $tt('未全达标（奖金 0 元）') }}</span>
     </div>
   </div>
 </template>

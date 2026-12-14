@@ -57,7 +57,7 @@
     </el-card>
 
     <!-- 流程编辑弹窗 -->
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑审批流程' : '新建审批流程'" width="95%" top="2vh"
+    <el-dialog v-model="dialogVisible" :title="isEdit ? $tt('编辑审批流程') : $tt('新建审批流程')" width="95%" top="2vh"
                :close-on-click-modal="false" destroy-on-close>
       <div class="flow-edit-wrap">
         <!-- 基础信息 -->
@@ -96,10 +96,7 @@
             <el-button size="small" type="primary" plain :icon="Plus" class="route-add-btn"
                        :disabled="!formData.billType" v-permission="perm('addRow')" @click="addRouteRule">{{ $tt("添加条件") }}</el-button>
           </div>
-          <div class="route-tip">
-            同一单据类型可创建多个启用流程，系统按「优先级」依次匹配「触发条件」，全部满足则走该流程；无条件的流程作为兜底。
-            条件可使用单据表头的任意字段（含自定义字段），例如：自定义字段「单据类型」等于「特殊销售单」→ 财务+老板审批。
-          </div>
+          <div class="route-tip"> {{ $tt('同一单据类型可创建多个启用流程，系统按「优先级」依次匹配「触发条件」，全部满足则走该流程；无条件的流程作为兜底。 条件可使用单据表头的任意字段（含自定义字段），例如：自定义字段「单据类型」等于「特殊销售单」→ 财务+老板审批。') }} </div>
           <div v-if="!formData.billType" class="route-tip route-warn">{{ $tt("请先选择单据类型，再配置触发条件") }}</div>
           <el-table v-else-if="routeRules.length" :data="routeRules" size="small" border>
             <el-table-column :label="$tf('字段')" min-width="220">
@@ -120,7 +117,7 @@
             <el-table-column :label="$tf('运算符')" width="130">
               <template #default="{ row }">
                 <el-select v-model="row.op" style="width: 100%">
-                  <el-option v-for="(lbl, op) in OP_LABELS" :key="op" :label="lbl" :value="op" />
+                  <el-option v-for="(lbl, op) in OP_LABELS" :key="op" :label="$dt(lbl)" :value="op" />
                 </el-select>
               </template>
             </el-table-column>
@@ -146,7 +143,7 @@
           </el-table>
           <div class="route-preview">
             <span class="preview-label">{{ $tt("生成条件:") }}</span>
-            <code>{{ conditionPreview || '（无条件，作为兜底流程）' }}</code>
+            <code>{{ conditionPreview || $tt('（无条件，作为兜底流程）') }}</code>
           </div>
         </div>
 
@@ -167,7 +164,7 @@
                   <el-option :label="$tf('全部审批')" value="all" />
                   <el-option :label="$tf('依次审批')" value="sequence" />
                 </el-select>
-                <span class="node-order">顺序: {{ node.nodeOrder }}</span>
+                <span class="node-order">{{ $tt('顺序:') }} {{ node.nodeOrder }}</span>
                 <el-button :icon="ArrowUp" size="small" circle v-permission="perm('edit')" @click="moveUp(idx)" :disabled="idx === 0" />
                 <el-button :icon="ArrowDown" size="small" circle v-permission="perm('edit')" @click="moveDown(idx)"
                            :disabled="idx === formData.nodes.length - 1" />
@@ -213,17 +210,11 @@
                     </el-option>
                   </el-select>
                 </div>
-                <div class="approver-tip" v-if="node.approverMode === 'any'">
-                  提示：任选一人模式，运行时由提交人从候选中选择一个审批人
-                </div>
-                <div class="approver-tip" v-else-if="node.approverMode === 'sequence'">
-                  提示：依次审批模式，所有候选人按顺序都需要审批
-                </div>
+                <div class="approver-tip" v-if="node.approverMode === 'any'"> {{ $tt('提示：任选一人模式，运行时由提交人从候选中选择一个审批人') }} </div>
+                <div class="approver-tip" v-else-if="node.approverMode === 'sequence'"> {{ $tt('提示：依次审批模式，所有候选人按顺序都需要审批') }} </div>
               </div>
               <div class="node-approvers" v-if="node.approverMode === 'auto'">
-                <div class="approver-tip">
-                  提示：系统自动通过节点，无需人工审批。流程路由条件命中该流程时单据直接放行生效（如配置条件「客户付款管控分类 = 现结」即可实现现结免审）
-                </div>
+                <div class="approver-tip"> {{ $tt('提示：系统自动通过节点，无需人工审批。流程路由条件命中该流程时单据直接放行生效（如配置条件「客户付款管控分类 = 现结」即可实现现结免审）') }} </div>
               </div>
             </div>
             <el-empty v-if="formData.nodes.length === 0" :description="$tt('暂无节点，请点击「添加节点」创建')" />
@@ -238,11 +229,9 @@
     </el-dialog>
 
     <!-- 条件模板弹窗 -->
-    <el-dialog v-model="conditionDialogVisible" :title="$tf('条件审批模板')" width="800px" append-to-body>
+    <el-dialog v-model="conditionDialogVisible" :title="$tf($tt('条件审批模板'))" width="800px" append-to-body>
       <div class="conditions-wrap">
-        <div class="conditions-tip">
-          条件审批：根据单据字段值决定起始审批节点。例如：金额 ≥ 50000 直接走总经理审批节点
-        </div>
+        <div class="conditions-tip"> {{ $tt('条件审批：根据单据字段值决定起始审批节点。例如：金额 ≥ 50000 直接走总经理审批节点') }} </div>
         <el-table :data="conditions" border style="width: 100%">
           <el-table-column :label="$tf('字段')" width="160">
             <template #default="{ row }">

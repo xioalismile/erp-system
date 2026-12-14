@@ -26,8 +26,7 @@
           @keyup.enter="loadAll"
         />
         <el-button type="primary" :loading="loading" @click="loadAll">
-          <el-icon><Search /></el-icon>查询
-        </el-button>
+          <el-icon><Search /></el-icon>{{ $tt('查询') }} </el-button>
         <el-button @click="resetFilter">{{ $tt("重置") }}</el-button>
       </div>
     </div>
@@ -61,8 +60,7 @@
               <div class="header-actions">
                 <el-tag size="small" type="info">{{ $tt("商机阶段分布") }}</el-tag>
                 <el-button size="small" type="primary" plain @click="openDetail('funnel')">
-                  <el-icon><View /></el-icon> 查看明细
-                </el-button>
+                  <el-icon><View /></el-icon> {{ $tt('查看明细') }} </el-button>
               </div>
             </div>
           </template>
@@ -90,8 +88,7 @@
               <div class="header-actions">
                 <el-tag size="small" type="warning">{{ $tt("按订单金额") }}</el-tag>
                 <el-button size="small" type="primary" plain @click="openDetail('sales-ranking')">
-                  <el-icon><View /></el-icon> 查看明细
-                </el-button>
+                  <el-icon><View /></el-icon> {{ $tt('查看明细') }} </el-button>
               </div>
             </div>
           </template>
@@ -125,12 +122,11 @@
               <span class="card-title"><el-icon><PieChart /></el-icon>{{ $tt("客户分析") }}</span>
               <div class="header-actions">
                 <div class="mini-stats">
-                  <el-tag size="small">客户总数 {{ customerData.totalCustomers }}</el-tag>
-                  <el-tag size="small" type="success">复购率 {{ formatRate(customerData.repeatRate) }}</el-tag>
+                  <el-tag size="small">{{ $tt('客户总数') }} {{ customerData.totalCustomers }}</el-tag>
+                  <el-tag size="small" type="success">{{ $tt('复购率') }} {{ formatRate(customerData.repeatRate) }}</el-tag>
                 </div>
                 <el-button size="small" type="primary" plain @click="openDetail('customer-analysis')">
-                  <el-icon><View /></el-icon> 查看明细
-                </el-button>
+                  <el-icon><View /></el-icon> {{ $tt('查看明细') }} </el-button>
               </div>
             </div>
           </template>
@@ -160,12 +156,11 @@
               <span class="card-title"><el-icon><Money /></el-icon>{{ $tt("回款分析") }}</span>
               <div class="header-actions">
                 <div class="mini-stats">
-                  <el-tag size="small" type="success">回款率 {{ formatRate(paymentData.receiveRate) }}</el-tag>
-                  <el-tag size="small" type="danger">逾期 ¥{{ formatMoney(paymentData.totalOverdue) }}</el-tag>
+                  <el-tag size="small" type="success">{{ $tt('回款率') }} {{ formatRate(paymentData.receiveRate) }}</el-tag>
+                  <el-tag size="small" type="danger">{{ $tt('逾期 ¥') }}{{ formatMoney(paymentData.totalOverdue) }}</el-tag>
                 </div>
                 <el-button size="small" type="primary" plain @click="openDetail('payment-analysis')">
-                  <el-icon><View /></el-icon> 查看明细
-                </el-button>
+                  <el-icon><View /></el-icon> {{ $tt('查看明细') }} </el-button>
               </div>
             </div>
           </template>
@@ -218,12 +213,10 @@
             @keyup.enter="loadDetail"
           />
           <el-button type="primary" :loading="detailLoading" @click="loadDetail">
-            <el-icon><Search /></el-icon>查询
-          </el-button>
+            <el-icon><Search /></el-icon>{{ $tt('查询') }} </el-button>
           <el-button @click="resetDetail">{{ $tt("重置") }}</el-button>
           <el-button type="success" plain :loading="detailLoading" @click="handleExportDetail">
-            <el-icon><Download /></el-icon>导出
-          </el-button>
+            <el-icon><Download /></el-icon>{{ $tt('导出') }} </el-button>
         </div>
         <!-- 明细表格 -->
         <el-table

@@ -6,7 +6,7 @@
       class="global-search-input"
       size="default"
       clearable
-      :placeholder="$t('common.globalSearchPlaceholder', '搜索菜单、单号、物料、客户')"
+      :placeholder="$t('common.globalSearchPlaceholder', $tt('搜索菜单、单号、物料、客户'))"
       @input="onInput"
       @focus="onFocus"
       @blur="onBlur"
@@ -25,7 +25,7 @@
         <template v-for="g in visibleGroups" :key="g.key">
           <div class="gs-group-title">
             {{ g.title }}
-            <span v-if="g.failed" class="gs-failed" title="点击重试" @mousedown.stop @click.stop="retry">加载失败，点击重试</span>
+            <span v-if="g.failed" class="gs-failed" :title="$tt('点击重试')" @mousedown.stop @click.stop="retry">{{ $tt('加载失败，点击重试') }}</span>
           </div>
           <div
             v-for="it in g.items"
@@ -37,14 +37,12 @@
             @click="go(it)"
           >
             <span class="gs-item-main">{{ it.main }}</span>
-            <span v-if="it.exact" class="gs-exact">精准</span>
+            <span v-if="it.exact" class="gs-exact">{{ $tt('精准') }}</span>
             <span v-if="it.sub" class="gs-item-sub">{{ it.sub }}</span>
           </div>
         </template>
-        <div v-if="!loading && flatItems.length === 0 && !anyFailed" class="gs-empty">
-          未找到与「{{ keyword }}」相关的结果
-        </div>
-        <div v-if="loading" class="gs-loading">搜索中...</div>
+        <div v-if="!loading && flatItems.length === 0 && !anyFailed" class="gs-empty"> {{ $tt('未找到与「') }}{{ keyword }}{{ $tt('」相关的结果') }} </div>
+        <div v-if="loading" class="gs-loading">{{ $tt('搜索中...') }}</div>
       </div>
     </transition>
   </div>

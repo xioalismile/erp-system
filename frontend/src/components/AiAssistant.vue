@@ -6,7 +6,7 @@
       <span v-if="pendingApproval > 0" class="ai-fab-badge">{{ pendingApproval > 99 ? '99+' : pendingApproval }}</span>
     </div>
 
-    <el-drawer class="ai-assistant-drawer" v-model="visible" :title="$tf('🤖 小楷 · ERP全能智能助手')" direction="rtl" size="80%" :with-header="true">
+    <el-drawer class="ai-assistant-drawer" v-model="visible" :title="$tf($tt('🤖 小楷 · ERP全能智能助手'))" direction="rtl" size="80%" :with-header="true">
       <div class="channel-tabs">
         <!-- 语音三功能（语音提醒/语音唤醒/语音直发）：客户包（VITE_VOICE_FEATURES=false）整块不显示 -->
         <template v-if="VOICE_FEATURES_ENABLED">
@@ -66,7 +66,7 @@
 
       <div class="chat-area" ref="chatArea">
         <div v-for="(msg, i) in messages" :key="i" :class="['msg', msg.role, { 'legacy-ui': !AI_UI_V2 && msg.role === 'bot' }]">
-          <div class="msg-role">{{ msg.role === 'user' ? '👤 我' : '🤖 小楷' }}</div>
+          <div class="msg-role">{{ msg.role === 'user' ? $tt('👤 我') : $tt('🤖 小楷') }}</div>
           <div v-if="msg.images && msg.images.length > 0" class="msg-images">
             <img v-for="(img, idx) in msg.images" :key="idx" :src="img" class="msg-image" />
           </div>
@@ -98,13 +98,12 @@
           <div v-if="msg.imageSearchResult && msg.imageSearchResult.success && msg.imageSearchResult.matched" class="image-search-result">
             <div class="image-search-header">
               <span class="result-title">{{ $tt("🔍 以图识图结果") }}</span>
-              <el-tag :type="getAccuracyTagType(msg.imageSearchResult.accuracyLevel)" size="small" effect="dark">
-                准确度: {{ msg.imageSearchResult.accuracyLevel }} ({{ msg.imageSearchResult.topSimilarity.toFixed(1) }}%)
+              <el-tag :type="getAccuracyTagType(msg.imageSearchResult.accuracyLevel)" size="small" effect="dark"> {{ $tt('准确度:') }} {{ msg.imageSearchResult.accuracyLevel }} ({{ msg.imageSearchResult.topSimilarity.toFixed(1) }}%)
               </el-tag>
             </div>
 
             <div v-if="msg.imageSearchResult.materials && msg.imageSearchResult.materials.length > 0" class="matched-materials">
-              <div class="section-subtitle">匹配物料 ({{ msg.imageSearchResult.materials.length }} 个)</div>
+              <div class="section-subtitle">{{ $tt('匹配物料 (') }}{{ msg.imageSearchResult.materials.length }} {{ $tt('个)') }}</div>
               <div class="material-list">
                 <div 
                   v-for="(mat, idx) in msg.imageSearchResult.materials" 
@@ -118,7 +117,7 @@
                   <div class="mat-info">
                     <div class="mat-name">{{ mat.materialName }}</div>
                     <div class="mat-code">{{ mat.materialCode }}</div>
-                    <div v-if="mat.model" class="mat-spec">规格: {{ mat.model }}</div>
+                    <div v-if="mat.model" class="mat-spec">{{ $tt('规格:') }} {{ mat.model }}</div>
                     <div class="mat-similarity">
                       <el-progress 
                         :percentage="mat.similarity" 
@@ -131,9 +130,7 @@
             </div>
 
             <div v-if="msg.imageSearchResult.documents && msg.imageSearchResult.documents.length > 0" class="related-docs">
-              <div class="section-subtitle">
-                📄 相关单据 ({{ msg.imageSearchResult.documents.length }} 条)
-              </div>
+              <div class="section-subtitle"> {{ $tt('📄 相关单据 (') }}{{ msg.imageSearchResult.documents.length }} {{ $tt('条)') }} </div>
               <div class="doc-list">
                 <div 
                   v-for="(doc, idx) in msg.imageSearchResult.documents" 
@@ -144,12 +141,12 @@
                     <el-link type="primary" :underline="false" class="doc-no" @click="openDocDetail(doc)">
                       {{ doc.documentNo }}
                     </el-link>
-                    <div v-if="doc.customerName" class="doc-customer">客户: {{ doc.customerName }}</div>
-                    <div v-if="doc.orderDate" class="doc-date">日期: {{ doc.orderDate }}</div>
+                    <div v-if="doc.customerName" class="doc-customer">{{ $tt('客户:') }} {{ doc.customerName }}</div>
+                    <div v-if="doc.orderDate" class="doc-date">{{ $tt('日期:') }} {{ doc.orderDate }}</div>
                   </div>
                   <div class="doc-right">
-                    <div v-if="doc.quantity" class="doc-qty">数量: {{ doc.quantity }}</div>
-                    <div v-if="doc.amount" class="doc-amount">金额: ¥{{ doc.amount }}</div>
+                    <div v-if="doc.quantity" class="doc-qty">{{ $tt('数量:') }} {{ doc.quantity }}</div>
+                    <div v-if="doc.amount" class="doc-amount">{{ $tt('金额: ¥') }}{{ doc.amount }}</div>
                     <el-tag v-if="doc.status" :type="getStatusTagType(doc.status)" size="small">
                       {{ $dt(doc.status) }}
                     </el-tag>
@@ -165,7 +162,7 @@
           
           <div v-if="msg.actionResult && msg.actionResult.success && msg.actionResult.data && msg.actionResult.data.length > 0" class="msg-result">
             <div class="result-header">
-              <span class="result-title">📊 查询结果 ({{ msg.actionResult.total }} 条)</span>
+              <span class="result-title">{{ $tt('📊 查询结果 (') }}{{ msg.actionResult.total }} {{ $tt('条)') }}</span>
               <el-tooltip :content="$tt('点击编码/单号列可跳转到详情页')" placement="top">
                 <el-tag size="small" type="info" effect="plain">{{ $tt("💡 可点击") }}</el-tag>
               </el-tooltip>
@@ -199,7 +196,7 @@
           <div v-if="msg.actionResult && msg.actionResult.taskId" class="msg-action">
             <div class="task-card">
               <div class="task-head">
-                <span class="task-title">任务 {{ msg.actionResult.taskNo || ('#' + msg.actionResult.taskId) }}</span>
+                <span class="task-title">{{ $tt('任务') }} {{ msg.actionResult.taskNo || ('#' + msg.actionResult.taskId) }}</span>
                 <span class="task-status" :class="'ts-' + taskStatusClass(msg.actionResult.status)">{{ msg.actionResult.status }}</span>
               </div>
               <div v-if="msg.actionResult.goal" class="task-goal">{{ msg.actionResult.goal }}</div>
@@ -218,44 +215,39 @@
                   size="small" type="primary" plain
                   :loading="msg.taskRetrying"
                   v-permission="perm('dlgConfirm')"
-                  @click="retryTask(msg)">
-                  重跑失败步骤
-                </el-button>
+                  @click="retryTask(msg)"> {{ $tt('重跑失败步骤') }} </el-button>
                 <el-button
                   v-if="hasCreatedSteps(msg.actionResult)"
                   size="small" type="danger" plain
                   :loading="msg.taskUndoing"
                   v-permission="perm('dlgConfirm')"
-                  @click="undoTask(msg)">
-                  撤销本次新建
-                </el-button>
+                  @click="undoTask(msg)"> {{ $tt('撤销本次新建') }} </el-button>
               </div>
             </div>
           </div>
 
           <div v-if="msg.actionResult && msg.actionResult.success && msg.actionResult.id" class="msg-action">
             <div class="success-card">
-              <div class="success-title">✅ 已创建{{ createdEntityLabel(msg.actionResult) }}</div>
+              <div class="success-title">{{ $tt('✅ 已创建') }}{{ createdEntityLabel(msg.actionResult) }}</div>
               <div class="success-info">
                 <span v-if="msg.actionResult.name" class="success-name">{{ msg.actionResult.name }}</span>
                 <span v-if="msg.actionResult.code && msg.actionResult.code !== msg.actionResult.name" class="success-code">{{ msg.actionResult.code }}</span>
               </div>
-              <el-button v-if="hasCreatedRoute(msg.actionResult)" v-permission="perm('view')" type="primary" size="small" text bg @click="openCreatedEntity(msg.actionResult)">
-                查看{{ createdEntityLabel(msg.actionResult) }} →
+              <el-button v-if="hasCreatedRoute(msg.actionResult)" v-permission="perm('view')" type="primary" size="small" text bg @click="openCreatedEntity(msg.actionResult)"> {{ $tt('查看') }}{{ createdEntityLabel(msg.actionResult) }} →
               </el-button>
             </div>
           </div>
           
           <div v-if="msg.actionResult && !msg.actionResult.success && !msg.actionResult.taskId" class="msg-action">
-            <el-alert :title="'❌ 操作失败: ' + msg.actionResult.message" type="error" :closable="false" show-icon />
+            <el-alert :title="$tt('❌ 操作失败: ') + msg.actionResult.message" type="error" :closable="false" show-icon />
           </div>
 
           <!-- 失败/部分成功明细：必须让用户看到"为什么失败"，而不是只回一句成功或失败 -->
           <div v-if="msg.actionResult && msg.actionResult.errorMessages && msg.actionResult.errorMessages.length > 0" class="msg-action">
-            <div class="err-title">失败/提示明细（{{ msg.actionResult.errorMessages.length }} 条）</div>
+            <div class="err-title">{{ $tt('失败/提示明细（') }}{{ msg.actionResult.errorMessages.length }} {{ $tt('条）') }}</div>
             <div class="err-list">
               <div v-for="(line, idx) in msg.actionResult.errorMessages.slice(0, 20)" :key="idx" class="err-line">· {{ line }}</div>
-              <div v-if="msg.actionResult.errorMessages.length > 20" class="err-line">…还有 {{ msg.actionResult.errorMessages.length - 20 }} 条</div>
+              <div v-if="msg.actionResult.errorMessages.length > 20" class="err-line">{{ $tt('…还有') }} {{ msg.actionResult.errorMessages.length - 20 }} {{ $tt('条') }}</div>
             </div>
           </div>
 
@@ -267,7 +259,7 @@
                无共同键只显示主查询结果，其余留在执行过程），明细模式始终可见 -->
           <div v-if="answerMode === 'detail' && mergedResult(msg)" class="msg-result">
             <div class="result-header">
-              <span class="result-title">📊 结果表 ({{ mergedResult(msg).rows.length }} 条)</span>
+              <span class="result-title">{{ $tt('📊 结果表 (') }}{{ mergedResult(msg).rows.length }} {{ $tt('条)') }}</span>
               <span v-if="mergedResult(msg).mergeHint" class="result-merge-hint">{{ mergedResult(msg).mergeHint }}</span>
             </div>
             <div class="result-table-wrap">
@@ -310,15 +302,13 @@
               <div class="step-content">
                 <pre class="confirm-summary">{{ step.content }}</pre>
                 <div v-if="!step.confirmStatus" class="confirm-buttons">
-                  <el-button type="primary" size="small" v-permission="perm('dlgConfirm')" :loading="step.confirming" @click="confirmWriteTool(step)">
-                    ✓ 确认执行
-                  </el-button>
+                  <el-button type="primary" size="small" v-permission="perm('dlgConfirm')" :loading="step.confirming" @click="confirmWriteTool(step)"> {{ $tt('✓ 确认执行') }} </el-button>
                   <el-button size="small" v-permission="perm('dlgCancel')" @click="cancelWriteTool(step)">{{ $tt("取消") }}</el-button>
                   <span class="confirm-hint" v-if="AI_UI_V2">{{ $tt("也可以直接回复「确认」") }}</span>
                 </div>
                 <el-alert v-if="step.confirmStatus === 'confirmed'" :title="$tt('已确认执行')" type="success" :closable="false" show-icon />
                 <el-alert v-if="step.confirmStatus === 'cancelled'" :title="$tt('已取消，未做任何数据变更')" type="info" :closable="false" show-icon />
-                <el-alert v-if="step.confirmStatus === 'failed'" :title="'执行失败: ' + (step.confirmMessage || '未知错误')" type="error" :closable="false" show-icon />
+                <el-alert v-if="step.confirmStatus === 'failed'" :title="$tt('执行失败: ') + (step.confirmMessage || $tt('未知错误'))" type="error" :closable="false" show-icon />
                 <el-alert v-if="step.confirmStatus === 'superseded'" :title="$tt('该操作已失效（已被下方新的操作取代）')" type="info" :closable="false" show-icon />
               </div>
             </div>
@@ -345,7 +335,7 @@
                 <span class="tl-title-ico">{{ isMsgRunning(msg) ? '' : '💭' }}</span>
                 <span v-if="isMsgRunning(msg)" class="step-thinking-dots"><i></i><i></i><i></i></span>
                 {{ isMsgRunning(msg) ? $tt("思考中") : $tt("思考链路") }}
-                <span class="tl-count">{{ timelineItems(msg).length }} 步</span>
+                <span class="tl-count">{{ timelineItems(msg).length }} {{ $tt('步') }}</span>
               </span>
               <span class="steps-toggle tl-arrow">{{ msg.stepsExpanded ? '∨' : '›' }}</span>
             </div>
@@ -417,9 +407,9 @@
           <div v-else-if="answerMode === 'detail' && hasProcessSteps(msg)" class="agent-steps msg-steps-process">
             <div class="agent-steps-header clickable" @click="msg.stepsExpanded = !msg.stepsExpanded">
               <span class="steps-title">{{ $tt("💭 查看执行过程") }}</span>
-              <el-tag size="small" type="info" effect="plain">{{ actionCount(msg) + ' 次工具调用' }}</el-tag>
-              <el-tag v-if="errorCount(msg) > 0" size="small" type="danger" effect="plain">{{ errorCount(msg) }} 个错误</el-tag>
-              <span class="steps-toggle">{{ msg.stepsExpanded ? '收起' : '展开' }}</span>
+              <el-tag size="small" type="info" effect="plain">{{ actionCount(msg) + $tt(' 次工具调用') }}</el-tag>
+              <el-tag v-if="errorCount(msg) > 0" size="small" type="danger" effect="plain">{{ errorCount(msg) }} {{ $tt('个错误') }}</el-tag>
+              <span class="steps-toggle">{{ msg.stepsExpanded ? $tt('收起') : $tt('展开') }}</span>
             </div>
             <div v-show="msg.stepsExpanded" class="agent-steps-list">
               <div 
@@ -481,7 +471,7 @@
                     </div>
                   </div>
                   <div v-else class="obs-text">
-                    {{ step.toolResult ? (step.toolResult.message || JSON.stringify(step.toolResult).slice(0, 200)) : '无结果' }}
+                    {{ step.toolResult ? (step.toolResult.message || JSON.stringify(step.toolResult).slice(0, 200)) : $tt('无结果') }}
                   </div>
                 </div>
 
@@ -506,7 +496,7 @@
             <span class="dot">●</span>
             <span class="dot">●</span>
             <span class="dot">●</span>
-            {{ waitSeconds >= 15 ? `AI分析中（${waitSeconds}秒）...` : '思考中...' }}
+            {{ waitSeconds >= 15 ? `AI分析中（${waitSeconds}秒）...` : $tt('思考中...') }}
           </div>
         </div>
       </div>
@@ -546,7 +536,7 @@
         <div class="input-toolbar">
           <input ref="fileInputRef" type="file" multiple style="display:none" @change="handleFileSelect" />
           <span class="tool-btn" @click="triggerFileSelect" :title="$tt('上传图片/文件')">📎</span>
-          <span class="tool-btn" @click="toggleRecord" :class="{ recording: isRecording }" :title="isRecording ? '停止录音' : '语音输入'">
+          <span class="tool-btn" @click="toggleRecord" :class="{ recording: isRecording }" :title="isRecording ? $tt('停止录音') : $tt('语音输入')">
             <span v-if="!isRecording">🎤</span>
             <span v-else class="rec-pulse">🔴</span>
           </span>
@@ -635,21 +625,19 @@
                   :disabled="o.disabled" />
               </el-option-group>
             </el-select>
-            <el-button type="primary" v-permission="perm('query')" @click="send" :loading="loading" class="send-btn">
-              发送
-            </el-button>
+            <el-button type="primary" v-permission="perm('query')" @click="send" :loading="loading" class="send-btn"> {{ $tt('发送') }} </el-button>
           </div>
         </div>
       </div>
     </el-drawer>
 
     <!-- 模型服务商配置对话框 -->
-    <el-dialog v-model="settingsVisible" :title="$tf('⚙️ 设置')" width="640px" :close-on-click-modal="false">
+    <el-dialog v-model="settingsVisible" :title="$tf($tt('⚙️ 设置'))" width="640px" :close-on-click-modal="false">
       <AiAssistantSettingsPanel v-if="settingsVisible" />
     </el-dialog>
 
     <!-- 历史会话（2026-10-22）：只列本人会话，点开接回继续聊，可删除 -->
-    <el-dialog v-model="historyVisible" :title="$tf('🕘 我的历史会话')" width="560px">
+    <el-dialog v-model="historyVisible" :title="$tf($tt('🕘 我的历史会话'))" width="560px">
       <div v-loading="historyLoading" class="history-list">
         <div v-if="!historyLoading && historySessions.length === 0" class="history-empty">
           {{ $tt("还没有历史会话，先去跟小楷聊几句吧") }}
@@ -660,7 +648,7 @@
             <div class="history-item-title">{{ s.title || $tt('新对话') }}</div>
             <div class="history-item-meta">{{ formatSessionTime(s.lastAt) }} · {{ s.messageCount }}{{ $tt(' 条') }}</div>
           </div>
-          <el-button size="small" type="danger" plain @click.stop="removeSession(s)">{{ $tf('删除') }}</el-button>
+          <el-button size="small" type="danger" plain @click.stop="removeSession(s)">{{ $tf($tt('删除')) }}</el-button>
         </div>
       </div>
     </el-dialog>
@@ -3243,10 +3231,9 @@ const undoTask = async (msg) => {
   const task = msg && msg.actionResult
   if (!task || !task.taskId || msg.taskUndoing) return
   try {
-    await ElMessageBox.confirm(
-      '将按创建的反向逐条撤销本次任务新建的数据；被业务数据引用的记录不会删除，撤销会立即停止。是否继续？',
-      '撤销本次新建',
-      { confirmButtonText: '确认撤销', cancelButtonText: '取消', type: 'warning' }
+    await ElMessageBox.confirm(tt('将按创建的反向逐条撤销本次任务新建的数据；被业务数据引用的记录不会删除，撤销会立即停止。是否继续？'),
+      tt('撤销本次新建'),
+      { confirmButtonText: tt('确认撤销'), cancelButtonText: tt('取消'), type: 'warning' }
     )
   } catch (e) {
     return

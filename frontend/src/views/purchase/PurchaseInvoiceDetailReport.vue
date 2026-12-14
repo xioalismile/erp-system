@@ -2,9 +2,9 @@
   <BillDetailReportPage
     api-base="/report/purchase/invoice-detail"
     page-key="PurchaseInvoiceDetailReport"
-    title="采购发票明细报表"
+    :title="$tt('采购发票明细报表')"
     badge="PURCHASE INVOICE DETAIL"
-    sub-title="采购发票主表与商品明细拍平成一张表 · 全部字段可勾选 · 全部字段可筛选 · 默认加载本月"
+    :sub-title="$tt('采购发票主表与商品明细拍平成一张表 · 全部字段可勾选 · 全部字段可筛选 · 默认加载本月')"
     back-path="/purchase/invoices"
     export-name="采购发票明细报表"
   />

@@ -38,8 +38,8 @@
               <span class="tree-label">{{ data.categoryName }}<em v-if="data.deviceCount"> ({{ data.deviceCount }})</em></span>
               <span class="tree-ops">
                 <el-button link size="small" @click.stop="openCategoryAdd(data)">+</el-button>
-                <el-button link size="small" @click.stop="openCategoryEdit(data)">改</el-button>
-                <el-button link type="danger" size="small" @click.stop="removeCategory(data)">删</el-button>
+                <el-button link size="small" @click.stop="openCategoryEdit(data)">{{ $tt('改') }}</el-button>
+                <el-button link type="danger" size="small" @click.stop="removeCategory(data)">{{ $tt('删') }}</el-button>
               </span>
             </span>
           </template>

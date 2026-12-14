@@ -16,32 +16,32 @@
         <el-tab-pane :label="$tf('快速入门')" name="quickstart">
           <div class="help-section">
             <h3>{{ $tt("一、模块概览") }}</h3>
-            <p>财务管理模块含 4 张资金单据（销售预收款、采购预付款、收款单、付款单），以及费用分摊/成本核算/成本配置组成的成本闭环与凭证、报表中心。点击下方任一功能卡片可直达对应说明位置。</p>
+            <p>{{ $tt('财务管理模块含 4 张资金单据（销售预收款、采购预付款、收款单、付款单），以及费用分摊/成本核算/成本配置组成的成本闭环与凭证、报表中心。点击下方任一功能卡片可直达对应说明位置。') }}</p>
             <div class="feature-grid">
               <div v-for="f in features" :key="f.label" class="feature-card" @click="goToDoc(f)" @keyup.enter="goToDoc(f)">
                 <div class="feature-icon">{{ f.icon }}</div>
                 <h4>{{ $tf(f.label) }}</h4>
-                <p>{{ f.desc }}</p>
-                <div class="feature-go">查看手册 -></div>
+                <p>{{ $tt(f.desc) }}</p>
+                <div class="feature-go">{{ $tt('查看手册 ->') }}</div>
               </div>
             </div>
 
             <h3>{{ $tt("二、推荐业务流转") }}</h3>
             <div class="flow-diagram">
-              <div class="flow-step"><div class="step-circle">1</div><div class="step-text">销售侧：订单定金/预收 -> {{ $tt("销售预收款 登记") }}</div></div>
+              <div class="flow-step"><div class="step-circle">1</div><div class="step-text">{{ $tt('销售侧：订单定金/预收 ->') }} {{ $tt("销售预收款 登记") }}</div></div>
               <div class="flow-arrow">-></div>
-              <div class="flow-step"><div class="step-circle">2</div><div class="step-text">采购侧：采购定金/预付 -> {{ $tt("采购预付款 登记") }}</div></div>
+              <div class="flow-step"><div class="step-circle">2</div><div class="step-text">{{ $tt('采购侧：采购定金/预付 ->') }} {{ $tt("采购预付款 登记") }}</div></div>
               <div class="flow-arrow">-></div>
-              <div class="flow-step"><div class="step-circle">3</div><div class="step-text">实际收付款 -> {{ $tt("收款单 / 付款单 核销订单预收与应付") }}</div></div>
+              <div class="flow-step"><div class="step-circle">3</div><div class="step-text">{{ $tt('实际收付款 ->') }} {{ $tt("收款单 / 付款单 核销订单预收与应付") }}</div></div>
               <div class="flow-arrow">-></div>
-              <div class="flow-step"><div class="step-circle">4</div><div class="step-text">费用分摊 -> 成本核算 -> {{ $tt("形成产品成本与报表") }}</div></div>
+              <div class="flow-step"><div class="step-circle">4</div><div class="step-text">{{ $tt('费用分摊 -> 成本核算 ->') }} {{ $tt("形成产品成本与报表") }}</div></div>
             </div>
             <el-alert type="info" :closable="false" show-icon style="margin-top:14px;"
               :title="$tt('财务单据状态体系不统一：收款单/付款单/费用分摊使用中文状态（草稿/待确认/待审核/已确认/已取消），而销售预收款/采购预付款使用数字状态（0-4）。请以各单据实际状态为准。')" />
 
             <h3>{{ $tt("三、单据通用流程（资金类单据）") }}</h3>
             <div class="op-table">
-              <el-table :data="commonFlow" border size="default">
+              <el-table :data="$tv(commonFlow)" border size="default">
                 <el-table-column prop="op" :label="$tf('环节')" width="150" />
                 <el-table-column prop="desc" :label="$tf('说明')" />
               </el-table>
@@ -49,7 +49,7 @@
 
             <h3>{{ $tt("四、通用操作及状态说明") }}</h3>
             <div class="op-table">
-              <el-table :data="commonOps" border size="default">
+              <el-table :data="$tv(commonOps)" border size="default">
                 <el-table-column prop="op" :label="$tf('操作 / 状态')" width="170" />
                 <el-table-column prop="desc" :label="$tf('说明')" />
               </el-table>
@@ -60,8 +60,8 @@
         <!-- ============ 资金单据 ============ -->
         <el-tab-pane v-for="group in groups" :key="group.name" :label="$tf(group.label)" :name="group.name">
           <div v-for="(doc, idx) in group.docs" :key="doc.key" :id="'doc-' + doc.key" class="doc-block">
-            <h2 class="doc-title">{{ idx + 1 }}、{{ doc.title }}</h2>
-            <p class="doc-intro">{{ doc.intro }}</p>
+            <h2 class="doc-title">{{ idx + 1 }}、{{ $tt(doc.title) }}</h2>
+            <p class="doc-intro">{{ $tt(doc.intro) }}</p>
 
             <h4 class="sub-title">{{ $tt("页面总览（列表页）") }}</h4>
             <div class="shot-wrap">
@@ -77,31 +77,31 @@
                 <el-image :src="'/manual/finance/' + doc.key + '-edit.png'"
                           :preview-src-list="['/manual/finance/' + doc.key + '-edit.png']"
                           fit="contain" hide-on-click-modal class="shot-img" />
-                <div class="shot-tip">{{ doc.editShot }}</div>
+                <div class="shot-tip">{{ $tt(doc.editShot) }}</div>
               </div>
             </template>
 
             <h4 class="sub-title">{{ $tt("核心字段说明") }}</h4>
-            <el-table :data="doc.fields" border size="small">
+            <el-table :data="$tv(doc.fields)" border size="small">
               <el-table-column prop="name" :label="$tf('字段')" width="170" />
               <el-table-column prop="desc" :label="$tf('说明')" />
             </el-table>
 
             <h4 class="sub-title">{{ $tt("操作步骤") }}</h4>
             <ol class="steps">
-              <li v-for="s in doc.steps" :key="s">{{ s }}</li>
+              <li v-for="s in doc.steps" :key="s">{{ $tt(s) }}</li>
             </ol>
 
             <h4 v-if="doc.push" class="sub-title">{{ $tt("单据下推 / 核销") }}</h4>
-            <el-table v-if="doc.push" :data="doc.push" border size="small" style="margin-bottom:10px;">
+            <el-table v-if="doc.push" :data="$tv(doc.push)" border size="small" style="margin-bottom:10px;">
               <el-table-column prop="from" :label="$tf('来源')" width="180" />
               <el-table-column prop="arrow" label="" width="40" align="center" />
               <el-table-column prop="to" :label="$tf('去向')" width="180" />
               <el-table-column prop="desc" :label="$tf('说明')" />
             </el-table>
 
-            <el-alert v-if="doc.note" :title="doc.note" type="warning" :closable="false" show-icon style="margin:12px 0 24px;" />
-            <el-alert v-else-if="doc.goodNote" :title="doc.goodNote" type="success" :closable="false" show-icon style="margin:12px 0 24px;" />
+            <el-alert v-if="doc.note" :title="$tt(doc.note)" type="warning" :closable="false" show-icon style="margin:12px 0 24px;" />
+            <el-alert v-else-if="doc.goodNote" :title="$tt(doc.goodNote)" type="success" :closable="false" show-icon style="margin:12px 0 24px;" />
           </div>
         </el-tab-pane>
       </el-tabs>

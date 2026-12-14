@@ -8,8 +8,7 @@
       </div>
       <div class="header-right">
         <el-button size="small" :loading="loading" @click="loadData">
-          <el-icon><Refresh /></el-icon> 刷新
-        </el-button>
+          <el-icon><Refresh /></el-icon> {{ $tt('刷新') }} </el-button>
       </div>
     </div>
 
@@ -21,11 +20,10 @@
           <span class="card-title">{{ c.title || c.reportName }}</span>
           <span class="card-meta">
             <el-tag size="small" :type="c.mode === 'summary' ? 'warning' : 'info'">
-              {{ c.mode === 'summary' ? '汇总' : '明细' }}
+              {{ c.mode === 'summary' ? $tt('汇总') : $tt('明细') }}
             </el-tag>
             <el-tag v-if="c.error" size="small" type="danger">{{ $tt("不可用") }}</el-tag>
-            <el-link v-if="!c.error" type="primary" :underline="false" @click="goReport(c)">
-              查看报表<el-icon><Right /></el-icon>
+            <el-link v-if="!c.error" type="primary" :underline="false" @click="goReport(c)"> {{ $tt('查看报表') }}<el-icon><Right /></el-icon>
             </el-link>
           </span>
         </div>
@@ -57,7 +55,7 @@
               </template>
             </el-table-column>
           </el-table>
-          <div class="card-footer" v-if="c.total != null">共 {{ c.total }} 行</div>
+          <div class="card-footer" v-if="c.total != null">{{ $tt('共') }} {{ c.total }} {{ $tt('行') }}</div>
         </div>
 
         <!-- 汇总卡片合计信息（图表下方/无图表时表格底部） -->

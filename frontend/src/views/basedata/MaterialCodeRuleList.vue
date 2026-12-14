@@ -12,21 +12,21 @@
         <el-table-column type="index" :label="$tf('序号')" width="60" />
         <el-table-column prop="categoryName" :label="$tf('分类名')" min-width="160" show-overflow-tooltip sortable>
           <template #default="{ row }">
-            <el-link type="primary" :underline="false" @click="handleEdit(row)" style="font-weight:500;">{{ row.categoryName || '通用规则' }}</el-link>
+            <el-link type="primary" :underline="false" @click="handleEdit(row)" style="font-weight:500;">{{ row.categoryName || $tt('通用规则') }}</el-link>
           </template>
         </el-table-column>
         <el-table-column prop="prefix" :label="$tf('前缀')" width="110" sortable />
         <el-table-column :label="$tf('拼接分类编码')" width="130" align="center">
           <template #default="{ row }">
             <el-tag :type="row.includeCategoryCode === 1 ? 'success' : 'info'" size="small">
-              {{ row.includeCategoryCode === 1 ? '是' : '否' }}
+              {{ row.includeCategoryCode === 1 ? $tt('是') : $tt('否') }}
             </el-tag>
           </template>
         </el-table-column>
         <el-table-column :label="$tf('包含日期')" width="100" align="center">
           <template #default="{ row }">
             <el-tag :type="row.includeDate === 1 ? 'success' : 'info'" size="small">
-              {{ row.includeDate === 1 ? '是' : '否' }}
+              {{ row.includeDate === 1 ? $tt('是') : $tt('否') }}
             </el-tag>
           </template>
         </el-table-column>
@@ -34,7 +34,7 @@
         <el-table-column prop="lastSeq" :label="$tf('当前流水号')" width="130" align="right" sortable />
         <el-table-column :label="$tf('是否启用')" width="100">
           <template #default="{ row }">
-            <el-tag :type="row.isEnabled === 1 ? 'success' : 'info'" size="small">{{ row.isEnabled === 1 ? '启用' : '停用' }}</el-tag>
+            <el-tag :type="row.isEnabled === 1 ? 'success' : 'info'" size="small">{{ row.isEnabled === 1 ? $tt('启用') : $tt('停用') }}</el-tag>
           </template>
         </el-table-column>
         <AuditColumns />
@@ -52,14 +52,11 @@
         </el-form-item>
         <el-form-item :label="$tf('前缀')" prop="prefix">
           <el-input v-model="form.prefix" :placeholder="$tt('如: RM（开启拼接分类编码时可留空）')" />
-          <div style="font-size:12px;color:#999;margin-top:4px">编码开头部分；若开启"拼接分类编码"可留空</div>
+          <div style="font-size:12px;color:#999;margin-top:4px">{{ $tt('编码开头部分；若开启"拼接分类编码"可留空') }}</div>
         </el-form-item>
         <el-form-item :label="$tf('拼接分类编码')" prop="includeCategoryCode">
           <el-switch v-model="form.includeCategoryCode" :active-value="1" :inactive-value="0" />
-          <div style="font-size:12px;color:#999;margin-top:4px">
-            开启后编码 = 前缀 + 各级分类编码依次拼接 + [日期] + 流水号<br/>
-            例：分类 A(成品) › BCD(螺丝类) › EFG(颜色) → 编码 ABCDEFG001
-          </div>
+          <div style="font-size:12px;color:#999;margin-top:4px"> {{ $tt('开启后编码 = 前缀 + 各级分类编码依次拼接 + [日期] + 流水号') }}<br/> {{ $tt('例：分类 A(成品) › BCD(螺丝类) › EFG(颜色) → 编码 ABCDEFG001') }} </div>
         </el-form-item>
         <el-form-item :label="$tf('包含日期')" prop="includeDate">
           <el-switch v-model="form.includeDate" :active-value="1" :inactive-value="0" />
@@ -79,22 +76,22 @@
     </el-dialog>
 
     <!-- 预览弹窗 -->
-    <el-dialog v-model="previewVisible" :title="$tf('编码预览')" width="480px">
+    <el-dialog v-model="previewVisible" :title="$tf($tt('编码预览'))" width="480px">
       <el-form label-width="120px">
         <el-form-item :label="$tf('分类')">
-          <span>{{ previewRow?.categoryName || '通用规则' }}</span>
+          <span>{{ previewRow?.categoryName || $tt('通用规则') }}</span>
         </el-form-item>
         <el-form-item :label="$tf('前缀')">
-          <span>{{ previewRow?.prefix || '（空）' }}</span>
+          <span>{{ previewRow?.prefix || $tt('（空）') }}</span>
         </el-form-item>
         <el-form-item :label="$tf('拼接分类编码')">
           <el-tag :type="previewRow?.includeCategoryCode === 1 ? 'success' : 'info'" size="small">
-            {{ previewRow?.includeCategoryCode === 1 ? '是' : '否' }}
+            {{ previewRow?.includeCategoryCode === 1 ? $tt('是') : $tt('否') }}
           </el-tag>
         </el-form-item>
         <el-form-item :label="$tf('包含日期')">
           <el-tag :type="previewRow?.includeDate === 1 ? 'success' : 'info'" size="small">
-            {{ previewRow?.includeDate === 1 ? '是' : '否' }}
+            {{ previewRow?.includeDate === 1 ? $tt('是') : $tt('否') }}
           </el-tag>
         </el-form-item>
         <el-form-item :label="$tf('下一编码')">

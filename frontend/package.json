@@ -18,6 +18,7 @@
     "check:permissions": "node scripts/check-permissions.cjs",
     "check:lowlevel": "node scripts/check-lowlevel.cjs",
     "check:bill-impact": "node scripts/check-bill-impact.cjs",
+    "check:schema": "node scripts/check-schema.cjs",
     "check:registry-parity": "node scripts/check-registry-parity.cjs",
     "check:routes": "node scripts/check-route-parity.cjs",
     "check:ui-parity": "node scripts/check-ui-api-parity.cjs",

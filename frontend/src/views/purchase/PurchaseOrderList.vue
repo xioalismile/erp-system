@@ -5,11 +5,11 @@
     back-path="/purchase"
     :title="$tt('采购订单')"
     badge="PURCHASE ORDER"
-    sub-title="智能采购管理 · 高效供应链协同"
+    :sub-title="$tt('智能采购管理 · 高效供应链协同')"
     create-path="/purchase/orders/new"
     :stats="stats"
     :active-stat-key="activeStatKey"
-    search-placeholder="输入订单号/供应商名称搜索"
+    :search-placeholder="$tt('输入订单号/供应商名称搜索')"
     keyword-label="单据编号"
     :filters="['status', 'date', 'supplier', 'employee']"
     :status-options="statusOptions"
@@ -99,7 +99,7 @@
 
     <el-dialog
       v-model="importDialogVisible"
-      :title="$tf('采购订单导入')"
+      :title="$tf($tt('采购订单导入'))"
       width="560px"
       :close-on-click-modal="false"
       class="tech-dialog"
@@ -113,8 +113,7 @@
           <div class="step-desc">{{ $tt("下载模板后，按模板格式填写数据，支持 .xlsx 格式") }}</div>
           <div class="step-desc" style="color:#f56c6c;">{{ $tt("提示：模板中带") }} <b>*</b> {{ $tt("标记的字段为必填字段，请务必填写") }}</div>
           <el-button v-permission="perm('downloadTemplate')" type="primary" @click="downloadTemplate" :loading="downloadingTemplate">
-            <el-icon><Download /></el-icon> 下载精简模板（含自定义字段）
-          </el-button>
+            <el-icon><Download /></el-icon> {{ $tt('下载精简模板（含自定义字段）') }} </el-button>
           <el-collapse class="template-field-panel" v-model="fieldPanelActive" style="margin-top:12px;">
             <el-collapse-item name="custom">
               <template #title><span style="font-weight:500;">{{ $tt("自定义模板字段（可勾选额外列）") }}</span></template>
@@ -133,8 +132,7 @@
                 </div>
                 <div style="margin-top:12px;text-align:right;">
                   <el-button v-permission="perm('downloadTemplate')" type="success" size="small" @click="downloadCustomTemplate" :loading="downloadingCustomTemplate">
-                    <el-icon><Download /></el-icon> 按勾选下载
-                  </el-button>
+                    <el-icon><Download /></el-icon> {{ $tt('按勾选下载') }} </el-button>
                 </div>
               </div>
             </el-collapse-item>
@@ -184,18 +182,15 @@
           </el-row>
           <el-alert
             v-if="importResult.failCount > 0"
-            :title="`有 ${importResult.failCount} 条记录导入失败`"
+            :title="$tt('有 {count} 条记录导入失败').replace('{count}', importResult.failCount)"
             type="error"
             :closable="false"
             class="import-error-alert"
           >
             <div class="error-list">
-              <div v-for="(err, idx) in (importResult.errors || []).slice(0, 10)" :key="idx" class="error-item">
-                第 {{ err.rowIndex }} 行 {{ err.fieldName ? '[' + err.fieldName + ']' : '' }}: {{ err.message }}
+              <div v-for="(err, idx) in (importResult.errors || []).slice(0, 10)" :key="idx" class="error-item"> {{ $tt('第') }} {{ err.rowIndex }} {{ $tt('行') }} {{ err.fieldName ? '[' + err.fieldName + ']' : '' }}: {{ err.message }}
               </div>
-              <div v-if="(importResult.errors || []).length > 10" class="error-more">
-                ... 还有 {{ importResult.errors.length - 10 }} 条错误
-              </div>
+              <div v-if="(importResult.errors || []).length > 10" class="error-more"> {{ $tt('... 还有') }} {{ importResult.errors.length - 10 }} {{ $tt('条错误') }} </div>
             </div>
           </el-alert>
         </div>
@@ -203,8 +198,7 @@
       <template #footer>
         <el-button v-permission="perm('dlgClose')" @click="importDialogVisible = false">{{ $tt("关闭") }}</el-button>
         <el-button v-permission="perm('import')" type="primary" @click="confirmImport" :loading="importing" :disabled="!selectedImportFile">
-          <el-icon><Upload /></el-icon> 开始导入
-        </el-button>
+          <el-icon><Upload /></el-icon> {{ $tt('开始导入') }} </el-button>
       </template>
     </el-dialog>
 

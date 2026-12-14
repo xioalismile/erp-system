@@ -14,8 +14,7 @@
       <el-input v-model="keyword" :placeholder="$tt('搜索关键字（物料编码/名称/批次）')"
         clearable style="width: 240px" @keyup.enter="loadAll" />
       <el-button type="primary" :loading="loadingAll" @click="loadAll">
-        <el-icon><Search /></el-icon>查询
-      </el-button>
+        <el-icon><Search /></el-icon>{{ $tt('查询') }} </el-button>
       <el-button @click="resetFilter">{{ $tt("重置") }}</el-button>
     </div>
 
@@ -26,8 +25,7 @@
           <span class="card-title">{{ $tt("库存周转率") }}</span>
           <div>
             <el-button size="small" type="primary" plain @click="openDetail('turnover')">
-              <el-icon><View /></el-icon> 查看明细
-            </el-button>
+              <el-icon><View /></el-icon> {{ $tt('查看明细') }} </el-button>
             <el-button type="primary" link :loading="loading.turnover" @click="loadTurnover">{{ $tt("刷新") }}</el-button>
           </div>
         </div>
@@ -61,7 +59,7 @@
         <el-table-column :label="$tf('呆滞标记')" width="100" align="center">
           <template #default="{ row }">
             <el-tag :type="row.isSlow ? 'warning' : 'success'" size="small">
-              {{ row.isSlow ? '呆滞' : '正常' }}
+              {{ row.isSlow ? $tt('呆滞') : $tt('正常') }}
             </el-tag>
           </template>
         </el-table-column>
@@ -75,8 +73,7 @@
           <span class="card-title">{{ $tt("安全库存预警") }}</span>
           <div>
             <el-button size="small" type="primary" plain @click="openDetail('safety-warning')">
-              <el-icon><View /></el-icon> 查看明细
-            </el-button>
+              <el-icon><View /></el-icon> {{ $tt('查看明细') }} </el-button>
             <el-button type="primary" link :loading="loading.safety" @click="loadSafetyWarning">{{ $tt("刷新") }}</el-button>
           </div>
         </div>
@@ -152,8 +149,7 @@
           <span class="card-title">{{ $tt("批次库龄分析") }}</span>
           <div>
             <el-button size="small" type="primary" plain @click="openDetail('batch-aging')">
-              <el-icon><View /></el-icon> 查看明细
-            </el-button>
+              <el-icon><View /></el-icon> {{ $tt('查看明细') }} </el-button>
             <el-button type="primary" link :loading="loading.batchAging" @click="loadBatchAging">{{ $tt("刷新") }}</el-button>
           </div>
         </div>
@@ -215,8 +211,7 @@
           <span class="card-title">{{ $tt("缺料分析") }}</span>
           <div>
             <el-button size="small" type="primary" plain @click="openDetail('shortage')">
-              <el-icon><View /></el-icon> 查看明细
-            </el-button>
+              <el-icon><View /></el-icon> {{ $tt('查看明细') }} </el-button>
             <el-button type="primary" link :loading="loading.shortage" @click="loadShortage">{{ $tt("刷新") }}</el-button>
           </div>
         </div>
@@ -282,12 +277,10 @@
           <el-input v-model="detailKeyword" :placeholder="$tt('搜索关键字')" clearable
             style="width: 220px" @keyup.enter="loadDetail" />
           <el-button type="primary" :loading="detailLoading" @click="loadDetail">
-            <el-icon><Search /></el-icon>查询
-          </el-button>
+            <el-icon><Search /></el-icon>{{ $tt('查询') }} </el-button>
           <el-button @click="resetDetail">{{ $tt("重置") }}</el-button>
           <el-button type="success" plain :loading="detailLoading" @click="handleExportDetail">
-            <el-icon><Download /></el-icon>导出
-          </el-button>
+            <el-icon><Download /></el-icon>{{ $tt('导出') }} </el-button>
         </div>
         <el-table :data="detailData" v-loading="detailLoading" border stripe size="small"
           max-height="560" style="margin-top: 12px;">

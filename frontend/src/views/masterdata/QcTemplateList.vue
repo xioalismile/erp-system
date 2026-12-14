@@ -5,8 +5,8 @@
     back-path="/basedata"
     :title="$tt('质检模板')"
     badge="QC"
-    sub-title="可维护的检验标准：可绑多个物料 / 多个分类 / 一个工序 · 默认不绑定"
-    search-placeholder="输入模板编码/名称/适用工序搜索"
+    :sub-title="$tt('可维护的检验标准：可绑多个物料 / 多个分类 / 一个工序 · 默认不绑定')"
+    :search-placeholder="$tt('输入模板编码/名称/适用工序搜索')"
     keyword-label="模板编码/名称"
     :filters="['status']"
     :status-options="statusOptions"
@@ -28,9 +28,7 @@
   >
     <template #header-actions>
       <el-button type="primary" class="btn-primary-glow" v-permission="perm('add')" @click="handleAdd">
-        <el-icon><Plus /></el-icon>
-        新增质检模板
-      </el-button>
+        <el-icon><Plus /></el-icon> {{ $tt('新增质检模板') }} </el-button>
     </template>
 
     <el-table-column type="index" label="#" width="60" />
@@ -61,7 +59,7 @@
     </el-table-column>
     <el-table-column v-if="isColVisible('qcType')" prop="qcType" :label="$tf('质检类型')" width="100" align="center">
       <template #default="{ row }">
-        <el-tag size="small" :type="qcTypeTag(row.qcType)" effect="light">{{ $dt(row.qcType || '首检') }}</el-tag>
+        <el-tag size="small" :type="qcTypeTag(row.qcType)" effect="light">{{ $dt(row.qcType || $tt('首检')) }}</el-tag>
       </template>
     </el-table-column>
     <!-- 适用物料：独立明细列 —— 逐个标签换行铺开，不用悬停也能一眼看全 -->
@@ -82,10 +80,10 @@
     </el-table-column>
     <el-table-column v-if="isColVisible('operationName')" prop="operationName" :label="$tf('适用工序')" min-width="140" show-overflow-tooltip />
     <el-table-column v-if="isColVisible('sampleRatio')" prop="sampleRatio" :label="$tf('抽样比例(%)')" width="120" align="right">
-      <template #default="{ row }">{{ row.qcType === '抽检' ? num(row.sampleRatio) : '' }}</template>
+      <template #default="{ row }">{{ row.qcType === $tt('抽检') ? num(row.sampleRatio) : '' }}</template>
     </el-table-column>
     <el-table-column v-if="isColVisible('allowedDefectRatio')" prop="allowedDefectRatio" :label="$tf('允许不良率(%)')" width="130" align="right">
-      <template #default="{ row }">{{ row.qcType === '抽检' ? num(row.allowedDefectRatio) : '' }}</template>
+      <template #default="{ row }">{{ row.qcType === $tt('抽检') ? num(row.allowedDefectRatio) : '' }}</template>
     </el-table-column>
     <el-table-column v-if="isColVisible('itemCount')" prop="itemCount" :label="$tf('检验项')" width="90" align="center">
       <template #default="{ row }">{{ row.itemCount ?? 0 }}</template>
@@ -173,8 +171,7 @@
                 {{ materialLabelById(id) }}
               </el-tag>
               <el-button size="small" @click="materialPickerVisible = true">
-                <el-icon><Plus /></el-icon>从物料库选择
-              </el-button>
+                <el-icon><Plus /></el-icon>{{ $tt('从物料库选择') }} </el-button>
               <span class="qc-hint">{{ $tt("支持多选：搜索 / 按分类筛选 / 自定义字段") }}</span>
             </div>
           </el-form-item>
@@ -240,8 +237,7 @@
       <el-divider content-position="left">{{ $tt("检验项") }}</el-divider>
       <div class="qc-items-toolbar">
         <el-button type="primary" plain size="small" @click="addItem">
-          <el-icon><Plus /></el-icon>添加检验项
-        </el-button>
+          <el-icon><Plus /></el-icon>{{ $tt('添加检验项') }} </el-button>
         <span class="qc-hint">{{ $tt("项目名 + 检验方法 + 标准值 + 上下限 + 单位 + 是否必填") }}</span>
       </div>
       <el-table :data="form.items" border size="small" :empty-text="$tt('还没有检验项，请点「添加检验项」')">

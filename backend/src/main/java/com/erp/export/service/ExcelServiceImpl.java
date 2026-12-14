@@ -97,6 +97,9 @@ import java.util.function.BiConsumer;
 @RequiredArgsConstructor
 public class ExcelServiceImpl implements ExcelService {
 
+    /** 显示层翻译：导出表头跟随请求语言（值不变） */
+    private final com.erp.config.MessageTranslator messageTranslator;
+
     /** 文件上传根目录（与 FileUploadController/WebMvcConfig 保持一致） */
     @Value("${erp.upload.path:D:/erp-files}")
     private String uploadPath;
@@ -4330,7 +4333,7 @@ public class ExcelServiceImpl implements ExcelService {
             // 字段权限：不可见字段不允许出现在导出文件里
             if (isHiddenField(hiddenFields, field.getName())) continue;
             field.setAccessible(true);
-            headers.add(List.of(annotation.label()));
+            headers.add(List.of(messageTranslator.translateField(annotation.label())));
             selectedLabels.add(annotation.label());
             selectedFieldObjs.add(field);
             selectedAnnotations.add(annotation);
@@ -4342,7 +4345,7 @@ public class ExcelServiceImpl implements ExcelService {
                 : exportCustomFields(entityName, entityClass, getFieldLabels(entityClass))) {
             if (selectedFields != null && !selectedFields.isEmpty() && !selectedFields.contains(cf.getFieldKey())) continue;
             if (isHiddenField(hiddenFields, cf.getFieldKey())) continue;
-            headers.add(List.of(cf.getFieldLabel()));
+            headers.add(List.of(messageTranslator.translateField(cf.getFieldLabel())));
             customFields.add(cf);
         }
 
@@ -4351,15 +4354,15 @@ public class ExcelServiceImpl implements ExcelService {
         List<BillItemColumn> itemCols = spec == null ? Collections.emptyList() : effectiveItemColumns(spec);
         List<com.erp.customfield.entity.CustomField> itemCustom = spec == null ? Collections.emptyList()
                 : exportCustomFields(spec.customEntityType(), spec.itemClass(), itemColLabels(itemCols));
-        for (BillItemColumn c : itemCols) headers.add(List.of(c.label()));
-        for (com.erp.customfield.entity.CustomField cf : itemCustom) headers.add(List.of(cf.getFieldLabel()));
+        for (BillItemColumn c : itemCols) headers.add(List.of(messageTranslator.translateField(c.label())));
+        for (com.erp.customfield.entity.CustomField cf : itemCustom) headers.add(List.of(messageTranslator.translateField(cf.getFieldLabel())));
         // 第二张从表列（售后维修单配件领用）
         BillItemSpec extraSpec = BILL_EXTRA_ITEM_SPECS.get(entityName);
         List<BillItemColumn> extraCols = extraSpec == null ? Collections.emptyList() : effectiveItemColumns(extraSpec);
         List<com.erp.customfield.entity.CustomField> extraCustom = extraSpec == null ? Collections.emptyList()
                 : exportCustomFields(extraSpec.customEntityType(), extraSpec.itemClass(), itemColLabels(extraCols));
-        for (BillItemColumn c : extraCols) headers.add(List.of(c.label()));
-        for (com.erp.customfield.entity.CustomField cf : extraCustom) headers.add(List.of(cf.getFieldLabel()));
+        for (BillItemColumn c : extraCols) headers.add(List.of(messageTranslator.translateField(c.label())));
+        for (com.erp.customfield.entity.CustomField cf : extraCustom) headers.add(List.of(messageTranslator.translateField(cf.getFieldLabel())));
 
         // 表头静态单元格（按勾选字段逐单一行）；明细展开 + 自定义字段列由 buildExportRows 统一处理
         // （位置行：规避 easyexcel 3.3.4 + POI 5.x 下「动态表头 + Map 数据」写不出值的缺陷）
@@ -8897,7 +8900,7 @@ public class ExcelServiceImpl implements ExcelService {
 
     private List<List<String>> buildSingleLevelHeaders(List<String> labels) {
         return labels.stream()
-                .map(Collections::singletonList)
+                .map(l -> Collections.singletonList(messageTranslator.translateField(l)))
                 .toList();
     }
 

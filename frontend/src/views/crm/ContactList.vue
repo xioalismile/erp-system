@@ -72,7 +72,7 @@
     </el-card>
 
     <!-- 新增/编辑弹窗 -->
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑联系人' : '新增联系人'" width="780px" :close-on-click-modal="false">
+    <el-dialog v-model="dialogVisible" :title="isEdit ? $tt('编辑联系人') : $tt('新增联系人')" width="780px" :close-on-click-modal="false">
       <el-form ref="formRef" :model="formData" :rules="formRules" label-width="100px">
         <el-divider content-position="left">{{ $tt("基本信息") }}</el-divider>
         <el-row :gutter="20">
@@ -97,8 +97,8 @@
           <el-col :span="12">
             <el-form-item :label="$tf('性别')">
               <el-radio-group v-model="formData.gender">
-                <el-radio :label="$tf('男')" />
-                <el-radio :label="$tf('女')" />
+                <el-radio label="男">{{ $dt($tt('男')) }}</el-radio>
+                <el-radio label="女">{{ $dt($tt('女')) }}</el-radio>
               </el-radio-group>
             </el-form-item>
           </el-col>

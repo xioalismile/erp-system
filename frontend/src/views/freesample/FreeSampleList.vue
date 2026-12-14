@@ -6,10 +6,10 @@
     page-class="erp-page"
     back-path="/freesample"
     :title="$tt('免费样品单')"
-    sub-title="免费样品登记与发货跟踪"
+    :sub-title="$tt('免费样品登记与发货跟踪')"
     create-path="/freesample/edit"
     :active-stat-key="activeStatKey"
-    search-placeholder="单号/客户名称"
+    :search-placeholder="$tt('单号/客户名称')"
     keyword-label="单据编号"
     :filters="['status']"
     :status-options="statusOptions"
@@ -75,10 +75,10 @@
   </BillListPage>
 
   <!-- 导入（表头 + 明细，模板来自通用登记表） -->
-  <BillImportDialog v-model="importVisible" entity-name="freeSampleOrder" :title="$tf('免费样品订单导入')" @done="loadData" />
+  <BillImportDialog v-model="importVisible" entity-name="freeSampleOrder" :title="$tf($tt('免费样品订单导入'))" @done="loadData" />
 
   <!-- 发货弹窗 -->
-  <el-dialog v-model="shipVisible" :title="$tf('发货登记')" width="450px">
+  <el-dialog v-model="shipVisible" :title="$tf($tt('发货登记'))" width="450px">
     <el-form label-width="100px">
       <el-form-item :label="$tf('单号')">
         <span>{{ currentRow?.sampleNo }}</span>

@@ -12,8 +12,7 @@
         <el-input v-model="keyword" :placeholder="$tt('搜索关键字（供应商/发票号/订单号）')"
           clearable style="width: 240px" @keyup.enter="loadAll" />
         <el-button type="primary" :loading="loadingAll" @click="loadAll">
-          <el-icon><Search /></el-icon>查询
-        </el-button>
+          <el-icon><Search /></el-icon>{{ $tt('查询') }} </el-button>
         <el-button @click="resetFilter">{{ $tt("重置") }}</el-button>
       </div>
     </div>
@@ -26,8 +25,7 @@
           <div class="header-actions">
             <el-button type="primary" link :loading="loading.supplier" @click="loadSupplierAnalysis">{{ $tt("刷新") }}</el-button>
             <el-button size="small" type="primary" plain @click="openDetail('supplier-invoice')">
-              <el-icon><View /></el-icon> 查看明细
-            </el-button>
+              <el-icon><View /></el-icon> {{ $tt('查看明细') }} </el-button>
           </div>
         </div>
       </template>
@@ -62,8 +60,7 @@
           <div class="header-actions">
             <el-button type="primary" link :loading="loading.payment" @click="loadPaymentStatus">{{ $tt("刷新") }}</el-button>
             <el-button size="small" type="primary" plain @click="openDetail('payment-status')">
-              <el-icon><View /></el-icon> 查看明细
-            </el-button>
+              <el-icon><View /></el-icon> {{ $tt('查看明细') }} </el-button>
           </div>
         </div>
       </template>
@@ -89,8 +86,7 @@
           <div class="header-actions">
             <el-button type="primary" link :loading="loading.tax" @click="loadTaxAnalysis">{{ $tt("刷新") }}</el-button>
             <el-button size="small" type="primary" plain @click="openDetail('tax-analysis')">
-              <el-icon><View /></el-icon> 查看明细
-            </el-button>
+              <el-icon><View /></el-icon> {{ $tt('查看明细') }} </el-button>
           </div>
         </div>
       </template>
@@ -128,12 +124,10 @@
           <el-input v-model="detailKeyword" :placeholder="$tt('搜索关键字')" clearable
             style="width: 220px" @keyup.enter="loadDetail" />
           <el-button type="primary" :loading="detailLoading" @click="loadDetail">
-            <el-icon><Search /></el-icon>查询
-          </el-button>
+            <el-icon><Search /></el-icon>{{ $tt('查询') }} </el-button>
           <el-button @click="resetDetail">{{ $tt("重置") }}</el-button>
           <el-button type="success" plain :loading="detailLoading" @click="handleExportDetail">
-            <el-icon><Download /></el-icon>导出
-          </el-button>
+            <el-icon><Download /></el-icon>{{ $tt('导出') }} </el-button>
         </div>
         <el-table :data="detailData" v-loading="detailLoading" border stripe size="small"
           max-height="560" style="margin-top: 12px;">

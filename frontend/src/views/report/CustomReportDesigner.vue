@@ -4,15 +4,14 @@
     <div class="designer-header">
       <div class="header-left">
         <el-button size="small" @click="goBack"><el-icon><Back /></el-icon> {{ $tt("返回") }}</el-button>
-        <span class="title-text">{{ isEdit ? '编辑报表' : '新建报表' }}</span>
+        <span class="title-text">{{ isEdit ? $tt('编辑报表') : $tt('新建报表') }}</span>
         <el-tag v-if="reportCode" size="small" type="info">{{ reportCode }}</el-tag>
       </div>
       <div class="header-right">
         <el-button v-if="isEdit" type="success" plain :loading="previewing" @click="handlePreview">
-          <el-icon><VideoPlay /></el-icon> 试运行
-        </el-button>
+          <el-icon><VideoPlay /></el-icon> {{ $tt('试运行') }} </el-button>
         <el-button type="primary" :loading="saving" @click="handleSave">
-          <el-icon><Check /></el-icon> {{ isEdit ? '保存' : '保存报表' }}
+          <el-icon><Check /></el-icon> {{ isEdit ? $tt('保存') : $tt('保存报表') }}
         </el-button>
       </div>
     </div>
@@ -119,11 +118,11 @@
               <!-- 右侧：已选（明细列 / 分组字段） -->
               <div class="selected-panel">
                 <div class="selected-panel-header">
-                  <span>{{ form.mode === 'summary' ? '已选分组' : '已选列' }}（{{ currentSelection.length }}/{{ form.mode === 'summary' ? MAX_GROUP : MAX_COLUMNS }}）</span>
+                  <span>{{ form.mode === 'summary' ? $tt('已选分组') : $tt('已选列') }}（{{ currentSelection.length }}/{{ form.mode === 'summary' ? MAX_GROUP : MAX_COLUMNS }}）</span>
                   <span class="selected-tip">{{ $tt("顺序即生效顺序，可上下调整") }}</span>
                 </div>
                 <el-scrollbar class="selected-scroll">
-                  <el-empty v-if="!currentSelection.length" :description="form.mode === 'summary' ? '请从左侧勾选分组字段' : '请从左侧勾选字段'" :image-size="60" />
+                  <el-empty v-if="!currentSelection.length" :description="form.mode === 'summary' ? $tt('请从左侧勾选分组字段') : $tt('请从左侧勾选字段')" :image-size="60" />
                   <div v-for="(col, idx) in currentSelection" :key="col.source + '.' + col.field" class="selected-item">
                     <span class="col-index">{{ idx + 1 }}</span>
                     <span class="col-label">{{ $tf(col.label) }}</span>
@@ -162,10 +161,9 @@
             <!-- 汇总模式：聚合指标 -->
             <div class="section-content agg-panel" v-if="form.mode === 'summary'">
               <div class="agg-panel-header">
-                <span class="agg-title">聚合指标（{{ aggregates.length }}/{{ MAX_AGG }}）</span>
+                <span class="agg-title">{{ $tt('聚合指标（') }}{{ aggregates.length }}/{{ MAX_AGG }}）</span>
                 <el-button v-if="aggregates.length < MAX_AGG" size="small" type="primary" plain @click="addAggregate">
-                  <el-icon><Plus /></el-icon> 添加指标
-                </el-button>
+                  <el-icon><Plus /></el-icon> {{ $tt('添加指标') }} </el-button>
               </div>
               <el-empty v-if="!aggregates.length" :description="$tt('请至少添加一个聚合指标（如合计金额、行数）')" :image-size="50" />
               <div v-for="(a, idx) in aggregates" :key="idx" class="agg-item">
@@ -190,7 +188,7 @@
                 <el-input v-model="a.label" :placeholder="$tt('显示名（可选）')" maxlength="30" style="width: 200px" />
                 <el-input v-model="a.alias" :placeholder="$tt('输出列名（英文，可选）')" maxlength="64" style="width: 170px" />
                 <el-tooltip :content="$tt('额外生成一列：与上一行（按分组列升序）比较的增减百分比，首行/上期为0显示空白')" placement="top">
-                  <el-checkbox v-model="a.compare" true-value="pct" false-value="" :label="$tf('环比%')" style="margin-right: 4px" />
+                  <el-checkbox v-model="a.compare" true-value="pct" false-value="" :label="$tt('环比%')" style="margin-right: 4px" />
                 </el-tooltip>
                 <el-button link type="primary" @click="toggleAggCond(a)">
                   {{ (a.conditions && a.conditions.length) ? ($tt('口径条件') + ' ' + a.conditions.length) : $tt('口径条件') }}
@@ -239,20 +237,19 @@
                   </div>
                 </div>
               </div>
-              <div class="agg-tip">SUM/AVG 仅支持数值（金额/数值）字段；COUNT 选择"行数"即统计记录条数</div>
+              <div class="agg-tip">{{ $tt('SUM/AVG 仅支持数值（金额/数值）字段；COUNT 选择"行数"即统计记录条数') }}</div>
             </div>
 
             <!-- 计算列（明细：数值字段/更早计算列 ±×÷ 字段/常量；汇总：聚合指标 ±×÷ 指标/常量） -->
             <div class="section-content agg-panel">
               <div class="agg-panel-header">
-                <span class="agg-title">计算列（{{ calcColumns.length }}/{{ MAX_CALC }}）</span>
+                <span class="agg-title">{{ $tt('计算列（') }}{{ calcColumns.length }}/{{ MAX_CALC }}）</span>
                 <el-button v-if="calcColumns.length < MAX_CALC" size="small" type="primary" plain @click="addCalc">
-                  <el-icon><Plus /></el-icon> 添加计算列
-                </el-button>
+                  <el-icon><Plus /></el-icon> {{ $tt('添加计算列') }} </el-button>
               </div>
               <el-empty v-if="!calcColumns.length" :description="calcEmptyTip" :image-size="50" />
               <div v-for="(c, idx) in calcColumns" :key="idx" class="agg-item">
-                <el-select v-model="c.refA" filterable :placeholder="form.mode === 'summary' ? '指标A' : '字段A（数值）'" style="width: 250px">
+                <el-select v-model="c.refA" filterable :placeholder="form.mode === 'summary' ? $tt('指标A') : $tt('字段A（数值）')" style="width: 250px">
                   <el-option v-for="f in calcOperandOptions(idx)" :key="f.value" :label="$tf(f.label)" :value="f.value" />
                 </el-select>
                 <el-select v-model="c.op" style="width: 84px">
@@ -265,7 +262,7 @@
                   v-model="c.refB"
                   filterable
                   clearable
-                  :placeholder="form.mode === 'summary' ? '指标B（可选）' : '字段B（可选）'"
+                  :placeholder="form.mode === 'summary' ? $tt('指标B（可选）') : $tt('字段B（可选）')"
                   style="width: 250px"
                   @change="onCalcRefBChange(c)"
                 >
@@ -294,7 +291,7 @@
               <span class="tab-label">{{ $tt("跨单关联") }}<span v-if="tabBadge.joins" class="tab-badge">{{ tabBadge.joins }}</span></span>
             </template>
             <div class="section-content">
-              <div class="tab-desc">关联其它单据实现数据联动：本表字段 = 目标字段（类型一致即按值匹配，不要求同名），最多 {{ MAX_JOINS }} 个；一对多场景（订单→多次发货/收款）请开启"聚合挂载"防止行数翻倍金额虚增，聚合字段出现在字段树"跨单聚合"分组</div>
+              <div class="tab-desc">{{ $tt('关联其它单据实现数据联动：本表字段 = 目标字段（类型一致即按值匹配，不要求同名），最多') }} {{ MAX_JOINS }} {{ $tt('个；一对多场景（订单→多次发货/收款）请开启"聚合挂载"防止行数翻倍金额虚增，聚合字段出现在字段树"跨单聚合"分组') }}</div>
               <div v-for="(j, idx) in extraJoinList" :key="idx" class="join-item">
                 <div class="join-row">
                   <el-select
@@ -319,7 +316,7 @@
                     filterable
                     :loading="j.loading"
                     :disabled="!j.dataSourceKey"
-                    :placeholder="j.aggMode ? '目标主表字段' : '目标字段'"
+                    :placeholder="j.aggMode ? $tt('目标主表字段') : $tt('目标字段')"
                     style="width: 230px"
                   >
                     <el-option-group v-for="grp in compatibleRightTree(j)" :key="grp.source" :label="grp.name">
@@ -329,8 +326,7 @@
                   <el-switch v-model="j.aggMode" :active-text="$tt('聚合挂载')" @change="onAggModeChange(idx)" />
                   <span v-if="j.dataSourceKey && !j.loading && !j.rightTree.length" class="join-empty">{{ $tt("该数据源无可关联字段") }}</span>
                   <el-button link type="danger" @click="removeJoin(idx)">
-                    <el-icon><Delete /></el-icon> 移除
-                  </el-button>
+                    <el-icon><Delete /></el-icon> {{ $tt('移除') }} </el-button>
                 </div>
                 <!-- 聚合挂载指标编辑 -->
                 <div v-if="j.aggMode" class="agg-fields">
@@ -339,7 +335,7 @@
                       <el-option :label="$tf('主表')" value="" />
                       <el-option v-for="g in (j.detailTree || [])" :key="g.source" :label="g.name" :value="g.source" />
                     </el-select>
-                    <el-select v-model="af.field" filterable :placeholder="af.source ? '明细表字段' : '主表字段'" style="width: 190px">
+                    <el-select v-model="af.field" filterable :placeholder="af.source ? $tt('明细表字段') : $tt('主表字段')" style="width: 190px">
                       <el-option v-if="!af.source" :label="$tf('单据数 COUNT(*)（关联单张数）')" value="" />
                       <el-option v-for="f in aggFieldOptions(j, af)" :key="f.field" :label="$tf(f.label)" :value="f.field" />
                     </el-select>
@@ -396,8 +392,7 @@
                     </div>
                   </div>
                   <el-button v-if="j.aggFields.length < 10" size="small" plain @click="j.aggFields.push({ source: '', field: '', func: 'SUM', label: '', alias: '', conditions: [] })">
-                    <el-icon><Plus /></el-icon> 添加聚合指标
-                  </el-button>
+                    <el-icon><Plus /></el-icon> {{ $tt('添加聚合指标') }} </el-button>
                   <div v-if="hasAggSourceMix(j)" class="agg-mix-warning">{{ $tt("同一关联不可混配主表字段与明细表字段（明细JOIN会放大主表SUM），请拆成两个关联") }}</div>
                   <!-- 两跳追溯（via）：目标单经跳板表回溯主表，如销售订单→采购订单→采购入库单 -->
                   <div class="agg-field-row">
@@ -416,13 +411,12 @@
                       </el-select>
                     </template>
                   </div>
-                  <div v-if="j.viaKey && (!j.viaTarget || !j.viaMain)" class="agg-mix-warning">链路：本表单号 = 跳板.来源单号，跳板.单号 = 目标.来源单号（两个跳板字段都选完才生效）</div>
+                  <div v-if="j.viaKey && (!j.viaTarget || !j.viaMain)" class="agg-mix-warning">{{ $tt('链路：本表单号 = 跳板.来源单号，跳板.单号 = 目标.来源单号（两个跳板字段都选完才生效）') }}</div>
                 </div>
               </div>
               <el-button v-if="extraJoinList.length < MAX_JOINS" size="small" type="primary" plain @click="addJoin">
-                <el-icon><Plus /></el-icon> 添加关联
-              </el-button>
-              <div class="join-example">示例：销售订单明细报表关联销售出库明细 —— 本表"订单明细ID" = 目标"源单明细ID"，即可看到每行订货数量与已发数量，再用计算列相减得出剩余数量</div>
+                <el-icon><Plus /></el-icon> {{ $tt('添加关联') }} </el-button>
+              <div class="join-example">{{ $tt('示例：销售订单明细报表关联销售出库明细 —— 本表"订单明细ID" = 目标"源单明细ID"，即可看到每行订货数量与已发数量，再用计算列相减得出剩余数量') }}</div>
             </div>
           </el-tab-pane>
 
@@ -471,8 +465,7 @@
                           <el-button link type="danger" @click="orderList.splice(idx, 1)"><el-icon><Delete /></el-icon></el-button>
                         </div>
                         <el-button v-if="orderList.length < 3" size="small" type="primary" plain @click="orderList.push({ field: '', dir: 'desc' })">
-                          <el-icon><Plus /></el-icon> 添加排序
-                        </el-button>
+                          <el-icon><Plus /></el-icon> {{ $tt('添加排序') }} </el-button>
                         <span class="order-tip">{{ $tt("最多 3 个排序字段，按添加顺序生效") }}</span>
                       </div>
                     </el-form-item>
@@ -546,8 +539,7 @@
                           </el-button>
                         </div>
                         <el-button v-if="defaultFilters.length < 20" size="small" type="primary" plain @click="addDefaultFilter">
-                          <el-icon><Plus /></el-icon> 添加默认筛选
-                        </el-button>
+                          <el-icon><Plus /></el-icon> {{ $tt('添加默认筛选') }} </el-button>
                         <span class="order-tip">{{ $tt("打开报表时预填这些条件（可改可清）；用户自己加了条件则以用户的为准。日期区间请用「区间」操作符") }}</span>
                       </div>
                     </el-form-item>
@@ -622,7 +614,7 @@
     </div>
 
     <!-- 试运行弹窗 -->
-    <el-dialog v-model="previewVisible" :title="$tf('试运行（前 20 条）')" width="86%" top="5vh" destroy-on-close>
+    <el-dialog v-model="previewVisible" :title="$tf($tt('试运行（前 20 条）'))" width="86%" top="5vh" destroy-on-close>
       <el-table :data="previewData" border size="small" v-loading="previewing" max-height="480">
         <el-table-column type="index" label="#" width="50" align="center" />
         <el-table-column
@@ -937,7 +929,7 @@ function addAggregate() {
 function onAggFuncChange(a) {
   if (a.ref === '__rows__' && a.func !== 'COUNT') {
     a.func = 'COUNT'
-    ElMessage.info('tt("行数")仅支持 COUNT 计数')
+    ElMessage.info(tt('{fn}仅支持 COUNT 计数').replace('{fn}', tt('行数')))
   }
 }
 
@@ -1771,7 +1763,7 @@ function validate() {
   }
   for (const j of extraJoinList.value) {
     if (j.dataSourceKey && (!j.leftRef || !j.rightRef)) {
-      ElMessage.warning('存在未选择关联字段的跨单据关联，请补全tt("本表字段 = 目标字段")或移除')
+      ElMessage.warning(tt('存在未选择关联字段的跨单据关联，请补全{rule}或移除').replace('{rule}', tt('本表字段 = 目标字段')))
       return false
     }
     if (j.dataSourceKey && j.leftRef && j.rightRef) {
@@ -1800,7 +1792,7 @@ function validate() {
       }
       // 两跳追溯半配拦截：选了跳板表但两个关联字段没选全，按半配不生效处理并提示
       if (j.viaKey && (!j.viaTarget || !j.viaMain)) {
-        ElMessage.warning('两跳追溯配置不完整：跳板单号字段与跳板来源单号字段都必须选择，或清空tt("经中间表")')
+        ElMessage.warning(tt('两跳追溯配置不完整：跳板单号字段与跳板来源单号字段都必须选择，或清空「{x}」').replace('{x}', tt('经中间表')))
         return false
       }
     }

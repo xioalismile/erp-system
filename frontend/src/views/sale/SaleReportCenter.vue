@@ -3,18 +3,14 @@
     <!-- 顶部页面标题 -->
     <div class="page-header">
       <div class="header-left">
-        <div class="page-title">
-          销售报表中心
-          <span class="title-badge">SALE REPORT</span>
+        <div class="page-title"> {{ $tt('销售报表中心') }} <span class="title-badge">SALE REPORT</span>
         </div>
         <div class="page-sub">{{ $tt("销售目标 · 订单趋势 · 占比分析 · 毛利分析 · 提成计算") }}</div>
         <div class="nav-links">
           <el-button type="primary" link @click="$router.push('/sale/report/analysis')">
-            <el-icon><DataLine /></el-icon>销售分析
-          </el-button>
+            <el-icon><DataLine /></el-icon>{{ $tt('销售分析') }} </el-button>
           <el-button type="primary" link @click="$router.push('/sale/report/invoice')">
-            <el-icon><Document /></el-icon>销售发票报表
-          </el-button>
+            <el-icon><Document /></el-icon>{{ $tt('销售发票报表') }} </el-button>
         </div>
       </div>
       <div class="header-right">
@@ -40,8 +36,7 @@
           @keyup.enter="loadAll"
         />
         <el-button type="primary" :loading="loading.all" @click="loadAll">
-          <el-icon><Search /></el-icon>查询
-        </el-button>
+          <el-icon><Search /></el-icon>{{ $tt('查询') }} </el-button>
         <el-button @click="resetFilter">{{ $tt("重置") }}</el-button>
       </div>
     </div>
@@ -73,10 +68,9 @@
               <div class="title-wrap">
                 <span class="card-title">{{ $tt("销售目标完成率") }}</span>
                 <el-button size="small" type="primary" plain @click="openDetail('target-completion')">
-                  <el-icon><View /></el-icon> 查看明细
-                </el-button>
+                  <el-icon><View /></el-icon> {{ $tt('查看明细') }} </el-button>
               </div>
-              <span class="card-sub">{{ targetData.year || filterYear }}年度</span>
+              <span class="card-sub">{{ targetData.year || filterYear }}{{ $tt('年度') }}</span>
             </div>
           </template>
           <el-row :gutter="12">
@@ -129,10 +123,9 @@
               <div class="title-wrap">
                 <span class="card-title">{{ $tt("订单趋势分析") }}</span>
                 <el-button size="small" type="primary" plain @click="openDetail('order-trend')">
-                  <el-icon><View /></el-icon> 查看明细
-                </el-button>
+                  <el-icon><View /></el-icon> {{ $tt('查看明细') }} </el-button>
               </div>
-              <span class="card-sub">共 {{ trendData.totalOrders || 0 }} 单 / ¥{{ fmt(trendData.totalAmount) }}</span>
+              <span class="card-sub">{{ $tt('共') }} {{ trendData.totalOrders || 0 }} {{ $tt('单 / ¥') }}{{ fmt(trendData.totalAmount) }}</span>
             </div>
           </template>
           <div ref="trendChart" class="mini-chart" style="height: 360px"></div>
@@ -147,8 +140,7 @@
               <div class="title-wrap">
                 <span class="card-title">{{ $tt("销售额占比") }}</span>
                 <el-button size="small" type="primary" plain @click="openDetail('sales-share')">
-                  <el-icon><View /></el-icon> 查看明细
-                </el-button>
+                  <el-icon><View /></el-icon> {{ $tt('查看明细') }} </el-button>
               </div>
               <el-radio-group v-model="shareDimension" size="small" @change="loadShare">
                 <el-radio-button value="customer">{{ $tt("客户") }}</el-radio-button>
@@ -159,8 +151,8 @@
           </template>
           <div ref="shareChart" class="mini-chart" style="height: 320px"></div>
           <div class="share-summary">
-            <span>合计金额：¥{{ fmt(shareData.totalAmount) }}</span>
-            <span>合计订单：{{ shareData.totalOrders || 0 }} 单</span>
+            <span>{{ $tt('合计金额：¥') }}{{ fmt(shareData.totalAmount) }}</span>
+            <span>{{ $tt('合计订单：') }}{{ shareData.totalOrders || 0 }} {{ $tt('单') }}</span>
           </div>
         </el-card>
       </el-col>
@@ -173,8 +165,7 @@
               <div class="title-wrap">
                 <span class="card-title">{{ $tt("毛利分析") }}</span>
                 <el-button size="small" type="primary" plain @click="openDetail('gross-profit')">
-                  <el-icon><View /></el-icon> 查看明细
-                </el-button>
+                  <el-icon><View /></el-icon> {{ $tt('查看明细') }} </el-button>
               </div>
             </div>
           </template>
@@ -207,9 +198,7 @@
             </el-col>
           </el-row>
           <el-divider content-position="left">
-            <span style="display:inline-flex;align-items:center;gap:8px;">
-              低毛利订单（低于 {{ pct(profitData.minProfitRate) }}，共 {{ profitData.lowProfitCount || 0 }} 单）
-              <el-tooltip :content="$tt('列设置')" placement="top">
+            <span style="display:inline-flex;align-items:center;gap:8px;"> {{ $tt('低毛利订单（低于') }} {{ pct(profitData.minProfitRate) }}{{ $tt('，共') }} {{ profitData.lowProfitCount || 0 }} {{ $tt('单）') }} <el-tooltip :content="$tt('列设置')" placement="top">
                 <el-button :icon="Setting" circle size="small" @click="openProfitCol" />
               </el-tooltip>
             </span>
@@ -245,8 +234,7 @@
               <div class="title-wrap">
                 <span class="card-title">{{ $tt("提成计算表") }}</span>
                 <el-button size="small" type="primary" plain @click="openDetail('commission')">
-                  <el-icon><View /></el-icon> 查看明细
-                </el-button>
+                  <el-icon><View /></el-icon> {{ $tt('查看明细') }} </el-button>
               </div>
               <div class="commission-config">
                 <span class="config-label">{{ $tt("月份：") }}</span>
@@ -283,7 +271,7 @@
               size="small"
               class="rv-tag"
             >
-              v{{ rv.versionNo }} · {{ rv.effectiveDate }}{{ rv.expiryDate ? ' ~ ' + rv.expiryDate : ' 至今' }} · 提成率 {{ pct(rv.baseRate) }}
+              v{{ rv.versionNo }} · {{ rv.effectiveDate }}{{ rv.expiryDate ? ' ~ ' + rv.expiryDate : $tt(' 至今') }} {{ $tt('· 提成率') }} {{ pct(rv.baseRate) }}
             </el-tag>
             <span class="rv-hint">{{ $tt("（按订单下单日期自动匹配，无需手工传参）") }}</span>
           </div>
@@ -314,8 +302,7 @@
               </el-table-column>
             </template>
           </el-table>
-          <div class="commission-total">
-            提成合计：<span class="commission-amount">¥{{ fmt(commissionData.totalCommission) }}</span>
+          <div class="commission-total"> {{ $tt('提成合计：') }}<span class="commission-amount">¥{{ fmt(commissionData.totalCommission) }}</span>
           </div>
         </el-card>
       </el-col>
@@ -337,12 +324,10 @@
           <el-input v-model="detailKeyword" :placeholder="$tt('搜索关键字')" clearable
             style="width: 220px" @keyup.enter="loadDetail" />
           <el-button type="primary" :loading="detailLoading" @click="loadDetail">
-            <el-icon><Search /></el-icon>查询
-          </el-button>
+            <el-icon><Search /></el-icon>{{ $tt('查询') }} </el-button>
           <el-button @click="resetDetail">{{ $tt("重置") }}</el-button>
           <el-button type="success" plain :loading="detailLoading" @click="handleExportDetail">
-            <el-icon><Download /></el-icon>导出
-          </el-button>
+            <el-icon><Download /></el-icon>{{ $tt('导出') }} </el-button>
         </div>
         <el-table :data="detailData" v-loading="detailLoading" border stripe size="small"
           max-height="560" style="margin-top: 12px;">

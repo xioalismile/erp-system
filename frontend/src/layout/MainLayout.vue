@@ -48,8 +48,8 @@
       <!-- 无菜单权限空态：仅登录后没有任何菜单权限时提示（不做权限伪造） -->
       <div v-if="hasNoMenuPermission && !collapsed" class="menu-empty-tip">
         <el-icon><Warning /></el-icon>
-        <p>{{ $t('layout.noMenu', '当前账号暂无可访问的菜单') }}</p>
-        <p class="menu-empty-sub">{{ $t('layout.noMenuSub', '请联系管理员在「设置中心 → 角色权限」中分配') }}</p>
+        <p>{{ $t('layout.noMenu', $tt('当前账号暂无可访问的菜单')) }}</p>
+        <p class="menu-empty-sub">{{ $t('layout.noMenuSub', $tt('请联系管理员在「设置中心 → 角色权限」中分配')) }}</p>
       </div>
     </el-aside>
 
@@ -60,8 +60,8 @@
             <Fold v-if="!collapsed" /><Expand v-else />
           </el-icon>
           <el-breadcrumb separator="/">
-            <el-breadcrumb-item :to="{ path: '/dashboard' }">首页</el-breadcrumb-item>
-            <el-breadcrumb-item v-if="$route.meta.title">{{ $route.meta.title }}</el-breadcrumb-item>
+            <el-breadcrumb-item :to="{ path: '/dashboard' }">{{ $tt('首页') }}</el-breadcrumb-item>
+            <el-breadcrumb-item v-if="$route.meta.title">{{ $tt($route.meta.title) }}</el-breadcrumb-item>
           </el-breadcrumb>
           <GlobalSearch class="header-search" />
         </div>
@@ -70,9 +70,9 @@
           <NotificationBell />
           <el-button v-if="hasTutorial" size="small" type="primary" plain v-permission="perm('view')" class="tutorial-btn" @click="startTutorial">
             <el-icon><Guide /></el-icon>
-            <span>{{ $t('layout.tutorial', '新手教程') }}</span>
+            <span>{{ $t('layout.tutorial', $tt('新手教程')) }}</span>
           </el-button>
-          <el-tooltip v-if="canAccessSettings && !settingsHidden" content="设置中心" placement="bottom">
+          <el-tooltip v-if="canAccessSettings && !settingsHidden" :content="$tt('设置中心')" placement="bottom">
             <el-icon class="header-icon-btn" :size="18" @click="router.push('/system/settings')">
               <Setting />
             </el-icon>
@@ -85,18 +85,18 @@
             </span>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item @click="router.push('/dashboard')">{{ $t('common.workbench', '工作台') }}</el-dropdown-item>
+                <el-dropdown-item @click="router.push('/dashboard')">{{ $t('common.workbench', $tt('工作台')) }}</el-dropdown-item>
                 <el-dropdown-item v-if="hasTutorial" @click="startTutorial">
-                  <el-icon><Guide /></el-icon> {{ $t('layout.tutorial', '新手教程') }}
+                  <el-icon><Guide /></el-icon> {{ $t('layout.tutorial', $tt('新手教程')) }}
                 </el-dropdown-item>
-                <el-dropdown-item v-if="canAccessSettings && !settingsHidden" @click="router.push('/system/settings')">{{ $t('common.settingsCenter', '设置中心') }}</el-dropdown-item>
+                <el-dropdown-item v-if="canAccessSettings && !settingsHidden" @click="router.push('/system/settings')">{{ $t('common.settingsCenter', $tt('设置中心')) }}</el-dropdown-item>
                 <el-dropdown-item v-if="tenantName" disabled>
-                  <el-icon><OfficeBuilding /></el-icon> {{ $t('layout.currentTenant', '当前') }}: {{ tenantName }}
+                  <el-icon><OfficeBuilding /></el-icon> {{ $t('layout.currentTenant', $tt('当前')) }}: {{ tenantName }}
                 </el-dropdown-item>
                 <el-dropdown-item @click="switchTenant">
-                  <el-icon><Switch /></el-icon> {{ $t('common.switchCompany', '切换公司') }}
+                  <el-icon><Switch /></el-icon> {{ $t('common.switchCompany', $tt('切换公司')) }}
                 </el-dropdown-item>
-                <el-dropdown-item divided @click="handleLogout">{{ $t('common.logout', '退出登录') }}</el-dropdown-item>
+                <el-dropdown-item divided @click="handleLogout">{{ $t('common.logout', $tt('退出登录')) }}</el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
@@ -109,8 +109,8 @@
             <Back />
           </el-icon>
           <el-breadcrumb separator="/">
-            <el-breadcrumb-item :to="{ path: '/dashboard' }">首页</el-breadcrumb-item>
-            <el-breadcrumb-item>{{ $route.meta.title || $t('common.settingsCenter', '设置中心') }}</el-breadcrumb-item>
+            <el-breadcrumb-item :to="{ path: '/dashboard' }">{{ $tt('首页') }}</el-breadcrumb-item>
+            <el-breadcrumb-item>{{ $route.meta.title ? $tt($route.meta.title) : $t('common.settingsCenter', $tt('设置中心')) }}</el-breadcrumb-item>
           </el-breadcrumb>
         </div>
         <div class="header-right">
@@ -120,7 +120,7 @@
             <el-icon><Guide /></el-icon>
             <span>新手教程</span>
           </el-button>
-          <el-tooltip content="刷新当前页" placement="bottom">
+          <el-tooltip :content="$tt('刷新当前页')" placement="bottom">
             <el-icon class="header-icon-btn" :size="18" @click="router.go(0)">
               <Refresh />
             </el-icon>
@@ -133,18 +133,18 @@
             </span>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item @click="router.push('/dashboard')">{{ $t('common.workbench', '工作台') }}</el-dropdown-item>
+                <el-dropdown-item @click="router.push('/dashboard')">{{ $t('common.workbench', $tt('工作台')) }}</el-dropdown-item>
                 <el-dropdown-item v-if="hasTutorial" @click="startTutorial">
-                  <el-icon><Guide /></el-icon> {{ $t('layout.tutorial', '新手教程') }}
+                  <el-icon><Guide /></el-icon> {{ $t('layout.tutorial', $tt('新手教程')) }}
                 </el-dropdown-item>
-                <el-dropdown-item @click="router.go(0)">{{ $t('common.refresh', '刷新页面') }}</el-dropdown-item>
+                <el-dropdown-item @click="router.go(0)">{{ $t('common.refresh', $tt('刷新页面')) }}</el-dropdown-item>
                 <el-dropdown-item v-if="tenantName" disabled>
-                  <el-icon><OfficeBuilding /></el-icon> {{ $t('layout.currentTenant', '当前') }}: {{ tenantName }}
+                  <el-icon><OfficeBuilding /></el-icon> {{ $t('layout.currentTenant', $tt('当前')) }}: {{ tenantName }}
                 </el-dropdown-item>
                 <el-dropdown-item @click="switchTenant">
-                  <el-icon><Switch /></el-icon> {{ $t('common.switchCompany', '切换公司') }}
+                  <el-icon><Switch /></el-icon> {{ $t('common.switchCompany', $tt('切换公司')) }}
                 </el-dropdown-item>
-                <el-dropdown-item divided @click="handleLogout">{{ $t('common.logout', '退出登录') }}</el-dropdown-item>
+                <el-dropdown-item divided @click="handleLogout">{{ $t('common.logout', $tt('退出登录')) }}</el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
@@ -198,7 +198,7 @@ import { VOICE_FEATURES_ENABLED } from '../config/featureFlags'
 import LanguageSwitch from '../components/LanguageSwitch.vue'
 import OnboardingTutorial from '../components/OnboardingTutorial.vue'
 import TagsView from '../components/TagsView.vue'
-import { t, reloadFieldLabelsForScope } from '@/i18n'
+import { t, tt, reloadFieldLabelsForScope } from '@/i18n'
 import { useUserStore } from '@/stores/user'
 import { useThemeStore } from '@/stores/theme'
 import { useUiSizeStore } from '@/stores/uiSize'
@@ -406,14 +406,14 @@ function getGroupName(groupKey) {
   const k = `menu_group_${groupKey}`
   const label = customNames[k] || (menuGroups.value.find(g => g.key === groupKey)?.label || groupKey)
   // 多语言（L1）：菜单分组名按中文名做翻译键，未命中回退中文
-  return t(`menu.${label}`, label)
+  return t(`menu.${label}`, tt(label))
 }
 
 function getItemName(groupKey, itemKey, defaultLabel) {
   const k = `menu_name_${groupKey}_${itemKey}`
   const label = customNames[k] || defaultLabel
   // 多语言（L1）：菜单项名按中文名做翻译键，未命中回退中文
-  return t(`menu.${label}`, label)
+  return t(`menu.${label}`, tt(label))
 }
 
 async function loadMenuNames() {

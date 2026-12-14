@@ -10,7 +10,7 @@
         <span class="sc-updated">数据更新 {{ updatedAt || '--:--:--' }}</span>
       </div>
       <div class="sc-tools">
-        <button type="button" class="sc-btn" @click="toggleFull">{{ isFull ? '退出全屏' : '全屏' }}</button>
+        <button type="button" class="sc-btn" @click="toggleFull">{{ isFull ? $tt('退出全屏') : $tt('全屏') }}</button>
         <button type="button" class="sc-btn ghost" @click="back">返回</button>
       </div>
     </header>
@@ -39,7 +39,7 @@
         <section class="sc-panel">
           <header class="sc-panel-head">
             <span class="sc-panel-title">{{ detail.title }}</span>
-            <span class="sc-panel-sub">{{ detail.rows && detail.rows.length ? detail.rows.length + ' 条' : '' }}</span>
+            <span class="sc-panel-sub">{{ detail.rows && detail.rows.length ? detail.rows.length + $tt(' 条') : '' }}</span>
           </header>
 
           <div class="sc-metrics" v-if="detail.metrics">
@@ -60,8 +60,8 @@
               <tbody>
                 <tr v-for="(r, i) in detail.rows" :key="i">
                   <td v-for="c in detail.columns" :key="c.key" :class="{ right: c.align === 'right', money: c.money }">
-                    <template v-if="c.money">{{ r[c.key] === null || r[c.key] === undefined ? '暂无数据' : '¥' + fmtMoney(r[c.key]) }}</template>
-                    <template v-else>{{ r[c.key] === null || r[c.key] === undefined || r[c.key] === '' ? '暂无数据' : r[c.key] }}{{ c.suffix || '' }}</template>
+                    <template v-if="c.money">{{ r[c.key] === null || r[c.key] === undefined ? $tt('暂无数据') : '¥' + fmtMoney(r[c.key]) }}</template>
+                    <template v-else>{{ r[c.key] === null || r[c.key] === undefined || r[c.key] === '' ? $tt('暂无数据') : r[c.key] }}{{ c.suffix || '' }}</template>
                   </td>
                 </tr>
               </tbody>

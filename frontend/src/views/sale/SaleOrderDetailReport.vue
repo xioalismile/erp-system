@@ -2,9 +2,9 @@
   <BillDetailReportPage
     api-base="/report/sale/order-detail"
     page-key="SaleOrderDetailReport"
-    title="销售订单明细报表"
+    :title="$tt('销售订单明细报表')"
     badge="SALE ORDER DETAIL"
-    sub-title="销售订单主表与商品明细拍平成一张表 · 全部字段可勾选 · 全部字段可筛选 · 默认加载本月"
+    :sub-title="$tt('销售订单主表与商品明细拍平成一张表 · 全部字段可勾选 · 全部字段可筛选 · 默认加载本月')"
     back-path="/sale/orders"
     export-name="销售订单明细报表"
   />

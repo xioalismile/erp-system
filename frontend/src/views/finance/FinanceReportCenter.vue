@@ -13,8 +13,7 @@
       <el-input v-model="keyword" :placeholder="$tt('搜索关键字（单号/客户/供应商）')"
         clearable style="width: 240px" @keyup.enter="loadAll" />
       <el-button type="primary" :loading="loadingAll" @click="loadAll">
-        <el-icon><Search /></el-icon>查询
-      </el-button>
+        <el-icon><Search /></el-icon>{{ $tt('查询') }} </el-button>
       <el-button @click="resetFilter">{{ $tt("重置") }}</el-button>
     </div>
 
@@ -24,12 +23,9 @@
         <div class="card-header">
           <span class="card-title">{{ $tt("应收应付汇总") }}</span>
           <div class="card-header-right">
-            <el-tag size="small" type="info">
-              应收 {{ arApData.arCount || 0 }} 笔 / 应付 {{ arApData.apCount || 0 }} 笔
-            </el-tag>
+            <el-tag size="small" type="info"> {{ $tt('应收') }} {{ arApData.arCount || 0 }} {{ $tt('笔 / 应付') }} {{ arApData.apCount || 0 }} {{ $tt('笔') }} </el-tag>
             <el-button size="small" type="primary" plain @click="openDetail('ar-ap-summary')">
-              <el-icon><View /></el-icon> 查看明细
-            </el-button>
+              <el-icon><View /></el-icon> {{ $tt('查看明细') }} </el-button>
           </div>
         </div>
       </template>
@@ -55,12 +51,9 @@
         <div class="card-header">
           <span class="card-title">{{ $tt("账龄分析") }}</span>
           <div class="card-header-right">
-            <el-tag size="small" :type="agingData.overdueCount ? 'danger' : 'success'">
-              逾期 {{ agingData.overdueCount || 0 }} 笔
-            </el-tag>
+            <el-tag size="small" :type="agingData.overdueCount ? 'danger' : 'success'"> {{ $tt('逾期') }} {{ agingData.overdueCount || 0 }} {{ $tt('笔') }} </el-tag>
             <el-button size="small" type="primary" plain @click="openDetail('aging')">
-              <el-icon><View /></el-icon> 查看明细
-            </el-button>
+              <el-icon><View /></el-icon> {{ $tt('查看明细') }} </el-button>
           </div>
         </div>
       </template>
@@ -96,7 +89,7 @@
         <el-table-column :label="$tf('状态')" width="90" align="center">
           <template #default="{ row }">
             <el-tag :type="row.isOverdue ? 'danger' : 'success'" size="small">
-              {{ row.isOverdue ? '逾期' : '正常' }}
+              {{ row.isOverdue ? $tt('逾期') : $tt('正常') }}
             </el-tag>
           </template>
         </el-table-column>
@@ -112,12 +105,10 @@
         <div class="card-header">
           <span class="card-title">{{ $tt("利润分析") }}</span>
           <div class="card-header-right">
-            <el-tag size="small" type="info">
-              销售单 {{ profitData.saleOrderCount || 0 }} / 采购单 {{ profitData.purchaseOrderCount || 0 }}
+            <el-tag size="small" type="info"> {{ $tt('销售单') }} {{ profitData.saleOrderCount || 0 }} {{ $tt('/ 采购单') }} {{ profitData.purchaseOrderCount || 0 }}
             </el-tag>
             <el-button size="small" type="primary" plain @click="openDetail('profit')">
-              <el-icon><View /></el-icon> 查看明细
-            </el-button>
+              <el-icon><View /></el-icon> {{ $tt('查看明细') }} </el-button>
           </div>
         </div>
       </template>
@@ -150,10 +141,9 @@
         <div class="card-header">
           <span class="card-title">{{ $tt("费用分摊统计") }}</span>
           <div class="card-header-right">
-            <el-tag size="small" type="info">共 {{ expenseData.totalCount || 0 }} 笔</el-tag>
+            <el-tag size="small" type="info">{{ $tt('共') }} {{ expenseData.totalCount || 0 }} {{ $tt('笔') }}</el-tag>
             <el-button size="small" type="primary" plain @click="openDetail('expense-allocation')">
-              <el-icon><View /></el-icon> 查看明细
-            </el-button>
+              <el-icon><View /></el-icon> {{ $tt('查看明细') }} </el-button>
           </div>
         </div>
       </template>
@@ -229,17 +219,16 @@
             <el-select v-model="invoiceYear" size="small" style="width: 110px" @change="loadInvoiceMonth">
               <el-option v-for="y in yearOptions" :key="y" :label="y + '年'" :value="y" />
             </el-select>
-            <el-tag size="small" type="info">{{ invoiceData.invoiceCount || 0 }} 张发票</el-tag>
+            <el-tag size="small" type="info">{{ invoiceData.invoiceCount || 0 }} {{ $tt('张发票') }}</el-tag>
             <el-button size="small" type="primary" plain @click="openMonthly('invoice-month', defaultInvoiceMonth())">
-              <el-icon><View /></el-icon> 查看明细
-            </el-button>
+              <el-icon><View /></el-icon> {{ $tt('查看明细') }} </el-button>
           </div>
         </div>
       </template>
       <div class="kpi-row">
         <div v-for="kpi in invoiceMonthKpis" :key="kpi.label" class="kpi-box"
           :class="{ 'kpi-clickable': !!kpi.act }" :style="{ background: kpi.bg, cursor: kpi.act ? 'pointer' : 'default' }"
-          :title="kpi.act ? '点击查看明细' : ''" @click="kpiClick(kpi)">
+          :title="kpi.act ? $tt('点击查看明细') : ''" @click="kpiClick(kpi)">
           <div class="kpi-label">{{ $tf(kpi.label) }}</div>
           <div class="kpi-value" :style="{ color: kpi.color }">{{ kpi.value }}</div>
         </div>
@@ -276,17 +265,16 @@
           <div class="card-header-right">
             <el-date-picker v-model="salerMonth" type="month" value-format="YYYY-MM" size="small"
               :placeholder="$tt('选择月份')" style="width: 130px" @change="loadSalerMonth" />
-            <el-tag size="small" type="info">未收余额 {{ moneyCompact(salerData.totalOpen) }}</el-tag>
+            <el-tag size="small" type="info">{{ $tt('未收余额') }} {{ moneyCompact(salerData.totalOpen) }}</el-tag>
             <el-button size="small" type="primary" plain @click="openMonthly('saler-month', salerMonth || currentYm())">
-              <el-icon><View /></el-icon> 查看明细
-            </el-button>
+              <el-icon><View /></el-icon> {{ $tt('查看明细') }} </el-button>
           </div>
         </div>
       </template>
       <div class="kpi-row">
         <div v-for="kpi in salerMonthKpis" :key="kpi.label" class="kpi-box"
           :class="{ 'kpi-clickable': !!kpi.act }" :style="{ background: kpi.bg, cursor: kpi.act ? 'pointer' : 'default' }"
-          :title="kpi.act ? '点击查看明细' : ''" @click="kpiClick(kpi)">
+          :title="kpi.act ? $tt('点击查看明细') : ''" @click="kpiClick(kpi)">
           <div class="kpi-label">{{ $tf(kpi.label) }}</div>
           <div class="kpi-value" :style="{ color: kpi.color }">{{ kpi.value }}</div>
         </div>
@@ -320,17 +308,16 @@
             <el-select v-model="channelYear" size="small" style="width: 110px" @change="loadChannelMonth">
               <el-option v-for="y in yearOptions" :key="y" :label="y + '年'" :value="y" />
             </el-select>
-            <el-tag size="small" type="info">年收入 {{ moneyCompact(channelData.totalAmount) }}</el-tag>
+            <el-tag size="small" type="info">{{ $tt('年收入') }} {{ moneyCompact(channelData.totalAmount) }}</el-tag>
             <el-button size="small" type="primary" plain @click="openMonthly('channel-month', firstChannelMonth())">
-              <el-icon><View /></el-icon> 查看流水
-            </el-button>
+              <el-icon><View /></el-icon> {{ $tt('查看流水') }} </el-button>
           </div>
         </div>
       </template>
       <div class="kpi-row">
         <div v-for="kpi in channelMonthKpis" :key="kpi.label" class="kpi-box"
           :class="{ 'kpi-clickable': !!kpi.act }" :style="{ background: kpi.bg, cursor: kpi.act ? 'pointer' : 'default' }"
-          :title="kpi.act ? '点击查看明细' : ''" @click="kpiClick(kpi)">
+          :title="kpi.act ? $tt('点击查看明细') : ''" @click="kpiClick(kpi)">
           <div class="kpi-label">{{ $tf(kpi.label) }}</div>
           <div class="kpi-value" :style="{ color: kpi.color }">{{ kpi.value }}</div>
         </div>
@@ -368,12 +355,10 @@
           <el-input v-model="detailKeyword" :placeholder="$tt('搜索关键字')" clearable
             style="width: 220px" @keyup.enter="loadDetail" />
           <el-button type="primary" :loading="detailLoading" @click="loadDetail">
-            <el-icon><Search /></el-icon>查询
-          </el-button>
+            <el-icon><Search /></el-icon>{{ $tt('查询') }} </el-button>
           <el-button @click="resetDetail">{{ $tt("重置") }}</el-button>
           <el-button type="success" plain :loading="detailLoading" @click="handleExportDetail">
-            <el-icon><Download /></el-icon>导出
-          </el-button>
+            <el-icon><Download /></el-icon>{{ $tt('导出') }} </el-button>
         </div>
         <el-table :data="detailData" v-loading="detailLoading" border stripe size="small"
           max-height="560" style="margin-top: 12px;">
@@ -456,7 +441,7 @@
     >
       <div class="detail-drawer">
         <div class="detail-filter">
-          <el-tag size="small" type="info">期间 {{ monthlyScopeText }}</el-tag>
+          <el-tag size="small" type="info">{{ $tt('期间') }} {{ monthlyScopeText }}</el-tag>
           <el-radio-group v-if="monthlyDrawer.key === 'invoice-month' || monthlyDrawer.key === 'saler-month'"
             v-model="monthlySubType" size="small" @change="resetMonthlySearch">
             <template v-if="monthlyDrawer.key === 'invoice-month'">
@@ -472,12 +457,10 @@
           <el-input v-model="monthlyKeyword" :placeholder="$tt('搜索单号/客户')" clearable
             style="width: 200px" @keyup.enter="loadMonthlyDetail" />
           <el-button type="primary" size="small" :loading="monthlyDetailLoading" @click="loadMonthlyDetail">
-            <el-icon><Search /></el-icon>查询
-          </el-button>
+            <el-icon><Search /></el-icon>{{ $tt('查询') }} </el-button>
           <el-button size="small" @click="resetMonthlySearch">{{ $tt("重置") }}</el-button>
           <el-button type="success" size="small" plain :loading="monthlyDetailLoading" @click="handleExportMonthly">
-            <el-icon><Download /></el-icon>导出
-          </el-button>
+            <el-icon><Download /></el-icon>{{ $tt('导出') }} </el-button>
         </div>
         <el-table :data="monthlyDetailRows" v-loading="monthlyDetailLoading" border stripe size="small"
           max-height="560" style="margin-top: 12px;">

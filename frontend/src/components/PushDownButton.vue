@@ -10,12 +10,10 @@
   -->
   <!-- 【2026-10-19 按钮权限接线修复】下拉形态与单按钮形态同码同效（同一处功能必须同效口径），
        均按"所在页面对象"判定，不再固定按销售订单对象判定（PRD：按钮权限改版 FR-03） -->
-  <el-dropdown v-if="hasMenu" ref="dropdownRef" split-button :type="type" :size="size" v-permission="perm('pushTo')" @click="onPushFirst" @command="onCommand" @visible-change="onDropdownVisible">
-    下推
-    <template #dropdown>
+  <el-dropdown v-if="hasMenu" ref="dropdownRef" split-button :type="type" :size="size" v-permission="perm('pushTo')" @click="onPushFirst" @command="onCommand" @visible-change="onDropdownVisible"> {{ $tt('下推') }} <template #dropdown>
       <el-dropdown-menu>
         <el-dropdown-item v-for="t in targets" :key="t.targetType" :command="{ kind: 'target', key: t.targetType }">
-          下推生成{{ t.targetName }}<span v-if="t.blockedByDraft">（草稿占用）</span>
+          {{ $tt('下推生成') }}{{ t.targetName }}<span v-if="t.blockedByDraft">{{ $tt('（草稿占用）') }}</span>
         </el-dropdown-item>
         <el-dropdown-item
           v-for="e in extraItems"

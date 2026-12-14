@@ -65,6 +65,7 @@
 </template>
 
 <script setup>
+import { tt } from '@/i18n'
 /**
  * 付款条件下拉（全站唯一实现：单据编辑页 + 客户/供应商档案页共用同一套逻辑与数据）
  *
@@ -131,11 +132,11 @@ function onChange (v) {
 
 async function doCreate () {
   const name = String(createForm.value.name || '').trim()
-  if (!name) { ElMessage.warning('请填写付款条件名称'); return }
+  if (!name) { ElMessage.warning(tt('请填写付款条件名称')); return }
   creating.value = true
   try {
     const created = await createTerm({ name, paymentDays: createForm.value.paymentDays })
-    if (!created) { ElMessage.warning('已存在同名付款条件，请直接在下拉中选择'); createVisible.value = false; return }
+    if (!created) { ElMessage.warning(tt('已存在同名付款条件，请直接在下拉中选择')); createVisible.value = false; return }
     emit('update:modelValue', created.paymentTermId)
     emit('change', created)
     ElMessage.success(created.__reused ? '已存在同名同账期的付款条件，已直接选用' : '付款条件已新增')
@@ -152,7 +153,7 @@ async function askDisable (o) {
     await ElMessageBox.confirm(
       `停用后「${o.label}」不再出现在下拉里，但历史单据与档案仍显示原值。是否停用？`,
       '停用付款条件',
-      { type: 'warning', confirmButtonText: '停用', cancelButtonText: '取消' }
+      { type: 'warning', confirmButtonText: tt('停用'), cancelButtonText: tt('取消') }
     )
   } catch (e) { return }
   try {
@@ -161,7 +162,7 @@ async function askDisable (o) {
       emit('update:modelValue', null)
       emit('change', null)
     }
-    ElMessage.success('已停用')
+    ElMessage.success(tt('已停用'))
   } catch (e) {
     ElMessage.error(e?.response?.data?.message || '停用失败')
   }

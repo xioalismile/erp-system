@@ -122,7 +122,7 @@
           <el-input v-model="form.clientId" :placeholder="isEdit ? $tt('留空 = 保持原值不变') : $tt('开放平台应用颁发')" maxlength="200" />
         </el-form-item>
         <el-form-item :label="$tf('客户端密钥')" :required="!isEdit">
-          <el-input v-model="form.clientSecret" :placeholder="isEdit ? (editRow.clientSecretMasked ? ($tt('已保存：') + editRow.clientSecretMasked + '，留空 = 不修改') : $tt('留空 = 保持原值不变')) : $tt('开放平台应用密钥')" maxlength="200" show-password />
+          <el-input v-model="form.clientSecret" :placeholder="isEdit ? (editRow.clientSecretMasked ? ($tt('已保存：') + editRow.clientSecretMasked + $tt('，留空 = 不修改')) : $tt('留空 = 保持原值不变')) : $tt('开放平台应用密钥')" maxlength="200" show-password />
         </el-form-item>
         <template v-if="form.platform === 'PDD'">
           <el-form-item :label="$tf('访问令牌')" :required="!isEdit">

@@ -37,7 +37,7 @@
                 :type="c.done ? 'success' : 'info'"
                 :effect="c.done ? 'dark' : 'plain'"
                 class="cand-tag"
-              >{{ c.name }}{{ c.done ? ' 已审批' : ' 未审批' }}</el-tag>
+              >{{ c.name }}{{ c.done ? $tt(' 已审批') : $tt(' 未审批') }}</el-tag>
             </span>
           </div>
           <div v-else-if="s.approver" class="step-line">

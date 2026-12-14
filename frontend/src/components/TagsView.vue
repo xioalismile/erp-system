@@ -11,7 +11,7 @@
           @contextmenu.prevent="openContextMenu($event, tag)"
         >
           <span class="tag-dot" v-if="isActive(tag)"></span>
-          <span class="tag-title">{{ tag.title || tag.name || tag.fullPath }}</span>
+          <span class="tag-title">{{ tag.title ? $tt(tag.title) : (tag.name || tag.fullPath) }}</span>
           <el-icon
             v-if="!tag.affix"
             class="tag-close"

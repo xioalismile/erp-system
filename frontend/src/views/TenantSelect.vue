@@ -1,7 +1,7 @@
 <template>
   <div class="tenant-select-wrapper">
     <div class="tenant-select-card">
-      <h2>👋 欢迎回来，{{ realName }}，请选择公司</h2>
+      <h2>{{ $tt('👋 欢迎回来，') }}{{ realName }}{{ $tt('，请选择公司') }}</h2>
       <p class="subtitle">{{ $tt("不同公司之间数据完全独立，请谨慎选择") }}</p>
       <div class="tenant-list">
         <div v-for="t in tenants" :key="t.tenantId"
@@ -10,11 +10,11 @@
              @click="handleSelect(t)">
           <div class="tenant-icon">🏢</div>
           <div class="tenant-info">
-            <div class="tenant-name">{{ t.tenantName || '未知名称' }}
+            <div class="tenant-name">{{ t.tenantName || $tt('未知名称') }}
               <span v-if="t.expired === true || t.status === 'expired'" class="tenant-expired">{{ $tt("已过期") }}</span>
             </div>
             <div class="tenant-code">{{ t.tenantCode }}</div>
-            <div class="tenant-last-login" v-if="t.lastLoginTime">上次登录: {{ formatTime(t.lastLoginTime) }}</div>
+            <div class="tenant-last-login" v-if="t.lastLoginTime">{{ $tt('上次登录:') }} {{ formatTime(t.lastLoginTime) }}</div>
             <div class="tenant-last-login" v-else>{{ $tt("首次登录") }}</div>
           </div>
           <div class="tenant-arrow">→</div>

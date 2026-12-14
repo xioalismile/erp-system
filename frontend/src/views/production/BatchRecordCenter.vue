@@ -22,14 +22,14 @@
               @click="quickFilter(card.key)"
             >
               <div class="stat-value">{{ card.value }}</div>
-              <div class="stat-label">{{ card.label }}</div>
+              <div class="stat-label">{{ $dt(card.label) }}</div>
             </div>
           </div>
 
           <div class="filter-row">
             <el-input v-model="query.keyword" :placeholder="tt('批号 / 物料编码 / 物料名称')" clearable style="width: 240px" @keyup.enter="loadList" />
             <el-select v-model="query.qcStatus" :placeholder="tt('批次状态')" clearable style="width: 140px">
-              <el-option v-for="s in QC_STATUS_OPTIONS" :key="s" :label="s" :value="s" />
+              <el-option v-for="s in QC_STATUS_OPTIONS" :key="s" :label="$dt(s)" :value="s" />
             </el-select>
             <el-date-picker
               v-model="dateRange"
@@ -54,7 +54,7 @@
             <el-table-column prop="expiryDate" :label="tt('失效日期')" width="120" />
             <el-table-column :label="tt('批次状态')" width="110">
               <template #default="{ row }">
-                <el-tag :type="statusTagType(row.qcStatus)" effect="light">{{ row.qcStatus || tt('未设置') }}</el-tag>
+                <el-tag :type="statusTagType(row.qcStatus)" effect="light">{{ $dt(row.qcStatus) || tt('未设置') }}</el-tag>
               </template>
             </el-table-column>
             <el-table-column :label="tt('检验结论')" width="110">

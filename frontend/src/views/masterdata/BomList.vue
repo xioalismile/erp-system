@@ -25,8 +25,7 @@
           批量审核
         </el-button>
         <el-button v-permission="perm('import')" type="warning" @click="showBomImportDialog">
-          <el-icon><Upload /></el-icon> BOM导入
-        </el-button>
+          <el-icon><Upload /></el-icon> {{ $tt('BOM导入') }} </el-button>
       </template>
       <template #bomCategorySlot="{ row }">
         <span>{{ row.bomCategory }}</span>

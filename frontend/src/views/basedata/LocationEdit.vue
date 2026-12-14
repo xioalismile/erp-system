@@ -29,7 +29,7 @@ const optionLoaders = {
     // 只显示开启了仓位管理（多货位）的仓库，避免选择无货位管理的仓库
     const multiBinList = arr.filter(w => w.isBinControl === 1 || w.isBinControl === '1' || w.isBinControl === true)
     if (multiBinList.length === 0) {
-      ElMessage.warning('没有开启仓位管理的仓库，请先到仓库档案中勾选tt("仓位管理")')
+      ElMessage.warning(tt('没有开启仓位管理的仓库，请先到仓库档案中勾选「{x}」').replace('{x}', tt('仓位管理')))
     }
     return multiBinList.map(w => ({ value: w.stockId, label: `${w.stockCode} - ${w.stockName}` }))
   }

@@ -7,10 +7,10 @@
         class="overview-card"
         @click="emit('open', it.key)"
       >
-        <span v-if="it.isNew" class="new-tag">新增</span>
+        <span v-if="it.isNew" class="new-tag">{{ $tt('新增') }}</span>
         <div class="card-title">{{ it.label }}</div>
         <div class="card-desc">{{ it.desc }}</div>
-        <div class="card-enter">进入 →</div>
+        <div class="card-enter">{{ $tt('进入 →') }}</div>
       </div>
     </div>
     <el-empty v-else :description="$tt('暂无可用的 AI 设置项')" />

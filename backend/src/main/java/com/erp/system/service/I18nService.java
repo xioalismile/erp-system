@@ -19,4 +19,7 @@ public interface I18nService {
 
     /** 超管批量保存译文（key+lang 幂等 upsert），返回写入条数 */
     int saveTranslations(List<SysI18n> rows);
+
+    /** 语言清单：lang -> 条目数（管理员扩容时查看已有语言） */
+    Map<String, Long> langStats();
 }

@@ -26,12 +26,10 @@
       </div>
       <div class="filter-actions">
         <el-button type="primary" :loading="loading" @click="loadAll">
-          <el-icon><Search /></el-icon>查询
-        </el-button>
+          <el-icon><Search /></el-icon>{{ $tt('查询') }} </el-button>
         <el-button @click="resetFilter">{{ $tt("重置") }}</el-button>
         <el-button type="primary" plain @click="handleExport">
-          <el-icon><Download /></el-icon>导出Excel
-        </el-button>
+          <el-icon><Download /></el-icon>{{ $tt('导出Excel') }} </el-button>
       </div>
     </div>
 

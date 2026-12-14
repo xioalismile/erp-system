@@ -24,9 +24,9 @@
         <div class="sec-label">{{ $tt("今日任务") }}</div>
         <div class="metric-grid">
           <div v-for="m in dailyMetrics" :key="m.key" class="metric-card clickable" @click="goPage()">
-            <div class="metric-label">{{ m.label }}</div>
+            <div class="metric-label">{{ $tt(m.label) }}</div>
             <div class="metric-value" :class="metricClass(m)">
-              {{ m.done }}<span class="metric-unit">/{{ m.target }} {{ m.unit }}</span>
+              {{ m.done }}<span class="metric-unit">/{{ m.target }} {{ $tt(m.unit) }}</span>
             </div>
             <div class="metric-bar"><i :style="{ width: barWidth(m), background: barColor(m) }"></i></div>
           </div>
@@ -36,9 +36,9 @@
         <div class="sec-label" style="margin-top:12px;">{{ $tt("本周任务") }}</div>
         <div class="metric-grid c3">
           <div v-for="m in weeklyMetrics" :key="m.key" class="metric-card clickable" @click="goPage()">
-            <div class="metric-label">{{ m.label }}</div>
+            <div class="metric-label">{{ $tt(m.label) }}</div>
             <div class="metric-value" :class="metricClass(m)">
-              {{ m.done }}<span class="metric-unit">/{{ m.target }} {{ m.unit }}</span>
+              {{ m.done }}<span class="metric-unit">/{{ m.target }} {{ $tt(m.unit) }}</span>
             </div>
             <div class="metric-bar"><i :style="{ width: barWidth(m), background: barColor(m) }"></i></div>
           </div>
@@ -67,7 +67,7 @@
           </el-table-column>
           <el-table-column :label="$tf('状态')" width="90">
             <template #default="{ row }">
-              <el-tag v-if="row.status" size="small" effect="plain">{{ row.status }}</el-tag>
+              <el-tag v-if="row.status" size="small" effect="plain">{{ $dt(row.status) }}</el-tag>
             </template>
           </el-table-column>
           <el-table-column :label="$tf('操作')" width="70" align="center">

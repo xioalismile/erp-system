@@ -1,7 +1,7 @@
 <template>
   <el-dialog
     v-model="visible"
-    :title="title || '操作日志'"
+    :title="title || $tt('操作日志')"
     width="900px"
     :close-on-click-modal="false"
     class="change-record-dialog"
@@ -9,7 +9,7 @@
   >
     <div class="cr-toolbar">
       <span class="cr-bill-info">
-        <el-tag v-if="billNo" type="info" size="small">单号：{{ billNo }}</el-tag>
+        <el-tag v-if="billNo" type="info" size="small">{{ $tt('单号：') }}{{ billNo }}</el-tag>
       </span>
       <div class="cr-filter">
         <el-select v-model="filterType" :placeholder="$tt('操作类型')" size="small" clearable style="width: 120px" @change="loadList">
@@ -35,7 +35,7 @@
       >
         <div class="cr-item-header" @click="toggleExpand(item)">
           <div class="cr-item-left">
-            <el-tag :type="tagType(item.operateType)" size="small" effect="dark">{{ $dt(item.operateType || '操作') }}</el-tag>
+            <el-tag :type="tagType(item.operateType)" size="small" effect="dark">{{ $dt(item.operateType || $tt('操作')) }}</el-tag>
             <el-tag v-if="item.operateResult === '失败'" type="danger" size="small" effect="plain">{{ $tt('失败') }}</el-tag>
             <span class="cr-item-user" :title="item.userName || ''">{{ item.realName || item.userName || '-' }}</span>
             <span class="cr-item-time">{{ formatTime(item.operateTime) }}</span>

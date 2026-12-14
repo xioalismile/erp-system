@@ -89,7 +89,7 @@ public class SupplierController extends BaseCrudController<Supplier, Long> {
      */
     @Override
     @PostMapping
-    public Result<Void> save(@RequestBody Supplier entity) {
+    public Result<Supplier> save(@RequestBody Supplier entity) {
         // 编码唯一性校验（编码留空 = 交由 Service 按编号规则自动生成，不能拿空串查重）
         if (entity.getSupplierCode() != null && !entity.getSupplierCode().isBlank()) {
             long count = supplierService.count(new QueryWrapper<Supplier>().eq("supplier_code", entity.getSupplierCode()));
@@ -103,7 +103,7 @@ public class SupplierController extends BaseCrudController<Supplier, Long> {
             sysParamValidator.validateSupplierNameDuplicate(entity.getSupplierName(), nameCount > 0);
         }
         supplierService.save(entity);
-        return Result.success();
+        return Result.success(entity);
     }
 
     /** 可排序列白名单（实体全部数据库列，自动生成） */

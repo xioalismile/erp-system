@@ -121,9 +121,9 @@
     </el-card>
 
     <!-- AI 默认规则（平台统一） -->
-    <el-dialog v-model="aiDefaultsVisible" :title="$tf('AI 默认规则')" width="640px" destroy-on-close>
+    <el-dialog v-model="aiDefaultsVisible" :title="$tf($tt('AI 默认规则'))" width="640px" destroy-on-close>
       <el-form label-width="130px">
-        <el-divider content-position="left">积分规则</el-divider>
+        <el-divider content-position="left">{{ $tt('积分规则') }}</el-divider>
         <el-row :gutter="16">
           <el-col :span="12">
             <el-form-item :label="$tf('每积分 tokens')">
@@ -163,9 +163,9 @@
         <el-form-item :label="$tf('模型积分倍率')">
           <el-input v-model="aiRules.modelRatesText" type="textarea" :rows="3" placeholder="deepseek-flash=1&#10;deepseek-reasoner=2.5" />
         </el-form-item>
-        <div class="form-tip">每行一条「模型名=倍率」，未设置的模型按 1.0；深度思考开启时再乘深度倍率。</div>
+        <div class="form-tip">{{ $tt('每行一条「模型名=倍率」，未设置的模型按 1.0；深度思考开启时再乘深度倍率。') }}</div>
 
-        <el-divider content-position="left">默认模型</el-divider>
+        <el-divider content-position="left">{{ $tt('默认模型') }}</el-divider>
         <el-row :gutter="16">
           <el-col :span="12">
             <el-form-item :label="$tf('模型服务商')">
@@ -191,13 +191,13 @@
             type="password"
             show-password
             autocomplete="new-password"
-            :placeholder="aiModel.hasApiKey ? '已配置，留空保持原值' : 'sk-...'"
+            :placeholder="aiModel.hasApiKey ? $tt('已配置，留空保持原值') : 'sk-...'"
           />
         </el-form-item>
-        <div class="form-tip">平台统一密钥：客户没有单独配置时自动使用，新建客户开箱即可在模型下拉里选择。</div>
+        <div class="form-tip">{{ $tt('平台统一密钥：客户没有单独配置时自动使用，新建客户开箱即可在模型下拉里选择。') }}</div>
 
         <template v-if="internalVoiceTuning">
-          <el-divider content-position="left">语音参数</el-divider>
+          <el-divider content-position="left">{{ $tt('语音参数') }}</el-divider>
           <el-row :gutter="16">
             <el-col :span="12">
               <el-form-item :label="$tf('等待指令时长')">
@@ -205,7 +205,7 @@
               </el-form-item>
             </el-col>
           </el-row>
-          <div class="form-tip">单位秒，全局统一。唤醒后超过这个时间没听到指令，小楷播报待命并结束本次语音对话。</div>
+          <div class="form-tip">{{ $tt('单位秒，全局统一。唤醒后超过这个时间没听到指令，小楷播报待命并结束本次语音对话。') }}</div>
         </template>
       </el-form>
       <template #footer>
@@ -215,31 +215,30 @@
     </el-dialog>
 
     <!-- 客户积分 -->
-    <el-dialog v-model="creditDialogVisible" :title="$tf('客户积分')" width="520px" destroy-on-close>
+    <el-dialog v-model="creditDialogVisible" :title="$tf($tt('客户积分'))" width="520px" destroy-on-close>
       <div v-loading="creditLoading">
         <div class="credit-cards">
           <div class="credit-card">
-            <div class="cc-label">公司总积分余额</div>
+            <div class="cc-label">{{ $tt('公司总积分余额') }}</div>
             <div class="cc-value">{{ fmtCredit(creditData.balance) }}</div>
           </div>
           <div class="credit-card">
-            <div class="cc-label">本月消耗积分</div>
+            <div class="cc-label">{{ $tt('本月消耗积分') }}</div>
             <div class="cc-value">{{ fmtCredit(creditData.monthConsumed) }}</div>
           </div>
           <div class="credit-card">
-            <div class="cc-label">累计消耗积分</div>
+            <div class="cc-label">{{ $tt('累计消耗积分') }}</div>
             <div class="cc-value">{{ fmtCredit(creditData.consumed) }}</div>
           </div>
         </div>
         <div class="credit-sub">
-          {{ (creditRow && creditRow.tenant_name) || '' }} · 已分配给 {{ creditData.allocatedUsers || 0 }} 名员工
-        </div>
+          {{ (creditRow && creditRow.tenant_name) || '' }} {{ $tt('· 已分配给') }} {{ creditData.allocatedUsers || 0 }} {{ $tt('名员工') }} </div>
         <el-form label-width="100px" style="margin-top: 14px">
           <el-form-item :label="$tf('调整积分')">
-            <el-input v-model="creditDelta" inputmode="decimal" placeholder="正数增加，负数扣减" />
+            <el-input v-model="creditDelta" inputmode="decimal" :placeholder="$tt('正数增加，负数扣减')" />
           </el-form-item>
           <el-form-item :label="$tf('备注')">
-            <el-input v-model="creditRemark" maxlength="100" placeholder="选填，写入积分流水" />
+            <el-input v-model="creditRemark" maxlength="100" :placeholder="$tt('选填，写入积分流水')" />
           </el-form-item>
         </el-form>
       </div>
@@ -379,7 +378,7 @@ async function handleDelete(row) {
     : `该客户挂载在共享数据库「${row.db_name || 'erp_db'}」，删除仅移除平台登记和管理员账号，不影响其他客户数据。`
   try {
     await ElMessageBox.confirm(
-      `${tt("确定删除客户「")}${row.tenant_name}（${row.tenant_code}${tt("）」吗？\\n\\n")}${warnText}${tt("\\n\\n删除操作不可恢复，请谨慎确认！")}`,
+      `${tt("确定删除客户「")}${row.tenant_name}（${row.tenant_code}${tt("）」吗？") + String.fromCharCode(10, 10)}${warnText}${String.fromCharCode(10, 10) + tt("删除操作不可恢复，请谨慎确认！")}`,
       tt('删除确认'),
       { type: 'error', confirmButtonText: tt('确认删除'), cancelButtonText: tt('取消') }
     )

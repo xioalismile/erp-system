@@ -13,8 +13,7 @@
       <el-input v-model="keyword" :placeholder="$tt('搜索关键字（工单号/产品/负责人）')"
         clearable style="width: 240px" @keyup.enter="loadAll" />
       <el-button type="primary" :loading="loading" @click="loadAll">
-        <el-icon><Search /></el-icon>查询
-      </el-button>
+        <el-icon><Search /></el-icon>{{ $tt('查询') }} </el-button>
       <el-button @click="resetFilter">{{ $tt("重置") }}</el-button>
     </div>
 
@@ -24,10 +23,9 @@
         <div class="card-header">
           <span class="card-title">{{ $tt("工单完成率") }}</span>
           <div style="display: flex; align-items: center; gap: 8px;">
-            <el-tag size="small" type="danger">延期工单 {{ completionData.delayedCount || 0 }} 笔</el-tag>
+            <el-tag size="small" type="danger">{{ $tt('延期工单') }} {{ completionData.delayedCount || 0 }} {{ $tt('笔') }}</el-tag>
             <el-button size="small" type="primary" plain @click="openDetail('work-order-completion')">
-              <el-icon><View /></el-icon> 查看明细
-            </el-button>
+              <el-icon><View /></el-icon> {{ $tt('查看明细') }} </el-button>
           </div>
         </div>
       </template>
@@ -53,7 +51,7 @@
         <el-table-column prop="actualEndDate" :label="$tf('实际完成日')" width="130" />
         <el-table-column :label="$tf('延期天数')" width="110" align="right">
           <template #default="{ row }">
-            <el-tag type="danger" size="small">{{ row.delayDays }} 天</el-tag>
+            <el-tag type="danger" size="small">{{ row.delayDays }} {{ $tt('天') }}</el-tag>
           </template>
         </el-table-column>
         <template #empty>
@@ -68,8 +66,7 @@
         <div class="card-header">
           <span class="card-title">{{ $tt("生产效率分析") }}</span>
           <el-button size="small" type="primary" plain @click="openDetail('efficiency')">
-            <el-icon><View /></el-icon> 查看明细
-          </el-button>
+            <el-icon><View /></el-icon> {{ $tt('查看明细') }} </el-button>
         </div>
       </template>
       <!-- KPI 卡片行 -->
@@ -118,10 +115,9 @@
         <div class="card-header">
           <span class="card-title">{{ $tt("生产成本分析") }}</span>
           <div style="display: flex; align-items: center; gap: 8px;">
-            <el-tag size="small" type="info">核算单数 {{ costData.totalCalculations || 0 }} 笔</el-tag>
+            <el-tag size="small" type="info">{{ $tt('核算单数') }} {{ costData.totalCalculations || 0 }} {{ $tt('笔') }}</el-tag>
             <el-button size="small" type="primary" plain @click="openDetail('cost-analysis')">
-              <el-icon><View /></el-icon> 查看明细
-            </el-button>
+              <el-icon><View /></el-icon> {{ $tt('查看明细') }} </el-button>
           </div>
         </div>
       </template>
@@ -195,8 +191,7 @@
           <el-option :label="$tt('员工')" value="employee" />
         </el-select>
         <el-button type="primary" :loading="loadingWorkHours" @click="loadWorkHours">
-          <el-icon><Search /></el-icon>查询
-        </el-button>
+          <el-icon><Search /></el-icon>{{ $tt('查询') }} </el-button>
       </div>
       <!-- KPI 卡片行 -->
       <div class="kpi-row">
@@ -285,12 +280,10 @@
           <el-input v-model="detailKeyword" :placeholder="$tt('搜索关键字')" clearable
             style="width: 220px" @keyup.enter="loadDetail" />
           <el-button type="primary" :loading="detailLoading" @click="loadDetail">
-            <el-icon><Search /></el-icon>查询
-          </el-button>
+            <el-icon><Search /></el-icon>{{ $tt('查询') }} </el-button>
           <el-button @click="resetDetail">{{ $tt("重置") }}</el-button>
           <el-button type="success" plain :loading="detailLoading" @click="handleExportDetail">
-            <el-icon><Download /></el-icon>导出
-          </el-button>
+            <el-icon><Download /></el-icon>{{ $tt('导出') }} </el-button>
         </div>
         <el-table :data="detailData" v-loading="detailLoading" border stripe size="small"
           max-height="560" style="margin-top: 12px;">

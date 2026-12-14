@@ -28,7 +28,7 @@
         <el-table-column prop="reason" :label="$tf('未关联原因')" min-width="200" show-overflow-tooltip />
         <el-table-column :label="$tf('状态')" width="90" align="center">
           <template #default="{ row }">
-            <el-tag :type="row.status === '未关联' ? 'warning' : (row.status === '已认领' ? 'success' : 'info')" size="small">{{ row.status }}</el-tag>
+            <el-tag :type="row.status === '未关联' ? 'warning' : (row.status === '已认领' ? 'success' : 'info')" size="small">{{ $dt(row.status) }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="claimedOperationName" :label="$tf('已认领工序')" min-width="120" />

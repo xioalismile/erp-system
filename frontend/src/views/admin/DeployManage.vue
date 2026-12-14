@@ -20,7 +20,7 @@
           <div class="server-card-head">
             <div>
               <span class="server-name">{{ s.name }}</span>
-              <el-tag size="small" :type="s.enabled ? 'success' : 'info'" effect="plain">{{ s.enabled ? '启用' : '停用' }}</el-tag>
+              <el-tag size="small" :type="s.enabled ? 'success' : 'info'" effect="plain">{{ s.enabled ? $tt('启用') : $tt('停用') }}</el-tag>
             </div>
             <el-dropdown trigger="click" @command="(cmd) => onCardCommand(cmd, s)">
               <el-button icon="MoreFilled" circle size="small" />
@@ -38,7 +38,7 @@
           <div class="server-meta">
             <div class="meta-row"><span class="meta-label">{{ $tt("主机") }}</span><span>{{ s.host }}:{{ s.sshPort || 22 }}</span></div>
             <div class="meta-row"><span class="meta-label">{{ $tt("当前版本") }}</span><span><el-tag v-if="s.currentVersion" size="small" effect="plain" type="success">{{ s.currentVersion }}</el-tag><span v-else style="color:var(--el-text-color-secondary)">{{ $tt("未知（未通过版本库部署）") }}</span></span></div>
-            <div class="meta-row"><span class="meta-label">{{ $tt("包模式") }}</span><span><el-tag size="small" :type="s.buildMode === 'customer' ? 'warning' : 'primary'" effect="plain">{{ s.buildMode === 'customer' ? '客户包' : '全量包' }}</el-tag></span></div>
+            <div class="meta-row"><span class="meta-label">{{ $tt("包模式") }}</span><span><el-tag size="small" :type="s.buildMode === 'customer' ? 'warning' : 'primary'" effect="plain">{{ s.buildMode === 'customer' ? $tt('客户包') : $tt('全量包') }}</el-tag></span></div>
             <div class="meta-row"><span class="meta-label">{{ $tt("后端jar") }}</span><span class="meta-value">{{ s.jarTarget || '-' }}</span></div>
             <div class="meta-row"><span class="meta-label">{{ $tt("前端目录") }}</span><span class="meta-value">{{ s.frontendTargets || '-' }}</span></div>
           </div>
@@ -50,14 +50,14 @@
     </el-card>
 
     <!-- 新增/编辑服务器 -->
-    <el-dialog v-model="editVisible" :title="editForm.id ? '编辑服务器' : '新增服务器'" width="680px" :close-on-click-modal="false">
+    <el-dialog v-model="editVisible" :title="editForm.id ? $tt('编辑服务器') : $tt('新增服务器')" width="680px" :close-on-click-modal="false">
       <el-form :model="editForm" label-width="110px">
         <el-form-item :label="$tf('名称')" required><el-input v-model="editForm.name" autocomplete="off" :placeholder="$tt('如 121客户生产服务器')" maxlength="100" /></el-form-item>
         <el-form-item :label="$tf('主机IP')" required><el-input v-model="editForm.host" autocomplete="off" :placeholder="$tt('如 121.40.168.247')" /></el-form-item>
         <el-form-item :label="$tf('SSH端口')"><el-input-number v-model="editForm.sshPort" :min="1" :max="65535" /></el-form-item>
         <el-form-item :label="$tf('SSH账号')"><el-input v-model="editForm.sshUser" autocomplete="off" placeholder="Administrator" /></el-form-item>
         <el-form-item :label="editForm.id ? 'SSH密码' : 'SSH密码'" :required="!editForm.id">
-          <el-input v-model="editForm.sshPassword" type="password" show-password autocomplete="new-password" :placeholder="editForm.id ? '留空 = 不修改' : '服务器管理员密码'" />
+          <el-input v-model="editForm.sshPassword" type="password" show-password autocomplete="new-password" :placeholder="editForm.id ? $tt('留空 = 不修改') : $tt('服务器管理员密码')" />
         </el-form-item>
         <el-form-item :label="$tf('工作目录')"><el-input v-model="editForm.remoteWorkDir" autocomplete="off" placeholder="C:/smart-erp-update" /></el-form-item>
         <el-form-item :label="$tf('后端jar路径')" required><el-input v-model="editForm.jarTarget" autocomplete="off" placeholder="C:/smart-erp/backend/smart-erp.jar" /></el-form-item>
@@ -72,7 +72,7 @@
         </el-form-item>
         <el-form-item :label="$tf('数据库账号')"><el-input v-model="editForm.dbUser" autocomplete="off" :placeholder="$tt('如 erp_user（须有建表/改表权限）')" /></el-form-item>
         <el-form-item :label="$tf('数据库密码')">
-          <el-input v-model="editForm.dbPassword" type="password" show-password autocomplete="new-password" :placeholder="editForm.id ? '留空 = 不修改' : '部署补列用数据库密码'" />
+          <el-input v-model="editForm.dbPassword" type="password" show-password autocomplete="new-password" :placeholder="editForm.id ? $tt('留空 = 不修改') : $tt('部署补列用数据库密码')" />
         </el-form-item>
         <el-form-item :label="$tf('备注')"><el-input v-model="editForm.remark" type="textarea" :rows="2" maxlength="500" /></el-form-item>
       </el-form>
@@ -83,7 +83,7 @@
     </el-dialog>
 
     <!-- 部署对话框 -->
-    <el-dialog v-model="deployVisible" :title="'部署新版本 → ' + (deployServer ? deployServer.name : '')" width="640px" :close-on-click-modal="false">
+    <el-dialog v-model="deployVisible" :title="$tt('部署新版本 → ') + (deployServer ? deployServer.name : '')" width="640px" :close-on-click-modal="false">
       <el-tabs v-model="deployTab">
         <el-tab-pane :label="$tf('从版本库选择')" name="version">
           <el-form label-width="90px">
@@ -92,7 +92,7 @@
                 <el-option v-for="v in deployableVersions" :key="v.id" :value="v.id"
                   :label="v.versionNo + '（' + (v.buildMode === 'customer' ? '客户包' : '全量包') + (v.note ? ' - ' + v.note : '') + '）'" />
               </el-select>
-              <div class="zip-tip">仅显示与服务器包模式匹配的版本（当前服务器：{{ deployServer && deployServer.buildMode === 'customer' ? '客户包' : '全量包' }}）</div>
+              <div class="zip-tip">{{ $tt('仅显示与服务器包模式匹配的版本（当前服务器：') }}{{ deployServer && deployServer.buildMode === 'customer' ? $tt('客户包') : $tt('全量包') }}）</div>
             </el-form-item>
           </el-form>
         </el-tab-pane>
@@ -120,7 +120,7 @@
     </el-dialog>
 
     <!-- 一键打包对话框 -->
-    <el-dialog v-model="buildVisible" :title="$tf('一键打包')" width="560px" :close-on-click-modal="false">
+    <el-dialog v-model="buildVisible" :title="$tf($tt('一键打包'))" width="560px" :close-on-click-modal="false">
       <el-form label-width="90px">
         <el-form-item :label="$tf('打包模式')" required>
           <el-radio-group v-model="buildForm.buildMode">
@@ -140,12 +140,12 @@
     </el-dialog>
 
     <!-- 版本库 -->
-    <el-dialog v-model="versionsVisible" :title="$tf('版本库')" width="860px">
+    <el-dialog v-model="versionsVisible" :title="$tf($tt('版本库'))" width="860px">
       <el-table v-loading="versionsLoading" :data="versions" border size="small">
         <el-table-column prop="versionNo" :label="$tf('版本号')" width="110" />
         <el-table-column :label="$tf('模式')" width="80">
           <template #default="{ row }">
-            <el-tag size="small" :type="row.buildMode === 'customer' ? 'warning' : 'primary'" effect="plain">{{ row.buildMode === 'customer' ? '客户包' : '全量包' }}</el-tag>
+            <el-tag size="small" :type="row.buildMode === 'customer' ? 'warning' : 'primary'" effect="plain">{{ row.buildMode === 'customer' ? $tt('客户包') : $tt('全量包') }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="note" :label="$tf('说明')" min-width="160" show-overflow-tooltip />
@@ -166,7 +166,7 @@
     </el-dialog>
 
     <!-- 备份列表 / 回滚 -->
-    <el-dialog v-model="backupVisible" :title="'备份与回滚 → ' + (backupServer ? backupServer.name : '')" width="560px">
+    <el-dialog v-model="backupVisible" :title="$tt('备份与回滚 → ') + (backupServer ? backupServer.name : '')" width="560px">
       <div v-loading="backupLoading">
         <el-alert v-if="!backupLoading && !backups.length" type="info" :closable="false" :title="$tt('服务器上还没有备份（首次部署成功后自动产生）')" />
         <el-table v-else :data="backups" border size="small">
@@ -189,21 +189,21 @@
         <el-tag v-else-if="logData.status" type="danger">{{ $tt("失败") }}</el-tag>
         <span v-if="logData.versionNote" class="log-note">{{ logData.versionNote }}</span>
       </div>
-      <pre class="log-box">{{ logData.logText || '等待输出…' }}</pre>
+      <pre class="log-box">{{ logData.logText || $tt('等待输出…') }}</pre>
       <template #footer>
-        <el-button v-permission="perm('dlgClose')" @click="logVisible = false">{{ $tt(logData.status === 'RUNNING' ? '后台执行' : '关闭') }}</el-button>
+        <el-button v-permission="perm('dlgClose')" @click="logVisible = false">{{ $tt(logData.status === 'RUNNING' ? $tt('后台执行') : $tt('关闭')) }}</el-button>
       </template>
     </el-dialog>
 
     <!-- 部署历史 -->
-    <el-dialog v-model="logsVisible" :title="'部署历史 → ' + (logsServer ? logsServer.name : '')" width="860px">
+    <el-dialog v-model="logsVisible" :title="$tt('部署历史 → ') + (logsServer ? logsServer.name : '')" width="860px">
       <el-table v-loading="logsLoading" :data="logs" border size="small">
         <el-table-column prop="createdAt" :label="$tf('时间')" width="160">
           <template #default="{ row }"><span>{{ fmtTime(row.createdAt) }}</span></template>
         </el-table-column>
         <el-table-column prop="action" :label="$tf('类型')" width="80">
           <template #default="{ row }">
-            <el-tag size="small" :type="row.action === 'DEPLOY' ? 'primary' : (row.action === 'BUILD' ? 'success' : 'warning')">{{ row.action === 'DEPLOY' ? '部署' : (row.action === 'BUILD' ? '打包' : '回滚') }}</el-tag>
+            <el-tag size="small" :type="row.action === 'DEPLOY' ? 'primary' : (row.action === 'BUILD' ? 'success' : 'warning')">{{ row.action === 'DEPLOY' ? $tt('部署') : (row.action === 'BUILD' ? $tt('打包') : $tt('回滚')) }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="versionNo" :label="$tf('版本号')" width="110" />
@@ -388,7 +388,7 @@ async function deployVersionTo(v) {
   const matchServers = servers.value.filter(s => (s.buildMode || 'full') === v.buildMode && s.enabled)
   if (!matchServers.length) { ElMessage.warning(tt('没有包模式匹配且启用的服务器')); return }
   try {
-    const { value } = await ElMessageBox.confirm(`${tt("将版本 ")}${v.versionNo}${tt(" 部署到哪台服务器？\\n\\n")}` + matchServers.map((s, i) => `${i + 1}. ${s.name}${tt("（当前: ")}${s.currentVersion || '未知'}）`).join('\n') + '\n\n请在「部署新版本」对话框操作：点击服务器卡片上的「部署新版本」按钮选择该版本。', tt('版本部署'), { confirmButtonText: tt('知道了'), showCancelButton: false })
+    const { value } = await ElMessageBox.confirm(`${tt("将版本 ")}${v.versionNo}${tt(" 部署到哪台服务器？") + String.fromCharCode(10, 10)}` + matchServers.map((s, i) => `${i + 1}. ${s.name}${tt("（当前: ")}${s.currentVersion || '未知'}）`).join('\n') + '\n\n请在「部署新版本」对话框操作：点击服务器卡片上的「部署新版本」按钮选择该版本。', tt('版本部署'), { confirmButtonText: tt('知道了'), showCancelButton: false })
     versionsVisible.value = false
   } catch (e) { /* ignore */ }
 }

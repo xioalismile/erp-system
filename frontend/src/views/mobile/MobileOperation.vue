@@ -3,11 +3,11 @@
     <!-- 页头：标题 + 状态；操作按钮一律放在内容顶部的操作行，不做底部操作条 -->
     <div class="m-header">
       <span class="m-back" @click="goBack">‹</span>
-      <span class="m-title">{{ op.operationName || '工序操作' }}</span>
-      <span class="m-status" :class="statusClass">{{ op.operationStatus || '待派工' }}</span>
+      <span class="m-title">{{ op.operationName || $tt('工序操作') }}</span>
+      <span class="m-status" :class="statusClass">{{ op.operationStatus || $tt('待派工') }}</span>
     </div>
 
-    <div v-if="loading" class="m-loading">加载中…</div>
+    <div v-if="loading" class="m-loading">{{ $tt('加载中…') }}</div>
 
     <div v-else-if="op.id" class="m-body">
       <!-- 操作行（页头正下方紧贴内容） -->
@@ -27,74 +27,71 @@
 
       <!-- 工序信息 -->
       <div class="m-card">
-        <div class="m-card-title">工序信息</div>
-        <div class="m-row"><span class="m-label">工单号</span><span>{{ op.orderNo || '' }}</span></div>
-        <div class="m-row"><span class="m-label">工序</span><span>{{ (op.lineNo || '') + ' ' + (op.operationName || '') }}</span></div>
-        <div class="m-row"><span class="m-label">类型</span><span>{{ op.operationType || '状态类型' }}</span></div>
-        <div class="m-row"><span class="m-label">负责人</span><span>{{ op.assigneeName || '未派工' }}</span></div>
-        <div class="m-row"><span class="m-label">计划完工</span><span>{{ op.planEndDate || '' }}</span></div>
+        <div class="m-card-title">{{ $tt('工序信息') }}</div>
+        <div class="m-row"><span class="m-label">{{ $tt('工单号') }}</span><span>{{ op.orderNo || '' }}</span></div>
+        <div class="m-row"><span class="m-label">{{ $tt('工序') }}</span><span>{{ (op.lineNo || '') + ' ' + (op.operationName || '') }}</span></div>
+        <div class="m-row"><span class="m-label">{{ $tt('类型') }}</span><span>{{ op.operationType || $tt('状态类型') }}</span></div>
+        <div class="m-row"><span class="m-label">{{ $tt('负责人') }}</span><span>{{ op.assigneeName || $tt('未派工') }}</span></div>
+        <div class="m-row"><span class="m-label">{{ $tt('计划完工') }}</span><span>{{ op.planEndDate || '' }}</span></div>
         <div class="m-row">
-          <span class="m-label">进度</span>
-          <span>
-            已报 {{ fmt(op.reportedQuantity) }} / 计划 {{ fmt(op.planQuantity) }}
-            <template v-if="op.operationType === '入库类型'"> · 已入库 {{ fmt(op.receivedQty) }}</template>
+          <span class="m-label">{{ $tt('进度') }}</span>
+          <span> {{ $tt('已报') }} {{ fmt(op.reportedQuantity) }} {{ $tt('/ 计划') }} {{ fmt(op.planQuantity) }}
+            <template v-if="op.operationType === '入库类型'"> {{ $tt('· 已入库') }} {{ fmt(op.receivedQty) }}</template>
           </span>
         </div>
       </div>
 
       <!-- 报工（仅数量类型） -->
       <div v-if="op.operationType === '数量类型'" class="m-card">
-        <div class="m-card-title">报工</div>
+        <div class="m-card-title">{{ $tt('报工') }}</div>
         <div class="m-field">
-          <span class="m-field-label">本次完成</span>
+          <span class="m-field-label">{{ $tt('本次完成') }}</span>
           <input v-model="reportForm.quantity" class="m-input" type="number" inputmode="decimal" placeholder="0" :disabled="!canReport" />
         </div>
         <div class="m-field">
-          <span class="m-field-label">本次报废</span>
+          <span class="m-field-label">{{ $tt('本次报废') }}</span>
           <input v-model="reportForm.rejectedQuantity" class="m-input" type="number" inputmode="decimal" placeholder="0" :disabled="!canReport" />
         </div>
         <div class="m-field">
-          <span class="m-field-label">备注</span>
-          <input v-model="reportForm.remark" class="m-input" type="text" placeholder="选填" :disabled="!canReport" />
+          <span class="m-field-label">{{ $tt('备注') }}</span>
+          <input v-model="reportForm.remark" class="m-input" type="text" :placeholder="$tt('选填')" :disabled="!canReport" />
         </div>
         <div class="m-actions">
           <button class="m-btn m-btn-primary" :disabled="!canReport || reporting" @click="doReport">
-            {{ reporting ? '提交中…' : '报工' }}
+            {{ reporting ? $tt('提交中…') : $tt('报工') }}
           </button>
         </div>
-        <div v-if="!canReport" class="m-hint">当前状态不能报工</div>
+        <div v-if="!canReport" class="m-hint">{{ $tt('当前状态不能报工') }}</div>
       </div>
 
-      <div v-if="op.operationStatus === '完工待检'" class="m-card m-hint-card">
-        该工序需质检：请到电脑端工序操作面板「填质检」录入检验项后提交，检验通过才算完工。
-      </div>
+      <div v-if="op.operationStatus === '完工待检'" class="m-card m-hint-card"> {{ $tt('该工序需质检：请到电脑端工序操作面板「填质检」录入检验项后提交，检验通过才算完工。') }} </div>
 
       <!-- 共同负责人 -->
       <div class="m-card">
-        <div class="m-card-title">共同负责人</div>
+        <div class="m-card-title">{{ $tt('共同负责人') }}</div>
         <div v-if="workers.length" class="m-workers">
           <span v-for="w in workers" :key="w.employeeId" class="m-tag">
             {{ w.employeeName || '' }}
-            <template v-if="w.claimQuantity != null"> · 认领 {{ fmt(w.claimQuantity) }}</template>
+            <template v-if="w.claimQuantity != null"> {{ $tt('· 认领') }} {{ fmt(w.claimQuantity) }}</template>
           </span>
         </div>
-        <div v-else class="m-hint">暂无共同负责人</div>
+        <div v-else class="m-hint">{{ $tt('暂无共同负责人') }}</div>
         <div class="m-row" v-if="op.myJoined">
-          <span class="m-label">我</span>
-          <span>认领 {{ op.myClaimQuantity == null ? '不限' : fmt(op.myClaimQuantity) }} · 已报 {{ fmt(op.myReportedQuantity) }}<template v-if="op.myRemainingQuantity != null"> · 还可报 {{ fmt(op.myRemainingQuantity) }}</template></span>
+          <span class="m-label">{{ $tt('我') }}</span>
+          <span>{{ $tt('认领') }} {{ op.myClaimQuantity == null ? $tt('不限') : fmt(op.myClaimQuantity) }} {{ $tt('· 已报') }} {{ fmt(op.myReportedQuantity) }}<template v-if="op.myRemainingQuantity != null"> {{ $tt('· 还可报') }} {{ fmt(op.myRemainingQuantity) }}</template></span>
         </div>
         <template v-if="op.canClaim">
           <div class="m-field">
-            <span class="m-field-label">认领数量</span>
-            <input v-model="claimQty" class="m-input" type="number" inputmode="decimal" placeholder="可不填" />
+            <span class="m-field-label">{{ $tt('认领数量') }}</span>
+            <input v-model="claimQty" class="m-input" type="number" inputmode="decimal" :placeholder="$tt('可不填')" />
           </div>
           <div class="m-actions">
-            <button class="m-btn m-btn-primary" :disabled="claiming" @click="doClaim">我来做</button>
+            <button class="m-btn m-btn-primary" :disabled="claiming" @click="doClaim">{{ $tt('我来做') }}</button>
           </div>
         </template>
         <template v-else-if="op.myJoined">
           <div class="m-actions">
-            <button class="m-btn" :disabled="claiming" @click="doUnclaim">退出</button>
+            <button class="m-btn" :disabled="claiming" @click="doUnclaim">{{ $tt('退出') }}</button>
           </div>
         </template>
         <div v-else-if="op.claimDisabledReason" class="m-hint">{{ op.claimDisabledReason }}</div>
@@ -102,7 +99,7 @@
 
       <!-- 最近操作记录 -->
       <div class="m-card">
-        <div class="m-card-title">最近操作</div>
+        <div class="m-card-title">{{ $tt('最近操作') }}</div>
         <div v-if="logs.length" class="m-logs">
           <div v-for="(l, i) in logs" :key="i" class="m-log">
             <span class="m-log-time">{{ fmtTime(l.operateTime) }}</span>
@@ -110,11 +107,11 @@
             <span class="m-log-remark">{{ l.remark || '' }}</span>
           </div>
         </div>
-        <div v-else class="m-hint">暂无操作记录</div>
+        <div v-else class="m-hint">{{ $tt('暂无操作记录') }}</div>
       </div>
     </div>
 
-    <div v-else class="m-loading">{{ errorMsg || '没有找到该工序' }}</div>
+    <div v-else class="m-loading">{{ errorMsg || $tt('没有找到该工序') }}</div>
   </div>
 </template>
 

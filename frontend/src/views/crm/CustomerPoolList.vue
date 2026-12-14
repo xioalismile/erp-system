@@ -11,9 +11,7 @@
       </div>
       <div class="config-info" v-if="activeConfig">
         <el-tag type="success" size="large">
-          <el-icon><Setting /></el-icon>
-          当前规则：{{ activeConfig.noFollowDays || 90 }}天未跟进 / {{ activeConfig.noOrderDays || 180 }}天未开单 → 自动回收公海
-        </el-tag>
+          <el-icon><Setting /></el-icon> {{ $tt('当前规则：') }}{{ activeConfig.noFollowDays || 90 }}{{ $tt('天未跟进 /') }} {{ activeConfig.noOrderDays || 180 }}{{ $tt('天未开单 → 自动回收公海') }} </el-tag>
       </div>
     </el-card>
 
@@ -28,11 +26,9 @@
         </el-tooltip>
         <div style="flex:1"></div>
         <el-button type="primary" v-permission="perm('add')" @click="handleAdd">{{ $tt("新增客户") }}</el-button>
-        <el-button type="success" v-permission="perm('assign')" @click="handleBatchAssign" :disabled="selection.length === 0">
-          批量分配({{ selection.length }})
+        <el-button type="success" v-permission="perm('assign')" @click="handleBatchAssign" :disabled="selection.length === 0"> {{ $tt('批量分配(') }}{{ selection.length }})
         </el-button>
-        <el-button type="primary" v-permission="perm('claim')" @click="handleBatchClaim" :disabled="selection.length === 0">
-          批量领取({{ selection.length }})
+        <el-button type="primary" v-permission="perm('claim')" @click="handleBatchClaim" :disabled="selection.length === 0"> {{ $tt('批量领取(') }}{{ selection.length }})
         </el-button>
         <el-button type="primary" v-permission="perm('assign')" @click="handleAssignAll">{{ $tt("一键分配全部") }}</el-button>
         <el-button type="warning" v-permission="perm('recycle')" @click="handleAutoRecycle">{{ $tt("立即执行自动回收") }}</el-button>
@@ -93,19 +89,17 @@
     </el-card>
 
     <!-- 批量分配弹窗 -->
-    <el-dialog v-model="assignVisible" :title="$tf('批量分配客户')" width="450px">
+    <el-dialog v-model="assignVisible" :title="$tf($tt('批量分配客户'))" width="450px">
       <el-form label-width="100px">
         <el-form-item :label="$tf('选中数量')">
-          <span>{{ assignMode === 'all' ? '全部 ' + page.total + ' ' : selection.length }} 个客户</span>
+          <span>{{ assignMode === 'all' ? $tt('全部 ') + page.total + ' ' : selection.length }} {{ $tt('个客户') }}</span>
         </el-form-item>
         <el-form-item :label="$tf('分配销售员')" required>
           <el-select v-model="assignSalesId" :placeholder="$tt('请选择销售员')" filterable clearable style="width:100%">
             <el-option v-for="opt in employeeOptions" :key="opt.value" :label="$tf(opt.label)" :value="opt.value" />
           </el-select>
         </el-form-item>
-        <el-alert v-if="assignMode === 'all'" type="warning" :closable="false" style="margin-top:8px;">
-          一键分配将把当前公海池中所有客户分配给选定的销售员，请谨慎操作。
-        </el-alert>
+        <el-alert v-if="assignMode === 'all'" type="warning" :closable="false" style="margin-top:8px;"> {{ $tt('一键分配将把当前公海池中所有客户分配给选定的销售员，请谨慎操作。') }} </el-alert>
       </el-form>
       <template #footer>
         <el-button v-permission="perm('dlgCancel')" @click="assignVisible = false">{{ $tt("取消") }}</el-button>
@@ -114,10 +108,8 @@
     </el-dialog>
 
     <!-- 公海池配置弹窗 -->
-    <el-dialog v-model="configVisible" :title="$tf('公海回收规则设置')" width="600px">
-      <el-alert type="info" :closable="false" style="margin-bottom:16px;">
-        设置客户未跟进/未开单的天数阈值，超过阈值的私海客户将被系统自动回收到公海池。系统每日凌晨1:00自动执行检查。
-      </el-alert>
+    <el-dialog v-model="configVisible" :title="$tf($tt('公海回收规则设置'))" width="600px">
+      <el-alert type="info" :closable="false" style="margin-bottom:16px;"> {{ $tt('设置客户未跟进/未开单的天数阈值，超过阈值的私海客户将被系统自动回收到公海池。系统每日凌晨1:00自动执行检查。') }} </el-alert>
       <el-form ref="configFormRef" :model="configForm" :rules="configRules" label-width="140px">
         <el-form-item :label="$tf('规则名称')">
           <el-input v-model="configForm.configName" :placeholder="$tt('如：默认公海规则')" />
@@ -143,15 +135,13 @@
       </el-form>
       <template #footer>
         <el-button v-permission="perm('dlgCancel')" @click="configVisible = false">{{ $tt("取消") }}</el-button>
-        <el-button type="warning" v-permission="perm('recycle')" @click="handleAutoRecycleFromConfig" :loading="recycling">
-          保存并立即执行回收
-        </el-button>
+        <el-button type="warning" v-permission="perm('recycle')" @click="handleAutoRecycleFromConfig" :loading="recycling"> {{ $tt('保存并立即执行回收') }} </el-button>
         <el-button type="primary" v-permission="perm('save')" @click="saveConfig" :loading="saving">{{ $tt("保存配置") }}</el-button>
       </template>
     </el-dialog>
 
     <!-- 新增公海客户弹窗 -->
-    <el-dialog v-model="addVisible" :title="$tf('新增公海客户')" width="600px">
+    <el-dialog v-model="addVisible" :title="$tf($tt('新增公海客户'))" width="600px">
       <el-form ref="addFormRef" :model="addForm" :rules="addRules" label-width="100px">
         <el-form-item :label="$tf('客户名称')" prop="customerName">
           <el-input v-model="addForm.customerName" :placeholder="$tt('请输入客户名称')" />
@@ -342,12 +332,12 @@ const handleStatClick = (key) => {
     search.keyword = ''
     page.current = 1
     loadData()
-    ElMessage.info('已筛选今日回收客户（请查看tt("进入公海日期")为今天的记录）')
+    ElMessage.info(tt('已筛选今日回收客户（请查看{field}为今天的记录）').replace('{field}', tt('进入公海日期')))
   } else if (key === 'overdue') {
     search.keyword = ''
     page.current = 1
     loadData()
-    ElMessage.info('已筛选超30天未领取客户（请查看tt("公海天数")列）')
+    ElMessage.info(tt('已筛选超30天未领取客户（请查看{field}列）').replace('{field}', tt('公海天数')))
   } else {
     search.keyword = ''
     page.current = 1

@@ -4,18 +4,14 @@
     <div class="page-header">
       <div class="header-left">
         <div class="title-group">
-          <div class="page-title">
-            成本配置
-            <span class="title-badge">COST CONFIG</span>
+          <div class="page-title"> {{ $tt('成本配置') }} <span class="title-badge">COST CONFIG</span>
           </div>
           <div class="page-sub">{{ $tt("管理核算方法 · 灵活配置成本策略") }}</div>
         </div>
       </div>
       <div class="header-actions">
         <el-button type="primary" class="btn-primary-glow" v-permission="perm('add')" @click="handleAdd">
-          <el-icon><Plus /></el-icon>
-          新增配置
-        </el-button>
+          <el-icon><Plus /></el-icon> {{ $tt('新增配置') }} </el-button>
         <el-button :icon="Refresh" v-permission="perm('refresh')" @click="loadData">{{ $tt("刷新") }}</el-button>
       </div>
     </div>
@@ -86,7 +82,7 @@
               <el-tag v-else-if="col.type === 'method'" :type="methodTagType(row[col.prop])" size="small" effect="light">{{ row[col.prop] }}</el-tag>
               <div v-else-if="col.type === 'enabled'" class="status-cell">
                 <span :class="['status-dot', row.enabled ? 'dot-success' : 'dot-info']"></span>
-                <el-tag :type="row.enabled ? 'success' : 'info'" size="small" effect="light">{{ row.enabled ? '启用' : '停用' }}</el-tag>
+                <el-tag :type="row.enabled ? 'success' : 'info'" size="small" effect="light">{{ row.enabled ? $tt('启用') : $tt('停用') }}</el-tag>
               </div>
             </template>
           </el-table-column>
@@ -96,7 +92,7 @@
 
       <!-- 分页 -->
       <div class="pagination-wrap">
-        <div class="pagination-info">共 {{ filteredTableData.length }} 条记录</div>
+        <div class="pagination-info">{{ $tt('共') }} {{ filteredTableData.length }} {{ $tt('条记录') }}</div>
       </div>
     </div>
 

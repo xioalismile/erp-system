@@ -675,3 +675,20 @@ field_permission_schema.sql
 --      并补齐版本管理员菜单授权；179 批记录中心菜单补 ULTIMATE。
 --      121 不执行；只用于多租户主库/模板/租户库。
 202_version_module_sync.sql
+
+-- 105：sys_i18n.text 英文长文案列宽（2026-12-12）：VARCHAR(500) → VARCHAR(4000)，幂等。
+--      先于 203 执行；203 随后按设计基线把该列统一放宽为 TEXT。
+105_i18n_widen_text.sql
+
+-- 203：文本列长度基线修复（2026-12-12）：设计声明 TEXT/JSONB 但旧库里仍是 VARCHAR(255) 的列
+--      （自定义字段选项/值、客户 ext_data、角色字段权限 JSON、操作日志参数、合同附件 URL、
+--        CRM 跟进/投诉/调研内容、采集结果 JSON 等）按声明纠正；备注/内容/地址/规格等
+--        自由输入列统一放宽为 TEXT。病根：2026-08-19 旧 DDL 全 255 + CREATE TABLE IF NOT EXISTS
+--        不改已存在的表。varchar→text 为 binary coercible（不重写表、不重建索引），幂等。
+--        应用启动时 SchemaUpgradeEnsurer.ensureFreeTextColumnsOn 三库覆盖自愈；本脚本供生产手工兜底。
+--        同内容文件另存 deploy/sql/203_text_columns_widen.sql（守则04 编号体系）。
+203_text_columns_widen.sql
+
+-- 103：英文语言包增量（2026-12-12）：14,576 条静态盘点 + 真实页面审计补全的显示层译文，
+--      按 key+lang 先查后插、不覆盖人工改过的译文，幂等；须排在 62/105/203 放宽列宽之后。
+103_i18n_en_fragments.sql

@@ -3,6 +3,7 @@ import { ElMessageBox } from 'element-plus'
 import { useTagsViewStore } from '@/stores/tagsView'
 import { isAddPagePath } from '@/utils/addPage'
 import { HIDDEN_BILL_ROUTE_PREFIXES } from '@/config/hiddenBills'
+import { tt } from '@/i18n'
 
 const routes = [
   { path: '/login', component: () => import('../views/Login.vue') },
@@ -769,7 +770,8 @@ function readCachedSystemName() {
 
 function updateDocTitle(to) {
   const sysName = readCachedSystemName() || '智能ERP'
-  const pageTitle = (to && to.meta && to.meta.title) ? to.meta.title : ''
+  const rawTitle = (to && to.meta && to.meta.title) ? to.meta.title : ''
+  const pageTitle = rawTitle ? tt(rawTitle) : ''
   document.title = pageTitle ? `${pageTitle} - ${sysName}` : sysName
 }
 

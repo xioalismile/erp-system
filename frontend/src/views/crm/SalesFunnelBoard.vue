@@ -35,7 +35,7 @@
         <div class="kanban-header" :style="{ borderTopColor: col.color }">
           <div class="col-title">
             <el-tag :color="col.color" effect="dark" size="small">{{ col.stage }}</el-tag>
-            <span class="col-count">{{ col.list.length }} 个</span>
+            <span class="col-count">{{ col.list.length }} {{ $tt('个') }}</span>
           </div>
           <div class="col-amount">¥{{ formatMoney(col.totalAmount) }}</div>
         </div>
@@ -50,7 +50,7 @@
             </div>
             <div class="opp-footer">
               <el-tag v-if="isOverdue(opp.nextFollowUpDate)" type="danger" size="small">{{ $tt("逾期跟进") }}</el-tag>
-              <span v-if="opp.nextFollowUpDate" class="opp-date">下次: {{ opp.nextFollowUpDate }}</span>
+              <span v-if="opp.nextFollowUpDate" class="opp-date">{{ $tt('下次:') }} {{ opp.nextFollowUpDate }}</span>
               <span v-else class="opp-date">{{ $tt("未计划跟进") }}</span>
             </div>
           </div>
@@ -60,7 +60,7 @@
     </div>
 
     <!-- 商机详情弹窗 -->
-    <el-dialog v-model="detailVisible" :title="$tf('商机详情')" width="640px">
+    <el-dialog v-model="detailVisible" :title="$tf($tt('商机详情'))" width="640px">
       <el-descriptions v-if="currentOpp" :column="2" border>
         <el-descriptions-item :label="$tf('商机编号')">{{ currentOpp.opportunityNo }}</el-descriptions-item>
         <el-descriptions-item :label="$tf('商机名称')">{{ currentOpp.opportunityName }}</el-descriptions-item>

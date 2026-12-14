@@ -7,16 +7,26 @@
  *   绝不显示裸 key、绝不因翻译缺失导致页面空白；
  * - 语言偏好存 localStorage.erp_lang，默认简体中文（zh-CN），与改造前行为一致。
  */
-import { ref } from 'vue'
+import { ref, reactive } from 'vue'
 import { getI18nPackage } from '@/api/system/i18n'
 import { getFieldNameMap } from '@/api/system/fieldLabel'
 import { scopedGet, scopedSet } from '@/utils/userScopedStorage'
 import { MORPHEMES } from './glossary'
 
 export const DEFAULT_LANG = 'zh-CN'
-/** 第一版支持：简体中文 + 英文（架构支持追加，新增语言只需加语言包数据 + 前端语言名） */
-export const SUPPORTED_LANGS = ['zh-CN', 'en']
+/**
+ * 已注册语言。架构按「语言码 + 标签」注册，新增语言不需要改翻译函数：
+ *   registerLanguage('vi', 'Tiếng Việt')
+ * 再补 i18n-vi-fragments.json 语言包，并在 App.vue 的 ELEMENT_LOCALES 里登记 Element Plus locale。
+ */
 export const LANG_LABELS = { 'zh-CN': '简体中文', en: 'English' }
+export const SUPPORTED_LANGS = reactive(['zh-CN', 'en'])
+
+export function registerLanguage(code, label) {
+  if (!code) return
+  LANG_LABELS[code] = label || LANG_LABELS[code] || code
+  if (!SUPPORTED_LANGS.includes(code)) SUPPORTED_LANGS.push(code)
+}
 
 function readStoredLang() {
   try {
@@ -43,6 +53,9 @@ export function setLang(l) {
   const next = SUPPORTED_LANGS.includes(l) ? l : DEFAULT_LANG
   lang.value = next
   try { scopedSet('erp_lang', next) } catch (_) {}
+  // 词素组合结果与语言相关：切换语言后必须失效，否则中文态缓存的「原样返回」会挡住英文组合
+  for (const k of Object.keys(composedCache)) delete composedCache[k]
+  packVersion.value++
   return next
 }
 
@@ -53,6 +66,8 @@ export function setLang(l) {
 export function reloadLangForScope() {
   const next = readStoredLang()
   lang.value = next
+  for (const k of Object.keys(composedCache)) delete composedCache[k]
+  packVersion.value++
   ensureLangPack(next).catch(() => {})
   return next
 }
@@ -176,11 +191,13 @@ export function tf(label) {
   // 租户字段显示名覆盖（最高优先级，2026-10-11 开账引导）：按"原字段名"全站统一改显示
   const custom = fieldLabelMap.value[s]
   if (custom && typeof custom === 'string' && custom !== '') return custom
-  const override = lookup(`field.${s}`)
+  const override = lookup(`field.${s}`) || lookup(`text.${s}`)
   if (override) return override
   if (lang.value === DEFAULT_LANG) return s // 中文态直接回显原文
   if (composedCache[s] !== undefined) return composedCache[s]
   const composed = composeTitle(s)
+  // 组合结果仍含中文说明词素不全：保留原文，避免「财务 Management」这类半英半中
+  if (/[一-龥]/.test(composed)) return s
   composedCache[s] = composed
   return composed
 }
@@ -222,7 +239,7 @@ export function dictT(v) {
   if (v === null || v === undefined || v === '') return v ?? ''
   const s = String(v)
   if (!/[\u4e00-\u9fa5]/.test(s)) return s
-  const override = lookup(`dict.${s}`)
+  const override = lookup(`dict.${s}`) || lookup(`text.${s}`)
   if (override) return override
   if (lang.value === DEFAULT_LANG) return s
   const composed = composeSafe(s)

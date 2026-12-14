@@ -37,6 +37,13 @@ app.config.globalProperties.$tf = tf
 // 界面文案翻译（L3-a）：$tt('保存成功') 提示语/按钮/标题/placeholder；$dt('已生效') 状态/枚举显示值
 app.config.globalProperties.$tt = tt
 app.config.globalProperties.$dt = dictT
+// 数据数组整体翻译（帮助手册等以数组承载文案的页面）：递归把字符串交给 tt，随语言切换重渲染
+const tv = (v) => {
+  if (Array.isArray(v)) return v.map(tv)
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, tv(x)]))
+  return typeof v === 'string' ? tt(v) : v
+}
+app.config.globalProperties.$tv = tv
 ensureLangPack(lang.value)
 
 // ---- 白屏兜底 1：懒加载 chunk 失败（Python dev-server/Nginx SPA 路由把 *.js 返回成 index.html 时 ChunkLoadError）

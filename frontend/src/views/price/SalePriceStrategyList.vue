@@ -52,7 +52,7 @@
     <!-- 导入弹窗（照销售订单列表页结构：下载模板 → 上传 → 结果统计） -->
     <el-dialog
       v-model="importDialogVisible"
-      :title="$tf('销售价格策略导入')"
+      :title="$tf($tt('销售价格策略导入'))"
       width="560px"
       :close-on-click-modal="false"
       class="tech-dialog"
@@ -112,18 +112,15 @@
           </el-row>
           <el-alert
             v-if="importResult.failCount > 0"
-            :title="`有 ${importResult.failCount} 条记录导入失败`"
+            :title="$tt('有 {count} 条记录导入失败').replace('{count}', importResult.failCount)"
             type="error"
             :closable="false"
             class="import-error-alert"
           >
             <div class="error-list">
-              <div v-for="(err, idx) in (importResult.errors || []).slice(0, 10)" :key="idx" class="error-item">
-                第 {{ err.rowIndex }} 行 {{ err.fieldName ? '[' + err.fieldName + ']' : '' }}: {{ err.message }}
+              <div v-for="(err, idx) in (importResult.errors || []).slice(0, 10)" :key="idx" class="error-item"> {{ $tt('第') }} {{ err.rowIndex }} {{ $tt('行') }} {{ err.fieldName ? '[' + err.fieldName + ']' : '' }}: {{ err.message }}
               </div>
-              <div v-if="(importResult.errors || []).length > 10" class="error-more">
-                ... 还有 {{ importResult.errors.length - 10 }} 条错误
-              </div>
+              <div v-if="(importResult.errors || []).length > 10" class="error-more"> {{ $tt('... 还有') }} {{ importResult.errors.length - 10 }} {{ $tt('条错误') }} </div>
             </div>
           </el-alert>
         </div>
@@ -131,8 +128,7 @@
       <template #footer>
         <el-button v-permission="perm('dlgClose')" @click="importDialogVisible = false">{{ $tt("关闭") }}</el-button>
         <el-button v-permission="perm('import')" type="primary" @click="confirmImport" :loading="importing" :disabled="!selectedImportFile">
-          <el-icon><Upload /></el-icon> 开始导入
-        </el-button>
+          <el-icon><Upload /></el-icon> {{ $tt('开始导入') }} </el-button>
       </template>
     </el-dialog>
   </div>

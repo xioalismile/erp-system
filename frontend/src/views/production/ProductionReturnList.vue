@@ -6,10 +6,10 @@
     back-path="/production"
     :title="$tt('生产退料单')"
     badge="PRODUCTION RETURN"
-    sub-title="管理生产过程中的物料退回 · 优化库存管理"
+    :sub-title="$tt('管理生产过程中的物料退回 · 优化库存管理')"
     :stats="stats"
     :active-stat-key="activeStatKey"
-    search-placeholder="输入退料单号搜索"
+    :search-placeholder="$tt('输入退料单号搜索')"
     keyword-label="单据编号"
     :filters="['status', 'date', 'employee']"
     :status-options="statusOptions"
@@ -85,7 +85,7 @@
     <AuditColumns />
   </BillListPage>
 
-  <BillImportDialog v-model="importVisible" entity-name="materialRequisition" bill-type="RETURN" title="生产退料单导入" @done="loadData" />
+  <BillImportDialog v-model="importVisible" entity-name="materialRequisition" bill-type="RETURN" :title="$tt('生产退料单导入')" @done="loadData" />
 </template>
 
 <script setup>

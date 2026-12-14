@@ -45,10 +45,10 @@
       <div class="filter-bar">
         <el-input v-model="search.keyword" :placeholder="$tt('调查单号/名称/客户/联系人')" style="width:260px;" clearable />
         <el-select v-model="search.status" :placeholder="$tt('状态')" style="width:130px;" clearable>
-          <el-option v-for="s in statusOptions" :key="s" :label="s" :value="s" />
+          <el-option v-for="s in statusOptions" :key="s" :label="$dt(s)" :value="s" />
         </el-select>
         <el-select v-model="search.surveyType" :placeholder="$tt('调查类型')" style="width:140px;" clearable>
-          <el-option v-for="s in surveyTypeOptions" :key="s" :label="s" :value="s" />
+          <el-option v-for="s in surveyTypeOptions" :key="s" :label="$dt(s)" :value="s" />
         </el-select>
         <el-button type="primary" v-permission="perm('query')" @click="handleSearch">{{ $tt("查询") }}</el-button>
         <el-button v-permission="perm('reset')" @click="handleReset">{{ $tt("重置") }}</el-button>
@@ -123,7 +123,7 @@
     </el-card>
 
     <!-- 新增/编辑弹窗 -->
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑调查' : '新增调查'" width="900px" :close-on-click-modal="false">
+    <el-dialog v-model="dialogVisible" :title="isEdit ? $tt('编辑调查') : $tt('新增调查')" width="900px" :close-on-click-modal="false">
       <el-form ref="formRef" :model="formData" :rules="formRules" label-width="120px">
         <el-divider content-position="left">{{ $tt("基础信息") }}</el-divider>
         <el-row :gutter="20">
@@ -142,7 +142,7 @@
           <el-col :span="8">
             <el-form-item :label="$tf('调查类型')" prop="surveyType">
               <el-select v-model="formData.surveyType" style="width:100%">
-                <el-option v-for="s in surveyTypeOptions" :key="s" :label="s" :value="s" />
+                <el-option v-for="s in surveyTypeOptions" :key="s" :label="$dt(s)" :value="s" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -173,14 +173,14 @@
           <el-col :span="8">
             <el-form-item :label="$tf('调查方式')" prop="surveyMethod">
               <el-select v-model="formData.surveyMethod" style="width:100%">
-                <el-option v-for="s in surveyMethodOptions" :key="s" :label="s" :value="s" />
+                <el-option v-for="s in surveyMethodOptions" :key="s" :label="$dt(s)" :value="s" />
               </el-select>
             </el-form-item>
           </el-col>
           <el-col :span="8">
             <el-form-item :label="$tf('状态')">
               <el-select v-model="formData.status" style="width:100%">
-                <el-option v-for="s in statusOptions" :key="s" :label="s" :value="s" />
+                <el-option v-for="s in statusOptions" :key="s" :label="$dt(s)" :value="s" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -255,14 +255,14 @@
     </el-dialog>
 
     <!-- 状态变更弹窗 -->
-    <el-dialog v-model="statusDialogVisible" :title="$tf('状态变更')" width="400px">
+    <el-dialog v-model="statusDialogVisible" :title="$tf($tt('状态变更'))" width="400px">
       <el-form label-width="100px">
         <el-form-item :label="$tf('调查单号')">
           <span>{{ statusForm.surveyNo }}</span>
         </el-form-item>
         <el-form-item :label="$tf('新状态')">
           <el-select v-model="statusForm.status" style="width:100%">
-            <el-option v-for="s in statusOptions" :key="s" :label="s" :value="s" />
+            <el-option v-for="s in statusOptions" :key="s" :label="$dt(s)" :value="s" />
           </el-select>
         </el-form-item>
       </el-form>
@@ -273,7 +273,7 @@
     </el-dialog>
 
     <!-- 分析弹窗 -->
-    <el-dialog v-model="analyzeDialogVisible" :title="$tf('调查分析')" width="600px">
+    <el-dialog v-model="analyzeDialogVisible" :title="$tf($tt('调查分析'))" width="600px">
       <el-form ref="analyzeFormRef" :model="analyzeForm" :rules="analyzeRules" label-width="100px">
         <el-form-item :label="$tf('调查单号')">
           <span>{{ analyzeForm.surveyNo }}</span>

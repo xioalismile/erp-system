@@ -45,16 +45,12 @@
         <!-- 右侧：字段定义表格 -->
         <div class="config-form">
           <div class="form-header">
-            <span class="form-title">{{ currentEntityLabel }} - 自定义字段</span>
-            <span class="form-tip">共 {{ fieldList.length }} 个字段</span>
+            <span class="form-title">{{ currentEntityLabel }} {{ $tt('- 自定义字段') }}</span>
+            <span class="form-tip">{{ $tt('共') }} {{ fieldList.length }} {{ $tt('个字段') }}</span>
             <el-button v-permission="perm('addRow')" type="primary" style="margin-left:auto;" @click="handleAdd">{{ $tt("+ 新增字段") }}</el-button>
           </div>
 
-          <el-alert type="info" :closable="false" style="margin:12px 0;">
-            自定义字段会自动出现在「{{ currentEntityLabel }}」的新增/编辑表单中。
-            「可搜索」字段会同步到业务表 ext_data 列，支持 WHERE 过滤。
-            「公式」字段在表单输入时前端实时计算，保存时后端也会重新计算确保正确。
-          </el-alert>
+          <el-alert type="info" :closable="false" style="margin:12px 0;"> {{ $tt('自定义字段会自动出现在「') }}{{ currentEntityLabel }}{{ $tt('」的新增/编辑表单中。 「可搜索」字段会同步到业务表 ext_data 列，支持 WHERE 过滤。 「公式」字段在表单输入时前端实时计算，保存时后端也会重新计算确保正确。') }} </el-alert>
 
           <el-table :data="fieldList" v-loading="loading" border stripe>
             <el-table-column :label="$tf('字段名称')" prop="fieldLabel" min-width="150" sortable>
@@ -84,7 +80,7 @@
             </el-table-column>
             <el-table-column :label="$tf('启用')" width="80">
               <template #default="{ row }">
-                <el-tag :type="row.isEnabled===1?'success':'info'" size="small">{{ row.isEnabled===1?'启用':'禁用' }}</el-tag>
+                <el-tag :type="row.isEnabled===1?'success':'info'" size="small">{{ row.isEnabled===1?$tt('启用'):$tt('禁用') }}</el-tag>
               </template>
             </el-table-column>
             <el-table-column :label="$tf('操作')" width="150" fixed="right">
@@ -99,7 +95,7 @@
     </el-card>
 
     <!-- 新增/编辑字段弹窗 -->
-    <el-dialog v-model="dialogVisible" :title="editForm.fieldId ? '编辑自定义字段' : '新增自定义字段'" width="760px" :close-on-click-modal="false" class="custom-field-dialog">
+    <el-dialog v-model="dialogVisible" :title="editForm.fieldId ? $tt('编辑自定义字段') : $tt('新增自定义字段')" width="760px" :close-on-click-modal="false" class="custom-field-dialog">
       <el-form :model="editForm" :rules="rules" ref="formRef" label-width="110px" label-position="right">
 
         <!-- 基本信息 -->
@@ -160,9 +156,7 @@
                 <el-icon><Delete /></el-icon>
               </el-button>
             </div>
-            <el-button v-permission="perm('addRow')" type="primary" link @click="selectOptions.push({ label: '', value: '' })" style="margin-top:8px;">
-              + 添加选项
-            </el-button>
+            <el-button v-permission="perm('addRow')" type="primary" link @click="selectOptions.push({ label: '', value: '' })" style="margin-top:8px;"> {{ $tt('+ 添加选项') }} </el-button>
           </div>
         </div>
 
@@ -217,9 +211,7 @@
                       {{ f.fieldLabel }}
                       <span class="tag-key">({{ f.fieldKey }})</span>
                     </el-tag>
-                    <span v-if="availableNumberFields.length === 0" style="color:#909399; font-size:13px;">
-                      暂无可用的数字字段（请先保存其他数字类型的自定义字段）
-                    </span>
+                    <span v-if="availableNumberFields.length === 0" style="color:#909399; font-size:13px;"> {{ $tt('暂无可用的数字字段（请先保存其他数字类型的自定义字段）') }} </span>
                   </div>
                 </div>
 
@@ -233,24 +225,19 @@
                     <el-button v-permission="perm('apply')" size="default" @click="insertText('(')" :title="$tt('左括号')">( )</el-button>
                     <el-button v-permission="perm('apply')" size="default" @click="insertText('100')" :title="$tt('插入数字100')">100</el-button>
                     <el-button v-permission="perm('clear')" size="default" type="danger" plain @click="clearFormula" :title="$tt('清空公式')">
-                      <el-icon><Delete /></el-icon> 清空
-                    </el-button>
+                      <el-icon><Delete /></el-icon> {{ $tt('清空') }} </el-button>
                   </div>
                 </div>
 
                 <!-- 公式预览/编辑 -->
                 <div class="builder-group">
-                  <div class="group-label">
-                    公式表达式
-                    <span style="font-weight:normal; color:#909399; font-size:12px; margin-left:8px;">
-                      可直接编辑，也可点击上方字段和按钮插入
-                    </span>
+                  <div class="group-label"> {{ $tt('公式表达式') }} <span style="font-weight:normal; color:#909399; font-size:12px; margin-left:8px;"> {{ $tt('可直接编辑，也可点击上方字段和按钮插入') }} </span>
                   </div>
                   <el-input
                     v-model="editForm.formulaExpr"
                     type="textarea"
                     :rows="3"
-                    placeholder="例如：{{custom_1}} * {{custom_2}} 或 {{length}} * {{width}} * {{height}}"
+                    :placeholder="$tt('例如：{{custom_1}} * {{custom_2}} 或 {{length}} * {{width}} * {{height}}')"
                     class="formula-input"
                   />
                 </div>
@@ -325,12 +312,8 @@
                 </div>
               </el-col>
             </el-row>
-            <div style="font-size:12px; color:#909399; margin-top:8px;">
-              「可搜索」字段会同步到业务表的 ext_data JSONB 列，支持 WHERE 条件过滤查询
-            </div>
-            <div v-if="dropDisplayEnabled && editForm.entityType === 'material'" style="font-size:12px; color:#909399; margin-top:4px;">
-              「下拉显示」字段会出现在单据明细"选择物料"的下拉列表中（物料库弹窗始终显示全部自定义字段）
-            </div>
+            <div style="font-size:12px; color:#909399; margin-top:8px;"> {{ $tt('「可搜索」字段会同步到业务表的 ext_data JSONB 列，支持 WHERE 条件过滤查询') }} </div>
+            <div v-if="dropDisplayEnabled && editForm.entityType === 'material'" style="font-size:12px; color:#909399; margin-top:4px;"> {{ $tt('「下拉显示」字段会出现在单据明细"选择物料"的下拉列表中（物料库弹窗始终显示全部自定义字段）') }} </div>
           </div>
         </div>
 

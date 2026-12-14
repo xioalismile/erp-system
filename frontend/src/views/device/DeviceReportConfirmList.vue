@@ -38,7 +38,7 @@
         </el-table-column>
         <el-table-column :label="$tf('状态')" width="90" align="center">
           <template #default="{ row }">
-            <el-tag :type="statusType(row.status)" size="small">{{ row.status }}</el-tag>
+            <el-tag :type="statusType(row.status)" size="small">{{ $dt(row.status) }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="operationReportNo" :label="$tf('工序汇报单')" width="150" />

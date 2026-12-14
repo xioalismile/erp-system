@@ -35,9 +35,9 @@
           <div class="sec-title">{{ $tt("今日任务") }}</div>
           <div class="metric-grid">
             <div v-for="m in daily.daily" :key="m.key" class="metric-card">
-              <div class="metric-label">{{ m.label }}</div>
+              <div class="metric-label">{{ $tt(m.label) }}</div>
               <div class="metric-value" :class="metricClass(m)">
-                {{ m.done }}<span class="metric-unit">/{{ m.target }} {{ m.unit }}</span>
+                {{ m.done }}<span class="metric-unit">/{{ m.target }} {{ $tt(m.unit) }}</span>
               </div>
               <div class="metric-bar"><i :style="{ width: barWidth(m), background: barColor(m) }"></i></div>
             </div>
@@ -46,9 +46,9 @@
           <div class="sec-title" style="margin-top:16px;">{{ $tt("本周任务") }}</div>
           <div class="metric-grid c3">
             <div v-for="m in daily.weekly" :key="m.key" class="metric-card">
-              <div class="metric-label">{{ m.label }}</div>
+              <div class="metric-label">{{ $tt(m.label) }}</div>
               <div class="metric-value" :class="metricClass(m)">
-                {{ m.done }}<span class="metric-unit">/{{ m.target }} {{ m.unit }}</span>
+                {{ m.done }}<span class="metric-unit">/{{ m.target }} {{ $tt(m.unit) }}</span>
               </div>
               <div class="metric-bar"><i :style="{ width: barWidth(m), background: barColor(m) }"></i></div>
             </div>
@@ -70,7 +70,7 @@
             </el-table-column>
             <el-table-column :label="$tf('状态')" width="100">
               <template #default="{ row }">
-                <el-tag v-if="row.status" size="small" effect="plain">{{ row.status }}</el-tag>
+                <el-tag v-if="row.status" size="small" effect="plain">{{ $dt(row.status) }}</el-tag>
               </template>
             </el-table-column>
             <el-table-column :label="$tf('操作')" width="90" align="center">
@@ -85,7 +85,7 @@
 
           <div class="bonus-line" :class="monthBonus.allPass ? 'pass' : 'fail'">
             <span class="bonus-title">{{ $tt("本月过程奖金") }}</span>
-            <span class="bonus-amount">{{ monthBonus.bonusAmount || 0 }} 元</span>
+            <span class="bonus-amount">{{ monthBonus.bonusAmount || 0 }} {{ $tt('元') }}</span>
             <el-tag size="small" :type="condOk(monthBonus.dailyRate) ? 'success' : 'info'" effect="plain">
               {{ $tt("每日") }} {{ condOk(monthBonus.dailyRate) ? $tt("达标") : $tt("未达标") }}
             </el-tag>
@@ -123,7 +123,7 @@
                 <div class="day-grid" style="padding:8px 16px;">
                   <div v-for="(ok, d) in row.dayDetail" :key="d" class="day-cell" :class="ok ? 'day-ok' : 'day-no'">
                     <div class="day-date">{{ String(d).slice(5) }}</div>
-                    <div class="day-flag">{{ ok ? '达标' : '未达标' }}</div>
+                    <div class="day-flag">{{ ok ? $tt('达标') : $tt('未达标') }}</div>
                   </div>
                   <div v-if="!row.dayDetail || Object.keys(row.dayDetail).length === 0" class="empty-tip">
                     {{ $tt("该月暂无每日达标明细") }}
@@ -166,7 +166,7 @@
               </template>
             </el-table-column>
             <el-table-column :label="$tf('奖金')" width="110" align="right">
-              <template #default="{ row }">{{ row.bonusAmount || 0 }} 元</template>
+              <template #default="{ row }">{{ row.bonusAmount || 0 }} {{ $tt('元') }}</template>
             </el-table-column>
             <template #empty>
               <div class="empty-tip">{{ $tt("暂无数据") }}</div>

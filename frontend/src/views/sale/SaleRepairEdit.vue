@@ -10,7 +10,7 @@
         <div class="title-area">
           <div class="title-row">
             <el-icon class="title-icon"><Document /></el-icon>
-            <span class="page-title">{{ isEdit ? '售后维修单' : '新增售后维修单' }}</span>
+            <span class="page-title">{{ isEdit ? $tt('售后维修单') : $tt('新增售后维修单') }}</span>
             <span v-if="form.repairNo" class="order-no">
               <el-icon><Collection /></el-icon>
               {{ form.repairNo }}
@@ -60,8 +60,7 @@
           <!-- 单据信息 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>单据信息
-            </div>
+              <span class="section-bar"></span>{{ $tt('单据信息') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('维修单号')" v-if="isFieldVisible('repairNo')">
                 <el-input v-model="form.repairNo" :placeholder="$tt('保存后自动生成')" :disabled="!canEditNow" class="field-input" />
@@ -77,12 +76,12 @@
               </el-form-item>
               <el-form-item :label="$tf('服务方式')" v-if="isFieldVisible('serviceType')" :required="isFieldRequired('serviceType')">
                 <el-select v-model="form.serviceType" class="field-input" :disabled="!canEditNow || !isFieldEditable('serviceType')">
-                  <el-option v-for="o in serviceTypeOptions" :key="o" :label="o" :value="o" />
+                  <el-option v-for="o in serviceTypeOptions" :key="o" :label="$dt(o)" :value="o" />
                 </el-select>
               </el-form-item>
               <el-form-item :label="$tf('保修判定')" v-if="isFieldVisible('warrantyStatus')" :required="isFieldRequired('warrantyStatus')">
                 <el-select v-model="form.warrantyStatus" class="field-input" :disabled="!canEditNow || !isFieldEditable('warrantyStatus')" @change="onWarrantyChange">
-                  <el-option v-for="o in warrantyOptions" :key="o" :label="o" :value="o" />
+                  <el-option v-for="o in warrantyOptions" :key="o" :label="$dt(o)" :value="o" />
                 </el-select>
               </el-form-item>
               <el-form-item :label="$tf('保修月数')" v-if="isFieldVisible('warrantyMonths')">
@@ -97,8 +96,7 @@
           <!-- 客户与收件 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>客户与收件
-            </div>
+              <span class="section-bar"></span>{{ $tt('客户与收件') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('客户')" prop="customerId" v-if="isFieldVisible('customerId')" :required="isFieldRequired('customerId')">
                 <el-select v-model="form.customerId" filterable :placeholder="$tt('选择客户')" class="field-input" :disabled="!canEditNow || !isFieldEditable('customerId')" @change="onCustomerChange">
@@ -130,8 +128,7 @@
           <!-- 费用与其他 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>费用与其他
-            </div>
+              <span class="section-bar"></span>{{ $tt('费用与其他') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('维修费')" v-if="isFieldVisible('repairFee')" :required="isFieldRequired('repairFee')">
                 <el-input-number v-model="form.repairFee" :precision="2" :min="0" :step="10" :disabled="!canEditNow || isInWarranty || !isFieldEditable('repairFee')" class="field-input" />
@@ -166,7 +163,7 @@
                 <el-select
                   v-if="field.type === 'select'"
                   v-model="form[field.prop]"
-                  :placeholder="field.placeholder || '请选择'"
+                  :placeholder="field.placeholder || $tt('请选择')"
                   :filterable="field.filterable !== false"
                   class="field-input"
                   :disabled="!canEditNow"
@@ -195,7 +192,7 @@
                   v-model="form[field.prop]"
                   type="date"
                   value-format="YYYY-MM-DD"
-                  :placeholder="field.placeholder || '选择日期'"
+                  :placeholder="field.placeholder || $tt('选择日期')"
                   class="field-input"
                   :disabled="!canEditNow"
                 />
@@ -204,14 +201,14 @@
                   v-model="form[field.prop]"
                   type="textarea"
                   :rows="field.rows || 3"
-                  :placeholder="field.placeholder || '请输入'"
+                  :placeholder="field.placeholder || $tt('请输入')"
                   class="field-input"
                   :disabled="!canEditNow"
                 />
                 <el-input
                   v-else
                   v-model="form[field.prop]"
-                  :placeholder="field.placeholder || '请输入'"
+                  :placeholder="field.placeholder || $tt('请输入')"
                   class="field-input"
                   :disabled="!canEditNow"
                 />
@@ -222,8 +219,7 @@
           <!-- 处理轨迹（有值才显示） -->
           <div class="info-section" v-if="hasTrace">
             <div class="section-title">
-              <span class="section-bar"></span>处理轨迹
-            </div>
+              <span class="section-bar"></span>{{ $tt('处理轨迹') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('收件日期')" v-if="form.receiveDate">
                 <el-input :model-value="form.receiveDate" readonly class="field-input" />
@@ -263,8 +259,8 @@
       v-model:collapsed="collapsed.items"
       :items="form.items"
       page-key="SaleRepairEdit_items"
-      title="维修明细"
-      col-setting-title="维修明细列设置"
+      :title="$tt('维修明细')"
+      :col-setting-title="$tt('维修明细列设置')"
       :columns="itemColumns"
       :custom-columns="itemCustomColumns"
       :readonly="!canEditNow"
@@ -276,11 +272,9 @@
     >
       <template #actions>
         <el-button v-permission="perm('pick')" size="small" :disabled="!canEditNow" @click="itemPickerVisible = true">
-          <el-icon><Grid /></el-icon>从物料库选择
-        </el-button>
+          <el-icon><Grid /></el-icon>{{ $tt('从物料库选择') }} </el-button>
         <el-button v-permission="perm('addRow')" size="small" type="primary" :disabled="!canEditNow" @click="addItem">
-          <el-icon><Plus /></el-icon>添加维修产品
-        </el-button>
+          <el-icon><Plus /></el-icon>{{ $tt('添加维修产品') }} </el-button>
       </template>
       <template #cell-materialId="{ row }">
         <el-select
@@ -307,8 +301,8 @@
       v-model:collapsed="collapsed.parts"
       :items="form.parts"
       page-key="SaleRepairEdit_parts"
-      title="配件领用"
-      col-setting-title="配件领用列设置"
+      :title="$tt('配件领用')"
+      :col-setting-title="$tt('配件领用列设置')"
       :columns="partColumns"
       :custom-columns="partCustomColumns"
       :readonly="!canEditNow"
@@ -319,11 +313,9 @@
     >
       <template #actions>
         <el-button v-permission="perm('pick')" size="small" :disabled="!canEditNow" @click="partPickerVisible = true">
-          <el-icon><Grid /></el-icon>从物料库选择
-        </el-button>
+          <el-icon><Grid /></el-icon>{{ $tt('从物料库选择') }} </el-button>
         <el-button v-permission="perm('addRow')" size="small" type="primary" :disabled="!canEditNow" @click="addPart">
-          <el-icon><Plus /></el-icon>添加配件
-        </el-button>
+          <el-icon><Plus /></el-icon>{{ $tt('添加配件') }} </el-button>
       </template>
       <template #cell-materialId="{ row }">
         <el-select
@@ -358,8 +350,8 @@
           v-model="form.attachmentUrls"
           type="sale-repair"
           :disabled="!canEditNow"
-          button-text="上传附件"
-          tip-text="支持图片、PDF、Word、Excel 等文件"
+          :button-text="$tt('上传附件')"
+          :tip-text="$tt('支持图片、PDF、Word、Excel 等文件')"
         />
       </div>
     </div>
@@ -368,11 +360,11 @@
     <ApprovalFlowTimeline bill-type="SALE_REPAIR" :bill-id="form.repairId" :status="form.status" />
 
     <!-- 完成维修弹窗 -->
-    <el-dialog v-model="completeDialog" :title="$tf('完成维修')" width="420px">
+    <el-dialog v-model="completeDialog" :title="$tf($tt('完成维修'))" width="420px">
       <el-form label-width="90px">
         <el-form-item :label="$tf('维修结果')">
           <el-select v-model="completeResult" class="field-input" :placeholder="$tt('请选择维修结果')">
-            <el-option v-for="o in repairResultOptions" :key="o" :label="o" :value="o" />
+            <el-option v-for="o in repairResultOptions" :key="o" :label="$dt(o)" :value="o" />
           </el-select>
         </el-form-item>
       </el-form>
@@ -383,16 +375,16 @@
     </el-dialog>
 
     <!-- 转换新弹窗 -->
-    <el-dialog v-model="transferDialog" :title="$tf('转换新')" width="720px">
-      <div class="transfer-tip">为每行维修产品选择替换货品，确认后按来源销售订单生成销售换货单。</div>
+    <el-dialog v-model="transferDialog" :title="$tf($tt('转换新'))" width="720px">
+      <div class="transfer-tip">{{ $tt('为每行维修产品选择替换货品，确认后按来源销售订单生成销售换货单。') }}</div>
       <el-table :data="transferRows" size="small" border class="transfer-table">
-        <el-table-column label="维修产品" min-width="180">
+        <el-table-column :label="$tt('维修产品')" min-width="180">
           <template #default="{ row }">{{ row.materialCode }} {{ row.materialName }}</template>
         </el-table-column>
-        <el-table-column label="数量" width="90" align="right">
+        <el-table-column :label="$tt('数量')" width="90" align="right">
           <template #default="{ row }">{{ Number(row.quantity || 0).toFixed(2) }}</template>
         </el-table-column>
-        <el-table-column label="替换货品" min-width="260">
+        <el-table-column :label="$tt('替换货品')" min-width="260">
           <template #default="{ row }">
             <el-input :model-value="row.substituteMaterialName" readonly :placeholder="$tt('选择替换货品')" size="small">
               <template #append>
@@ -409,12 +401,12 @@
     </el-dialog>
 
     <!-- 物料库选择弹窗（通用组件：内置自定义字段搜索、全字段/自定义字段列、列设置全局共享 MaterialPicker） -->
-    <MaterialPickerDialog v-model="itemPickerVisible" :title="$tf('从物料库选择维修产品')" @confirm="onItemsPicked" />
-    <MaterialPickerDialog v-model="partPickerVisible" :title="$tf('从物料库选择配件')" @confirm="onPartsPicked" />
-    <MaterialPickerDialog v-model="transferPickerVisible" :title="$tf('从物料库选择替换货品')" @confirm="onTransferMaterialPicked" />
+    <MaterialPickerDialog v-model="itemPickerVisible" :title="$tf($tt('从物料库选择维修产品'))" @confirm="onItemsPicked" />
+    <MaterialPickerDialog v-model="partPickerVisible" :title="$tf($tt('从物料库选择配件'))" @confirm="onPartsPicked" />
+    <MaterialPickerDialog v-model="transferPickerVisible" :title="$tf($tt('从物料库选择替换货品'))" @confirm="onTransferMaterialPicked" />
 
     <!-- 驳回弹窗 -->
-    <el-dialog v-model="rejectDialog" :title="$tf('驳回单据')" width="420px">
+    <el-dialog v-model="rejectDialog" :title="$tf($tt('驳回单据'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('驳回原因')">
           <el-input v-model="rejectReason" type="textarea" :rows="3" :placeholder="$tt('请输入驳回原因')" />
@@ -427,7 +419,7 @@
     </el-dialog>
 
     <!-- 作废弹窗 -->
-    <el-dialog v-model="voidDialog" :title="$tf('作废单据')" width="420px">
+    <el-dialog v-model="voidDialog" :title="$tf($tt('作废单据'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('作废原因')">
           <el-input v-model="voidReason" type="textarea" :rows="3" :placeholder="$tt('请输入作废原因')" />

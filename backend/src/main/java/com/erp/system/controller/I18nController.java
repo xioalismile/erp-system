@@ -36,6 +36,13 @@ public class I18nController {
         return Result.success(i18nService.packageByLang(lang));
     }
 
+    /** 语言清单（管理员）：已有语言及条目数，用于扩容与排查 */
+    @GetMapping("/langs")
+    public Result<Map<String, Long>> langs(HttpServletRequest request) {
+        requireAdmin(request, "查询语言清单");
+        return Result.success(i18nService.langStats());
+    }
+
     /** 分页查询（管理员）：语言管理页 */
     @GetMapping("/page")
     public Result<PageResult<SysI18n>> page(

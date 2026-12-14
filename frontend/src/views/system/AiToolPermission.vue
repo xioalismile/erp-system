@@ -7,14 +7,10 @@
         <el-button v-permission="perm('refresh')" size="small" @click="loadAiConfig">{{ $tt("刷新") }}</el-button>
       </div>
     </div>
-    <el-alert type="info" :closable="false" show-icon style="margin-bottom:16px">
-      配置AI助手的功能权限范围。开启后AI助手才能执行对应操作，关闭则禁止。查询权限按模块控制（默认全开）；写操作需先开启总开关。
-    </el-alert>
-    <el-alert type="warning" :closable="false" show-icon style="margin-bottom:16px">
-      开关之外还受「角色权限」约束：用户须拥有对应菜单/功能权限（如设置中心访问权限、对应业务模块权限）才能真正使用；无权限时AI会提示「无权限，请联系管理员授权」。删除类与单据流程动作执行前一律弹出确认卡片。
-    </el-alert>
+    <el-alert type="info" :closable="false" show-icon style="margin-bottom:16px"> {{ $tt('配置AI助手的功能权限范围。开启后AI助手才能执行对应操作，关闭则禁止。查询权限按模块控制（默认全开）；写操作需先开启总开关。') }} </el-alert>
+    <el-alert type="warning" :closable="false" show-icon style="margin-bottom:16px"> {{ $tt('开关之外还受「角色权限」约束：用户须拥有对应菜单/功能权限（如设置中心访问权限、对应业务模块权限）才能真正使用；无权限时AI会提示「无权限，请联系管理员授权」。删除类与单据流程动作执行前一律弹出确认卡片。') }} </el-alert>
     <el-form :model="aiFormData" label-width="200px" class="ai-config-form">
-      <el-form-item v-for="item in aiConfigItems" :key="item.configKey" :label="item.configName">
+      <el-form-item v-for="item in aiConfigItems" :key="item.configKey" :label="$tt(item.configName)">
         <div class="ai-item-row">
           <el-switch v-if="item.valueType === 'boolean'" v-model="aiFormData[item.configKey]" />
           <el-input-number v-else-if="item.valueType === 'number'" v-model="aiFormData[item.configKey]" :min="0" controls-position="right" size="small" />
@@ -22,7 +18,7 @@
             <el-option v-for="opt in item.options" :key="opt.value" :label="$tf(opt.label)" :value="opt.value" />
           </el-select>
           <el-input v-else v-model="aiFormData[item.configKey]" size="small" style="width:300px" />
-          <span v-if="item.remark" class="ai-item-remark">{{ item.remark }}</span>
+          <span v-if="item.remark" class="ai-item-remark">{{ $tt(item.remark) }}</span>
         </div>
       </el-form-item>
     </el-form>

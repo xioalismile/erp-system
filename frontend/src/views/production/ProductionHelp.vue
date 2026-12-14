@@ -5,7 +5,7 @@
         <el-icon :size="32" color="#E6A23C"><Tools /></el-icon>
         <div>
           <h1>{{ $tt("生产管理模块操作手册") }}</h1>
-          <p>生产管理覆盖从工艺基础资料、MRP物料需求计划、生产工单下达执行、报工到生产入库/退料/补料及组装拆卸的全流程，配合委外加工协同，实现生产业务闭环与成本归集</p>
+          <p>{{ $tt('生产管理覆盖从工艺基础资料、MRP物料需求计划、生产工单下达执行、报工到生产入库/退料/补料及组装拆卸的全流程，配合委外加工协同，实现生产业务闭环与成本归集') }}</p>
         </div>
       </div>
     </el-card>
@@ -16,13 +16,13 @@
         <el-tab-pane :label="$tf('快速入门')" name="quickstart">
           <div class="help-section">
             <h3>{{ $tt("一、模块概览") }}</h3>
-            <p>生产管理模块包含 3 项基础档案（工艺路线、工作中心、工序·工位）、生产工单与 MRP 计划、以及生产入库/退料/补料/报工/组装/拆卸等执行单据。点击下方任一功能卡片可直达对应说明位置。</p>
+            <p>{{ $tt('生产管理模块包含 3 项基础档案（工艺路线、工作中心、工序·工位）、生产工单与 MRP 计划、以及生产入库/退料/补料/报工/组装/拆卸等执行单据。点击下方任一功能卡片可直达对应说明位置。') }}</p>
             <div class="feature-grid">
               <div v-for="f in features" :key="f.label" class="feature-card" @click="goToDoc(f)" @keyup.enter="goToDoc(f)">
                 <div class="feature-icon">{{ f.icon }}</div>
                 <h4>{{ $tf(f.label) }}</h4>
-                <p>{{ f.desc }}</p>
-                <div class="feature-go">查看手册 -></div>
+                <p>{{ $tt(f.desc) }}</p>
+                <div class="feature-go">{{ $tt('查看手册 ->') }}</div>
               </div>
             </div>
 
@@ -34,7 +34,7 @@
               <div class="flow-arrow">-></div>
               <div class="flow-step"><div class="step-circle">3</div><div class="step-text">{{ $tt("生成并审核生效生产工单") }}</div></div>
               <div class="flow-arrow">-></div>
-              <div class="flow-step"><div class="step-circle">4</div><div class="step-text">领料 -> {{ $tt("报工") }}</div></div>
+              <div class="flow-step"><div class="step-circle">4</div><div class="step-text">{{ $tt('领料 ->') }} {{ $tt("报工") }}</div></div>
               <div class="flow-arrow">-></div>
               <div class="flow-step"><div class="step-circle">5</div><div class="step-text">{{ $tt("生产入库（完工）") }}</div></div>
             </div>
@@ -47,7 +47,7 @@
 
             <h3>{{ $tt("四、通用操作及状态说明") }}</h3>
             <div class="op-table">
-              <el-table :data="commonOps" border size="default">
+              <el-table :data="$tv(commonOps)" border size="default">
                 <el-table-column prop="op" :label="$tf('操作 / 状态')" width="200" />
                 <el-table-column prop="desc" :label="$tf('说明')" />
               </el-table>
@@ -58,8 +58,8 @@
         <!-- ============ 分组 Tabs ============ -->
         <el-tab-pane v-for="group in groups" :key="group.name" :label="$tf(group.label)" :name="group.name">
           <div v-for="(doc, idx) in group.docs" :key="doc.key" :id="'doc-' + doc.key" class="doc-block">
-            <h2 class="doc-title">{{ idx + 1 }}、{{ doc.title }}</h2>
-            <p class="doc-intro">{{ doc.intro }}</p>
+            <h2 class="doc-title">{{ idx + 1 }}、{{ $tt(doc.title) }}</h2>
+            <p class="doc-intro">{{ $tt(doc.intro) }}</p>
 
             <h4 class="sub-title">{{ $tt("页面总览（列表页）") }}</h4>
             <div class="shot-wrap">
@@ -75,31 +75,31 @@
                 <el-image :src="'/manual/production/' + doc.key + '-edit.png'"
                           :preview-src-list="['/manual/production/' + doc.key + '-edit.png']"
                           fit="contain" hide-on-click-modal class="shot-img" />
-                <div class="shot-tip">{{ doc.editShot }}</div>
+                <div class="shot-tip">{{ $tt(doc.editShot) }}</div>
               </div>
             </template>
 
             <h4 class="sub-title">{{ $tt("核心字段说明") }}</h4>
-            <el-table :data="doc.fields" border size="small">
+            <el-table :data="$tv(doc.fields)" border size="small">
               <el-table-column prop="name" :label="$tf('字段')" width="170" />
               <el-table-column prop="desc" :label="$tf('说明')" />
             </el-table>
 
             <h4 class="sub-title">{{ $tt("操作步骤") }}</h4>
             <ol class="steps">
-              <li v-for="s in doc.steps" :key="s">{{ s }}</li>
+              <li v-for="s in doc.steps" :key="s">{{ $tt(s) }}</li>
             </ol>
 
             <h4 v-if="doc.push" class="sub-title">{{ $tt("单据下推") }}</h4>
-            <el-table v-if="doc.push" :data="doc.push" border size="small" style="margin-bottom:10px;">
+            <el-table v-if="doc.push" :data="$tv(doc.push)" border size="small" style="margin-bottom:10px;">
               <el-table-column prop="from" :label="$tf('来源单据')" width="160" />
               <el-table-column prop="arrow" label="" width="40" align="center" />
               <el-table-column prop="to" :label="$tf('目标单据')" width="160" />
               <el-table-column prop="desc" :label="$tf('说明')" />
             </el-table>
 
-            <el-alert v-if="doc.note" :title="doc.note" type="warning" :closable="false" show-icon style="margin:12px 0 24px;" />
-            <el-alert v-else-if="doc.goodNote" :title="doc.goodNote" type="success" :closable="false" show-icon style="margin:12px 0 24px;" />
+            <el-alert v-if="doc.note" :title="$tt(doc.note)" type="warning" :closable="false" show-icon style="margin:12px 0 24px;" />
+            <el-alert v-else-if="doc.goodNote" :title="$tt(doc.goodNote)" type="success" :closable="false" show-icon style="margin:12px 0 24px;" />
           </div>
         </el-tab-pane>
       </el-tabs>

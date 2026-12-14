@@ -7,7 +7,7 @@
         <div class="header-left">
           <el-icon class="collapse-icon" :class="{ active: collapsed }"><ArrowRight /></el-icon>
           <span class="card-title">{{ $tt(title) }}</span>
-          <span class="item-count">共 {{ items.length }} 行</span>
+          <span class="item-count">{{ $tt('共') }} {{ items.length }} {{ $tt('行') }}</span>
         </div>
         <div class="header-right" :data-onboarding="onboardingHeader || undefined" @click.stop>
           <slot name="actions" />
@@ -136,7 +136,7 @@
                       v-model="row[col.prop]"
                       filterable
                       :clearable="col.clearable !== false"
-                      :placeholder="$tt(col.placeholder || '请选择')"
+                      :placeholder="$tt(col.placeholder || $tt('请选择'))"
                       size="small"
                       style="width:100%"
                       :disabled="readonly"
@@ -243,12 +243,12 @@
       v-model="columnSettingVisible"
       :page-key="pageKey"
       :columns="allColumns"
-      :title="$tt(colSettingTitle || (title + '列设置'))"
+      :title="$tt(colSettingTitle || (title + $tt('列设置')))"
       @change="onColumnSettingChange"
     />
 
     <!-- 扫码加行：电脑端扫码枪 / 粘贴码内容（2026-09-27 D4） -->
-    <el-dialog v-model="scanAddVisible" :title="$tf('扫码加行')" width="460px" append-to-body>
+    <el-dialog v-model="scanAddVisible" :title="$tf($tt('扫码加行'))" width="460px" append-to-body>
       <div class="scan-tip">{{ $tt("用扫码枪扫商品二维码，或粘贴码内容后回车") }}</div>
       <el-input
         ref="scanAddInputRef"

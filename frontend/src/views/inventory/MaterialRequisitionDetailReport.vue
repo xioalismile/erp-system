@@ -2,9 +2,9 @@
   <BillDetailReportPage
     api-base="/report/inventory/material-requisition-detail"
     page-key="MaterialRequisitionDetailReport"
-    title="生产领料单明细报表"
+    :title="$tt('生产领料单明细报表')"
     badge="MATERIAL REQUISITION DETAIL"
-    sub-title="库存单据主表与商品明细拍平成一张表 · 全部字段可勾选 · 全部字段可筛选 · 默认加载本月"
+    :sub-title="$tt('库存单据主表与商品明细拍平成一张表 · 全部字段可勾选 · 全部字段可筛选 · 默认加载本月')"
     back-path="/inventory/material-requisitions"
     export-name="生产领料单明细报表"
   />

@@ -103,8 +103,8 @@
         <MaterialItemsTable
           v-model="lines"
           page-key="InventoryWarningDetail"
-          title="预警货品明细"
-          hint="每个货品一行，各自填上下限：填了按对应方向预警，填 0 或留空表示该方向不预警；保存时每行生成一条规则。"
+          :title="$tt('预警货品明细')"
+          :hint="$tt('每个货品一行，各自填上下限：填了按对应方向预警，填 0 或留空表示该方向不预警；保存时每行生成一条规则。')"
           :extra-columns="detailExtraColumns"
           :row-defaults="detailRowDefaults"
         >

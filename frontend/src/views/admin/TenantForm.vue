@@ -1,7 +1,7 @@
 <template>
   <el-dialog
     v-model="visible"
-    :title="isEdit ? '编辑客户' : '新增客户'"
+    :title="isEdit ? $tt('编辑客户') : $tt('新增客户')"
     width="640px"
     :close-on-click-modal="false"
     destroy-on-close
@@ -118,7 +118,7 @@
     <template #footer>
       <el-button v-permission="perm('dlgCancel')" @click="visible = false">{{ $tt("取消") }}</el-button>
       <el-button type="primary" v-permission="perm('save')" :loading="submitting" @click="handleSubmit">
-        {{ isEdit ? '保存' : '创建' }}
+        {{ isEdit ? $tt('保存') : $tt('创建') }}
       </el-button>
     </template>
   </el-dialog>

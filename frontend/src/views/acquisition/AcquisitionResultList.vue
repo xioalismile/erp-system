@@ -24,9 +24,7 @@
         <el-button type="primary" v-permission="perm('query')" @click="handleSearch">{{ $tt("查询") }}</el-button>
         <el-button v-permission="perm('reset')" @click="handleReset">{{ $tt("重置") }}</el-button>
         <div style="flex:1;"></div>
-        <el-tag type="info" size="large" effect="plain" style="padding:6px 12px;">
-          审批通过后将自动写入公海池
-        </el-tag>
+        <el-tag type="info" size="large" effect="plain" style="padding:6px 12px;"> {{ $tt('审批通过后将自动写入公海池') }} </el-tag>
       </div>
     </el-card>
 
@@ -90,7 +88,7 @@
     </el-card>
 
     <!-- 详情弹窗 -->
-    <el-dialog v-model="detailVisible" :title="$tf('采集结果详情')" width="900px" append-to-body>
+    <el-dialog v-model="detailVisible" :title="$tf($tt('采集结果详情'))" width="900px" append-to-body>
       <el-tabs v-model="detailTab">
         <el-tab-pane :label="$tf('基本信息')" name="basic">
           <el-descriptions :column="2" border>
@@ -138,7 +136,7 @@
     </el-dialog>
 
     <!-- 驳回原因弹窗 -->
-    <el-dialog v-model="rejectVisible" :title="$tf('驳回原因')" width="500px" append-to-body>
+    <el-dialog v-model="rejectVisible" :title="$tf($tt('驳回原因'))" width="500px" append-to-body>
       <el-form label-width="80px">
         <el-form-item :label="$tf('驳回原因')" required>
           <el-input v-model="rejectReason" type="textarea" :rows="3" :placeholder="$tt('请输入驳回原因')" />
@@ -322,7 +320,7 @@ const handleBatchReview = (action) => {
     return
   }
   if (action === 'approve') {
-    ElMessageBox.confirm(`${tt("确认批量通过 ")}${selectedRows.value.length}${tt(" 条数据？\\n\\n审核通过后将自动写入公海池。")}`, tt('批量审核'), { type: 'success' })
+    ElMessageBox.confirm(`${tt("确认批量通过 ")}${selectedRows.value.length}${(tt(" 条数据？") + String.fromCharCode(10, 10) + tt("审核通过后将自动写入公海池。"))}`, tt('批量审核'), { type: 'success' })
       .then(async () => {
         saving.value = true
         try {

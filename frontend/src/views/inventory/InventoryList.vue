@@ -3,9 +3,7 @@
     <div class="page-header">
       <div class="header-left">
         <div class="title-group">
-          <div class="page-title">
-            库存查询
-            <span class="title-badge">INVENTORY</span>
+          <div class="page-title"> {{ $tt('库存查询') }} <span class="title-badge">INVENTORY</span>
           </div>
           <div class="page-sub">{{ $tt("实时监控库存状态 · 智能预警库存不足") }}</div>
         </div>
@@ -90,7 +88,7 @@
               <template v-else-if="col.type === 'custom'">
                 <span v-if="col.fieldType === 'number'" class="cell-number">{{ formatCustomNumber(row[col.prop], col.precision) }}</span>
                 <span v-else-if="col.fieldType === 'select'">{{ resolveCustomOption(col, row[col.prop]) }}</span>
-                <span v-else-if="col.fieldType === 'switch'">{{ row[col.prop] === 1 ? '是' : (row[col.prop] === 0 ? '否' : '') }}</span>
+                <span v-else-if="col.fieldType === 'switch'">{{ row[col.prop] === 1 ? $tt('是') : (row[col.prop] === 0 ? $tt('否') : '') }}</span>
                 <span v-else-if="col.fieldType === 'date' || col.fieldType === 'datetime'">{{ row[col.prop] || '' }}</span>
                 <span v-else>{{ row[col.prop] ?? '' }}</span>
               </template>
@@ -101,7 +99,7 @@
       </el-table>
 
       <div class="pagination-wrap">
-        <div class="pagination-info">共 {{ page.total }} 条记录</div>
+        <div class="pagination-info">{{ $tt('共') }} {{ page.total }} {{ $tt('条记录') }}</div>
         <el-pagination
           v-model:current-page="page.current"
           v-model:page-size="page.size"

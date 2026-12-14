@@ -1,7 +1,7 @@
 <template>
   <el-dialog
     v-model="visible"
-    :title="$tf('客户续费')"
+    :title="$tf($tt('客户续费'))"
     width="480px"
     :close-on-click-modal="false"
     destroy-on-close

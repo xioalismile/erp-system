@@ -80,7 +80,7 @@
         :width="col.width"
         :min-width="col.minWidth || 120"
         :fixed="col.fixed || false"
-        :formatter="col.formatter"
+        :formatter="col.formatter || dictCellFormatter(col)"
         :show-overflow-tooltip="true"
         :sortable="col.sortable === false ? false : 'custom'"
       >
@@ -112,7 +112,7 @@
   <!-- 导入弹窗 -->
   <el-dialog
     v-model="importDialogVisible"
-    :title="$tf('数据导入')"
+    :title="$tf($tt('数据导入'))"
     width="560px"
     :close-on-click-modal="false"
   >
@@ -397,7 +397,7 @@ import { useColumnConfig } from '@/composables/useColumnConfig'
 import { useTableSort } from '@/composables/useTableSort'
 import { downloadTemplate, exportAsSeen, collectFilteredRows, columnsToExportFields, importData, exportSelectedRows } from '@/utils/exportUtil'
 import { listEnabledDefinition, batchGetFieldValues } from '@/api/system/customField'
-import { tt, tf } from '@/i18n'
+import { tt, tf, dictT } from '@/i18n'
 import { usePagePerm } from '@/utils/pagePerm'
 
 const perm = usePagePerm()
@@ -655,6 +655,16 @@ function isLinkColumn(idx) {
 }
 
 // 给最后一列（操作列）加 className，用于CSS定位
+function dictCellFormatter(col) {
+  const dictProps = /(status|state|stage|level)/i
+  return (row, _column, cellValue) => {
+    if (cellValue === null || cellValue === undefined || cellValue === '') return ''
+    const v = String(cellValue)
+    if (col.dict || dictProps.test(col.prop)) return dictT(v)
+    return v
+  }
+}
+
 function cellClassName({ row, column, rowIndex, columnIndex }) {
   // columnIndex=0是selection列, +1是数据列, 最后一列是操作列
   if (columnIndex === visibleColumns.value.length + 1) {

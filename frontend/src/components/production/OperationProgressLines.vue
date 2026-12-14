@@ -48,7 +48,7 @@
                         <div class="st-tip-head">
                           <span class="st-tip-statusdot" :style="{ background: ringHex(op) }"></span>
                           <b>{{ op.operationName || $tt("未命名工序") }}</b>
-                          <span class="st-tip-type">{{ $tf(op.operationType || '状态类型') }}</span>
+                          <span class="st-tip-type">{{ $tf(op.operationType || $tt('状态类型')) }}</span>
                           <span v-if="childCountOf(op) > 0" class="st-tip-type">{{ $tt("父工序") }} · {{ childCountOf(op) }}</span>
                           <span v-if="op.isCritical === 1" class="st-tip-critical">★ {{ $tt("关键工序") }}</span>
                         </div>
@@ -56,7 +56,7 @@
                           <span class="st-tip-k">{{ $tt("完成进度") }}</span>
                           <span class="st-tip-v">{{ ringPercent(op) }}%</span>
                           <span class="st-tip-k">{{ $tt("状态") }}</span>
-                          <span class="st-tip-v">{{ $dt(op.operationStatus || '待派工') }}</span>
+                          <span class="st-tip-v">{{ $dt(op.operationStatus || $tt('待派工')) }}</span>
                           <template v-for="f in tooltipFieldsOf(op)" :key="f.prop">
                             <span class="st-tip-k">{{ $tf(f.label) }}</span>
                             <span class="st-tip-v">{{ f.value }}</span>
@@ -80,7 +80,7 @@
                       <span class="ring" :class="ringClass(op)">
                         <span v-if="isDone(op)" class="ring-chk"></span>
                         <span v-else class="ring-pct">{{ ringPercent(op) }}%</span>
-                        <span v-if="childCountOf(op) > 0" class="ring-badge" :title="$tt('父工序：点开看子工序')">总·{{ childCountOf(op) }}</span>
+                        <span v-if="childCountOf(op) > 0" class="ring-badge" :title="$tt('父工序：点开看子工序')">{{ $tt('总·') }}{{ childCountOf(op) }}</span>
                         <span v-if="op.isCritical === 1" class="ring-star" :title="$tt('关键工序')">★</span>
                       </span>
                       <span class="ring-cap" :title="op.operationName">{{ op.operationName }}</span>

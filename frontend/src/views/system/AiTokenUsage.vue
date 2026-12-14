@@ -4,7 +4,7 @@
       <div class="title-row">
         <h2 class="page-title">{{ $tt("AI 积分管理") }}</h2>
         <el-tag type="success" effect="light" class="own-key-tag">
-          <el-icon><Coin /></el-icon> 1 积分 = {{ rules.tokensPerCredit || 1000 }} tokens
+          <el-icon><Coin /></el-icon> {{ $tt('1 积分 =') }} {{ rules.tokensPerCredit || 1000 }} tokens
         </el-tag>
       </div>
       <p class="page-desc">{{ $tt("按积分统计小楷助手的消耗：公司总积分默认全员共用，管理员可单独给员工分配；分配后该员工只扣个人积分。") }}</p>
@@ -20,23 +20,23 @@
         <div class="quota-cards">
           <div class="quota-card total">
             <div class="card-label">{{ $tt("公司总积分余额") }}</div>
-            <div class="card-value">{{ fmt(credit.balance) }}<span class="unit">积分</span></div>
-            <div class="card-sub">{{ credit.enforced === 1 ? '对话按积分扣减' : '尚未启用积分控制' }}</div>
+            <div class="card-value">{{ fmt(credit.balance) }}<span class="unit">{{ $tt('积分') }}</span></div>
+            <div class="card-sub">{{ credit.enforced === 1 ? $tt('对话按积分扣减') : $tt('尚未启用积分控制') }}</div>
           </div>
           <div class="quota-card allocated">
             <div class="card-label">{{ $tt("本月消耗积分") }}</div>
-            <div class="card-value">{{ fmt(credit.monthConsumed) }}<span class="unit">积分</span></div>
+            <div class="card-value">{{ fmt(credit.monthConsumed) }}<span class="unit">{{ $tt('积分') }}</span></div>
             <div class="card-sub">{{ $tt("按模型倍率与真实 tokens 折算") }}</div>
           </div>
           <div class="quota-card remaining">
             <div class="card-label">{{ $tt("累计消耗积分") }}</div>
-            <div class="card-value">{{ fmt(credit.consumed) }}<span class="unit">积分</span></div>
+            <div class="card-value">{{ fmt(credit.consumed) }}<span class="unit">{{ $tt('积分') }}</span></div>
             <div class="card-sub">{{ $tt("累计获得") }} {{ fmt(credit.granted) }}</div>
           </div>
           <div class="quota-card allocated">
             <div class="card-label">{{ $tt("已分配给员工") }}</div>
-            <div class="card-value">{{ fmt(credit.allocated) }}<span class="unit">积分</span></div>
-            <div class="card-sub">{{ credit.allocatedUsers || 0 }} 名员工使用个人积分</div>
+            <div class="card-value">{{ fmt(credit.allocated) }}<span class="unit">{{ $tt('积分') }}</span></div>
+            <div class="card-sub">{{ credit.allocatedUsers || 0 }} {{ $tt('名员工使用个人积分') }}</div>
           </div>
         </div>
 
@@ -48,20 +48,18 @@
             </div>
           </template>
           <div class="rule-grid">
-            <div class="rule-item"><span>换算比例</span><b>1 积分 = {{ rules.tokensPerCredit || 1000 }} tokens</b></div>
-            <div class="rule-item"><span>深度思考倍率</span><b>{{ rules.deepThinkingMultiplier || 1.5 }}</b></div>
-            <div class="rule-item"><span>自带模型</span><b>{{ rules.ownModelFree ? '不扣积分' : '照常扣积分' }}</b></div>
-            <div class="rule-item"><span>低余额提醒</span><b>低于 {{ rules.lowBalance ?? 100 }} 积分</b></div>
-            <div class="rule-item"><span>新客户初始积分</span><b>{{ rules.newTenantCredits ?? 1000 }}</b></div>
-            <div class="rule-item"><span>新员工默认分配</span><b>{{ rules.newUserCredits > 0 ? rules.newUserCredits + ' 积分' : '不单独分配，全员共用' }}</b></div>
+            <div class="rule-item"><span>{{ $tt('换算比例') }}</span><b>{{ $tt('1 积分 =') }} {{ rules.tokensPerCredit || 1000 }} tokens</b></div>
+            <div class="rule-item"><span>{{ $tt('深度思考倍率') }}</span><b>{{ rules.deepThinkingMultiplier || 1.5 }}</b></div>
+            <div class="rule-item"><span>{{ $tt('自带模型') }}</span><b>{{ rules.ownModelFree ? $tt('不扣积分') : $tt('照常扣积分') }}</b></div>
+            <div class="rule-item"><span>{{ $tt('低余额提醒') }}</span><b>{{ $tt('低于') }} {{ rules.lowBalance ?? 100 }} {{ $tt('积分') }}</b></div>
+            <div class="rule-item"><span>{{ $tt('新客户初始积分') }}</span><b>{{ rules.newTenantCredits ?? 1000 }}</b></div>
+            <div class="rule-item"><span>{{ $tt('新员工默认分配') }}</span><b>{{ rules.newUserCredits > 0 ? rules.newUserCredits + $tt(' 积分') : $tt('不单独分配，全员共用') }}</b></div>
           </div>
           <div v-if="rules.modelRatesText" class="ratio-example">
-            <div class="ratio-title">模型积分倍率</div>
+            <div class="ratio-title">{{ $tt('模型积分倍率') }}</div>
             <pre class="ratio-text">{{ rules.modelRatesText }}</pre>
           </div>
-          <div class="ratio-example">
-            扣减口径：本轮 tokens ÷ {{ rules.tokensPerCredit || 1000 }} × 模型倍率<span v-if="rules.deepThinkingMultiplier"> × 深度思考倍率（开启时）</span>；余额不足在下一轮开始前拦截。
-          </div>
+          <div class="ratio-example"> {{ $tt('扣减口径：本轮 tokens ÷') }} {{ rules.tokensPerCredit || 1000 }} {{ $tt('× 模型倍率') }}<span v-if="rules.deepThinkingMultiplier"> {{ $tt('× 深度思考倍率（开启时）') }}</span>{{ $tt('；余额不足在下一轮开始前拦截。') }} </div>
         </el-card>
       </el-tab-pane>
 
@@ -99,12 +97,12 @@
               :fixed="getColFixed(col.prop)"
             >
               <template v-if="col.type" #default="{ row }">
-                <template v-if="col.type === 'username'">{{ row.username || '用户#' + row.user_id }}</template>
+                <template v-if="col.type === 'username'">{{ row.username || $tt('用户#') + row.user_id }}</template>
                 <template v-else-if="col.type === 'number'">{{ fmt(row[col.prop]) }}</template>
                 <template v-else-if="col.type === 'creditBalance'">
                   <span :class="['quota-val', row.creditOwner === 'USER' ? 'custom' : 'tenant']">{{ fmt(row.creditBalance) }}</span>
                   <el-tag size="small" :type="row.creditOwner === 'USER' ? 'primary' : 'warning'" class="source-tag">
-                    {{ row.creditOwner === 'USER' ? '个人积分' : '公司共享' }}
+                    {{ row.creditOwner === 'USER' ? $tt('个人积分') : $tt('公司共享') }}
                   </el-tag>
                 </template>
                 <template v-else-if="col.type === 'credits'">{{ fmt(row.credits) }}</template>
@@ -126,16 +124,16 @@
     </el-tabs>
 
     <!-- 分配积分弹窗 -->
-    <el-dialog v-model="dialogVisible" :title="$tf('分配积分')" width="480px" destroy-on-close>
+    <el-dialog v-model="dialogVisible" :title="$tf($tt('分配积分'))" width="480px" destroy-on-close>
       <el-form label-width="96px">
         <el-form-item :label="$tf('员工')">
-          <span class="dialog-user">{{ dialogRow.username || ('用户#' + dialogRow.user_id) }}</span>
+          <span class="dialog-user">{{ dialogRow.username || ($tt('用户#') + dialogRow.user_id) }}</span>
         </el-form-item>
         <el-form-item :label="$tf('当前归属')">
           <el-tag :type="dialogRow.creditOwner === 'USER' ? 'primary' : 'warning'" size="small">
-            {{ dialogRow.creditOwner === 'USER' ? '个人积分' : '公司共享积分' }}
+            {{ dialogRow.creditOwner === 'USER' ? $tt('个人积分') : $tt('公司共享积分') }}
           </el-tag>
-          <span class="dialog-balance">余额 {{ fmt(dialogRow.creditBalance) }} 积分</span>
+          <span class="dialog-balance">{{ $tt('余额') }} {{ fmt(dialogRow.creditBalance) }} {{ $tt('积分') }}</span>
         </el-form-item>
         <el-form-item :label="$tf('分配数量')">
           <el-input v-model="dialogAmount" inputmode="decimal" :placeholder="$tt('从公司总积分划拨的积分数量')" />
@@ -144,9 +142,7 @@
           <el-input v-model="dialogRemark" maxlength="100" :placeholder="$tt('选填，写入积分流水')" />
         </el-form-item>
       </el-form>
-      <div class="dialog-hint">
-        公司总积分余额：<b>{{ fmt(credit.balance) }}</b> 积分。分配后该员工只扣个人积分，用完不会自动回退公司共享积分。
-      </div>
+      <div class="dialog-hint"> {{ $tt('公司总积分余额：') }}<b>{{ fmt(credit.balance) }}</b> {{ $tt('积分。分配后该员工只扣个人积分，用完不会自动回退公司共享积分。') }} </div>
       <template #footer>
         <el-button @click="dialogVisible = false">{{ $tt("取消") }}</el-button>
         <el-button v-if="dialogRow.creditOwner === 'USER'" plain type="warning" :loading="saving" @click="handleReclaim">{{ $tt("收回个人积分") }}</el-button>

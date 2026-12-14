@@ -10,7 +10,7 @@
         <div class="title-area">
           <div class="title-row">
             <el-icon class="title-icon"><Document /></el-icon>
-            <span class="page-title">{{ isEdit ? 'MRP方案详情' : '新增MRP方案' }}</span>
+            <span class="page-title">{{ isEdit ? $tt('MRP方案详情') : $tt('新增MRP方案') }}</span>
             <span v-if="form.planNo" class="order-no">
               <el-icon><Collection /></el-icon>
               {{ form.planNo }}
@@ -66,8 +66,7 @@
           <!-- 方案信息 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>方案信息
-            </div>
+              <span class="section-bar"></span>{{ $tt('方案信息') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('方案编号')" v-if="isFieldVisible('planNo')">
                 <el-input v-model="form.planNo" :placeholder="docCodePlaceholder" :disabled="!isDraft" class="field-input" />
@@ -98,8 +97,7 @@
           <!-- 运算范围 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>运算范围
-            </div>
+              <span class="section-bar"></span>{{ $tt('运算范围') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('包含销售订单')" v-if="isFieldVisible('includeSo')" :required="isFieldRequired('includeSo')">
                 <el-switch v-model="form.includeSo" :active-value="1" :inactive-value="0" :disabled="!isDraft" />
@@ -125,8 +123,7 @@
           <!-- 批量规则 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>批量规则
-            </div>
+              <span class="section-bar"></span>{{ $tt('批量规则') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('批量规则')" prop="lotSizeType" required v-if="isFieldVisible('lotSizeType')">
                 <el-select v-model="form.lotSizeType" :placeholder="$tt('选择批量规则')" class="field-input" :disabled="!isDraft">
@@ -148,8 +145,7 @@
           <!-- 其他 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>其他
-            </div>
+              <span class="section-bar"></span>{{ $tt('其他') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('备注')" class="span-all" v-if="isFieldVisible('remark')" :required="isFieldRequired('remark')">
                 <el-input v-model="form.remark" type="textarea" :rows="2" class="field-input" :disabled="!isDraft" :placeholder="$tt('请输入备注信息')" />
@@ -173,8 +169,8 @@
           v-model="form.attachmentUrls"
           type="mrp-plan"
           :disabled="!isDraft"
-          button-text="上传附件"
-          tip-text="支持图片、PDF、Word、Excel 等文件"
+          :button-text="$tt('上传附件')"
+          :tip-text="$tt('支持图片、PDF、Word、Excel 等文件')"
         />
       </div>
     </div>
@@ -184,7 +180,7 @@
       v-model:collapsed="collapsed.items"
       :items="form.items"
       page-key="MrpPlanEdit_items"
-      title="计划明细"
+      :title="$tt('计划明细')"
       selectable
       :show-index="false"
       :operation-column="false"
@@ -215,7 +211,7 @@
     <ChangeRecordDialog v-model="changeRecordVisible" bill-type="MRP_PLAN" :bill-id="form.id" />
 
     <!-- 驳回弹窗 -->
-    <el-dialog v-model="rejectDialog" :title="$tf('驳回单据')" width="420px">
+    <el-dialog v-model="rejectDialog" :title="$tf($tt('驳回单据'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('驳回原因')">
           <el-input v-model="rejectReason" type="textarea" :rows="3" :placeholder="$tt('请输入驳回原因')" />
@@ -228,7 +224,7 @@
     </el-dialog>
 
     <!-- 作废弹窗 -->
-    <el-dialog v-model="voidDialog" :title="$tf('作废单据')" width="420px">
+    <el-dialog v-model="voidDialog" :title="$tf($tt('作废单据'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('作废原因')">
           <el-input v-model="voidReason" type="textarea" :rows="3" :placeholder="$tt('请输入作废原因')" />

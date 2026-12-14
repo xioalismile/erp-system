@@ -8,14 +8,13 @@
           <span class="back-text">{{ $tt("返回列表") }}</span>
         </div>
         <div class="title-group">
-          <div class="page-title">{{ isEdit ? '编辑物料' : '新增物料' }}</div>
+          <div class="page-title">{{ isEdit ? $tt('编辑物料') : $tt('新增物料') }}</div>
           <div class="page-sub">{{ $tt("填写物料档案信息，带") }} <span class="req">*</span> {{ $tt("为必填项") }}</div>
         </div>
       </div>
       <div class="header-actions">
         <el-button size="small" v-permission="perm('view')" @click="changeRecordVisible = true">
-          <el-icon><Memo /></el-icon>操作日志
-        </el-button>
+          <el-icon><Memo /></el-icon>{{ $tt('操作日志') }} </el-button>
         <el-button v-permission="perm('dlgCancel')" @click="goBack">{{ $tt("取消") }}</el-button>
         <el-button :loading="saving" v-permission="perm('saveDraft')" @click="saveDraft">{{ $tt("保存为草稿") }}</el-button>
         <el-button type="primary" :loading="saving" v-permission="perm('saveAndBack')" @click="saveAndBack">{{ $tt("保存并返回") }}</el-button>
@@ -51,8 +50,8 @@
               :placeholder="autoCodeOn ? $tt('保存后自动生成') : $tt('请输入物料编码')"
             />
             <div style="font-size:12px;color:#999;margin-top:4px">
-              <template v-if="autoCodeOn">选择物料分类后自动生成</template>
-              <template v-else>请手动输入物料编码</template>
+              <template v-if="autoCodeOn">{{ $tt('选择物料分类后自动生成') }}</template>
+              <template v-else>{{ $tt('请手动输入物料编码') }}</template>
             </div>
           </el-form-item>
           <el-form-item :label="$tf('物料名称')" prop="materialName" :required="isRequiredField('materialName')">
@@ -84,9 +83,7 @@
           </el-form-item>
           <el-form-item :label="$tf('物料分类')" prop="categoryId" :required="isRequiredField('categoryId')">
             <CategorySelect v-model="form.categoryId" @change="onCategoryChange" />
-            <div style="font-size:12px;color:#999;margin-top:4px">
-              选择分类后自动生成物料编码
-            </div>
+            <div style="font-size:12px;color:#999;margin-top:4px"> {{ $tt('选择分类后自动生成物料编码') }} </div>
           </el-form-item>
         </el-form>
       </div>
@@ -106,7 +103,7 @@
           </el-form-item>
           <el-form-item :label="$tf('辅计量管理')">
             <el-switch v-model="form.multiUnitEnabled" />
-            <div style="font-size:12px;color:#999;margin-top:4px">开启后，单据可切换辅计量单位并按下方换算率折算</div>
+            <div style="font-size:12px;color:#999;margin-top:4px">{{ $tt('开启后，单据可切换辅计量单位并按下方换算率折算') }}</div>
           </el-form-item>
         </el-form>
         <el-tabs v-if="form.multiUnitEnabled" v-model="conversionTab" class="conversion-tabs">
@@ -192,7 +189,7 @@
             <el-select
               v-if="field.type === 'select'"
               v-model="form[field.prop]"
-              :placeholder="field.placeholder || '请选择'"
+              :placeholder="field.placeholder || $tt('请选择')"
               :filterable="field.filterable !== false"
               style="width:100%"
             >
@@ -219,7 +216,7 @@
               v-model="form[field.prop]"
               type="date"
               value-format="YYYY-MM-DD"
-              :placeholder="field.placeholder || '选择日期'"
+              :placeholder="field.placeholder || $tt('选择日期')"
               style="width:100%"
             />
             <el-input
@@ -227,12 +224,12 @@
               v-model="form[field.prop]"
               type="textarea"
               :rows="field.rows || 3"
-              :placeholder="field.placeholder || '请输入'"
+              :placeholder="field.placeholder || $tt('请输入')"
             />
             <el-input
               v-else
               v-model="form[field.prop]"
-              :placeholder="field.placeholder || '请输入'"
+              :placeholder="field.placeholder || $tt('请输入')"
             />
           </el-form-item>
         </el-form>
@@ -386,7 +383,7 @@
           <div class="confirm-row">
             <span class="confirm-label">{{ $tt("状态") }}</span>
             <span class="confirm-value">
-              <el-tag :type="form.status === '正常' ? 'success' : 'info'" size="small">{{ $dt(form.status || '正常') }}</el-tag>
+              <el-tag :type="form.status === '正常' ? 'success' : 'info'" size="small">{{ $dt(form.status || $tt('正常')) }}</el-tag>
             </span>
           </div>
         </div>

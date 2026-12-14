@@ -1,10 +1,7 @@
 <template>
   <div class="field-name-setting">
     <el-alert type="info" :closable="false" class="guide-tip">
-      <template #title>
-        全站字段显示名自定义：这里改的是「叫法」，只影响界面显示文字，不影响数据、校验、导入导出。
-        修改保存后全站立即生效；恢复默认即改回系统原叫法。
-      </template>
+      <template #title> {{ $tt('全站字段显示名自定义：这里改的是「叫法」，只影响界面显示文字，不影响数据、校验、导入导出。 修改保存后全站立即生效；恢复默认即改回系统原叫法。') }} </template>
     </el-alert>
 
     <!-- 添加行 -->
@@ -30,7 +27,7 @@
     </div>
 
     <!-- 已有覆盖 -->
-    <el-table :data="rows" border size="small" class="label-table" empty-text="当前全部显示系统默认名称">
+    <el-table :data="rows" border size="small" class="label-table" :empty-text="$tt('当前全部显示系统默认名称')">
       <el-table-column prop="fieldKey" :label="$tf('原字段名')" width="220" />
       <el-table-column prop="displayName" :label="$tf('当前显示名')" width="220">
         <template #default="{ row }">

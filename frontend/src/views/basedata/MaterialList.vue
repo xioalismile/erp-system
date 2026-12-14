@@ -23,12 +23,10 @@
     >
       <template #toolbar-extra>
         <el-button type="warning" v-permission="perm('import')" @click="showMaterialImportDialog">
-          <el-icon><Upload /></el-icon> 物料导入
-        </el-button>
+          <el-icon><Upload /></el-icon> {{ $tt('物料导入') }} </el-button>
         <!-- 批量打印标签：多选物料 → 份数 + 连排 + 条码/二维码双打（2026-09-27） -->
         <el-button type="primary" v-permission="perm('print')" @click="openBatchLabelPrint">
-          <el-icon><Printer /></el-icon> 批量打印标签
-        </el-button>
+          <el-icon><Printer /></el-icon> {{ $tt('批量打印标签') }} </el-button>
       </template>
       <!-- 图片列：放于物料编码前，无图片显示占位，有图片可点击放大 -->
       <template #imageSlot="{ row }">
@@ -62,7 +60,7 @@
     <BatchLabelPrintDialog v-model="labelDialogVisible" type="MATERIAL" :ids="labelIds" />
 
     <!-- 图片放大弹窗（备用：当 el-image 预览不生效时） -->
-    <el-dialog v-model="bigImageVisible" :title="$tf('物料图片')" width="600px" append-to-body>
+    <el-dialog v-model="bigImageVisible" :title="$tf($tt('物料图片'))" width="600px" append-to-body>
       <div style="text-align:center;">
         <img :src="bigImageUrl" alt="物料图片" style="max-width:100%;max-height:500px;" />
       </div>

@@ -56,23 +56,23 @@
           type="daterange"
           value-format="YYYY-MM-DD"
           range-separator="~"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
+          :start-placeholder="$tt('开始日期')"
+          :end-placeholder="$tt('结束日期')"
           class="flt-date"
         />
-        <el-select v-model="filters.qcType" clearable placeholder="质检类型" class="flt-sel">
+        <el-select v-model="filters.qcType" clearable :placeholder="$tt('质检类型')" class="flt-sel">
           <el-option label="首检" value="首检" />
           <el-option label="抽检" value="抽检" />
           <el-option label="全检" value="全检" />
         </el-select>
-        <el-select v-model="filters.result" clearable placeholder="判定结果" class="flt-sel">
+        <el-select v-model="filters.result" clearable :placeholder="$tt('判定结果')" class="flt-sel">
           <el-option label="合格" value="合格" />
           <el-option label="不合格" value="不合格" />
         </el-select>
-        <el-input v-model="filters.orderNo" clearable placeholder="工单号" class="flt-input" @keyup.enter="onSearch" />
-        <el-input v-model="filters.operationName" clearable placeholder="工序" class="flt-input" @keyup.enter="onSearch" />
-        <el-input v-model="filters.inspectorName" clearable placeholder="检验员" class="flt-input" @keyup.enter="onSearch" />
-        <el-input v-model="filters.keyword" clearable placeholder="检验单号 / 工单号" class="flt-input" @keyup.enter="onSearch" />
+        <el-input v-model="filters.orderNo" clearable :placeholder="$tt('工单号')" class="flt-input" @keyup.enter="onSearch" />
+        <el-input v-model="filters.operationName" clearable :placeholder="$tt('工序')" class="flt-input" @keyup.enter="onSearch" />
+        <el-input v-model="filters.inspectorName" clearable :placeholder="$tt('检验员')" class="flt-input" @keyup.enter="onSearch" />
+        <el-input v-model="filters.keyword" clearable :placeholder="$tt('检验单号 / 工单号')" class="flt-input" @keyup.enter="onSearch" />
         <el-button type="primary" :icon="Search" @click="onSearch">{{ $tt("查询") }}</el-button>
         <el-button :icon="RefreshLeft" @click="onReset">{{ $tt("重置") }}</el-button>
       </div>

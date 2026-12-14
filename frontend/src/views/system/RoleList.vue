@@ -61,7 +61,7 @@
 
     <!-- 角色编辑弹窗：4 Tab -->
     <el-dialog
-      :title="isEdit ? '编辑角色' : '新增角色'"
+      :title="isEdit ? $tt('编辑角色') : $tt('新增角色')"
       v-model="dialogVisible"
       width="920px"
       @close="onDialogClose"
@@ -129,7 +129,7 @@
                 <template v-for="item in group.items" :key="item.itemKey || item.path">
                   <!-- 二级分组 -->
                   <div v-if="item.children && item.children.length" class="sub-group">
-                    <div class="sub-group-title">{{ $t('menu.' + item.label, item.label) }}</div>
+                    <div class="sub-group-title">{{ $t('menu.' + item.label, $tt(item.label)) }}</div>
                     <div class="sub-group-items">
                       <label class="menu-item" v-for="child in item.children" :key="child.path">
                         <el-checkbox
@@ -146,7 +146,7 @@
                       :model-value="menuChecked.has(item.path)"
                       @change="(v)=>toggleMenu(item.path, v, group.key)"
                     />
-                    <span class="item-label">{{ $t('menu.' + item.label, item.label) }}</span>
+                    <span class="item-label">{{ $t('menu.' + item.label, $tt(item.label)) }}</span>
                   </label>
                 </template>
               </div>
@@ -157,7 +157,7 @@
         <!-- Tab3: 按钮权限 - 双栏布局（2026-10-19 PRD 改版：左页面导航 + 右动作卡片） -->
         <el-tab-pane :label="$tf('按钮权限')" name="button">
           <div class="btnp-toolbar">
-            <span class="btnp-role-name">{{ currentRole.roleName || form.roleName }} · 按钮显隐控制</span>
+            <span class="btnp-role-name">{{ currentRole.roleName || form.roleName }} {{ $tt('· 按钮显隐控制') }}</span>
             <el-checkbox v-model="showAllActions" size="small" class="btnp-showall">
               {{ $tt("显示全部动作（含弹窗按钮 / 业务扩展）") }}
             </el-checkbox>
@@ -232,7 +232,7 @@
                         <td class="btnp-mx-page">
                           <div class="btnp-mx-pagename btnp-mx-clickable" @click="toggleRow(row)">
                             <el-switch size="small" class="btnp-mx-sw" :model-value="rowAllOn(row)" />
-                            <span class="btnp-mx-label" :title="row.label">{{ $t('menu.' + row.label, row.label) }}</span>
+                            <span class="btnp-mx-label" :title="row.label">{{ $t('menu.' + row.label, $tt(row.label)) }}</span>
                             <span v-if="!row.registered" class="btnp-mx-tag">{{ $tt('未登记') }}</span>
                             <span v-else-if="pageOffCount(row.moduleKey, row.itemKey) > 0" class="btnp-mx-tag off">{{ $tt('关') }} {{ pageOffCount(row.moduleKey, row.itemKey) }}</span>
                           </div>
@@ -267,7 +267,7 @@
         <el-tab-pane :label="$tf('字段权限')" name="field">
           <div class="perm-role-info">
             <el-icon><Lock /></el-icon>
-            <span>{{ currentRole.roleName || form.roleName }} · 字段可见/可编辑/必填</span>
+            <span>{{ currentRole.roleName || form.roleName }} {{ $tt('· 字段可见/可编辑/必填') }}</span>
           </div>
           <div class="field-perm-layout">
             <!-- 左：页面树 -->

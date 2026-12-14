@@ -3,9 +3,7 @@
     <el-card shadow="never" class="policy-card">
       <div class="page-header">
         <h2 class="page-title">{{ $tt("AI 数据使用策略") }}</h2>
-        <div class="page-desc">
-          控制 AI 调用过程中数据的脱敏、日志记录、访问权限和工具能力范围。保护企业敏感数据不被泄漏到 AI 厂商或日志文件。
-        </div>
+        <div class="page-desc"> {{ $tt('控制 AI 调用过程中数据的脱敏、日志记录、访问权限和工具能力范围。保护企业敏感数据不被泄漏到 AI 厂商或日志文件。') }} </div>
       </div>
 
       <el-tabs v-model="activeTab" class="policy-tabs">
@@ -23,10 +21,7 @@
             show-icon
             style="margin-bottom: 16px;"
           >
-            <template #default>
-              本系统通过<b>{{ $tt("商用 API") }}</b> {{ $tt("调用 AI 服务，") }}<b>{{ $tt("数据默认不会被 AI 厂商用于模型训练") }}</b>。但数据会传输到 AI 厂商的服务器做推理。
-              <br/>{{ $tt("请注意：不要与") }} <b>{{ $tt("AI 厂商网页版") }}</b>（如 chat.qwen.com、chat.deepseek.com）混淆 —— 网页版默认会用对话数据训练模型。
-            </template>
+            <template #default> {{ $tt('本系统通过') }}<b>{{ $tt("商用 API") }}</b> {{ $tt("调用 AI 服务，") }}<b>{{ $tt("数据默认不会被 AI 厂商用于模型训练") }}</b>{{ $tt('。但数据会传输到 AI 厂商的服务器做推理。') }} <br/>{{ $tt("请注意：不要与") }} <b>{{ $tt("AI 厂商网页版") }}</b>{{ $tt('（如 chat.qwen.com、chat.deepseek.com）混淆 —— 网页版默认会用对话数据训练模型。') }} </template>
           </el-alert>
 
           <el-table :data="vendorPolicies" border stripe style="margin-bottom: 16px;">
@@ -35,7 +30,7 @@
             <el-table-column :label="$tf('数据用于训练')" width="120">
               <template #default="{ row }">
                 <el-tag :type="row.dataForTraining ? 'danger' : 'success'" size="small">
-                  {{ row.dataForTraining ? '会用于训练' : '不用于训练' }}
+                  {{ row.dataForTraining ? $tt('会用于训练') : $tt('不用于训练') }}
                 </el-tag>
               </template>
             </el-table-column>
@@ -58,9 +53,7 @@
                 </div>
                 <el-switch v-model="policy.maskSensitive" @change="savePolicy" />
               </div>
-              <div class="policy-item-desc">
-                开启后，发送给 AI 的内容中所有敏感字段都会被替换为脱敏形式。AI 仍能理解字段含义，但拿不到真实数据。
-                <div class="mask-examples">
+              <div class="policy-item-desc"> {{ $tt('开启后，发送给 AI 的内容中所有敏感字段都会被替换为脱敏形式。AI 仍能理解字段含义，但拿不到真实数据。') }} <div class="mask-examples">
                   <div>{{ $tt("手机号: 13800138000 →") }} <code>138****0000</code></div>
                   <div>{{ $tt("身份证: 110101199001011234 →") }} <code>110101********1234</code></div>
                   <div>{{ $tt("银行卡: 6222020200012345678 →") }} <code>622202***********5678</code></div>
@@ -80,9 +73,7 @@
                 </div>
                 <el-switch v-model="policy.logRawContent" @change="savePolicy" />
               </div>
-              <div class="policy-item-desc">
-                开启后，AI 请求和响应原文会写入后端日志文件。<b>{{ $tt("生产环境建议关闭") }}</b>，避免日志文件泄漏敏感信息。关闭后日志只记录 traceId、意图、参数长度等元信息。
-              </div>
+              <div class="policy-item-desc"> {{ $tt('开启后，AI 请求和响应原文会写入后端日志文件。') }}<b>{{ $tt("生产环境建议关闭") }}</b>{{ $tt('，避免日志文件泄漏敏感信息。关闭后日志只记录 traceId、意图、参数长度等元信息。') }} </div>
             </div>
 
             <div class="policy-item">
@@ -95,10 +86,7 @@
                 </div>
                 <el-switch v-model="policy.strictMode" @change="savePolicy" />
               </div>
-              <div class="policy-item-desc">
-                开启后，敏感实体（客户/供应商/员工/订单）的查询结果不会发送给 AI 做进一步推理，只返回原始数据给前端。
-                <br/>适用于需要查询敏感数据但不想让 AI 二次处理的场景。
-              </div>
+              <div class="policy-item-desc"> {{ $tt('开启后，敏感实体（客户/供应商/员工/订单）的查询结果不会发送给 AI 做进一步推理，只返回原始数据给前端。') }} <br/>{{ $tt('适用于需要查询敏感数据但不想让 AI 二次处理的场景。') }} </div>
             </div>
           </div>
 
@@ -120,7 +108,7 @@
                 <li><b>API Key</b>{{ $tt("：已用 AES-GCM 加密存储，不会明文写入数据库") }}</li>
                 <li><b>{{ $tt("HTTPS 部署") }}</b>{{ $tt("：生产环境必须使用 HTTPS，防止传输过程被监听") }}</li>
                 <li><b>{{ $tt("API Key 权限") }}</b>{{ $tt("：在 AI 厂商后台为 ERP 创建专用 API Key，设置调用额度上限") }}</li>
-                <li><b>{{ $tt("定期审计") }}</b>：通过"操作日志"页面查看 AI 调用记录，发现异常及时处理</li>
+                <li><b>{{ $tt("定期审计") }}</b>{{ $tt('：通过"操作日志"页面查看 AI 调用记录，发现异常及时处理') }}</li>
               </ol>
             </template>
           </el-alert>

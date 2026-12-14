@@ -100,7 +100,7 @@
     </el-card>
 
     <!-- 新增/编辑任务弹窗 -->
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑任务' : '新增任务'" width="780px" :close-on-click-modal="false">
+    <el-dialog v-model="dialogVisible" :title="isEdit ? $tt('编辑任务') : $tt('新增任务')" width="780px" :close-on-click-modal="false">
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:12px;">
         <el-button v-permission="perm('dlgCancel')" @click="dialogVisible = false">{{ $tt("取消") }}</el-button>
         <el-button v-if="isEdit" type="danger" v-permission="perm('delete')" @click="handleDeleteInDialog" :loading="deleting" :disabled="saving">{{ $tt("删除任务") }}</el-button>
@@ -290,8 +290,8 @@
                 <span>{{ $tt("执行频率：") }}</span>
               </div>
               <div class="preview-content">
-                <el-tag type="success" size="large">{{ scheduleHumanReadable(formData.cronExpression) || '未设置（立即执行一次）' }}</el-tag>
-                <span class="preview-cron">{{ $tt("Cron 表达式：") }}<code>{{ formData.cronExpression || '(空)' }}</code></span>
+                <el-tag type="success" size="large">{{ scheduleHumanReadable(formData.cronExpression) || $tt('未设置（立即执行一次）') }}</el-tag>
+                <span class="preview-cron">{{ $tt("Cron 表达式：") }}<code>{{ formData.cronExpression || $tt('(空)') }}</code></span>
               </div>
             </div>
 

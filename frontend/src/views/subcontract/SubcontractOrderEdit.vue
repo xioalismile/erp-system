@@ -10,7 +10,7 @@
         <div class="title-area">
           <div class="title-row">
             <el-icon class="title-icon"><Document /></el-icon>
-            <span class="page-title">{{ isEdit ? '委外加工单' : '新增委外加工单' }}</span>
+            <span class="page-title">{{ isEdit ? $tt('委外加工单') : $tt('新增委外加工单') }}</span>
             <span v-if="form.billNo" class="order-no">
               <el-icon><Collection /></el-icon>
               {{ form.billNo }}
@@ -65,8 +65,7 @@
           <!-- 单据信息 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>单据信息
-            </div>
+              <span class="section-bar"></span>{{ $tt('单据信息') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('委外单号')" v-if="isFieldVisible('orderNo')" :required="isFieldRequired('orderNo')">
                 <el-input v-model="form.billNo" :placeholder="docCodePlaceholder" :disabled="!isDraft" class="field-input" />
@@ -83,8 +82,7 @@
           <!-- 物料信息 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>物料信息
-            </div>
+              <span class="section-bar"></span>{{ $tt('物料信息') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('物料')" prop="materialId" required v-if="isFieldVisible('materialId')">
                 <el-select v-model="form.materialId" filterable :placeholder="materialSelectPlaceholder" class="field-input" :disabled="!isStatus(form.status, 0)" @change="onMaterialChange" :filter-method="(val) => materialFilterMethod(val, headerMaterialFilterRow)" popper-class="material-select-popper">
@@ -108,8 +106,7 @@
           <!-- 供应商与工序 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>供应商与工序
-            </div>
+              <span class="section-bar"></span>{{ $tt('供应商与工序') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('委外供应商')" prop="supplierId" required v-if="isFieldVisible('supplierId')">
                 <el-select v-model="form.supplierId" filterable :placeholder="$tt('选择供应商')" class="field-input" :disabled="!isStatus(form.status, 0)" @change="onSupplierChange">
@@ -145,8 +142,7 @@
           <!-- 计划信息 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>计划信息
-            </div>
+              <span class="section-bar"></span>{{ $tt('计划信息') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('计划开工日期')" prop="planStartDate" required v-if="isFieldVisible('expectDate')">
                 <el-date-picker v-model="form.planStartDate" type="date" value-format="YYYY-MM-DD" class="field-input" :disabled="!isStatus(form.status, 0)" />
@@ -160,8 +156,7 @@
           <!-- 其他 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>其他
-            </div>
+              <span class="section-bar"></span>{{ $tt('其他') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('备注')" class="span-all" v-if="isFieldVisible('remark')" :required="isFieldRequired('remark')">
                 <el-input v-model="form.remark" type="textarea" :rows="2" class="field-input" :disabled="!isStatus(form.status, 0)" :placeholder="$tt('请输入备注信息')" />
@@ -185,7 +180,7 @@
                   <el-select
                     v-if="field.type === 'select'"
                     v-model="form[field.prop]"
-                    :placeholder="field.placeholder || '请选择'"
+                    :placeholder="field.placeholder || $tt('请选择')"
                     :filterable="field.filterable !== false"
                     class="field-input"
                     :disabled="!isDraft"
@@ -214,7 +209,7 @@
                     v-model="form[field.prop]"
                     type="date"
                     value-format="YYYY-MM-DD"
-                    :placeholder="field.placeholder || '选择日期'"
+                    :placeholder="field.placeholder || $tt('选择日期')"
                     class="field-input"
                     :disabled="!isDraft"
                   />
@@ -223,14 +218,14 @@
                     v-model="form[field.prop]"
                     type="textarea"
                     :rows="field.rows || 3"
-                    :placeholder="field.placeholder || '请输入'"
+                    :placeholder="field.placeholder || $tt('请输入')"
                     class="field-input"
                     :disabled="!isDraft"
                   />
                   <el-input
                     v-else
                     v-model="form[field.prop]"
-                    :placeholder="field.placeholder || '请输入'"
+                    :placeholder="field.placeholder || $tt('请输入')"
                     class="field-input"
                     :disabled="!isDraft"
                   />
@@ -247,8 +242,8 @@
       v-model:collapsed="collapsed.items"
       :items="form.lines"
       page-key="SubcontractOrderEdit_items"
-      title="委外发料清单"
-      col-setting-title="委外发料清单列设置"
+      :title="$tt('委外发料清单')"
+      :col-setting-title="$tt('委外发料清单列设置')"
       :columns="detailColumns"
       :custom-columns="itemCustomColumns"
       :readonly="!isStatus(form.status, 0)"
@@ -259,8 +254,7 @@
       <template #actions>
         <SourcePicker ref="sourcePickerRef" target-type="SubcontractOrder" @pick="onSourcePicked" :disabled="!isStatus(form.status, 0)" btn-type="success" size="small" />
         <el-button v-permission="perm('addRow')" size="small" type="primary" @click="addLine" :disabled="!isStatus(form.status, 0)">
-          <el-icon><Plus /></el-icon>添加明细
-        </el-button>
+          <el-icon><Plus /></el-icon>{{ $tt('添加明细') }} </el-button>
       </template>
       <template #cell-materialId="{ row }">
         <el-select v-model="row.materialId" filterable :placeholder="materialSelectPlaceholder" style="width:100%" size="small" :disabled="!isStatus(form.status, 0)" @change="val => onLineMaterialChange(row, val)" :filter-method="(val) => materialFilterMethod(val, row)" popper-class="material-select-popper">
@@ -288,8 +282,8 @@
           v-model="form.attachmentUrls"
           type="subcontract-order"
           :disabled="!isStatus(form.status, 0)"
-          button-text="上传附件"
-          tip-text="支持图片、PDF、Word、Excel 等文件"
+          :button-text="$tt('上传附件')"
+          :tip-text="$tt('支持图片、PDF、Word、Excel 等文件')"
         />
       </div>
     </div>
@@ -298,7 +292,7 @@
     <ApprovalFlowTimeline bill-type="SUBCONTRACT_ORDER" :bill-id="form.id" :status="form.status" />
 
     <!-- 取消弹窗 -->
-    <el-dialog v-model="cancelDialog" :title="$tf('取消单据')" width="420px">
+    <el-dialog v-model="cancelDialog" :title="$tf($tt('取消单据'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('取消原因')">
           <el-input v-model="cancelReason" type="textarea" :rows="3" :placeholder="$tt('请输入取消原因')" />
@@ -311,7 +305,7 @@
     </el-dialog>
 
     <!-- 驳回弹窗 -->
-    <el-dialog v-model="rejectDialog" :title="$tf('驳回单据')" width="420px">
+    <el-dialog v-model="rejectDialog" :title="$tf($tt('驳回单据'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('驳回原因')">
           <el-input v-model="rejectReason" type="textarea" :rows="3" :placeholder="$tt('请输入驳回原因')" />
@@ -324,7 +318,7 @@
     </el-dialog>
 
     <!-- 作废弹窗 -->
-    <el-dialog v-model="voidDialog" :title="$tf('作废单据')" width="420px">
+    <el-dialog v-model="voidDialog" :title="$tf($tt('作废单据'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('作废原因')">
           <el-input v-model="voidReason" type="textarea" :rows="3" :placeholder="$tt('请输入作废原因')" />

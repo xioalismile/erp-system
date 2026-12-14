@@ -14,16 +14,12 @@
           <el-icon :size="28"><Document /></el-icon>
         </div>
         <div class="card-title">{{ $tt("一键清空全部业务单据") }}</div>
-        <div class="card-desc">
-          清空销售、采购、库存、生产、财务、委外、CRM 等全部业务单据和操作日志。
-        </div>
+        <div class="card-desc"> {{ $tt('清空销售、采购、库存、生产、财务、委外、CRM 等全部业务单据和操作日志。') }} </div>
         <div class="card-keep">
           <div class="keep-title">{{ $tt("保留内容") }}</div>
           <div>{{ $tt("物料、客户、供应商、仓库、员工、部门等基础档案；角色权限、系统参数、打印模板、自动编号设置。") }}</div>
         </div>
-        <el-button v-permission="perm('clear')" type="warning" plain :loading="clearing === 'business'" @click="openConfirm('business')">
-          清空业务单据
-        </el-button>
+        <el-button v-permission="perm('clear')" type="warning" plain :loading="clearing === 'business'" @click="openConfirm('business')"> {{ $tt('清空业务单据') }} </el-button>
       </div>
 
       <!-- 模式2：清空全部资料 -->
@@ -32,16 +28,12 @@
           <el-icon :size="28"><DeleteFilled /></el-icon>
         </div>
         <div class="card-title">{{ $tt("一键清空全部资料") }}</div>
-        <div class="card-desc">
-          清空全部业务单据 + 全部基础档案（物料、客户、供应商、仓库、员工、部门等）。
-        </div>
+        <div class="card-desc"> {{ $tt('清空全部业务单据 + 全部基础档案（物料、客户、供应商、仓库、员工、部门等）。') }} </div>
         <div class="card-keep">
           <div class="keep-title">{{ $tt("保留内容") }}</div>
           <div>{{ $tt("系统登录账号（admin 自动恢复，初始密码 admin123）、角色权限、菜单、字典、系统参数、打印模板、自动编号设置、自定义报表。") }}</div>
         </div>
-        <el-button v-permission="perm('clear')" type="danger" :loading="clearing === 'all'" @click="openConfirm('all')">
-          清空全部资料
-        </el-button>
+        <el-button v-permission="perm('clear')" type="danger" :loading="clearing === 'all'" @click="openConfirm('all')"> {{ $tt('清空全部资料') }} </el-button>
       </div>
     </div>
 
@@ -53,10 +45,8 @@
       style="margin-top: 16px"
       :title="lastResult.title"
     >
-      <div>已清空 {{ lastResult.truncated }} 张表，跳过不存在的表 {{ lastResult.skippedCount }} 张{{ lastResult.failedCount > 0 ? ('，' + lastResult.failedCount + ' 张失败：' + lastResult.failed.join('；')) : '' }}</div>
-      <div v-if="lastResult.mode === 'clearAll'" style="margin-top:4px;color:#e6a23c">
-        admin 账号已恢复，初始密码为 admin123，请刷新浏览器重新登录。
-      </div>
+      <div>{{ $tt('已清空') }} {{ lastResult.truncated }} {{ $tt('张表，跳过不存在的表') }} {{ lastResult.skippedCount }} {{ $tt('张') }}{{ lastResult.failedCount > 0 ? ('，' + lastResult.failedCount + $tt(' 张失败：') + lastResult.failed.join('；')) : '' }}</div>
+      <div v-if="lastResult.mode === 'clearAll'" style="margin-top:4px;color:#e6a23c"> {{ $tt('admin 账号已恢复，初始密码为 admin123，请刷新浏览器重新登录。') }} </div>
     </el-alert>
   </div>
 </template>

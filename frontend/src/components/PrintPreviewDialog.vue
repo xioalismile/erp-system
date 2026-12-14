@@ -1,7 +1,7 @@
 <template>
   <el-dialog
     v-model="visible"
-    :title="$tf('打印预览')"
+    :title="$tf($tt('打印预览'))"
     width="900px"
     top="5vh"
     :close-on-click-modal="false"
@@ -26,9 +26,7 @@
               :value="t.id"
             />
           </el-select>
-          <el-button type="primary" :icon="Printer" v-permission="perm('print')" :loading="loading" @click="doPrint">
-            打印
-          </el-button>
+          <el-button type="primary" :icon="Printer" v-permission="perm('print')" :loading="loading" @click="doPrint"> {{ $tt('打印') }} </el-button>
         </div>
       </div>
     </template>

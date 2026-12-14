@@ -36,7 +36,7 @@
             <el-tag v-for="(v, k) in dashboard.intentionLevelDist || {}" :key="k"
                     :type="intentionLevelType(k)" size="large" class="dist-tag"
                     @click="handleDistTagClick('intentionLevel', k)">
-              {{ k }}级: {{ v }}
+              {{ k }}{{ $tt('级:') }} {{ v }}
             </el-tag>
           </div>
         </div>
@@ -48,10 +48,10 @@
       <div class="filter-bar">
         <el-input v-model="search.keyword" :placeholder="$tt('编码/名称/简称/联系人/电话')" style="width:240px;" clearable />
         <el-select v-model="search.crmStatus" :placeholder="$tt('CRM状态')" style="width:130px;" clearable>
-          <el-option v-for="s in crmStatusOptions" :key="s" :label="s" :value="s" />
+          <el-option v-for="s in crmStatusOptions" :key="s" :label="$dt(s)" :value="s" />
         </el-select>
         <el-select v-model="search.salesStage" :placeholder="$tt('销售阶段')" style="width:130px;" clearable>
-          <el-option v-for="s in salesStageOptions" :key="s" :label="s" :value="s" />
+          <el-option v-for="s in salesStageOptions" :key="s" :label="$dt(s)" :value="s" />
         </el-select>
         <el-select v-model="search.intentionLevel" :placeholder="$tt('意向等级')" style="width:110px;" clearable>
           <el-option v-for="s in ['A','B','C','D']" :key="s" :label="s + '级'" :value="s" />
@@ -71,8 +71,7 @@
           <el-button :icon="Setting" circle v-permission="perm('columnSetting')" @click="openColumnSetting" />
         </el-tooltip>
         <div style="flex:1;"></div>
-        <el-button type="warning" v-permission="perm('recycle')" @click="handleBatchRelease" :disabled="selection.length === 0">
-          批量退回公海({{ selection.length }})
+        <el-button type="warning" v-permission="perm('recycle')" @click="handleBatchRelease" :disabled="selection.length === 0"> {{ $tt('批量退回公海(') }}{{ selection.length }})
         </el-button>
         <el-button type="primary" v-permission="perm('add')" @click="handleAdd">{{ $tt("+ 新增客户") }}</el-button>
       </div>
@@ -108,11 +107,11 @@
               <el-tag v-else-if="col.type === 'tag'" :type="col.tagType ? col.tagType(row) : 'info'" size="small">{{ col.tagText ? col.tagText(row) : (row[col.prop] || '-') }}</el-tag>
               <span v-else-if="col.type === 'format'">{{ col.format(row) }}</span>
               <template v-else-if="col.type === 'custom'">
-                <el-select v-if="col.prop === 'crmStatus'" v-model="row.crmStatus" size="small" :placeholder="'潜在客户'" clearable style="width: 100%;" @change="handleInlineEdit(row, 'crmStatus')">
-                  <el-option v-for="s in crmStatusOptions" :key="s" :label="s" :value="s" />
+                <el-select v-if="col.prop === 'crmStatus'" v-model="row.crmStatus" size="small" :placeholder="$tt('潜在客户')" clearable style="width: 100%;" @change="handleInlineEdit(row, 'crmStatus')">
+                  <el-option v-for="s in crmStatusOptions" :key="s" :label="$dt(s)" :value="s" />
                 </el-select>
                 <el-select v-else-if="col.prop === 'salesStage'" v-model="row.salesStage" size="small" placeholder="-" clearable style="width: 100%;" @change="handleInlineEdit(row, 'salesStage')">
-                  <el-option v-for="s in salesStageOptions" :key="s" :label="s" :value="s" />
+                  <el-option v-for="s in salesStageOptions" :key="s" :label="$dt(s)" :value="s" />
                 </el-select>
                 <el-select v-else-if="col.prop === 'intentionLevel'" v-model="row.intentionLevel" size="small" placeholder="-" clearable style="width: 100%;" @change="handleInlineEdit(row, 'intentionLevel')">
                   <el-option v-for="s in ['A', 'B', 'C', 'D']" :key="s" :label="`${s}级`" :value="s" />
@@ -135,8 +134,8 @@
                   <el-dropdown-item command="crmStatus">{{ $tt("更新CRM状态") }}</el-dropdown-item>
                   <el-dropdown-item command="salesStage">{{ $tt("更新销售阶段") }}</el-dropdown-item>
                   <el-dropdown-item command="intentionLevel">{{ $tt("更新意向等级") }}</el-dropdown-item>
-                  <el-dropdown-item command="blacklist">{{ row.isBlacklist === 1 ? '移出黑名单' : '加入黑名单' }}</el-dropdown-item>
-                  <el-dropdown-item command="top" :disabled="row.poolType === 1">{{ row.isTop === 1 ? '取消置顶' : '置顶' }}</el-dropdown-item>
+                  <el-dropdown-item command="blacklist">{{ row.isBlacklist === 1 ? $tt('移出黑名单') : $tt('加入黑名单') }}</el-dropdown-item>
+                  <el-dropdown-item command="top" :disabled="row.poolType === 1">{{ row.isTop === 1 ? $tt('取消置顶') : $tt('置顶') }}</el-dropdown-item>
                   <el-dropdown-item command="release" divided :disabled="row.poolType === 1">{{ $tt("退回公海") }}</el-dropdown-item>
                 </el-dropdown-menu>
               </template>
@@ -159,7 +158,7 @@
     </el-card>
 
     <!-- 新增/编辑弹窗 -->
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑客户' : '新增客户'" width="900px" :close-on-click-modal="false">
+    <el-dialog v-model="dialogVisible" :title="isEdit ? $tt('编辑客户') : $tt('新增客户')" width="900px" :close-on-click-modal="false">
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:12px;">
         <el-button v-permission="perm('dlgCancel')" @click="dialogVisible = false">{{ $tt("取消") }}</el-button>
         <el-button v-if="isEdit" type="danger" v-permission="perm('delete')" @click="handleDeleteInDialog" :loading="deleting" :disabled="saving">{{ $tt("删除") }}</el-button>
@@ -219,14 +218,14 @@
           <el-col :span="8">
             <el-form-item :label="$tf('CRM状态')">
               <el-select v-model="formData.crmStatus" style="width:100%">
-                <el-option v-for="s in crmStatusOptions" :key="s" :label="s" :value="s" />
+                <el-option v-for="s in crmStatusOptions" :key="s" :label="$dt(s)" :value="s" />
               </el-select>
             </el-form-item>
           </el-col>
           <el-col :span="8">
             <el-form-item :label="$tf('销售阶段')">
               <el-select v-model="formData.salesStage" style="width:100%" clearable>
-                <el-option v-for="s in salesStageOptions" :key="s" :label="s" :value="s" />
+                <el-option v-for="s in salesStageOptions" :key="s" :label="$dt(s)" :value="s" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -257,7 +256,7 @@
           <el-col :span="8">
             <el-form-item :label="$tf('公司规模')">
               <el-select v-model="formData.companyScale" style="width:100%" clearable>
-                <el-option v-for="s in companyScaleOptions" :key="s" :label="s" :value="s" />
+                <el-option v-for="s in companyScaleOptions" :key="s" :label="$dt(s)" :value="s" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -271,7 +270,7 @@
           <el-col :span="8">
             <el-form-item :label="$tf('重要程度')">
               <el-select v-model="formData.importantLevel" style="width:100%">
-                <el-option v-for="s in importantLevelOptions" :key="s" :label="s" :value="s" />
+                <el-option v-for="s in importantLevelOptions" :key="s" :label="$dt(s)" :value="s" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -379,7 +378,7 @@
     </el-dialog>
 
     <!-- 跟进登记弹窗 -->
-    <el-dialog v-model="followUpVisible" :title="$tf('客户跟进登记')" width="600px">
+    <el-dialog v-model="followUpVisible" :title="$tf($tt('客户跟进登记'))" width="600px">
       <el-form :model="followUpForm" label-width="100px">
         <el-form-item :label="$tf('客户')">{{ followUpForm.customerName }}</el-form-item>
         <el-row :gutter="12">
@@ -455,7 +454,7 @@
       <el-form label-width="100px">
         <el-form-item :label="quickActionLabel">
           <el-select v-model="quickActionValue" style="width:100%">
-            <el-option v-for="s in quickActionOptions" :key="s" :label="s" :value="s" />
+            <el-option v-for="s in quickActionOptions" :key="s" :label="$dt(s)" :value="s" />
           </el-select>
         </el-form-item>
       </el-form>
@@ -466,7 +465,7 @@
     </el-dialog>
 
     <!-- 客户详情弹窗 -->
-    <el-dialog v-model="customerDetailVisible" :title="$tf('客户详情')" width="800px" append-to-body>
+    <el-dialog v-model="customerDetailVisible" :title="$tf($tt('客户详情'))" width="800px" append-to-body>
       <el-tabs v-model="detailActiveTab">
         <el-tab-pane :label="$tf('基本信息')" name="basic">
           <el-descriptions :column="2" border>
@@ -477,12 +476,12 @@
               <el-tag v-else type="success" size="small">{{ $tt("私海") }}</el-tag>
             </el-descriptions-item>
             <el-descriptions-item :label="$tf('CRM状态')">
-              <el-tag :type="crmStatusType(customerDetail.crmStatus)" size="small">{{ customerDetail.crmStatus || '潜在客户' }}</el-tag>
+              <el-tag :type="crmStatusType(customerDetail.crmStatus)" size="small">{{ customerDetail.crmStatus || $tt('潜在客户') }}</el-tag>
             </el-descriptions-item>
             <el-descriptions-item :label="$tf('联系人')">{{ customerDetail.contactPerson }}</el-descriptions-item>
             <el-descriptions-item :label="$tf('联系电话')">{{ customerDetail.contactPhone }}</el-descriptions-item>
             <el-descriptions-item :label="$tf('销售阶段')">{{ customerDetail.salesStage || '-' }}</el-descriptions-item>
-            <el-descriptions-item :label="$tf('意向等级')">{{ customerDetail.intentionLevel || '-' }}级</el-descriptions-item>
+            <el-descriptions-item :label="$tf('意向等级')">{{ customerDetail.intentionLevel || '-' }}{{ $tt('级') }}</el-descriptions-item>
             <el-descriptions-item :label="$tf('跟进次数')">{{ customerDetail.followUpCount || 0 }}</el-descriptions-item>
             <el-descriptions-item :label="$tf('最后联系')">{{ customerDetail.lastContactDate || '-' }}</el-descriptions-item>
             <el-descriptions-item :label="$tf('下次联系')">{{ customerDetail.nextContactDate || '-' }}</el-descriptions-item>
@@ -501,8 +500,8 @@
                   <span v-if="item.importantFlag === 1" class="important-badge">{{ $tt("重要") }}</span>
                 </div>
                 <div class="follow-content">{{ item.content }}</div>
-                <div v-if="item.result" class="follow-result">结果：{{ $dt(item.result) }}</div>
-                <div v-if="item.nextPlan" class="follow-next">下次计划：{{ item.nextPlan }}</div>
+                <div v-if="item.result" class="follow-result">{{ $tt('结果：') }}{{ $dt(item.result) }}</div>
+                <div v-if="item.nextPlan" class="follow-next">{{ $tt('下次计划：') }}{{ item.nextPlan }}</div>
                 <div v-if="item.attachment" class="follow-attachments">
                   <div class="attach-label">{{ $tt("附件：") }}</div>
                   <div class="attach-list">
@@ -520,7 +519,7 @@
                   </div>
                 </div>
                 <div class="timeline-footer">
-                  <span class="follow-staff">{{ item.followUpStaffName || '未知员工' }}</span>
+                  <span class="follow-staff">{{ item.followUpStaffName || $tt('未知员工') }}</span>
                   <span class="follow-create-time">{{ item.createDate }}</span>
                 </div>
               </div>

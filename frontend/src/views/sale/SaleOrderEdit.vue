@@ -10,7 +10,7 @@
         <div class="title-area">
           <div class="title-row" data-onboarding="page-title">
             <el-icon class="title-icon"><Document /></el-icon>
-            <span class="page-title">{{ isEdit ? '销售订单' : '新增销售订单' }}</span>
+            <span class="page-title">{{ isEdit ? $tt('销售订单') : $tt('新增销售订单') }}</span>
             <span v-if="form.orderNo" class="order-no">
               <el-icon><Collection /></el-icon>
               {{ form.orderNo }}
@@ -26,7 +26,7 @@
           <el-icon><Memo /></el-icon>{{ $tt('操作日志') }}
         </el-button>
         <!-- 售后报修入口：订单已生效时可发起售后维修单；客户包隐藏单据时整钮不渲染 -->
-        <el-button v-permission="perm('add')" v-if="form.orderId && form.status === '已生效' && !exchangeBillHidden" @click="goRepair">售后报修</el-button>
+        <el-button v-permission="perm('add')" v-if="form.orderId && form.status === '已生效' && !exchangeBillHidden" @click="goRepair">{{ $tt('售后报修') }}</el-button>
         <!-- 销售替代出库（2026-11-18 用户口径）：不占页头独立按钮，并入「下推」下拉，
              避免破坏页头按钮结构；订单已无替换额度时该菜单项不出现。 -->
         <PushDownButton
@@ -74,8 +74,7 @@
           <!-- 单据信息 -->
           <div class="info-section" data-onboarding="section-doc">
             <div class="section-title">
-              <span class="section-bar"></span>单据信息
-            </div>
+              <span class="section-bar"></span>{{ $tt('单据信息') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('订单编号')">
                 <el-input v-model="form.orderNo" :placeholder="docCodePlaceholder" :disabled="!isDraft" class="field-input" />
@@ -95,8 +94,7 @@
           <!-- 客户信息 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>客户信息
-            </div>
+              <span class="section-bar"></span>{{ $tt('客户信息') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('客户')" prop="customerId" required>
                 <div class="customer-field-row">
@@ -138,8 +136,7 @@
           <!-- 交易信息 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>交易信息
-            </div>
+              <span class="section-bar"></span>{{ $tt('交易信息') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('所属部门')">
                 <el-select v-model="form.departmentId" filterable clearable :placeholder="$tt('选择部门')" class="field-input" :disabled="!isDraft">
@@ -217,7 +214,7 @@
                 <el-select
                   v-if="field.type === 'select'"
                   v-model="form[field.prop]"
-                  :placeholder="field.placeholder || '请选择'"
+                  :placeholder="field.placeholder || $tt('请选择')"
                   :filterable="field.filterable !== false"
                   class="field-input"
                   :disabled="!isDraft"
@@ -246,7 +243,7 @@
                   v-model="form[field.prop]"
                   type="date"
                   value-format="YYYY-MM-DD"
-                  :placeholder="field.placeholder || '选择日期'"
+                  :placeholder="field.placeholder || $tt('选择日期')"
                   class="field-input"
                   :disabled="!isDraft"
                 />
@@ -255,14 +252,14 @@
                   v-model="form[field.prop]"
                   type="textarea"
                   :rows="field.rows || 3"
-                  :placeholder="field.placeholder || '请输入'"
+                  :placeholder="field.placeholder || $tt('请输入')"
                   class="field-input"
                   :disabled="!isDraft"
                 />
                 <el-input
                   v-else
                   v-model="form[field.prop]"
-                  :placeholder="field.placeholder || '请输入'"
+                  :placeholder="field.placeholder || $tt('请输入')"
                   class="field-input"
                   :disabled="!isDraft"
                 />
@@ -273,8 +270,7 @@
           <!-- 备注 -->
           <div class="info-section">
             <div class="section-title">
-              <span class="section-bar"></span>其他
-            </div>
+              <span class="section-bar"></span>{{ $tt('其他') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('备注')" class="span-all">
                 <el-input v-model="form.remark" type="textarea" :rows="2" class="field-input" :disabled="!isDraft" :placeholder="$tt('请输入备注信息')" />
@@ -290,9 +286,9 @@
       v-model:collapsed="collapsed.items"
       :items="form.items"
       page-key="SaleOrderEdit_items"
-      title="商品明细"
-      subtitle="物料明细"
-      col-setting-title="物料明细列设置"
+      :title="$tt('商品明细')"
+      :subtitle="$tt('物料明细')"
+      :col-setting-title="$tt('物料明细列设置')"
       onboarding-header="detail-header-actions"
       onboarding-subheader="detail-subtable-header"
       onboarding-table="detail-table"
@@ -307,11 +303,9 @@
       <template #actions>
         <SourcePicker ref="sourcePickerRef" target-type="SaleOrder" @pick="onSourcePicked" :disabled="!isDraft" btn-type="success" size="small" />
         <el-button v-permission="perm('pick')" size="small" @click="pickerVisible = true" :disabled="!isDraft">
-          <el-icon><Grid /></el-icon>从物料库选择
-        </el-button>
+          <el-icon><Grid /></el-icon>{{ $tt('从物料库选择') }} </el-button>
         <el-button v-permission="perm('addRow')" size="small" type="primary" @click="addItem" :disabled="!isDraft">
-          <el-icon><Plus /></el-icon>添加明细
-        </el-button>
+          <el-icon><Plus /></el-icon>{{ $tt('添加明细') }} </el-button>
       </template>
       <template #cell-materialId="{ row }">
         <el-select
@@ -462,8 +456,8 @@
           v-model="form.attachmentUrls"
           type="sale-order"
           :disabled="!isDraft"
-          button-text="上传附件"
-          tip-text="支持图片、PDF、Word、Excel 等文件"
+          :button-text="$tt('上传附件')"
+          :tip-text="$tt('支持图片、PDF、Word、Excel 等文件')"
         />
       </div>
     </div>
@@ -472,7 +466,7 @@
     <ApprovalFlowTimeline bill-type="SALE_ORDER" :bill-id="form.orderId" :status="form.status" />
 
     <!-- 取消弹窗 -->
-    <el-dialog v-model="cancelDialog" :title="$tf('取消订单')" width="420px">
+    <el-dialog v-model="cancelDialog" :title="$tf($tt('取消订单'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('取消原因')">
           <el-input v-model="cancelReason" type="textarea" :rows="3" :placeholder="$tt('请输入取消原因')" />
@@ -485,7 +479,7 @@
     </el-dialog>
 
     <!-- 驳回弹窗 -->
-    <el-dialog v-model="rejectDialog" :title="$tf('驳回单据')" width="420px">
+    <el-dialog v-model="rejectDialog" :title="$tf($tt('驳回单据'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('驳回原因')">
           <el-input v-model="rejectReason" type="textarea" :rows="3" :placeholder="$tt('请输入驳回原因')" />
@@ -498,7 +492,7 @@
     </el-dialog>
 
     <!-- 作废弹窗 -->
-    <el-dialog v-model="voidDialog" :title="$tf('作废单据')" width="420px">
+    <el-dialog v-model="voidDialog" :title="$tf($tt('作废单据'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('作废原因')">
           <el-input v-model="voidReason" type="textarea" :rows="3" :placeholder="$tt('请输入作废原因')" />
@@ -514,7 +508,7 @@
     <MaterialPickerDialog v-model="pickerVisible" @confirm="onMaterialPicked" />
 
     <!-- 快捷新建客户弹窗 -->
-    <el-dialog v-model="quickCustomerVisible" :title="$tf('快捷新建客户')" width="560px" :close-on-click-modal="false" append-to-body>
+    <el-dialog v-model="quickCustomerVisible" :title="$tf($tt('快捷新建客户'))" width="560px" :close-on-click-modal="false" append-to-body>
       <el-form :model="quickCustomerForm" label-width="90px">
         <el-form-item :label="$tf('客户名称')" required>
           <el-input v-model="quickCustomerForm.customerName" :placeholder="$tt('如 XX科技有限公司')" maxlength="200" />

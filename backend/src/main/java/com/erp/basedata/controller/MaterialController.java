@@ -147,7 +147,7 @@ public class MaterialController extends BaseCrudController<Material, Long> {
      */
     @Override
     @PostMapping
-    public Result<Void> save(@RequestBody Material entity) {
+    public Result<Material> save(@RequestBody Material entity) {
         // 字段权限兜底（限定页面可填字段）：角色配了必填却绕过前端直接提交 → 拒绝保存
         fieldRequiredPermissionService.validateStaticRequiredOrThrow(entity, "material", "物料档案", FILLABLE_LABELS);
         // 编码为空时尝试自动生成：总开关必须最先校验（关闭后规则/通用流水都不许再取号），
@@ -191,7 +191,8 @@ public class MaterialController extends BaseCrudController<Material, Long> {
         }
         ensureMainImage(entity);
         materialService.save(entity);
-        return Result.success();
+        // 返回落库实体：BaseEdit 新增后要用新 id 继续保存自定义字段值
+        return Result.success(entity);
     }
 
     /**

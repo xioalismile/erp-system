@@ -8,9 +8,9 @@
       back-path="/finance"
       :title="$tt('工序工资核算')"
       badge="WAGE SETTLEMENT"
-      sub-title="按已生效工序汇报单 · 归集计件工资与计时工资"
+      :sub-title="$tt('按已生效工序汇报单 · 归集计件工资与计时工资')"
       :stats="stats"
-      search-placeholder="输入员工姓名搜索"
+      :search-placeholder="$tt('输入员工姓名搜索')"
       keyword-label="员工"
       :filter-defs="filterDefs"
       :detail-filter-defs="detailFilterDefs"
@@ -131,7 +131,7 @@
     </div>
 
     <!-- 明细弹窗 -->
-    <el-dialog v-model="detailVisible" :title="$tf('工资核算明细')" width="1080px">
+    <el-dialog v-model="detailVisible" :title="$tf($tt('工资核算明细'))" width="1080px">
       <div v-if="detailHeader" class="detail-header">
         <span>{{ $tt('单号') }}：{{ detailHeader.settlementNo }}</span>
         <span>{{ $tt('期间') }}：{{ detailHeader.period }}</span>

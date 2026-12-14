@@ -6,7 +6,7 @@
           <el-option v-for="d in devices" :key="d.id" :label="`${d.deviceCode} · ${d.deviceName}`" :value="d.id" />
         </el-select>
         <el-select v-model="filterStatus" :placeholder="$tt('任务状态')" size="small" clearable style="width:120px" @change="reload">
-          <el-option v-for="s in statuses" :key="s" :label="s" :value="s" />
+          <el-option v-for="s in statuses" :key="s" :label="$dt(s)" :value="s" />
         </el-select>
         <el-input v-model="filterOrderNo" :placeholder="$tt('工单号')" size="small" clearable style="width:160px" @keyup.enter="reload" />
         <el-button type="primary" size="small" @click="reload">{{ $tt('查询') }}</el-button>

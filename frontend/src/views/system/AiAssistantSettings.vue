@@ -3,9 +3,7 @@
     <el-card shadow="never" class="assistant-settings-card">
       <div class="page-header">
         <h2 class="page-title">{{ $tt("AI 助手设置") }}</h2>
-        <div class="page-desc">
-          管理小楷助手使用的模型服务商、密钥与展示播报偏好。
-        </div>
+        <div class="page-desc"> {{ $tt('管理小楷助手使用的模型服务商、密钥与展示播报偏好。') }} </div>
       </div>
       <AiAssistantSettingsPanel />
     </el-card>

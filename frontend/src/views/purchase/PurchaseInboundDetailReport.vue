@@ -2,9 +2,9 @@
   <BillDetailReportPage
     api-base="/report/purchase/inbound-detail"
     page-key="PurchaseInboundDetailReport"
-    title="采购入库单明细报表"
+    :title="$tt('采购入库单明细报表')"
     badge="PURCHASE INBOUND DETAIL"
-    sub-title="采购入库单主表与商品明细拍平成一张表 · 全部字段可勾选 · 全部字段可筛选 · 默认加载本月"
+    :sub-title="$tt('采购入库单主表与商品明细拍平成一张表 · 全部字段可勾选 · 全部字段可筛选 · 默认加载本月')"
     back-path="/purchase/inbounds"
     export-name="采购入库单明细报表"
   />

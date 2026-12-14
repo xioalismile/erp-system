@@ -31,7 +31,7 @@
             </template>
             <template #append>
               <el-button type="primary" v-permission="perm('query')" :loading="loading || detecting" @click="onInputSubmit">
-                {{ loading ? '查询中' : '查询' }}
+                {{ loading ? $tt('查询中') : $tt('查询') }}
               </el-button>
             </template>
           </el-input>
@@ -51,8 +51,7 @@
           type="success"
           show-icon
         >
-          <template #title>
-            自动识别承运商：<b>{{ detectResult.matchedName }}</b>
+          <template #title> {{ $tt('自动识别承运商：') }}<b>{{ detectResult.matchedName }}</b>
             <el-tag size="small" effect="plain" style="margin-left:8px;">
               {{ detectResult.source }}
             </el-tag>
@@ -81,9 +80,7 @@
                 :value="c.code"
               >
                 {{ c.name }}
-                <el-tag v-if="c.needPhone" size="small" type="danger" effect="plain" style="margin-left:4px;">
-                  需手机号
-                </el-tag>
+                <el-tag v-if="c.needPhone" size="small" type="danger" effect="plain" style="margin-left:4px;"> {{ $tt('需手机号') }} </el-tag>
               </el-radio-button>
             </el-radio-group>
           </div>
@@ -93,13 +90,9 @@
         <div v-if="resolvedNeedPhone" class="phone-input-row">
           <div class="phone-input-label">
             <el-icon><Phone /></el-icon>
-            <span>
-              该快递公司（<b>{{ currentCarrierName }}</b>）查询需要
-              <el-tooltip :content="$tt('快递100接口要求，不存储、仅用于本次查询')">
+            <span> {{ $tt('该快递公司（') }}<b>{{ currentCarrierName }}</b>{{ $tt('）查询需要') }} <el-tooltip :content="$tt('快递100接口要求，不存储、仅用于本次查询')">
                 <el-tag size="small" type="danger" effect="light">{{ $tt("手机号后4位") }}</el-tag>
-              </el-tooltip>
-              才能查询到物流：
-            </span>
+              </el-tooltip> {{ $tt('才能查询到物流：') }} </span>
           </div>
           <div class="phone-input-body">
             <el-input
@@ -113,9 +106,7 @@
             >
               <template #prefix><el-icon><Key /></el-icon></template>
             </el-input>
-            <el-button type="primary" v-permission="perm('query')" :loading="loading" @click="submitQueryWithPhone">
-              补全后查询
-            </el-button>
+            <el-button type="primary" v-permission="perm('query')" :loading="loading" @click="submitQueryWithPhone"> {{ $tt('补全后查询') }} </el-button>
           </div>
           <div class="phone-hint">
             <el-icon><InfoFilled /></el-icon>
@@ -149,7 +140,7 @@
               <Refresh v-else-if="result.statusCode === '7'" />
               <Search v-else />
             </el-icon>
-            {{ $dt(result.statusText || '未知') }}
+            {{ $dt(result.statusText || $tt('未知')) }}
           </el-tag>
         </div>
       </div>
@@ -193,13 +184,11 @@
     <!-- 底部刷新 -->
     <template #footer>
       <div class="drawer-footer">
-        <span class="query-time" v-if="result && result.queryTime">
-          查询时间：{{ formatTime(result.queryTime) }}
+        <span class="query-time" v-if="result && result.queryTime"> {{ $tt('查询时间：') }}{{ formatTime(result.queryTime) }}
         </span>
         <el-button v-permission="perm('dlgClose')" @click="handleClose">{{ $tt("关闭") }}</el-button>
         <el-button type="primary" v-permission="perm('refresh')" :loading="loading" @click="onRefresh">
-          <el-icon><Refresh /></el-icon> 刷新
-        </el-button>
+          <el-icon><Refresh /></el-icon> {{ $tt('刷新') }} </el-button>
       </div>
     </template>
   </el-drawer>

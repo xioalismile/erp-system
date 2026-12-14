@@ -6,8 +6,8 @@
       <div v-if="current.isApprovalList" class="popup-card popup-card-list" style="border-top-color: #409EFF;">
         <div class="popup-header">
           <el-icon :size="18" color="#409EFF"><Document /></el-icon>
-          <span class="popup-title">待审批提醒</span>
-          <span class="popup-count">{{ current.bills.length }} 张待审批</span>
+          <span class="popup-title">{{ $tt('待审批提醒') }}</span>
+          <span class="popup-count">{{ current.bills.length }} {{ $tt('张待审批') }}</span>
           <el-icon class="popup-close" :size="16" @click="closeCard(current)"><Close /></el-icon>
         </div>
         <div class="popup-body" v-if="current.text">{{ current.text }}</div>
@@ -15,19 +15,19 @@
           <div v-for="b in current.bills" :key="b.billType + '_' + b.billId" class="popup-bill">
             <div class="popup-bill-head">
               <div class="popup-bill-title">
-                <span class="popup-bill-type">{{ b.typeName || '单据' }}</span>
+                <span class="popup-bill-type">{{ b.typeName || $tt('单据') }}</span>
                 <span class="popup-bill-no">{{ b.billNo || '—' }}</span>
                 <span class="popup-bill-amount" v-if="b.amount !== null && b.amount !== undefined">¥{{ formatAmount(b.amount) }}</span>
               </div>
               <div class="popup-bill-meta">
                 <span v-if="b.partyName">{{ b.partyName }}</span>
-                <span v-if="b.creator">提交人 {{ b.creator }}</span>
+                <span v-if="b.creator">{{ $tt('提交人') }} {{ b.creator }}</span>
                 <span v-if="b.time">{{ b.time }}</span>
               </div>
             </div>
             <!-- 明细行 -->
             <div class="popup-bill-items">
-              <div v-if="b.summaryLoading" class="popup-items-loading">明细加载中…</div>
+              <div v-if="b.summaryLoading" class="popup-items-loading">{{ $tt('明细加载中…') }}</div>
               <div v-else-if="b.summaryError" class="popup-items-error">{{ b.summaryError }}</div>
               <template v-else>
                 <div v-for="(it, idx) in b.items" :key="idx" class="popup-item-row">
@@ -36,25 +36,25 @@
                   <span class="popup-item-price" v-if="it.price !== null && it.price !== undefined">@¥{{ formatAmount(it.price) }}</span>
                   <span class="popup-item-amount" v-if="it.amount !== null && it.amount !== undefined">¥{{ formatAmount(it.amount) }}</span>
                 </div>
-                <div v-if="b.items.length === 0" class="popup-items-loading">该单据无明细行</div>
+                <div v-if="b.items.length === 0" class="popup-items-loading">{{ $tt('该单据无明细行') }}</div>
               </template>
             </div>
             <!-- 驳回原因输入 -->
             <div v-if="b.rejecting" class="popup-reject-box">
-              <el-input v-model="b.rejectReason" type="textarea" :rows="2" placeholder="请输入驳回原因" maxlength="200" />
+              <el-input v-model="b.rejectReason" type="textarea" :rows="2" :placeholder="$tt('请输入驳回原因')" maxlength="200" />
               <div class="popup-reject-btns">
-                <el-button size="small" @click="b.rejecting = false">取消</el-button>
-                <el-button size="small" type="danger" :loading="b.actionLoading" @click="onBillAction(current, b, 'reject')">确认驳回</el-button>
+                <el-button size="small" @click="b.rejecting = false">{{ $tt('取消') }}</el-button>
+                <el-button size="small" type="danger" :loading="b.actionLoading" @click="onBillAction(current, b, 'reject')">{{ $tt('确认驳回') }}</el-button>
               </div>
             </div>
             <div v-else class="popup-actions popup-actions-left">
-              <el-button size="small" type="success" :loading="b.actionLoading" @click="onBillAction(current, b, 'approve')">通过</el-button>
-              <el-button size="small" type="danger" plain @click="b.rejecting = true">驳回</el-button>
-              <el-button v-if="b.routePath" size="small" text @click="onBillGo(current, b)">去处理</el-button>
+              <el-button size="small" type="success" :loading="b.actionLoading" @click="onBillAction(current, b, 'approve')">{{ $tt('通过') }}</el-button>
+              <el-button size="small" type="danger" plain @click="b.rejecting = true">{{ $tt('驳回') }}</el-button>
+              <el-button v-if="b.routePath" size="small" text @click="onBillGo(current, b)">{{ $tt('去处理') }}</el-button>
             </div>
             <div v-if="b.actionError" class="popup-error">{{ b.actionError }}</div>
           </div>
-          <div v-if="current.bills.length === 0" class="popup-all-done">全部处理完毕</div>
+          <div v-if="current.bills.length === 0" class="popup-all-done">{{ $tt('全部处理完毕') }}</div>
         </div>
       </div>
 
@@ -68,17 +68,17 @@
         <div class="popup-body">{{ current.text }}</div>
         <div class="popup-detail">
           <div class="popup-detail-row">
-            <span class="popup-detail-label">单据</span>
+            <span class="popup-detail-label">{{ $tt('单据') }}</span>
             <span class="popup-detail-value popup-detail-no">{{ current.detailBillNo || '—' }}</span>
           </div>
           <div class="popup-detail-row" v-if="current.detailContent">
-            <span class="popup-detail-label">内容</span>
+            <span class="popup-detail-label">{{ $tt('内容') }}</span>
             <span class="popup-detail-value">{{ current.detailContent }}</span>
           </div>
         </div>
         <div class="popup-actions">
-          <el-button v-if="current.routePath" size="small" type="primary" @click="onGo(current)">去处理</el-button>
-          <el-button size="small" text @click="closeCard(current)">关闭</el-button>
+          <el-button v-if="current.routePath" size="small" type="primary" @click="onGo(current)">{{ $tt('去处理') }}</el-button>
+          <el-button size="small" text @click="closeCard(current)">{{ $tt('关闭') }}</el-button>
         </div>
       </div>
     </div>

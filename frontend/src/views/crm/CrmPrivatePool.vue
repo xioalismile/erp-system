@@ -35,7 +35,7 @@
             <el-tag v-for="(v, k) in dashboard.intentionLevelDist || {}" :key="k"
                     :type="intentionLevelType(k)" size="large" class="dist-tag dist-tag-clickable"
                     @click="handleDistClick('intentionLevel', k)">
-              {{ k }}级: {{ v }}
+              {{ k }}{{ $tt('级:') }} {{ v }}
             </el-tag>
           </div>
         </div>
@@ -46,10 +46,10 @@
       <div class="filter-bar">
         <el-input v-model="search.keyword" :placeholder="$tt('编码/名称/简称/联系人/电话')" style="width:240px;" clearable />
         <el-select v-model="search.crmStatus" :placeholder="$tt('客户状态')" style="width:130px;" clearable>
-          <el-option v-for="s in crmStatusOptions" :key="s" :label="s" :value="s" />
+          <el-option v-for="s in crmStatusOptions" :key="s" :label="$dt(s)" :value="s" />
         </el-select>
         <el-select v-model="search.salesStage" :placeholder="$tt('销售阶段')" style="width:130px;" clearable>
-          <el-option v-for="s in salesStageOptions" :key="s" :label="s" :value="s" />
+          <el-option v-for="s in salesStageOptions" :key="s" :label="$dt(s)" :value="s" />
         </el-select>
         <el-select v-model="search.intentionLevel" :placeholder="$tt('意向等级')" style="width:110px;" clearable>
           <el-option v-for="s in ['A','B','C','D']" :key="s" :label="s + '级'" :value="s" />
@@ -114,7 +114,7 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑客户' : '新增客户'" width="900px" :close-on-click-modal="false">
+    <el-dialog v-model="dialogVisible" :title="isEdit ? $tt('编辑客户') : $tt('新增客户')" width="900px" :close-on-click-modal="false">
       <el-form ref="formRef" :model="formData" :rules="formRules" label-width="120px">
         <el-divider content-position="left">{{ $tt("基础信息") }}</el-divider>
         <el-row :gutter="20">
@@ -160,14 +160,14 @@
           <el-col :span="8">
             <el-form-item :label="$tf('客户状态')">
               <el-select v-model="formData.crmStatus" style="width:100%">
-                <el-option v-for="s in crmStatusOptions" :key="s" :label="s" :value="s" />
+                <el-option v-for="s in crmStatusOptions" :key="s" :label="$dt(s)" :value="s" />
               </el-select>
             </el-form-item>
           </el-col>
           <el-col :span="8">
             <el-form-item :label="$tf('销售阶段')">
               <el-select v-model="formData.salesStage" style="width:100%" clearable>
-                <el-option v-for="s in salesStageOptions" :key="s" :label="s" :value="s" />
+                <el-option v-for="s in salesStageOptions" :key="s" :label="$dt(s)" :value="s" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -183,7 +183,7 @@
           <el-col :span="8">
             <el-form-item :label="$tf('重要程度')">
               <el-select v-model="formData.importantLevel" style="width:100%">
-                <el-option v-for="s in importantLevelOptions" :key="s" :label="s" :value="s" />
+                <el-option v-for="s in importantLevelOptions" :key="s" :label="$dt(s)" :value="s" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -205,7 +205,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="followUpVisible" :title="$tf('客户跟进登记')" width="500px">
+    <el-dialog v-model="followUpVisible" :title="$tf($tt('客户跟进登记'))" width="500px">
       <el-form :model="followUpForm" label-width="120px">
         <el-form-item :label="$tf('客户')">{{ followUpForm.customerName }}</el-form-item>
         <el-form-item :label="$tf('最后联系日期')">

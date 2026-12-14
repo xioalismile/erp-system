@@ -5,20 +5,20 @@
       <div class="wk-item">
         <div class="wk-label">{{ $tt("本周朋友圈推广") }}</div>
         <div class="wk-val" :class="week.promotionCount >= week.weeklyPromotionTarget ? 'ok' : 'warn'">
-          {{ week.promotionCount || 0 }}<span class="wk-unit">/{{ week.weeklyPromotionTarget || 3 }} 次</span>
+          {{ week.promotionCount || 0 }}<span class="wk-unit">/{{ week.weeklyPromotionTarget || 3 }} {{ $tt('次') }}</span>
         </div>
       </div>
       <div class="wk-item">
         <div class="wk-label">{{ $tt("本周推广记录") }}</div>
-        <div class="wk-val">{{ week.recordCount || 0 }}<span class="wk-unit">条</span></div>
+        <div class="wk-val">{{ week.recordCount || 0 }}<span class="wk-unit">{{ $tt('条') }}</span></div>
       </div>
       <div class="wk-item">
         <div class="wk-label">{{ $tt("覆盖客户（去重）") }}</div>
-        <div class="wk-val">{{ week.coveredCustomerCount || 0 }}<span class="wk-unit">家</span></div>
+        <div class="wk-val">{{ week.coveredCustomerCount || 0 }}<span class="wk-unit">{{ $tt('家') }}</span></div>
       </div>
       <div class="wk-item">
         <div class="wk-label">{{ $tt("RFID 素材覆盖客户") }}</div>
-        <div class="wk-val">{{ week.rfidCoveredCustomerCount || 0 }}<span class="wk-unit">家</span></div>
+        <div class="wk-val">{{ week.rfidCoveredCustomerCount || 0 }}<span class="wk-unit">{{ $tt('家') }}</span></div>
       </div>
       <div class="wk-item">
         <div class="wk-label">{{ $tt("本周区间") }}</div>
@@ -30,10 +30,10 @@
     <div class="erp-search-bar">
       <el-input v-model="search.keyword" :placeholder="$tt('记录编号/素材名称/推广人/备注')" style="width:240px;" clearable />
       <el-select v-model="search.materialType" :placeholder="$tt('素材类型')" style="width:150px;" clearable>
-        <el-option v-for="t in materialTypes" :key="t" :label="t" :value="t" />
+        <el-option v-for="t in materialTypes" :key="t" :label="$dt(t)" :value="t" />
       </el-select>
       <el-date-picker v-model="search.dateRange" type="daterange" value-format="YYYY-MM-DD"
-        start-placeholder="开始日期" end-placeholder="结束日期" style="width:250px;" />
+        :start-placeholder="$tt('开始日期')" :end-placeholder="$tt('结束日期')" style="width:250px;" />
       <el-button type="primary" @click="handleSearch">{{ $tt("查询") }}</el-button>
       <el-button @click="handleReset">{{ $tt("重置") }}</el-button>
       <div style="flex:1"></div>
@@ -64,7 +64,7 @@
       </el-table-column>
       <el-table-column :label="$tf('是否达标')" width="95" align="center">
         <template #default="{ row }">
-          <el-tag size="small" :type="row.isQualified === 1 ? 'success' : 'danger'">{{ row.isQualified === 1 ? '达标' : '未达标' }}</el-tag>
+          <el-tag size="small" :type="row.isQualified === 1 ? 'success' : 'danger'">{{ row.isQualified === 1 ? $tt('达标') : $tt('未达标') }}</el-tag>
         </template>
       </el-table-column>
       <el-table-column prop="remark" :label="$tf('备注')" min-width="120" show-overflow-tooltip />
@@ -89,7 +89,7 @@
     </div>
 
     <!-- 新增/编辑弹窗 -->
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑推广记录' : '新增推广记录'" width="720px" :close-on-click-modal="false">
+    <el-dialog v-model="dialogVisible" :title="isEdit ? $tt('编辑推广记录') : $tt('新增推广记录')" width="720px" :close-on-click-modal="false">
       <el-form ref="formRef" :model="form" :rules="rules" label-width="110px">
         <el-row :gutter="16">
           <el-col :span="12">
@@ -100,7 +100,7 @@
           <el-col :span="12">
             <el-form-item :label="$tf('素材类型')" prop="materialType">
               <el-select v-model="form.materialType" style="width:100%">
-                <el-option v-for="t in materialTypes" :key="t" :label="t" :value="t" />
+                <el-option v-for="t in materialTypes" :key="t" :label="$dt(t)" :value="t" />
               </el-select>
             </el-form-item>
           </el-col>

@@ -8,12 +8,12 @@
         </el-select>
         <el-input
           v-model="keyword"
-          placeholder="搜索键名 / 译文"
+          :placeholder="$tt('搜索键名 / 译文')"
           clearable
           style="width: 240px"
           @keyup.enter="load(1)"
         />
-        <el-select v-model="module" placeholder="全部分组" clearable style="width: 140px" @change="load(1)">
+        <el-select v-model="module" :placeholder="$tt('全部分组')" clearable style="width: 140px" @change="load(1)">
           <el-option label="通用 common" value="common" />
           <el-option label="登录 login" value="login" />
           <el-option label="主框架 layout" value="layout" />
@@ -23,26 +23,26 @@
           <el-option label="字典值 dict" value="dict" />
           <el-option label="打印 print" value="print" />
         </el-select>
-        <el-button v-permission="perm('query')" type="primary" :loading="loading" @click="load(1)">查询</el-button>
+        <el-button v-permission="perm('query')" type="primary" :loading="loading" @click="load(1)">{{ $tt('查询') }}</el-button>
       </div>
       <div class="toolbar-right">
-        <el-button v-permission="perm('save')" type="primary" :loading="saving" @click="save">保存译文</el-button>
+        <el-button v-permission="perm('save')" type="primary" :loading="saving" @click="save">{{ $tt('保存译文') }}</el-button>
       </div>
     </div>
 
     <el-table :data="list" v-loading="loading" size="small" border stripe max-height="620">
-      <el-table-column prop="i18nKey" label="翻译键" min-width="220" show-overflow-tooltip />
-      <el-table-column prop="zhText" label="中文原文" min-width="180" show-overflow-tooltip>
+      <el-table-column prop="i18nKey" :label="$tt('翻译键')" min-width="220" show-overflow-tooltip />
+      <el-table-column prop="zhText" :label="$tt('中文原文')" min-width="180" show-overflow-tooltip>
         <template #default="{ row }">{{ row.zhText || '' }}</template>
       </el-table-column>
-      <el-table-column label="译文" min-width="240">
+      <el-table-column :label="$tt('译文')" min-width="240">
         <template #default="{ row }">
           <el-input v-model="row.text" size="small" clearable />
         </template>
       </el-table-column>
-      <el-table-column prop="module" label="分组" width="110" align="center" />
+      <el-table-column prop="module" :label="$tt('分组')" width="110" align="center" />
       <template #empty>
-        <el-empty description="暂无语言包数据" :image-size="60" />
+        <el-empty :description="$tt('暂无语言包数据')" :image-size="60" />
       </template>
     </el-table>
 
@@ -62,6 +62,7 @@
 </template>
 
 <script setup>
+import { tt } from '@/i18n'
 import { usePagePerm } from '@/utils/pagePerm'
 const perm = usePagePerm('system:sys-param')
 import { ref, onMounted } from 'vue'
@@ -114,13 +115,13 @@ async function save() {
     .filter(r => r && r.i18nKey && (r.text !== null && r.text !== undefined))
     .map(r => ({ i18nKey: r.i18nKey, lang: lang.value, text: r.text, module: r.module || 'common' }))
   if (!rows.length) {
-    ElMessage.warning('当前页没有可保存的译文')
+    ElMessage.warning(tt('当前页没有可保存的译文'))
     return
   }
   saving.value = true
   try {
     await saveI18n(rows)
-    ElMessage.success('译文已保存')
+    ElMessage.success(tt('译文已保存'))
     load()
   } catch (e) {
     ElMessage.error((e && (e.message || e.msg)) || '保存失败')

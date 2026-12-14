@@ -7,10 +7,10 @@
     back-path="/production"
     :title="$tt('工艺路线')"
     badge="ROUTING"
-    sub-title="管理生产工艺路线 · 追踪工序工时"
+    :sub-title="$tt('管理生产工艺路线 · 追踪工序工时')"
     :stats="stats"
     :active-stat-key="activeStatKey"
-    search-placeholder="输入工艺路线编码/名称搜索"
+    :search-placeholder="$tt('输入工艺路线编码/名称搜索')"
     keyword-label="路线编码"
     date-label="生效日期"
     :filters="['status', 'date']"
@@ -37,9 +37,7 @@
   >
     <template #header-actions>
       <el-button type="primary" class="btn-primary-glow" v-permission="perm('add')" @click="handleAdd">
-        <el-icon><Plus /></el-icon>
-        新增工艺路线
-      </el-button>
+        <el-icon><Plus /></el-icon> {{ $tt('新增工艺路线') }} </el-button>
       <el-button type="success" :icon="Download" v-permission="perm('export')" @click="handleExport">{{ $tt("导出") }}</el-button>
     </template>
 
@@ -79,8 +77,8 @@
       <section class="rd-card">
         <div class="rd-card-head">
           <div>
-            <div class="rd-card-title">工艺路线信息</div>
-            <div class="rd-card-hint">原有表头字段与工序控制全部保留；一个工艺路线可绑定多个物料，也可按物料分类绑定</div>
+            <div class="rd-card-title">{{ $tt('工艺路线信息') }}</div>
+            <div class="rd-card-hint">{{ $tt('原有表头字段与工序控制全部保留；一个工艺路线可绑定多个物料，也可按物料分类绑定') }}</div>
           </div>
           <span class="rd-status" :class="form.status === '启用' ? 'on' : ''">{{ form.status }}</span>
         </div>
@@ -111,23 +109,23 @@
         </el-row>
         <div class="rd-scope">
           <div class="rd-field">
-            <span class="rd-label">适用物料</span>
+            <span class="rd-label">{{ $tt('适用物料') }}</span>
             <div class="rd-tags">
               <el-tag v-for="m in form.materials" :key="m.id" size="small" closable @close="removeMaterial(m.id)">
                 {{ m.name }}<span class="rd-code">{{ m.code }}</span>
               </el-tag>
-              <el-button size="small" plain type="primary" @click="materialPickerVisible = true">+ 从物料库选择</el-button>
-              <span v-if="!form.materials.length" class="rd-tags-empty">未绑定物料时，所有物料都可以选这条路线</span>
+              <el-button size="small" plain type="primary" @click="materialPickerVisible = true">{{ $tt('+ 从物料库选择') }}</el-button>
+              <span v-if="!form.materials.length" class="rd-tags-empty">{{ $tt('未绑定物料时，所有物料都可以选这条路线') }}</span>
             </div>
           </div>
           <div class="rd-field">
-            <span class="rd-label">适用分类</span>
+            <span class="rd-label">{{ $tt('适用分类') }}</span>
             <div class="rd-tags">
               <el-tag v-for="c in form.categories" :key="c.id" size="small" type="success" closable @close="removeCategory(c.id)">
                 {{ c.fullName || c.name }}
               </el-tag>
               <el-select v-model="form.categoryIds" multiple filterable clearable collapse-tags collapse-tags-tooltip
-                         placeholder="选择分类" size="small" style="width:280px" @change="onCategoryChange">
+                         :placeholder="$tt('选择分类')" size="small" style="width:280px" @change="onCategoryChange">
                 <el-option v-for="c in categoryOptions" :key="c.value" :label="c.label" :value="c.value" />
               </el-select>
             </div>
@@ -180,7 +178,7 @@
             </el-form-item>
           </el-col>
         </el-row>
-        <div class="rd-card-title" style="margin-top:10px">工序控制</div>
+        <div class="rd-card-title" style="margin-top:10px">{{ $tt('工序控制') }}</div>
         <div class="switch-row">
           <div class="switch-item">
             <el-switch v-model="form.autoNotifyNext" :active-value="1" :inactive-value="0" size="small" />
@@ -210,46 +208,46 @@
       <!-- 主从区：左工序清单 + 右工序详情 -->
       <div class="rd-master">
         <aside class="rd-list">
-          <div class="rd-list-head"><b>工序清单</b><span>{{ form.operations.length }} 道</span></div>
+          <div class="rd-list-head"><b>{{ $tt('工序清单') }}</b><span>{{ form.operations.length }} {{ $tt('道') }}</span></div>
           <el-button type="primary" plain size="small" v-permission="perm('addRow')" @click="addOperation" style="width:100%;margin-bottom:8px">{{ $tt("添加工序") }}</el-button>
           <div v-for="(op, idx) in form.operations" :key="op.operationKey || idx" class="rd-op-item" :class="{ on: idx === activeOpIndex }" @click="activeOpIndex = idx">
             <span class="rd-seq">{{ String(idx + 1).padStart(2, '0') }}</span>
             <span class="rd-op-main">
-              <span class="rd-op-name">{{ op.operationName || '未命名工序' }}</span>
-              <span class="rd-op-sub">{{ op.operationCode || '保存后自动生成' }} · {{ op.workCenterName || '未设工作中心' }}</span>
+              <span class="rd-op-name">{{ op.operationName || $tt('未命名工序') }}</span>
+              <span class="rd-op-sub">{{ op.operationCode || $tt('保存后自动生成') }} · {{ op.workCenterName || $tt('未设工作中心') }}</span>
             </span>
             <span class="rd-op-side">
-              <el-tag size="small" effect="plain">{{ op.operationType || '状态类型' }}</el-tag>
-              <span class="rd-op-cf">{{ (op.fieldDefs || []).length }} 项字段</span>
+              <el-tag size="small" effect="plain">{{ op.operationType || $tt('状态类型') }}</el-tag>
+              <span class="rd-op-cf">{{ (op.fieldDefs || []).length }} {{ $tt('项字段') }}</span>
             </span>
           </div>
-          <div v-if="!form.operations.length" class="rd-empty">还没有工序，点上面「添加工序」</div>
+          <div v-if="!form.operations.length" class="rd-empty">{{ $tt('还没有工序，点上面「添加工序」') }}</div>
         </aside>
 
         <section class="rd-detail" v-if="activeOp">
           <div class="rd-detail-head">
             <div>
-              <div class="rd-eyebrow">工序 {{ String(activeOpIndex + 1).padStart(2, '0') }}</div>
-              <h3>{{ activeOp.operationName || '未命名工序' }}</h3>
-              <div class="rd-meta">{{ activeOp.operationCode || '保存后自动生成' }} · {{ activeOp.operationType || '状态类型' }} · 自定义字段 {{ (activeOp.fieldDefs || []).length }} 项</div>
+              <div class="rd-eyebrow">{{ $tt('工序') }} {{ String(activeOpIndex + 1).padStart(2, '0') }}</div>
+              <h3>{{ activeOp.operationName || $tt('未命名工序') }}</h3>
+              <div class="rd-meta">{{ activeOp.operationCode || $tt('保存后自动生成') }} · {{ activeOp.operationType || $tt('状态类型') }} {{ $tt('· 自定义字段') }} {{ (activeOp.fieldDefs || []).length }} {{ $tt('项') }}</div>
             </div>
           </div>
 
           <section class="rd-card inner">
-            <div class="rd-card-title">基础信息</div>
+            <div class="rd-card-title">{{ $tt('基础信息') }}</div>
             <el-row :gutter="16">
               <el-col :span="8">
-                <el-form-item label="工序编码">
+                <el-form-item :label="$tt('工序编码')">
                   <el-input v-model="activeOp.operationCode" size="small" disabled :placeholder="$tt('保存后自动生成')" />
                 </el-form-item>
               </el-col>
               <el-col :span="8">
-                <el-form-item label="工序名称">
+                <el-form-item :label="$tt('工序名称')">
                   <el-input v-model="activeOp.operationName" size="small" @change="() => fillRowUnitHours(activeOp)" />
                 </el-form-item>
               </el-col>
               <el-col :span="8">
-                <el-form-item label="工序类型">
+                <el-form-item :label="$tt('工序类型')">
                   <el-select v-model="activeOp.operationType" size="small" style="width:100%" @change="() => onOperationTypeChange(activeOp)">
                     <el-option v-for="t in operationTypes" :key="t" :label="$tf(t)" :value="t" />
                   </el-select>
@@ -258,14 +256,14 @@
             </el-row>
             <el-row :gutter="16">
               <el-col :span="8">
-                <el-form-item label="父工序">
+                <el-form-item :label="$tt('父工序')">
                   <el-select v-model="activeOp.parentIndex" :placeholder="$tt('顶层（不选）')" clearable filterable size="small" style="width:100%">
                     <el-option v-for="(o, oi) in form.operations" :key="oi" :label="o.operationName || (o.operationCode || ($tt('工序') + (oi + 1)))" :value="oi" :disabled="oi === activeOpIndex" />
                   </el-select>
                 </el-form-item>
               </el-col>
               <el-col :span="8">
-                <el-form-item label="工位">
+                <el-form-item :label="$tt('工位')">
                   <el-select v-model="activeOp.workstationId" :placeholder="$tt('选择或输入新工位')" filterable clearable allow-create
                              default-first-option size="small" style="width:100%" @change="(v) => onWorkstationChange(activeOp, v)">
                     <el-option v-for="opt in workstationOptions" :key="opt.value" :label="$tf(opt.label)" :value="opt.value" />
@@ -273,7 +271,7 @@
                 </el-form-item>
               </el-col>
               <el-col :span="8">
-                <el-form-item label="工作中心">
+                <el-form-item :label="$tt('工作中心')">
                   <el-select v-model="activeOp.workCenterId" :placeholder="$tt('选择或输入新工作中心')" filterable clearable allow-create
                              default-first-option size="small" style="width:100%" @change="(v) => onWorkCenterChange(activeOp, v)">
                     <el-option v-for="opt in workCenterOptions" :key="opt.value" :label="$tf(opt.label)" :value="opt.value" />
@@ -284,49 +282,49 @@
           </section>
 
           <section class="rd-card inner">
-            <div class="rd-card-title">工时</div>
+            <div class="rd-card-title">{{ $tt('工时') }}</div>
             <el-row :gutter="16">
               <el-col :span="4">
-                <el-form-item label="准备工时"><el-input-number v-model="activeOp.setupHours" :controls="false" :precision="4" :min="0" size="small" style="width:100%" @change="calcRow(activeOp)" /></el-form-item>
+                <el-form-item :label="$tt('准备工时')"><el-input-number v-model="activeOp.setupHours" :controls="false" :precision="4" :min="0" size="small" style="width:100%" @change="calcRow(activeOp)" /></el-form-item>
               </el-col>
               <el-col :span="4">
-                <el-form-item label="加工工时"><el-input-number v-model="activeOp.processHours" :controls="false" :precision="4" :min="0" size="small" style="width:100%" @change="calcRow(activeOp)" /></el-form-item>
+                <el-form-item :label="$tt('加工工时')"><el-input-number v-model="activeOp.processHours" :controls="false" :precision="4" :min="0" size="small" style="width:100%" @change="calcRow(activeOp)" /></el-form-item>
               </el-col>
               <el-col :span="4">
-                <el-form-item label="单件工时"><el-input-number v-model="activeOp.unitHours" :controls="false" :precision="4" :min="0" size="small" style="width:100%" @change="calcRow(activeOp)" /></el-form-item>
+                <el-form-item :label="$tt('单件工时')"><el-input-number v-model="activeOp.unitHours" :controls="false" :precision="4" :min="0" size="small" style="width:100%" @change="calcRow(activeOp)" /></el-form-item>
               </el-col>
               <el-col :span="4">
-                <el-form-item label="等待工时"><el-input-number v-model="activeOp.waitHours" :controls="false" :precision="4" :min="0" size="small" style="width:100%" @change="calcRow(activeOp)" /></el-form-item>
+                <el-form-item :label="$tt('等待工时')"><el-input-number v-model="activeOp.waitHours" :controls="false" :precision="4" :min="0" size="small" style="width:100%" @change="calcRow(activeOp)" /></el-form-item>
               </el-col>
               <el-col :span="4">
-                <el-form-item label="移动工时"><el-input-number v-model="activeOp.moveHours" :controls="false" :precision="4" :min="0" size="small" style="width:100%" @change="calcRow(activeOp)" /></el-form-item>
+                <el-form-item :label="$tt('移动工时')"><el-input-number v-model="activeOp.moveHours" :controls="false" :precision="4" :min="0" size="small" style="width:100%" @change="calcRow(activeOp)" /></el-form-item>
               </el-col>
               <el-col :span="4">
-                <el-form-item label="合计工时"><span class="rd-value">{{ activeOp.totalHours }}</span></el-form-item>
+                <el-form-item :label="$tt('合计工时')"><span class="rd-value">{{ activeOp.totalHours }}</span></el-form-item>
               </el-col>
             </el-row>
           </section>
 
           <section class="rd-card inner">
-            <div class="rd-card-title">计价</div>
+            <div class="rd-card-title">{{ $tt('计价') }}</div>
             <el-row :gutter="16">
               <el-col :span="4">
-                <el-form-item label="批量"><el-input-number v-model="activeOp.batchSize" :controls="false" :min="1" size="small" style="width:100%" /></el-form-item>
+                <el-form-item :label="$tt('批量')"><el-input-number v-model="activeOp.batchSize" :controls="false" :min="1" size="small" style="width:100%" /></el-form-item>
               </el-col>
               <el-col :span="4">
-                <el-form-item label="人数"><el-input-number v-model="activeOp.workersRequired" :controls="false" :min="1" size="small" style="width:100%" /></el-form-item>
+                <el-form-item :label="$tt('人数')"><el-input-number v-model="activeOp.workersRequired" :controls="false" :min="1" size="small" style="width:100%" /></el-form-item>
               </el-col>
               <el-col :span="4">
-                <el-form-item label="计件单价"><el-input-number v-model="activeOp.pieceRate" :controls="false" :precision="4" :min="0" size="small" style="width:100%" @change="() => calcOpPrice(activeOp)" /></el-form-item>
+                <el-form-item :label="$tt('计件单价')"><el-input-number v-model="activeOp.pieceRate" :controls="false" :precision="4" :min="0" size="small" style="width:100%" @change="() => calcOpPrice(activeOp)" /></el-form-item>
               </el-col>
               <el-col :span="4">
-                <el-form-item label="含税价"><span class="rd-value">{{ Number(activeOp.priceWithTax || 0).toFixed(4) }}</span></el-form-item>
+                <el-form-item :label="$tt('含税价')"><span class="rd-value">{{ Number(activeOp.priceWithTax || 0).toFixed(4) }}</span></el-form-item>
               </el-col>
               <el-col :span="4">
-                <el-form-item label="不含税价"><span class="rd-value">{{ Number(activeOp.priceWithoutTax || 0).toFixed(4) }}</span></el-form-item>
+                <el-form-item :label="$tt('不含税价')"><span class="rd-value">{{ Number(activeOp.priceWithoutTax || 0).toFixed(4) }}</span></el-form-item>
               </el-col>
               <el-col :span="4">
-                <el-form-item label="计划金额">
+                <el-form-item :label="$tt('计划金额')">
                   <el-input-number v-model="activeOp.planAmount" :controls="false" :precision="2" :min="0" size="small" style="width:100%" :disabled="!isAmountType(activeOp)" />
                 </el-form-item>
               </el-col>
@@ -334,16 +332,16 @@
           </section>
 
           <section class="rd-card inner">
-            <div class="rd-card-title">质检与权限</div>
+            <div class="rd-card-title">{{ $tt('质检与权限') }}</div>
             <el-row :gutter="16">
               <el-col :span="6">
-                <el-form-item label="需质检"><el-switch v-model="activeOp.isQcRequired" :active-value="1" :inactive-value="0" size="small" /></el-form-item>
+                <el-form-item :label="$tt('需质检')"><el-switch v-model="activeOp.isQcRequired" :active-value="1" :inactive-value="0" size="small" /></el-form-item>
               </el-col>
               <el-col :span="6">
-                <el-form-item label="关键工序"><el-switch v-model="activeOp.isCritical" :active-value="1" :inactive-value="0" size="small" /></el-form-item>
+                <el-form-item :label="$tt('关键工序')"><el-switch v-model="activeOp.isCritical" :active-value="1" :inactive-value="0" size="small" /></el-form-item>
               </el-col>
               <el-col :span="6">
-                <el-form-item label="扫码认领"><el-switch v-model="activeOp.allowScanClaim" active-value="是" inactive-value="否" size="small" /></el-form-item>
+                <el-form-item :label="$tt('扫码认领')"><el-switch v-model="activeOp.allowScanClaim" active-value="是" inactive-value="否" size="small" /></el-form-item>
               </el-col>
             </el-row>
             <el-form-item :label="$tf('谁可以改负责人')">
@@ -367,44 +365,44 @@
           </section>
 
           <section class="rd-card inner">
-            <el-form-item label="备注"><el-input v-model="activeOp.remark" type="textarea" :rows="2" /></el-form-item>
+            <el-form-item :label="$tt('备注')"><el-input v-model="activeOp.remark" type="textarea" :rows="2" /></el-form-item>
           </section>
 
           <section class="rd-card inner">
             <div class="rd-card-head">
               <div>
-                <div class="rd-card-title">本工序自定义字段</div>
-                <div class="rd-card-hint">只属于「{{ activeOp.operationName || '当前工序' }}」；工单操作面板与打印只显示这道工序自己的字段</div>
+                <div class="rd-card-title">{{ $tt('本工序自定义字段') }}</div>
+                <div class="rd-card-hint">{{ $tt('只属于「') }}{{ activeOp.operationName || $tt('当前工序') }}{{ $tt('」；工单操作面板与打印只显示这道工序自己的字段') }}</div>
               </div>
-              <el-button size="small" type="primary" plain @click="openFieldDialog()">+ 新增字段</el-button>
+              <el-button size="small" type="primary" plain @click="openFieldDialog()">{{ $tt('+ 新增字段') }}</el-button>
             </div>
             <el-table v-if="(activeOp.fieldDefs || []).length" :data="activeOp.fieldDefs" size="small" border>
               <el-table-column type="index" label="#" width="50" />
-              <el-table-column prop="fieldLabel" label="字段名称" min-width="140" />
-              <el-table-column label="类型" width="110">
+              <el-table-column prop="fieldLabel" :label="$tt('字段名称')" min-width="140" />
+              <el-table-column :label="$tt('类型')" width="110">
                 <template #default="{ row }">{{ fieldTypeLabel(row.fieldType) }}</template>
               </el-table-column>
-              <el-table-column label="必填" width="70" align="center">
-                <template #default="{ row }">{{ row.isRequired ? '是' : '否' }}</template>
+              <el-table-column :label="$tt('必填')" width="70" align="center">
+                <template #default="{ row }">{{ row.isRequired ? $tt('是') : $tt('否') }}</template>
               </el-table-column>
-              <el-table-column label="配置" min-width="160">
+              <el-table-column :label="$tt('配置')" min-width="160">
                 <template #default="{ row }">{{ fieldConfigSummary(row) }}</template>
               </el-table-column>
-              <el-table-column label="操作" width="120" align="right">
+              <el-table-column :label="$tt('操作')" width="120" align="right">
                 <template #default="{ row, $index }">
-                  <el-button link type="primary" size="small" @click="openFieldDialog(row, $index)">编辑</el-button>
-                  <el-button link type="danger" size="small" @click="deleteFieldDef($index)">删除</el-button>
+                  <el-button link type="primary" size="small" @click="openFieldDialog(row, $index)">{{ $tt('编辑') }}</el-button>
+                  <el-button link type="danger" size="small" @click="deleteFieldDef($index)">{{ $tt('删除') }}</el-button>
                 </template>
               </el-table-column>
             </el-table>
-            <div v-else class="rd-empty">本工序还没有自定义字段，点右上角「新增字段」只给这道工序加</div>
+            <div v-else class="rd-empty">{{ $tt('本工序还没有自定义字段，点右上角「新增字段」只给这道工序加') }}</div>
           </section>
         </section>
-        <section v-else class="rd-detail rd-empty-detail">请先添加工序</section>
+        <section v-else class="rd-detail rd-empty-detail">{{ $tt('请先添加工序') }}</section>
       </div>
 
       <div class="rd-save-bar">
-        <div>总工时合计 <b>{{ form.totalWorkHours }}</b> · {{ form.operations.length }} 道工序</div>
+        <div>{{ $tt('总工时合计') }} <b>{{ form.totalWorkHours }}</b> · {{ form.operations.length }} {{ $tt('道工序') }}</div>
         <div>
           <el-button v-permission="perm('dlgCancel')" @click="dialogVisible=false">{{ $tt("取消") }}</el-button>
           <el-button type="primary" v-permission="perm('save')" @click="handleSave">{{ $tt("保存工艺路线") }}</el-button>
@@ -414,26 +412,26 @@
   </el-dialog>
 
   <!-- 物料库弹窗（多选）：选中即累加进「适用物料」 -->
-  <MaterialPickerDialog v-model="materialPickerVisible" title="选择适用物料" @confirm="onMaterialPicked" />
+  <MaterialPickerDialog v-model="materialPickerVisible" :title="$tt('选择适用物料')" @confirm="onMaterialPicked" />
 
   <!-- 工序自定义字段：新增/编辑 -->
-  <el-dialog v-model="fieldDialogVisible" :title="fieldForm.index == null ? '新增字段' : '编辑字段'" width="480px" append-to-body>
+  <el-dialog v-model="fieldDialogVisible" :title="fieldForm.index == null ? $tt('新增字段') : $tt('编辑字段')" width="480px" append-to-body>
     <el-form label-width="90px">
-      <el-form-item label="字段名称" required>
-        <el-input v-model="fieldForm.fieldLabel" maxlength="20" placeholder="例如 客户要求" />
+      <el-form-item :label="$tt('字段名称')" required>
+        <el-input v-model="fieldForm.fieldLabel" maxlength="20" :placeholder="$tt('例如 客户要求')" />
       </el-form-item>
-      <el-form-item label="类型">
+      <el-form-item :label="$tt('类型')">
         <el-select v-model="fieldForm.fieldType" style="width:100%">
           <el-option v-for="t in fieldTypeOptions" :key="t.value" :label="t.label" :value="t.value" />
         </el-select>
       </el-form-item>
-      <el-form-item label="必填">
+      <el-form-item :label="$tt('必填')">
         <el-switch v-model="fieldForm.isRequired" :active-value="1" :inactive-value="0" />
       </el-form-item>
-      <el-form-item v-if="fieldForm.fieldType === 'select'" label="下拉选项">
-        <el-input v-model="fieldForm.optionsText" type="textarea" :rows="3" placeholder="每行一个选项" />
+      <el-form-item v-if="fieldForm.fieldType === 'select'" :label="$tt('下拉选项')">
+        <el-input v-model="fieldForm.optionsText" type="textarea" :rows="3" :placeholder="$tt('每行一个选项')" />
       </el-form-item>
-      <el-form-item v-if="fieldForm.fieldType === 'number'" label="小数位数">
+      <el-form-item v-if="fieldForm.fieldType === 'number'" :label="$tt('小数位数')">
         <el-select v-model="fieldForm.precision" style="width:100%">
           <el-option :value="0" label="0 位" />
           <el-option :value="1" label="1 位" />
@@ -443,8 +441,8 @@
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button @click="fieldDialogVisible = false">取消</el-button>
-      <el-button type="primary" @click="saveFieldDef">保存字段</el-button>
+      <el-button @click="fieldDialogVisible = false">{{ $tt('取消') }}</el-button>
+      <el-button type="primary" @click="saveFieldDef">{{ $tt('保存字段') }}</el-button>
     </template>
   </el-dialog>
   <!-- 打印预览/列设置抽屉已由 BillListPage 壳统一渲染（bill-type / storage-key 传入） -->
@@ -1084,11 +1082,11 @@ function openFieldDialog (row, index) {
 function saveFieldDef () {
   if (!activeOp.value) return
   const label = (fieldForm.fieldLabel || '').trim()
-  if (!label) { ElMessage.warning('请先填写字段名称'); return }
+  if (!label) { ElMessage.warning(tt('请先填写字段名称')); return }
   let fieldOptions = null
   if (fieldForm.fieldType === 'select') {
     const options = (fieldForm.optionsText || '').split('\n').map(s => s.trim()).filter(Boolean)
-    if (!options.length) { ElMessage.warning('下拉字段至少需要一个选项'); return }
+    if (!options.length) { ElMessage.warning(tt('下拉字段至少需要一个选项')); return }
     fieldOptions = JSON.stringify(options.map(o => ({ label: o, value: o })))
   } else if (fieldForm.fieldType === 'number') {
     fieldOptions = JSON.stringify({ precision: Number(fieldForm.precision) || 0 })
@@ -1107,14 +1105,14 @@ function saveFieldDef () {
     activeOp.value.fieldDefs.splice(fieldForm.index, 1, def)
   }
   fieldDialogVisible.value = false
-  ElMessage.success('字段已保存，随工艺路线保存一起生效')
+  ElMessage.success(tt('字段已保存，随工艺路线保存一起生效'))
 }
 
 /** 删除字段（只改前端，随工艺路线保存一起落库） */
 async function deleteFieldDef (index) {
   if (!activeOp.value) return
   try {
-    await ElMessageBox.confirm('确认删除这个字段？保存工艺路线后生效。', '提示', { type: 'warning' })
+    await ElMessageBox.confirm(tt('确认删除这个字段？保存工艺路线后生效。'), tt('提示'), { type: 'warning' })
   } catch (e) { return }
   activeOp.value.fieldDefs.splice(index, 1)
 }

@@ -20,13 +20,11 @@
     <!-- 信用额度/授信只读信息条（编辑态展示；新增态隐藏） -->
     <template #header-extras>
       <div v-if="creditInfo" class="credit-bar">
-        <el-tag :type="creditStatusType(creditInfo.creditApprovalStatus)" size="small" effect="light">
-          授信：{{ creditInfo.creditApprovalStatus || '未申请' }}
+        <el-tag :type="creditStatusType(creditInfo.creditApprovalStatus)" size="small" effect="light"> {{ $tt('授信：') }}{{ creditInfo.creditApprovalStatus || $tt('未申请') }}
         </el-tag>
         <span class="credit-item">{{ $tt("额度") }} <b>{{ fmtMoney(creditInfo.creditLimit) }}</b></span>
         <span class="credit-item">{{ $tt("已用") }} <b>{{ fmtMoney(creditInfo.usedCredit) }}</b></span>
-        <span class="credit-item" :class="{ 'credit-over': creditOver }">
-          剩余 <b>{{ fmtMoney(creditInfo.availableCredit) }}</b>
+        <span class="credit-item" :class="{ 'credit-over': creditOver }"> {{ $tt('剩余') }} <b>{{ fmtMoney(creditInfo.availableCredit) }}</b>
           <span v-if="creditOver" class="credit-warn">{{ $tt("已超额，收款前禁止提交销售合同/订单") }}</span>
         </span>
       </div>
@@ -36,7 +34,6 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
 import BaseEdit from '@/components/BaseEdit.vue'
 import PaymentTermSelect from '@/components/PaymentTermSelect.vue'
 import { getCustomer, saveCustomer, updateCustomer, getCustomerCredit } from '@/api/basedata/customer'
@@ -45,8 +42,6 @@ import { listAllCurrency } from '@/api/basedata/currency'
 import { listAllEmployee } from '@/api/basedata/employee'
 import { listAllWarehouse } from '@/api/basedata/warehouse'
 import { useCommercialSwitches } from '@/composables/useCommercialSwitches'
-
-const router = useRouter()
 
 // 全站商业口径总开关（设置中心：启用外币业务）→ 关闭时「币种」锁定为本位币
 const { foreignCurrencyEnabled, ensureLoaded: ensureCommercialSwitches } = useCommercialSwitches()
@@ -205,9 +200,10 @@ function fmtMoney(v) {
 async function onSave(data, isEdit) {
   // 账期天数清空即视为 0（0 与"无账期"在到期日计算里等价）：否则清空后后端忽略空值，值改不掉
   if (data) data.creditDays = Number(data.creditDays) || 0
-  if (isEdit) await updateCustomer(data)
-  else await saveCustomer(data)
-  router.push('/basedata/customer')
+  // 返回保存结果：BaseEdit 需要用它拿到新增后的 customerId，才能接着保存自定义字段值；
+  // 返回列表统一由 BaseEdit.saveAndBack 的 goBack 处理（此处再 push 会与自定义字段保存竞争）
+  if (isEdit) return await updateCustomer(data)
+  return await saveCustomer(data)
 }
 </script>
 

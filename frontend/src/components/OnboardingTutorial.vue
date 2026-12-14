@@ -27,7 +27,7 @@
           v-if="currentStepData.interaction.type === 'select'"
           :is="'el-select'"
           v-model="interactionValue"
-          :placeholder="currentStepData.interaction.placeholder || '请选择'"
+          :placeholder="currentStepData.interaction.placeholder || $tt('请选择')"
           :popper-class="'tutorial-select-popper'"
           style="width: 100%"
           @change="onInteractionComplete"
@@ -43,7 +43,7 @@
           v-else-if="currentStepData.interaction.type === 'input'"
           :is="'el-input'"
           v-model="interactionValue"
-          :placeholder="currentStepData.interaction.placeholder || '请输入'"
+          :placeholder="currentStepData.interaction.placeholder || $tt('请输入')"
           @input="onInteractionInput"
         />
         <div v-else-if="currentStepData.interaction.type === 'button'" class="interaction-btn-wrap">
@@ -51,21 +51,19 @@
             type="primary"
             v-permission="perm('dlgConfirm')"
             @click="onInteractionComplete"
-          >{{ currentStepData.interaction.label || '点击演示' }}</el-button>
+          >{{ currentStepData.interaction.label || $tt('点击演示') }}</el-button>
         </div>
         <p v-if="interactionDone" class="interaction-hint">
           <el-icon color="#67c23a"><CircleCheckFilled /></el-icon>
-          {{ currentStepData.interaction.successText || '操作成功！' }}
+          {{ currentStepData.interaction.successText || $tt('操作成功！') }}
         </p>
       </div>
 
       <div class="tip-actions">
         <el-button v-if="currentStep > 0" size="small" v-permission="perm('dlgCancel')" @click="prev">{{ $tt("上一步") }}</el-button>
-        <el-button v-if="currentStep < steps.length - 1" type="primary" size="small" v-permission="perm('dlgConfirm')" @click="next" :disabled="needInteraction && !interactionDone">
-          下一步 <el-icon class="el-icon--right"><ArrowRight /></el-icon>
+        <el-button v-if="currentStep < steps.length - 1" type="primary" size="small" v-permission="perm('dlgConfirm')" @click="next" :disabled="needInteraction && !interactionDone"> {{ $tt('下一步') }} <el-icon class="el-icon--right"><ArrowRight /></el-icon>
         </el-button>
-        <el-button v-if="currentStep === steps.length - 1" type="success" size="small" v-permission="perm('dlgConfirm')" @click="finish">
-          完成教程 <el-icon class="el-icon--right"><CircleCheckFilled /></el-icon>
+        <el-button v-if="currentStep === steps.length - 1" type="success" size="small" v-permission="perm('dlgConfirm')" @click="finish"> {{ $tt('完成教程') }} <el-icon class="el-icon--right"><CircleCheckFilled /></el-icon>
         </el-button>
       </div>
 

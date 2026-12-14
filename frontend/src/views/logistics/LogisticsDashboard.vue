@@ -35,7 +35,7 @@
             <div class="step-num">3</div>
             <div class="step-text">
               <strong>{{ $tt("在系统中填入授权码") }}</strong><br />
-              <span>点击下方按钮，进入"系统设置 → 物流配置"填入授权码并保存</span>
+              <span>{{ $tt('点击下方按钮，进入"系统设置 → 物流配置"填入授权码并保存') }}</span>
             </div>
           </div>
           <div class="guide-step">
@@ -50,10 +50,7 @@
           <el-button type="primary" :icon="Setting" v-permission="perm('view')" @click="goToConfig">{{ $tt("前往配置") }}</el-button>
           <el-button text v-permission="perm('dlgClose')" @click="showGuide = false">{{ $tt("稍后配置，先看看") }}</el-button>
         </div>
-        <div style="margin-top:10px;font-size:12px;color:#909399;line-height:1.6;">
-          提示：如需查询 <strong>{{ $tt("国际物流") }}</strong>（DHL / UPS / FedEx / USPS / 国际EMS 等），
-          请在「物流配置」页同时填写 <strong>{{ $tt("17TRACK 密钥") }}</strong> 并开启国际物流查询功能。
-        </div>
+        <div style="margin-top:10px;font-size:12px;color:#909399;line-height:1.6;"> {{ $tt('提示：如需查询') }} <strong>{{ $tt("国际物流") }}</strong>{{ $tt('（DHL / UPS / FedEx / USPS / 国际EMS 等）， 请在「物流配置」页同时填写') }} <strong>{{ $tt("17TRACK 密钥") }}</strong> {{ $tt('并开启国际物流查询功能。') }} </div>
       </div>
     </el-alert>
 
@@ -75,11 +72,8 @@
       <div class="header-left">
         <el-button :icon="ArrowLeft" v-permission="perm('dlgCancel')" @click="$router.back()" text>{{ $tt("返回") }}</el-button>
         <h2 class="dashboard-title">
-          <el-icon class="title-icon"><Van /></el-icon>
-          物流监控看板
-        </h2>
-        <el-tag v-if="lastRefreshTime" size="small" type="info" effect="plain">
-          最后刷新：{{ lastRefreshTime }}
+          <el-icon class="title-icon"><Van /></el-icon> {{ $tt('物流监控看板') }} </h2>
+        <el-tag v-if="lastRefreshTime" size="small" type="info" effect="plain"> {{ $tt('最后刷新：') }}{{ lastRefreshTime }}
         </el-tag>
       </div>
       <div class="header-right">
@@ -92,9 +86,8 @@
           @keyup.enter="loadInTransit"
         />
         <el-button type="primary" v-permission="perm('refresh')" :loading="loading" @click="manualRefresh">
-          <el-icon><Refresh /></el-icon> 手动刷新
-        </el-button>
-        <el-tooltip :content="autoRefresh ? '自动刷新中（每 ' + refreshInterval + ' 秒）' : '已暂停自动刷新'" placement="top">
+          <el-icon><Refresh /></el-icon> {{ $tt('手动刷新') }} </el-button>
+        <el-tooltip :content="autoRefresh ? $tt('自动刷新中（每 ') + refreshInterval + $tt(' 秒）') : $tt('已暂停自动刷新')" placement="top">
           <el-switch
             v-model="autoRefresh"
             inline-prompt
@@ -128,12 +121,9 @@
       <template #header>
         <div class="card-header">
           <span>
-            <el-icon><List /></el-icon>
-            在途出库单（共 {{ tableData.length }} 单）
-          </span>
+            <el-icon><List /></el-icon> {{ $tt('在途出库单（共') }} {{ tableData.length }} {{ $tt('单）') }} </span>
           <div class="card-header-right" style="display:flex;align-items:center;gap:8px;">
-            <el-tag v-if="currentFilter" type="warning" closable @close="clearStatusFilter">
-              已筛选状态：{{ currentFilterText }}
+            <el-tag v-if="currentFilter" type="warning" closable @close="clearStatusFilter"> {{ $tt('已筛选状态：') }}{{ currentFilterText }}
             </el-tag>
             <el-tooltip :content="$tt('列设置')" placement="top">
               <el-button :icon="Setting" circle size="small" @click="openColumnSetting" />
@@ -194,7 +184,7 @@
               <template v-else-if="col.type === 'channel'">
                 <el-tooltip
                   v-if="row.logistics && row.logistics.channelName"
-                  :content="row.logistics.quotaNote || ('由 ' + row.logistics.channelName + ' 提供轨迹')"
+                  :content="row.logistics.quotaNote || ($tt('由 ') + row.logistics.channelName + $tt(' 提供轨迹'))"
                   placement="top"
                 >
                   <el-tag
@@ -216,7 +206,7 @@
                   round
                 >
                   <el-icon class="status-icon"><component :is="statusIcon(row.logistics.statusCode)" /></el-icon>
-                  {{ $dt(row.logistics.statusText || '未知') }}
+                  {{ $dt(row.logistics.statusText || $tt('未知')) }}
                 </el-tag>
                 <el-tag v-else type="info" size="small" effect="plain">{{ $tt("未查询") }}</el-tag>
               </template>

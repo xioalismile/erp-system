@@ -7,10 +7,10 @@
     back-path="/production"
     :title="$tt('生产工单')"
     badge="WORK ORDER"
-    sub-title="高效追踪生产进度 · 实时监控工单状态"
+    :sub-title="$tt('高效追踪生产进度 · 实时监控工单状态')"
     :stats="stats"
     :active-stat-key="activeStatKey"
-    search-placeholder="输入工单号/产品编码/产品名称搜索"
+    :search-placeholder="$tt('输入工单号/产品编码/产品名称搜索')"
     keyword-label="工单号"
     date-label="单据日期"
     :filters="['status', 'date', 'employee']"
@@ -113,7 +113,7 @@
             <div><span class="date-label">{{ $tt("开始:") }}</span> {{ row.planStartDate || '-' }}</div>
             <div><span class="date-label">{{ $tt("完工:") }}</span> {{ row.planEndDate || '-' }}</div>
           </div>
-          <el-tag v-else-if="col.type === 'source'" size="small" :type="sourceType(row.sourceType)">{{ row.sourceType || '手工' }}</el-tag>
+          <el-tag v-else-if="col.type === 'source'" size="small" :type="sourceType(row.sourceType)">{{ row.sourceType || $tt('手工') }}</el-tag>
           <div v-else-if="col.type === 'status'" class="status-cell">
             <span :class="['status-dot', dotClass(row)]"></span>
             <el-tag size="small" :type="billTagType(row)" effect="light" class="status-tag">{{ $dt(statusLabel(row)) }}</el-tag>
@@ -125,7 +125,7 @@
   </BillListPage>
 
   <!-- 关闭工单弹窗（弹窗留在壳外） -->
-  <el-dialog :title="$tf('关闭工单')" v-model="closeVisible" width="420px">
+  <el-dialog :title="$tf($tt('关闭工单'))" v-model="closeVisible" width="420px">
     <el-form label-width="80px">
       <el-form-item :label="$tf('关闭原因')">
         <el-input v-model="closeReason" type="textarea" :rows="3" :placeholder="$tt('请输入关闭原因')" />

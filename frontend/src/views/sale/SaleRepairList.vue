@@ -5,9 +5,9 @@
     back-path="/sale"
     :title="$tt('售后维修单')"
     badge="SALE REPAIR"
-    sub-title="客户报修承接 · 收件入库 · 配件领用 · 返还客户"
+    :sub-title="$tt('客户报修承接 · 收件入库 · 配件领用 · 返还客户')"
     keyword-label="维修单号"
-    search-placeholder="输入维修单号、来源单号或客户名称搜索"
+    :search-placeholder="$tt('输入维修单号、来源单号或客户名称搜索')"
     :filters="['status', 'date', 'customer']"
     :filter-defs="filterDefs"
     :detail-filter-defs="detailFilterDefs"
@@ -84,7 +84,7 @@
   </BillListPage>
 
   <!-- 导入弹窗（通用组件：两步式模板下载 + 文件上传，全站单据共用一份） -->
-  <BillImportDialog v-model="importVisible" entity-name="saleRepair" :title="$tf('售后维修单导入')" @done="fetchData" />
+  <BillImportDialog v-model="importVisible" entity-name="saleRepair" :title="$tf($tt('售后维修单导入'))" @done="fetchData" />
 </template>
 
 <script setup>

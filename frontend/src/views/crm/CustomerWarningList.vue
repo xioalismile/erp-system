@@ -2,9 +2,7 @@
   <div class="erp-page">
     <div class="page-title-bar">
       <div class="page-title">
-        <el-icon style="margin-right:8px;color:#f59e0b;"><WarningFilled /></el-icon>
-        销售预警
-      </div>
+        <el-icon style="margin-right:8px;color:#f59e0b;"><WarningFilled /></el-icon> {{ $tt('销售预警') }} </div>
       <div class="page-sub">{{ $tt("销售过程未达标 / 私海超期 / 样品未转化自动预警 · 黄橙红三级 + 处理时限 + 处理闭环") }}</div>
     </div>
 
@@ -16,8 +14,7 @@
     <el-card shadow="never">
       <div class="erp-search-bar">
         <el-button type="warning" v-permission="perm('view')" @click="goToSettings">
-          <el-icon style="margin-right:4px;"><Setting /></el-icon>预警配置
-        </el-button>
+          <el-icon style="margin-right:4px;"><Setting /></el-icon>{{ $tt('预警配置') }} </el-button>
         <el-button type="primary" v-permission="perm('refresh')" @click="loadData">{{ $tt("刷新") }}</el-button>
         <el-tooltip :content="$tt('列设置')" placement="top">
           <el-button :icon="Setting" circle v-permission="perm('columnSetting')" @click="openColumnSetting" />
@@ -26,7 +23,7 @@
         <el-tag v-if="thresholdSummary" size="small" type="info" effect="plain" class="threshold-tag">
           {{ thresholdSummary }}
         </el-tag>
-        <span style="color:#909399;font-size:13px;margin-left:8px;">共 {{ tableData.length }} 条预警</span>
+        <span style="color:#909399;font-size:13px;margin-left:8px;">{{ $tt('共') }} {{ tableData.length }} {{ $tt('条预警') }}</span>
       </div>
 
       <!-- 预警列表 -->
@@ -54,7 +51,7 @@
     </el-card>
 
     <!-- 重新分配弹窗 -->
-    <el-dialog v-model="assignVisible" :title="$tf('重新分配销售员')" width="450px">
+    <el-dialog v-model="assignVisible" :title="$tf($tt('重新分配销售员'))" width="450px">
       <el-form label-width="100px">
         <el-form-item :label="$tf('客户')">
           <span>{{ currentRow?.customerName }}</span>

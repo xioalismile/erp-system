@@ -2,9 +2,9 @@
   <BillDetailReportPage
     api-base="/report/purchase/return-detail"
     page-key="PurchaseReturnDetailReport"
-    title="采购退货单明细报表"
+    :title="$tt('采购退货单明细报表')"
     badge="PURCHASE RETURN DETAIL"
-    sub-title="采购退货单主表与商品明细拍平成一张表 · 全部字段可勾选 · 全部字段可筛选 · 默认加载本月"
+    :sub-title="$tt('采购退货单主表与商品明细拍平成一张表 · 全部字段可勾选 · 全部字段可筛选 · 默认加载本月')"
     back-path="/purchase/returns"
     export-name="采购退货单明细报表"
   />

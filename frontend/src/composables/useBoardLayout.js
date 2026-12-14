@@ -1,3 +1,4 @@
+import { tt } from '@/i18n'
 import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getPageLayout, savePageLayout, previewCard } from '@/api/board/customBoard'
@@ -202,7 +203,7 @@ export function useBoardLayout(pageKey, builtins) {
     try {
       await savePageLayout(pageKey, payload())
       await refreshData()
-      ElMessage.success('看板设置已保存：刷新、重开、重新登录后均保持')
+      ElMessage.success(tt('看板设置已保存：刷新、重开、重新登录后均保持'))
       return true
     } catch (e) {
       ElMessage.error(e?.message || '保存失败')
@@ -217,7 +218,7 @@ export function useBoardLayout(pageKey, builtins) {
     saving.value = true
     try {
       await savePageLayout(pageKey, [])
-      ElMessage.success('已恢复默认布局')
+      ElMessage.success(tt('已恢复默认布局'))
     } catch (e) {
       ElMessage.error(e?.message || '恢复默认失败')
     } finally {

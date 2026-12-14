@@ -7,10 +7,10 @@
     back-path="/production"
     :title="$tt('工作中心')"
     badge="WORK CENTER"
-    sub-title="管理生产工作中心 · 配置产能与费率"
+    :sub-title="$tt('管理生产工作中心 · 配置产能与费率')"
     :stats="stats"
     :active-stat-key="activeStatKey"
-    search-placeholder="输入工作中心编码/名称搜索"
+    :search-placeholder="$tt('输入工作中心编码/名称搜索')"
     keyword-label="中心编码"
     :filters="['status', 'supplier', 'employee']"
     :status-options="statusOptions"
@@ -37,9 +37,7 @@
   >
     <template #header-actions>
       <el-button type="primary" class="btn-primary-glow" v-permission="perm('add')" @click="onAdd">
-        <el-icon><Plus /></el-icon>
-        新增工作中心
-      </el-button>
+        <el-icon><Plus /></el-icon> {{ $tt('新增工作中心') }} </el-button>
       <el-button type="success" :icon="Download" v-permission="perm('export')" @click="handleExport">{{ $tt("导出") }}</el-button>
     </template>
 
@@ -77,7 +75,7 @@
   </BillListPage>
 
   <!-- 新增/编辑弹窗（780px 宽，留在壳外） -->
-  <el-dialog :title="isEdit ? '编辑工作中心' : '新增工作中心'" v-model="dialogVisible" width="780px" @closed="resetForm">
+  <el-dialog :title="isEdit ? $tt('编辑工作中心') : $tt('新增工作中心')" v-model="dialogVisible" width="780px" @closed="resetForm">
     <el-form :model="form" :rules="rules" ref="formRef" label-width="120px">
       <el-row :gutter="16">
         <el-col :span="12">

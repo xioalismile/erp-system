@@ -4,7 +4,7 @@
     back-path="/sale"
     :title="$tt('销售换货单')"
     badge="SALE EXCHANGE"
-    sub-title="由销售订单发起替代出库 · 替换货品回写原订单行"
+    :sub-title="$tt('由销售订单发起替代出库 · 替换货品回写原订单行')"
     :filters="['status', 'date', 'customer', 'employee']"
     :filter-defs="filterDefs"
     :detail-filter-defs="detailFilterDefs"

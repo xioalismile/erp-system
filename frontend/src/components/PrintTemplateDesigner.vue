@@ -13,52 +13,52 @@
     <div class="pt-topbar">
       <div class="pt-tb-row">
         <div class="pt-tabs">
-          <span class="pt-tab" :class="{ on: mode === 'design' }" @click="switchMode('design')">设计</span>
-          <span class="pt-tab" :class="{ on: mode === 'code' }" @click="switchMode('code')">源码</span>
+          <span class="pt-tab" :class="{ on: mode === 'design' }" @click="switchMode('design')">{{ $tt('设计') }}</span>
+          <span class="pt-tab" :class="{ on: mode === 'code' }" @click="switchMode('code')">{{ $tt('源码') }}</span>
         </div>
         <span class="pt-sep"></span>
-        <span class="pt-quick" :class="{ on: snapOn }" @click="snapOn = !snapOn">网格吸附</span>
+        <span class="pt-quick" :class="{ on: snapOn }" @click="snapOn = !snapOn">{{ $tt('网格吸附') }}</span>
         <div class="pt-zoom">
-          <span class="pt-zoom-btn" :class="{ on: zoomMode === 'fitWidth' }" @click="setZoom('fitWidth')">适应宽度</span>
-          <span class="pt-zoom-btn" :class="{ on: zoomMode === 'fitPage' }" @click="setZoom('fitPage')">适应整页</span>
+          <span class="pt-zoom-btn" :class="{ on: zoomMode === 'fitWidth' }" @click="setZoom('fitWidth')">{{ $tt('适应宽度') }}</span>
+          <span class="pt-zoom-btn" :class="{ on: zoomMode === 'fitPage' }" @click="setZoom('fitPage')">{{ $tt('适应整页') }}</span>
           <span class="pt-zoom-btn" :class="{ on: zoomMode === 'custom' }" @click="setZoom('custom', 1)">100%</span>
           <span class="pt-zoom-btn" @click="stepZoom(0.1)">＋</span>
           <span class="pt-zoom-btn" @click="stepZoom(-0.1)">－</span>
           <span class="pt-zoom-pct">{{ Math.round(displayScale * 100) }}%</span>
         </div>
-        <span class="pt-quick" :class="{ on: undoCan }" :title="'撤销 Ctrl+Z'" @click="undo()">↶ 撤销</span>
-        <span class="pt-quick" :class="{ on: redoCan }" :title="'重做 Ctrl+Shift+Z'" @click="redo()">↷ 重做</span>
+        <span class="pt-quick" :class="{ on: undoCan }" :title="$tt('撤销 Ctrl+Z')" @click="undo()">{{ $tt('↶ 撤销') }}</span>
+        <span class="pt-quick" :class="{ on: redoCan }" :title="$tt('重做 Ctrl+Shift+Z')" @click="redo()">{{ $tt('↷ 重做') }}</span>
         <div class="pt-actions">
-          <el-button size="small" @click="generateStandard" :icon="MagicStick">一键生成标准模板</el-button>
-          <el-button size="small" @click="previewInPlace" :icon="View">预览效果</el-button>
-          <el-button size="small" type="primary" @click="save" :loading="saving" :icon="Check">保存</el-button>
+          <el-button size="small" @click="generateStandard" :icon="MagicStick">{{ $tt('一键生成标准模板') }}</el-button>
+          <el-button size="small" @click="previewInPlace" :icon="View">{{ $tt('预览效果') }}</el-button>
+          <el-button size="small" type="primary" @click="save" :loading="saving" :icon="Check">{{ $tt('保存') }}</el-button>
         </div>
       </div>
       <div class="pt-tb-row pt-tb-row-sub">
         <div class="pt-tb-group">
-          <span class="pt-tb-cap">插入内容</span>
-          <span class="pt-tb-mini">行</span>
+          <span class="pt-tb-cap">{{ $tt('插入内容') }}</span>
+          <span class="pt-tb-mini">{{ $tt('行') }}</span>
           <el-input-number v-model="newTableRows" :min="1" :max="50" size="small" controls-position="right" class="pt-tb-num" />
-          <span class="pt-tb-mini">列</span>
+          <span class="pt-tb-mini">{{ $tt('列') }}</span>
           <el-input-number v-model="newTableCols" :min="1" :max="20" size="small" controls-position="right" class="pt-tb-num" />
-          <el-button size="small" type="primary" @click="addTable()">插入表格</el-button>
-          <el-button size="small" @click="addImageBlock()">图片</el-button>
-          <el-button size="small" @click="addQrBlock()">二维码</el-button>
-          <el-button size="small" @click="addTextBlock()">文本段</el-button>
+          <el-button size="small" type="primary" @click="addTable()">{{ $tt('插入表格') }}</el-button>
+          <el-button size="small" @click="addImageBlock()">{{ $tt('图片') }}</el-button>
+          <el-button size="small" @click="addQrBlock()">{{ $tt('二维码') }}</el-button>
+          <el-button size="small" @click="addTextBlock()">{{ $tt('文本段') }}</el-button>
         </div>
         <div class="pt-tb-group pt-tb-group-pos" v-if="selectedBlock && movable(selectedBlock.type)">
-          <span class="pt-tb-cap">选中：{{ blockTypeLabel(selectedBlock.type) }}</span>
-          <span class="pt-tb-mini">左</span>
+          <span class="pt-tb-cap">{{ $tt('选中：') }}{{ blockTypeLabel(selectedBlock.type) }}</span>
+          <span class="pt-tb-mini">{{ $tt('左') }}</span>
           <el-input-number v-model="sp.left" :min="0" :max="paperW" size="small" controls-position="right" class="pt-tb-num" @change="applyPosition" />
-          <span class="pt-tb-mini">上</span>
+          <span class="pt-tb-mini">{{ $tt('上') }}</span>
           <el-input-number v-model="sp.top" :min="0" :max="paperH" size="small" controls-position="right" class="pt-tb-num" @change="applyPosition" />
-          <span class="pt-tb-mini">宽</span>
+          <span class="pt-tb-mini">{{ $tt('宽') }}</span>
           <el-input-number v-model="sp.width" :min="10" :max="paperW" size="small" controls-position="right" class="pt-tb-num" @change="applySize" />
-          <span class="pt-tb-mini">高</span>
+          <span class="pt-tb-mini">{{ $tt('高') }}</span>
           <el-input-number v-model="sp.height" :min="6" :max="paperH" size="small" controls-position="right" class="pt-tb-num" :disabled="isTableBlock(selectedBlock.type)" @change="applySize" />
-          <span class="pt-tb-unit">{{ isTableBlock(selectedBlock.type) ? '毫米 · 表格高度随内容' : '毫米' }}</span>
+          <span class="pt-tb-unit">{{ isTableBlock(selectedBlock.type) ? $tt('毫米 · 表格高度随内容') : $tt('毫米') }}</span>
         </div>
-        <span v-else class="pt-tb-hint">选中元素后可在这一行调整位置与宽高 · 纸张 {{ paperLabel }}</span>
+        <span v-else class="pt-tb-hint">{{ $tt('选中元素后可在这一行调整位置与宽高 · 纸张') }} {{ paperLabel }}</span>
       </div>
     </div>
 
@@ -66,53 +66,53 @@
     <div v-show="mode === 'design'" class="pt-grid">
       <!-- 左：数据源 + 明细勾选 + 插入内容 -->
       <div class="pt-sidebar">
-        <div class="pt-sb-title">数据源 · 拖入单元格</div>
+        <div class="pt-sb-title">{{ $tt('数据源 · 拖入单元格') }}</div>
         <template v-for="g in fieldGroups" :key="g.key">
           <div class="pt-group">
             <div class="pt-group-name" @click="toggleGroup(g.key)">
               <span class="pt-arrow" :class="{ open: groupOpen[g.key] }"></span>{{ g.label }}
-              <span v-if="g.key === 'items'" class="pt-def">默认展开</span>
+              <span v-if="g.key === 'items'" class="pt-def">{{ $tt('默认展开') }}</span>
             </div>
             <div class="pt-chips" v-show="groupOpen[g.key]">
               <template v-if="g.fields.length">
                 <span v-for="f in g.fields" :key="g.key + (f.vkey || f.key)" class="pt-chip" :class="{ it: g.key === 'items' }"
                   draggable="true" @dragstart="onChipDragStart($event, f)" @click="insertFieldToCell(f)">
-                  {{ f.label }}
+                  {{ $tf(f.label) }}
                 </span>
               </template>
               <div v-else class="pt-chip-empty">
-                {{ g.key === 'items' ? '该单据无明细数据' : '暂无字段' }}
-                <el-button v-if="!hasFieldMap" size="small" text type="primary" @click="$emit('reload-fields')">重试</el-button>
+                {{ g.key === 'items' ? $tt('该单据无明细数据') : $tt('暂无字段') }}
+                <el-button v-if="!hasFieldMap" size="small" text type="primary" @click="$emit('reload-fields')">{{ $tt('重试') }}</el-button>
               </div>
             </div>
           </div>
         </template>
 
-        <div class="pt-sb-title" style="margin-top:10px;">明细区 · 勾选即生成</div>
+        <div class="pt-sb-title" style="margin-top:10px;">{{ $tt('明细区 · 勾选即生成') }}</div>
         <div class="pt-detail-list">
           <div v-for="row in itemFieldRows" :key="row.key" class="pt-detail-row" :class="{ on: row.checked }"
             :draggable="row.checked && !(aliasEdit && aliasEdit.key === row.key)" @dragstart="onDetailDragStart(row, $event)" @dragover.prevent @drop.prevent="onDetailDrop(row)">
             <span class="pt-detail-handle" :class="{ off: !row.checked }">≡</span>
-            <el-checkbox :model-value="row.checked" size="small" @change="toggleDetailField(row.key, $event)">{{ row.label }}</el-checkbox>
+            <el-checkbox :model-value="row.checked" size="small" @change="toggleDetailField(row.key, $event)">{{ $tf(row.label) }}</el-checkbox>
             <el-input v-if="aliasEdit && aliasEdit.key === row.key" v-model="aliasEdit.value" size="small" class="pt-alias-input"
-              placeholder="打印时叫法" @keydown.enter.prevent="commitAlias(row)" @keydown.esc.prevent="cancelAlias" @blur="commitAlias(row)" />
-            <span v-else class="pt-alias" :class="{ set: !!row.alias }" @click.stop="startAlias(row)">{{ row.alias || '改叫法' }}</span>
+              :placeholder="$tt('打印时叫法')" @keydown.enter.prevent="commitAlias(row)" @keydown.esc.prevent="cancelAlias" @blur="commitAlias(row)" />
+            <span v-else class="pt-alias" :class="{ set: !!row.alias }" @click.stop="startAlias(row)">{{ row.alias || $tt('改叫法') }}</span>
           </div>
-          <div v-if="!itemFieldRows.length" class="pt-chip-empty">该单据无明细字段</div>
+          <div v-if="!itemFieldRows.length" class="pt-chip-empty">{{ $tt('该单据无明细字段') }}</div>
         </div>
-        <div class="pt-hint">勾选明细字段即生成明细表；拖动 ≡ 调整列顺序；点「改叫法」可改打印时的列名，留空恢复系统原名；取消全部勾选会移除明细表</div>
-        <div class="pt-hint">字段拖进单元格完成绑定；单击单元格直接输入文字；插入表格与元素在顶部第二行；表格右键可增删单元格、加行列、合并与解除合并</div>
+        <div class="pt-hint">{{ $tt('勾选明细字段即生成明细表；拖动 ≡ 调整列顺序；点「改叫法」可改打印时的列名，留空恢复系统原名；取消全部勾选会移除明细表') }}</div>
+        <div class="pt-hint">{{ $tt('字段拖进单元格完成绑定；单击单元格直接输入文字；插入表格与元素在顶部第二行；表格右键可增删单元格、加行列、合并与解除合并') }}</div>
 
         <!-- 【2026-11-25】工序区：一个字段清单，勾工序字段出工序列，勾物料字段把物料行挂到每道工序下面 -->
         <template v-if="fields.operations.length">
-          <div class="pt-sb-title" style="margin-top:10px;">工序区 · 勾选即生成</div>
+          <div class="pt-sb-title" style="margin-top:10px;">{{ $tt('工序区 · 勾选即生成') }}</div>
           <div class="pt-detail-list">
             <div v-for="row in opFieldRows" :key="row.src + ':' + row.key" class="pt-detail-row" :class="{ on: row.checked }">
-              <el-checkbox :model-value="row.checked" size="small" @change="toggleOpField(row.key, row.src, $event)">{{ row.label }}</el-checkbox>
+              <el-checkbox :model-value="row.checked" size="small" @change="toggleOpField(row.key, row.src, $event)">{{ $tf(row.label) }}</el-checkbox>
             </div>
-            <div v-if="!opFieldRows.length" class="pt-chip-empty">该单据无工序字段</div>
+            <div v-if="!opFieldRows.length" class="pt-chip-empty">{{ $tt('该单据无工序字段') }}</div>
           </div>
-          <div class="pt-hint">勾工序字段生成工序表；勾物料字段会把物料行挂到每道工序下面；取消勾选即移除该列</div>
+          <div class="pt-hint">{{ $tt('勾工序字段生成工序表；勾物料字段会把物料行挂到每道工序下面；取消勾选即移除该列') }}</div>
         </template>
       </div>
 
@@ -124,8 +124,8 @@
           <span v-for="(gv, i) in guides.v" :key="'gv' + i" class="pt-guide v" :style="{ left: gv * MM_TO_PX + 'px' }"></span>
           <span v-for="(gh, i) in guides.h" :key="'gh' + i" class="pt-guide h" :style="{ top: gh * MM_TO_PX + 'px' }"></span>
           <div v-if="!blocks.length" class="pt-empty-guide">
-            <div class="pt-eg-title">从左侧插入表格，开始搭建版面</div>
-            <div class="pt-eg-sub">填好行数与列数插入表格 · 左侧勾选明细字段即成明细表 · 字段拖进单元格绑定</div>
+            <div class="pt-eg-title">{{ $tt('从左侧插入表格，开始搭建版面') }}</div>
+            <div class="pt-eg-sub">{{ $tt('填好行数与列数插入表格 · 左侧勾选明细字段即成明细表 · 字段拖进单元格绑定') }}</div>
           </div>
           <div v-for="(b, bi) in blocks" :key="b.id" :data-id="b.id"
             :class="['pt-block', 'pt-block-' + b.type, { selected: selectedId === b.id }]"
@@ -145,12 +145,12 @@
           <textarea v-if="cellEdit" ref="cellEditorRef" class="pt-cell-editor" :style="cellEditStyle" v-model="cellEdit.value"
             @keydown.enter.exact.prevent="commitCellEdit" @keydown.esc.stop.prevent="cancelCellEdit"></textarea>
           <div v-if="cellEdit && cellEdit.kind === 'gridText'" class="pt-cell-toolbar" :style="cellToolbarStyle">
-            <span class="pt-ct-label">字号</span>
-            <el-select :model-value="cellFontPt" size="small" style="width:82px" filterable allow-create placeholder="跟随" @change="setCellFontSize">
+            <span class="pt-ct-label">{{ $tt('字号') }}</span>
+            <el-select :model-value="cellFontPt" size="small" style="width:82px" filterable allow-create :placeholder="$tt('跟随')" @change="setCellFontSize">
               <el-option v-for="s in tableFontSizes" :key="s" :label="s + 'pt'" :value="s" />
             </el-select>
-            <span class="pt-ct-label">字体</span>
-            <el-select :model-value="cellFontFamily" size="small" style="width:104px" filterable allow-create clearable placeholder="跟随" @change="setCellFontFamily">
+            <span class="pt-ct-label">{{ $tt('字体') }}</span>
+            <el-select :model-value="cellFontFamily" size="small" style="width:104px" filterable allow-create clearable :placeholder="$tt('跟随')" @change="setCellFontFamily">
               <el-option v-for="f in fontFamilies" :key="f.value" :label="f.label" :value="f.value" />
             </el-select>
           </div>
@@ -160,55 +160,55 @@
 
       <!-- 右：属性面板 -->
       <div class="pt-props">
-        <div class="pt-props-title">属性面板</div>
-        <div v-if="!selectedBlock" class="pt-empty">请选中一个元素</div>
+        <div class="pt-props-title">{{ $tt('属性面板') }}</div>
+        <div v-if="!selectedBlock" class="pt-empty">{{ $tt('请选中一个元素') }}</div>
         <template v-else>
           <div class="pt-prop-row">
-            <span class="pt-prop-label">元素</span>
+            <span class="pt-prop-label">{{ $tt('元素') }}</span>
             <span class="pt-block-tag">{{ blockTypeLabel(selectedBlock.type) }}</span>
-            <el-button size="small" text type="danger" @click="deleteBlock">删除</el-button>
+            <el-button size="small" text type="danger" @click="deleteBlock">{{ $tt('删除') }}</el-button>
           </div>
 
           <!-- 层级 -->
           <div class="pt-prop-row" v-if="movable(selectedBlock.type) && selectedBlock.type !== 'image'">
-            <span class="pt-prop-label">层级</span>
+            <span class="pt-prop-label">{{ $tt('层级') }}</span>
             <div class="pt-seg">
-              <span @click="zOrder('up')">上移</span>
-              <span @click="zOrder('down')">下移</span>
-              <span @click="zOrder('top')">置顶</span>
-              <span @click="zOrder('bottom')">置底</span>
+              <span @click="zOrder('up')">{{ $tt('上移') }}</span>
+              <span @click="zOrder('down')">{{ $tt('下移') }}</span>
+              <span @click="zOrder('top')">{{ $tt('置顶') }}</span>
+              <span @click="zOrder('bottom')">{{ $tt('置底') }}</span>
             </div>
           </div>
 
           <!-- 文本段属性 -->
           <template v-if="selectedBlock.type === 'text'">
             <div class="pt-prop-row">
-              <span class="pt-prop-label">编辑</span>
-              <el-button size="small" @click="editTextBlock(selectedBlock)">编辑内容</el-button>
+              <span class="pt-prop-label">{{ $tt('编辑') }}</span>
+              <el-button size="small" @click="editTextBlock(selectedBlock)">{{ $tt('编辑内容') }}</el-button>
             </div>
             <div class="pt-prop-row">
-              <span class="pt-prop-label">字号</span>
+              <span class="pt-prop-label">{{ $tt('字号') }}</span>
               <el-select v-model="sp.fontSize" size="small" style="width:90px" filterable allow-create @change="applyTextStyle">
                 <el-option v-for="s in fontSizes" :key="s" :label="s + 'pt'" :value="s" />
               </el-select>
               <el-button size="small" :type="sp.fontWeight === 'bold' ? 'primary' : 'default'" @click="toggleBold"><b>B</b></el-button>
             </div>
             <div class="pt-prop-row">
-              <span class="pt-prop-label">字体</span>
-              <el-select v-model="sp.fontFamily" size="small" style="width:150px" filterable allow-create clearable placeholder="跟随默认" @change="applyTextStyle">
+              <span class="pt-prop-label">{{ $tt('字体') }}</span>
+              <el-select v-model="sp.fontFamily" size="small" style="width:150px" filterable allow-create clearable :placeholder="$tt('跟随默认')" @change="applyTextStyle">
                 <el-option v-for="f in fontFamilies" :key="f.value" :label="f.label" :value="f.value" />
               </el-select>
             </div>
             <div class="pt-prop-row">
-              <span class="pt-prop-label">对齐</span>
+              <span class="pt-prop-label">{{ $tt('对齐') }}</span>
               <div class="pt-seg">
-                <span :class="{ on: sp.textAlign === 'left' }" @click="setAlign('left')">左</span>
-                <span :class="{ on: sp.textAlign === 'center' }" @click="setAlign('center')">中</span>
-                <span :class="{ on: sp.textAlign === 'right' }" @click="setAlign('right')">右</span>
+                <span :class="{ on: sp.textAlign === 'left' }" @click="setAlign('left')">{{ $tt('左') }}</span>
+                <span :class="{ on: sp.textAlign === 'center' }" @click="setAlign('center')">{{ $tt('中') }}</span>
+                <span :class="{ on: sp.textAlign === 'right' }" @click="setAlign('right')">{{ $tt('右') }}</span>
               </div>
             </div>
             <div class="pt-prop-row">
-              <span class="pt-prop-label">字色</span>
+              <span class="pt-prop-label">{{ $tt('字色') }}</span>
               <el-color-picker v-model="sp.color" size="small" @change="applyTextStyle" />
             </div>
           </template>
@@ -216,89 +216,89 @@
           <!-- 图片属性 -->
           <template v-if="selectedBlock.type === 'image'">
             <div class="pt-prop-row">
-              <span class="pt-prop-label">图片</span>
-              <el-button size="small" @click="triggerImageUpload">更换图片</el-button>
-              <el-button size="small" @click="clearImage">移除</el-button>
+              <span class="pt-prop-label">{{ $tt('图片') }}</span>
+              <el-button size="small" @click="triggerImageUpload">{{ $tt('更换图片') }}</el-button>
+              <el-button size="small" @click="clearImage">{{ $tt('移除') }}</el-button>
             </div>
             <div class="pt-prop-row">
-              <span class="pt-prop-label">外部地址</span>
-              <el-input v-model="imageUrlInput" size="small" placeholder="粘贴图片地址回车" @keyup.enter="applyImageUrl" />
+              <span class="pt-prop-label">{{ $tt('外部地址') }}</span>
+              <el-input v-model="imageUrlInput" size="small" :placeholder="$tt('粘贴图片地址回车')" @keyup.enter="applyImageUrl" />
             </div>
             <div class="pt-prop-row">
-              <span class="pt-prop-label">保持比例</span>
+              <span class="pt-prop-label">{{ $tt('保持比例') }}</span>
               <el-switch v-model="sp.keepRatio" @change="applyImageStyle" />
             </div>
             <div class="pt-prop-row">
-              <span class="pt-prop-label">图片层级</span>
-              <el-button size="small" @click="sendImageBack">衬于文字下方</el-button>
-              <el-button size="small" @click="sendImageFront">浮于文字上方</el-button>
+              <span class="pt-prop-label">{{ $tt('图片层级') }}</span>
+              <el-button size="small" @click="sendImageBack">{{ $tt('衬于文字下方') }}</el-button>
+              <el-button size="small" @click="sendImageFront">{{ $tt('浮于文字上方') }}</el-button>
             </div>
-            <div class="pt-prop-note">Logo 默认衬于文字下方，不遮挡表头字段</div>
+            <div class="pt-prop-note">{{ $tt('Logo 默认衬于文字下方，不遮挡表头字段') }}</div>
           </template>
 
           <!-- 布局表格属性 -->
           <template v-if="selectedBlock.type === 'grid'">
             <div class="pt-prop-row">
-              <span class="pt-prop-label">边框</span>
+              <span class="pt-prop-label">{{ $tt('边框') }}</span>
               <div class="pt-seg">
-                <span :class="{ on: gridBorderMode === 'all' }" @click="setGridBorder('all')">全边框</span>
-                <span :class="{ on: gridBorderMode === 'outer' }" @click="setGridBorder('outer')">仅外框</span>
-                <span :class="{ on: gridBorderMode === 'none' }" @click="setGridBorder('none')">无边框</span>
+                <span :class="{ on: gridBorderMode === 'all' }" @click="setGridBorder('all')">{{ $tt('全边框') }}</span>
+                <span :class="{ on: gridBorderMode === 'outer' }" @click="setGridBorder('outer')">{{ $tt('仅外框') }}</span>
+                <span :class="{ on: gridBorderMode === 'none' }" @click="setGridBorder('none')">{{ $tt('无边框') }}</span>
               </div>
             </div>
             <div class="pt-prop-row">
-              <span class="pt-prop-label">粗细</span>
+              <span class="pt-prop-label">{{ $tt('粗细') }}</span>
               <el-select v-model="sp.borderWidth" size="small" style="width:80px" filterable allow-create @change="applyBorder">
                 <el-option v-for="w in borderWidths.filter(x => x > 0)" :key="w" :label="w + 'pt'" :value="w" />
               </el-select>
               <el-color-picker v-model="sp.borderColor" size="small" @change="applyBorder" />
             </div>
             <div class="pt-prop-row">
-              <span class="pt-prop-label">行高</span>
+              <span class="pt-prop-label">{{ $tt('行高') }}</span>
               <el-input-number v-model="gridRowHeight" size="small" :min="4" :max="30" style="width:110px" @change="applyGridRowHeight" />
-              <span class="pt-unit">毫米</span>
+              <span class="pt-unit">{{ $tt('毫米') }}</span>
             </div>
             <div class="pt-prop-row">
-              <span class="pt-prop-label">字号</span>
+              <span class="pt-prop-label">{{ $tt('字号') }}</span>
               <el-select v-model="gridFontPt" size="small" style="width:100px" filterable allow-create @change="applyGridFontPt">
                 <el-option v-for="s in tableFontSizes" :key="s" :label="s + 'pt'" :value="s" />
               </el-select>
             </div>
             <div class="pt-prop-row">
-              <span class="pt-prop-label">字体</span>
-              <el-select v-model="gridFontFamily" size="small" style="width:150px" filterable allow-create clearable placeholder="跟随默认" @change="applyGridFontFamily">
+              <span class="pt-prop-label">{{ $tt('字体') }}</span>
+              <el-select v-model="gridFontFamily" size="small" style="width:150px" filterable allow-create clearable :placeholder="$tt('跟随默认')" @change="applyGridFontFamily">
                 <el-option v-for="f in fontFamilies" :key="f.value" :label="f.label" :value="f.value" />
               </el-select>
             </div>
             <div class="pt-prop-row">
-              <span class="pt-prop-label">内边距</span>
+              <span class="pt-prop-label">{{ $tt('内边距') }}</span>
               <el-input-number v-model="gridPadMM" size="small" :min="0" :max="10" :step="0.5" style="width:100px" @change="applyGridPad" />
-              <span class="pt-unit">毫米</span>
+              <span class="pt-unit">{{ $tt('毫米') }}</span>
               <div class="pt-seg">
                 <span :class="{ on: gridPadMM === 1 }" @click="setGridPad(1)">1</span>
                 <span :class="{ on: gridPadMM === 2 }" @click="setGridPad(2)">2</span>
                 <span :class="{ on: gridPadMM === 3 }" @click="setGridPad(3)">3</span>
               </div>
             </div>
-            <div class="pt-prop-note">单击单元格直接输入文字；拖左侧字段进单元格绑定；右键单元格可增删单元格、合并与解除合并、加行列</div>
+            <div class="pt-prop-note">{{ $tt('单击单元格直接输入文字；拖左侧字段进单元格绑定；右键单元格可增删单元格、合并与解除合并、加行列') }}</div>
             <template v-if="selectedCell">
-              <div class="pt-prop-row"><span class="pt-prop-label">单元格</span><span class="pt-block-tag">第{{ selectedCell.r + 1 }}行 第{{ selectedCell.c + 1 }}格</span></div>
+              <div class="pt-prop-row"><span class="pt-prop-label">{{ $tt('单元格') }}</span><span class="pt-block-tag">{{ $tt('第') }}{{ selectedCell.r + 1 }}{{ $tt('行 第') }}{{ selectedCell.c + 1 }}{{ $tt('格') }}</span></div>
               <div class="pt-prop-row pt-cell-border-row">
-                <span class="pt-prop-label">边框</span>
+                <span class="pt-prop-label">{{ $tt('边框') }}</span>
                 <div class="pt-seg">
-                  <span :class="{ on: cellBorderAll === 'follow' }" @click="setCellBorderAll(null)">跟随整表</span>
-                  <span :class="{ on: cellBorderAll === 'on' }" @click="setCellBorderAll(1)">全有</span>
-                  <span :class="{ on: cellBorderAll === 'off' }" @click="setCellBorderAll(0)">全无</span>
+                  <span :class="{ on: cellBorderAll === 'follow' }" @click="setCellBorderAll(null)">{{ $tt('跟随整表') }}</span>
+                  <span :class="{ on: cellBorderAll === 'on' }" @click="setCellBorderAll(1)">{{ $tt('全有') }}</span>
+                  <span :class="{ on: cellBorderAll === 'off' }" @click="setCellBorderAll(0)">{{ $tt('全无') }}</span>
                 </div>
               </div>
               <div class="pt-prop-row pt-cell-side-row">
-                <span class="pt-prop-label pt-prop-label-mini">上</span>
+                <span class="pt-prop-label pt-prop-label-mini">{{ $tt('上') }}</span>
                 <el-select :model-value="cellSide('t')" size="small" style="width:96px" @change="v => setCellSide('t', v)">
                   <el-option label="跟随整表" value="" />
                   <el-option label="有边框" value="1" />
                   <el-option label="无边框" value="0" />
                 </el-select>
-                <span class="pt-prop-label pt-prop-label-mini">下</span>
+                <span class="pt-prop-label pt-prop-label-mini">{{ $tt('下') }}</span>
                 <el-select :model-value="cellSide('b')" size="small" style="width:96px" @change="v => setCellSide('b', v)">
                   <el-option label="跟随整表" value="" />
                   <el-option label="有边框" value="1" />
@@ -306,13 +306,13 @@
                 </el-select>
               </div>
               <div class="pt-prop-row pt-cell-side-row">
-                <span class="pt-prop-label pt-prop-label-mini">左</span>
+                <span class="pt-prop-label pt-prop-label-mini">{{ $tt('左') }}</span>
                 <el-select :model-value="cellSide('l')" size="small" style="width:96px" @change="v => setCellSide('l', v)">
                   <el-option label="跟随整表" value="" />
                   <el-option label="有边框" value="1" />
                   <el-option label="无边框" value="0" />
                 </el-select>
-                <span class="pt-prop-label pt-prop-label-mini">右</span>
+                <span class="pt-prop-label pt-prop-label-mini">{{ $tt('右') }}</span>
                 <el-select :model-value="cellSide('r')" size="small" style="width:96px" @change="v => setCellSide('r', v)">
                   <el-option label="跟随整表" value="" />
                   <el-option label="有边框" value="1" />
@@ -320,217 +320,217 @@
                 </el-select>
               </div>
               <div class="pt-prop-row pt-cell-font-row">
-                <span class="pt-prop-label">本格字号</span>
-                <el-select :model-value="cellFontPt" size="small" style="width:104px" filterable allow-create clearable placeholder="跟随整表" @change="setCellFontSize">
+                <span class="pt-prop-label">{{ $tt('本格字号') }}</span>
+                <el-select :model-value="cellFontPt" size="small" style="width:104px" filterable allow-create clearable :placeholder="$tt('跟随整表')" @change="setCellFontSize">
                   <el-option v-for="s in tableFontSizes" :key="s" :label="s + 'pt'" :value="s" />
                 </el-select>
                 <span class="pt-unit">pt</span>
               </div>
               <div class="pt-prop-row pt-cell-font-row">
-                <span class="pt-prop-label">本格字体</span>
-                <el-select :model-value="cellFontFamily" size="small" style="width:150px" filterable allow-create clearable placeholder="跟随整表" @change="setCellFontFamily">
+                <span class="pt-prop-label">{{ $tt('本格字体') }}</span>
+                <el-select :model-value="cellFontFamily" size="small" style="width:150px" filterable allow-create clearable :placeholder="$tt('跟随整表')" @change="setCellFontFamily">
                   <el-option v-for="f in fontFamilies" :key="f.value" :label="f.label" :value="f.value" />
                 </el-select>
               </div>
               <div class="pt-prop-row">
-                <span class="pt-prop-label">对齐</span>
+                <span class="pt-prop-label">{{ $tt('对齐') }}</span>
                 <div class="pt-seg">
-                  <span :class="{ on: cellAlign === 'left' }" @click="setCellAlign('left')">左</span>
-                  <span :class="{ on: cellAlign === 'center' }" @click="setCellAlign('center')">中</span>
-                  <span :class="{ on: cellAlign === 'right' }" @click="setCellAlign('right')">右</span>
+                  <span :class="{ on: cellAlign === 'left' }" @click="setCellAlign('left')">{{ $tt('左') }}</span>
+                  <span :class="{ on: cellAlign === 'center' }" @click="setCellAlign('center')">{{ $tt('中') }}</span>
+                  <span :class="{ on: cellAlign === 'right' }" @click="setCellAlign('right')">{{ $tt('右') }}</span>
                 </div>
               </div>
               <div class="pt-prop-row">
-                <span class="pt-prop-label">本格边距</span>
+                <span class="pt-prop-label">{{ $tt('本格边距') }}</span>
                 <el-input-number v-model="gridCellPadMM" size="small" :min="0" :max="10" :step="0.5" style="width:100px" @change="applyGridCellPad" />
-                <span class="pt-unit">毫米</span>
-                <el-button size="small" text @click="applyGridCellPadToRow">整行</el-button>
-                <el-button size="small" text @click="clearGridCellPad">跟随整表</el-button>
+                <span class="pt-unit">{{ $tt('毫米') }}</span>
+                <el-button size="small" text @click="applyGridCellPadToRow">{{ $tt('整行') }}</el-button>
+                <el-button size="small" text @click="clearGridCellPad">{{ $tt('跟随整表') }}</el-button>
               </div>
               <div class="pt-prop-row">
-                <span class="pt-prop-label">格式</span>
+                <span class="pt-prop-label">{{ $tt('格式') }}</span>
                 <el-select :model-value="cellSelFmt" size="small" style="width:120px" @change="setCellFmt">
                   <el-option v-for="o in fmtOptions" :key="o.value" :label="o.label" :value="o.value" />
                 </el-select>
               </div>
               <div class="pt-prop-row">
-                <span class="pt-prop-label">解除绑定</span>
-                <el-button size="small" @click="clearCellBind">清除</el-button>
+                <span class="pt-prop-label">{{ $tt('解除绑定') }}</span>
+                <el-button size="small" @click="clearCellBind">{{ $tt('清除') }}</el-button>
               </div>
             </template>
           </template>
 
           <!-- 数据表格属性 -->
           <template v-if="selectedBlock.type === 'dataTable'">
-            <div class="pt-sec">明细行</div>
+            <div class="pt-sec">{{ $tt('明细行') }}</div>
             <div class="pt-prop-row">
-              <span class="pt-prop-label">行数</span>
+              <span class="pt-prop-label">{{ $tt('行数') }}</span>
               <div class="pt-seg">
-                <span :class="{ on: dc.rowMode === 'auto' }" @click="setRowMode('auto')">按实际行数</span>
-                <span :class="{ on: dc.rowMode === 'fixed' }" @click="setRowMode('fixed')">每页固定行数</span>
+                <span :class="{ on: dc.rowMode === 'auto' }" @click="setRowMode('auto')">{{ $tt('按实际行数') }}</span>
+                <span :class="{ on: dc.rowMode === 'fixed' }" @click="setRowMode('fixed')">{{ $tt('每页固定行数') }}</span>
               </div>
             </div>
             <div class="pt-prop-row" v-if="dc.rowMode === 'fixed'">
-              <span class="pt-prop-label">行数</span>
+              <span class="pt-prop-label">{{ $tt('行数') }}</span>
               <el-input-number v-model="dc.fixedRows" size="small" :min="1" :max="50" style="width:100px" @change="touchDc" />
             </div>
             <div class="pt-prop-row">
-              <span class="pt-prop-label">行高</span>
+              <span class="pt-prop-label">{{ $tt('行高') }}</span>
               <div class="pt-seg">
-                <span :class="{ on: !dc.rowAuto }" @click="setRowAuto(false)">固定</span>
-                <span :class="{ on: dc.rowAuto }" @click="setRowAuto(true)">自适应</span>
+                <span :class="{ on: !dc.rowAuto }" @click="setRowAuto(false)">{{ $tt('固定') }}</span>
+                <span :class="{ on: dc.rowAuto }" @click="setRowAuto(true)">{{ $tt('自适应') }}</span>
               </div>
               <el-input-number v-if="!dc.rowAuto" v-model="dc.rowHeight" size="small" :min="4" :max="30" style="width:100px" @change="touchDc" />
-              <span v-if="!dc.rowAuto" class="pt-unit">毫米</span>
+              <span v-if="!dc.rowAuto" class="pt-unit">{{ $tt('毫米') }}</span>
             </div>
 
-            <div class="pt-sec">边框</div>
+            <div class="pt-sec">{{ $tt('边框') }}</div>
             <div class="pt-prop-row">
-              <span class="pt-prop-label">样式</span>
+              <span class="pt-prop-label">{{ $tt('样式') }}</span>
               <div class="pt-seg">
-                <span :class="{ on: dc.borderMode === 'all' }" @click="setDcBorder('all')">全边框</span>
-                <span :class="{ on: dc.borderMode === 'outer' }" @click="setDcBorder('outer')">仅外框</span>
-                <span :class="{ on: dc.borderMode === 'none' }" @click="setDcBorder('none')">无边框</span>
+                <span :class="{ on: dc.borderMode === 'all' }" @click="setDcBorder('all')">{{ $tt('全边框') }}</span>
+                <span :class="{ on: dc.borderMode === 'outer' }" @click="setDcBorder('outer')">{{ $tt('仅外框') }}</span>
+                <span :class="{ on: dc.borderMode === 'none' }" @click="setDcBorder('none')">{{ $tt('无边框') }}</span>
               </div>
             </div>
             <div class="pt-prop-row" v-if="dc.borderMode !== 'none'">
-              <span class="pt-prop-label">粗细</span>
+              <span class="pt-prop-label">{{ $tt('粗细') }}</span>
               <el-select v-model="dc.borderWidth" size="small" style="width:80px" filterable allow-create @change="touchDc">
                 <el-option v-for="w in borderWidths.filter(x => x > 0)" :key="w" :label="w + 'pt'" :value="w" />
               </el-select>
               <el-color-picker v-model="dc.borderColor" size="small" @change="touchDc" />
             </div>
 
-            <div class="pt-sec">字号</div>
+            <div class="pt-sec">{{ $tt('字号') }}</div>
             <div class="pt-prop-row">
               <el-select v-model="dc.fontPt" size="small" style="width:100px" filterable allow-create @change="touchDc">
                 <el-option v-for="s in tableFontSizes" :key="s" :label="s + 'pt'" :value="s" />
               </el-select>
-              <el-select v-model="dc.fontFamily" size="small" style="width:150px" filterable allow-create clearable placeholder="跟随默认" @change="touchDc">
+              <el-select v-model="dc.fontFamily" size="small" style="width:150px" filterable allow-create clearable :placeholder="$tt('跟随默认')" @change="touchDc">
                 <el-option v-for="f in fontFamilies" :key="f.value" :label="f.label" :value="f.value" />
               </el-select>
             </div>
 
-            <div class="pt-sec">内容边距</div>
+            <div class="pt-sec">{{ $tt('内容边距') }}</div>
             <div class="pt-prop-row">
-              <span class="pt-prop-label">表头</span>
+              <span class="pt-prop-label">{{ $tt('表头') }}</span>
               <el-input-number v-model="dtThPadMM" size="small" :min="0" :max="10" :step="0.5" style="width:100px" @change="applyDtThPad" />
-              <span class="pt-unit">毫米</span>
-              <span class="pt-prop-label">明细</span>
+              <span class="pt-unit">{{ $tt('毫米') }}</span>
+              <span class="pt-prop-label">{{ $tt('明细') }}</span>
               <el-input-number v-model="dtBodyPadMM" size="small" :min="0" :max="10" :step="0.5" style="width:100px" @change="applyDtBodyPad" />
-              <span class="pt-unit">毫米</span>
+              <span class="pt-unit">{{ $tt('毫米') }}</span>
             </div>
 
-            <div class="pt-sec">列设置</div>
-            <div class="pt-prop-note">按住列名左侧手柄上下拖动，即可调整列顺序</div>
+            <div class="pt-sec">{{ $tt('列设置') }}</div>
+            <div class="pt-prop-note">{{ $tt('按住列名左侧手柄上下拖动，即可调整列顺序') }}</div>
             <div v-for="(col, ci) in dc.cols" :key="ci" class="pt-col-row" @dragover.prevent @drop.prevent="onColDrop(ci)">
-              <span class="pt-col-drag" draggable="true" title="拖动调整列顺序" @dragstart="onColDragStart(ci, $event)">⋮⋮</span>
+              <span class="pt-col-drag" draggable="true" :title="$tt('拖动调整列顺序')" @dragstart="onColDragStart(ci, $event)">⋮⋮</span>
               <span class="pt-col-idx">{{ ci + 1 }}</span>
-              <el-input v-model="col.label" size="small" style="width:86px" placeholder="列名" @change="touchDc" />
-              <el-select v-model="col.bind" size="small" style="width:110px" clearable placeholder="绑定字段" @change="onColBindChange(col)">
+              <el-input v-model="col.label" size="small" style="width:86px" :placeholder="$tt('列名')" @change="touchDc" />
+              <el-select v-model="col.bind" size="small" style="width:110px" clearable :placeholder="$tt('绑定字段')" @change="onColBindChange(col)">
                 <el-option v-for="f in fields.items" :key="f.key" :label="f.label" :value="f.key" />
               </el-select>
               <el-select v-model="col.fmt" size="small" style="width:96px" @change="touchDc">
                 <el-option v-for="o in fmtOptions" :key="o.value" :label="o.label" :value="o.value" />
               </el-select>
-              <el-button size="small" text type="danger" @click="delCol(ci)">删</el-button>
+              <el-button size="small" text type="danger" @click="delCol(ci)">{{ $tt('删') }}</el-button>
             </div>
             <div class="pt-prop-row">
-              <el-button size="small" @click="insCol(-1)">左侧加列</el-button>
-              <el-button size="small" @click="insCol(1)">右侧加列</el-button>
-              <span class="pt-unit">列数上限 20</span>
+              <el-button size="small" @click="insCol(-1)">{{ $tt('左侧加列') }}</el-button>
+              <el-button size="small" @click="insCol(1)">{{ $tt('右侧加列') }}</el-button>
+              <span class="pt-unit">{{ $tt('列数上限 20') }}</span>
             </div>
 
-            <div class="pt-sec">合计行</div>
+            <div class="pt-sec">{{ $tt('合计行') }}</div>
             <div class="pt-prop-row">
               <el-switch v-model="dc.totalOn" @change="touchDc" />
-              <span class="pt-unit">勾选求和的列</span>
+              <span class="pt-unit">{{ $tt('勾选求和的列') }}</span>
             </div>
             <div class="pt-prop-row" v-if="dc.totalOn">
               <el-checkbox-group v-model="dc.totalCols" @change="touchDc">
-                <el-checkbox v-for="(col, ci) in dc.cols" :key="ci" :value="ci" :label="ci" class="pt-ck">{{ col.label || ('第' + (ci + 1) + '列') }}</el-checkbox>
+                <el-checkbox v-for="(col, ci) in dc.cols" :key="ci" :value="ci" :label="ci" class="pt-ck">{{ col.label || ($tt('第') + (ci + 1) + $tt('列')) }}</el-checkbox>
               </el-checkbox-group>
             </div>
             <div class="pt-prop-row" v-if="dc.totalOn">
-              <span class="pt-prop-label">金额大写</span>
+              <span class="pt-prop-label">{{ $tt('金额大写') }}</span>
               <el-switch v-model="dc.totalRmb" :disabled="!dc.totalCols.length" @change="touchDc" />
-              <span class="pt-unit" v-if="dc.totalCols.length">按第一个合计列生成</span>
-              <span class="pt-unit" v-else>先勾选要合计的列</span>
+              <span class="pt-unit" v-if="dc.totalCols.length">{{ $tt('按第一个合计列生成') }}</span>
+              <span class="pt-unit" v-else>{{ $tt('先勾选要合计的列') }}</span>
             </div>
 
-            <div class="pt-sec">分组统计</div>
+            <div class="pt-sec">{{ $tt('分组统计') }}</div>
             <div class="pt-prop-row">
               <el-switch v-model="dc.groupOn" @change="touchDc" />
               <template v-if="dc.groupOn">
-                <el-select v-model="dc.groupCol" size="small" style="width:110px" placeholder="分组字段" @change="touchDc">
+                <el-select v-model="dc.groupCol" size="small" style="width:110px" :placeholder="$tt('分组字段')" @change="touchDc">
                   <el-option v-for="(col, ci) in dc.cols" :key="ci" :label="col.label" :value="ci" />
                 </el-select>
-                <el-switch v-model="dc.groupTotalOn" active-text="小计" @change="touchDc" />
+                <el-switch v-model="dc.groupTotalOn" :active-text="$tt('小计')" @change="touchDc" />
               </template>
             </div>
-            <div class="pt-prop-note" v-if="dc.groupOn">组头显示分组字段值；小计按合计列设置汇总</div>
-            <div class="pt-prop-note">明细行打印时按单据明细条数自动展开；固定行数不足时补空行</div>
+            <div class="pt-prop-note" v-if="dc.groupOn">{{ $tt('组头显示分组字段值；小计按合计列设置汇总') }}</div>
+            <div class="pt-prop-note">{{ $tt('明细行打印时按单据明细条数自动展开；固定行数不足时补空行') }}</div>
           </template>
 
           <!-- 【2026-11-25】工序表属性：三种版式 + 列设置 + 边框字号 -->
           <template v-if="selectedBlock.type === 'opTable'">
-            <div class="pt-sec">版式</div>
+            <div class="pt-sec">{{ $tt('版式') }}</div>
             <div class="pt-prop-row">
               <div class="pt-seg">
-                <span :class="{ on: oc.mode === 'rows' }" @click="setOpMode('rows')">一行一道工序</span>
-                <span :class="{ on: oc.mode === 'detail' }" @click="setOpMode('detail')">明细表式</span>
-                <span :class="{ on: oc.mode === 'custom' }" @click="setOpMode('custom')">工序名称 + 自定义内容</span>
+                <span :class="{ on: oc.mode === 'rows' }" @click="setOpMode('rows')">{{ $tt('一行一道工序') }}</span>
+                <span :class="{ on: oc.mode === 'detail' }" @click="setOpMode('detail')">{{ $tt('明细表式') }}</span>
+                <span :class="{ on: oc.mode === 'custom' }" @click="setOpMode('custom')">{{ $tt('工序名称 + 自定义内容') }}</span>
               </div>
             </div>
-            <div class="pt-prop-note" v-if="oc.mode === 'detail'">工序名称固定首列并合并；勾了物料字段时，每道工序下展开全部物料行</div>
-            <div class="pt-prop-note" v-if="oc.mode === 'custom'">每道工序占多行，一行一个字段；空值也占行，左列工序名称合并</div>
+            <div class="pt-prop-note" v-if="oc.mode === 'detail'">{{ $tt('工序名称固定首列并合并；勾了物料字段时，每道工序下展开全部物料行') }}</div>
+            <div class="pt-prop-note" v-if="oc.mode === 'custom'">{{ $tt('每道工序占多行，一行一个字段；空值也占行，左列工序名称合并') }}</div>
 
-            <div class="pt-sec">列设置</div>
-            <div class="pt-prop-note">字段在左侧「工序区」勾选增删；物料字段勾选后自动切到明细表式</div>
+            <div class="pt-sec">{{ $tt('列设置') }}</div>
+            <div class="pt-prop-note">{{ $tt('字段在左侧「工序区」勾选增删；物料字段勾选后自动切到明细表式') }}</div>
             <div v-for="(col, ci) in oc.cols" :key="ci" class="pt-col-row">
               <span class="pt-col-idx">{{ ci + 1 }}</span>
-              <el-input v-model="col.label" size="small" style="width:96px" placeholder="列名" @change="syncToSource" />
-              <span class="pt-unit">{{ col.src === 'item' ? '物料' : '工序' }}</span>
-              <span v-if="col.bind === 'operationName' && col.src === 'operation'" class="pt-unit">固定首列</span>
-              <el-button v-else size="small" text type="danger" @click="removeOpCol(ci)">删</el-button>
+              <el-input v-model="col.label" size="small" style="width:96px" :placeholder="$tt('列名')" @change="syncToSource" />
+              <span class="pt-unit">{{ col.src === 'item' ? $tt('物料') : $tt('工序') }}</span>
+              <span v-if="col.bind === 'operationName' && col.src === 'operation'" class="pt-unit">{{ $tt('固定首列') }}</span>
+              <el-button v-else size="small" text type="danger" @click="removeOpCol(ci)">{{ $tt('删') }}</el-button>
             </div>
 
-            <div class="pt-sec">边框</div>
+            <div class="pt-sec">{{ $tt('边框') }}</div>
             <div class="pt-prop-row">
-              <span class="pt-prop-label">样式</span>
+              <span class="pt-prop-label">{{ $tt('样式') }}</span>
               <div class="pt-seg">
-                <span :class="{ on: oc.borderMode === 'all' }" @click="oc.borderMode = 'all'; syncToSource()">全边框</span>
-                <span :class="{ on: oc.borderMode === 'outer' }" @click="oc.borderMode = 'outer'; syncToSource()">仅外框</span>
-                <span :class="{ on: oc.borderMode === 'none' }" @click="oc.borderMode = 'none'; syncToSource()">无边框</span>
+                <span :class="{ on: oc.borderMode === 'all' }" @click="oc.borderMode = 'all'; syncToSource()">{{ $tt('全边框') }}</span>
+                <span :class="{ on: oc.borderMode === 'outer' }" @click="oc.borderMode = 'outer'; syncToSource()">{{ $tt('仅外框') }}</span>
+                <span :class="{ on: oc.borderMode === 'none' }" @click="oc.borderMode = 'none'; syncToSource()">{{ $tt('无边框') }}</span>
               </div>
             </div>
             <div class="pt-prop-row" v-if="oc.borderMode !== 'none'">
-              <span class="pt-prop-label">粗细</span>
+              <span class="pt-prop-label">{{ $tt('粗细') }}</span>
               <el-select v-model="oc.borderWidth" size="small" style="width:80px" filterable allow-create @change="syncToSource">
                 <el-option v-for="w in borderWidths.filter(x => x > 0)" :key="w" :label="w + 'pt'" :value="w" />
               </el-select>
               <el-color-picker v-model="oc.borderColor" size="small" @change="syncToSource" />
             </div>
 
-            <div class="pt-sec">字号与行高</div>
+            <div class="pt-sec">{{ $tt('字号与行高') }}</div>
             <div class="pt-prop-row">
               <el-select v-model="oc.fontPt" size="small" style="width:100px" filterable allow-create @change="syncToSource">
                 <el-option v-for="s in tableFontSizes" :key="s" :label="s + 'pt'" :value="s" />
               </el-select>
-              <el-select v-model="oc.fontFamily" size="small" style="width:150px" filterable allow-create clearable placeholder="跟随默认" @change="syncToSource">
+              <el-select v-model="oc.fontFamily" size="small" style="width:150px" filterable allow-create clearable :placeholder="$tt('跟随默认')" @change="syncToSource">
                 <el-option v-for="f in fontFamilies" :key="f.value" :label="f.label" :value="f.value" />
               </el-select>
             </div>
             <div class="pt-prop-row">
-              <span class="pt-prop-label">行高</span>
+              <span class="pt-prop-label">{{ $tt('行高') }}</span>
               <el-input-number v-model="oc.rowHeight" size="small" :min="4" :max="30" style="width:100px" @change="syncToSource" />
-              <span class="pt-unit">毫米</span>
+              <span class="pt-unit">{{ $tt('毫米') }}</span>
             </div>
           </template>
 
           <!-- 位置 / 宽高已统一放在顶部第二行，属性面板只保留样式与内容设置 -->
           <div class="pt-prop-note" v-if="movable(selectedBlock.type)">
-            {{ isTableBlock(selectedBlock.type) ? '表格高度随行数、行高、字号自动变化；宽度与位置在顶部第二行调整' : '位置与宽高在顶部第二行调整' }}
+            {{ isTableBlock(selectedBlock.type) ? $tt('表格高度随行数、行高、字号自动变化；宽度与位置在顶部第二行调整') : $tt('位置与宽高在顶部第二行调整') }}
           </div>
         </template>
       </div>
@@ -548,24 +548,25 @@
     <!-- ============ 源码模式 ============ -->
     <div v-show="mode === 'code'" class="pt-code">
       <div class="pt-code-left">
-        <div class="pt-code-head">模板内容 · 每个块一个元素；手工改过的块画布不覆盖</div>
+        <div class="pt-code-head">{{ $tt('模板内容 · 每个块一个元素；手工改过的块画布不覆盖') }}</div>
         <textarea ref="sourceHtmlRef" class="pt-code-area" v-model="sourceHtml"></textarea>
       </div>
       <div class="pt-code-right">
-        <div class="pt-code-head">全局 CSS</div>
+        <div class="pt-code-head">{{ $tt('全局 CSS') }}</div>
         <textarea ref="sourceCssRef" class="pt-code-area" v-model="sourceCss"></textarea>
       </div>
-      <div class="pt-code-hint">可用：{{ '\{\{字段\}\}' }} 占位、{{ '\{\{#items\}\}...\{\{/items\}\}' }} 明细循环、{{ '\{\{#header\}\}...\{\{/header\}\}' }} 条件块、{{ '\{\{qr:bill\}\}' }} 二维码</div>
+      <div class="pt-code-hint">{{ $tt('可用：') }}{{ $tt('\\{\\{字段\\}\\}') }} {{ $tt('占位、') }}{{ '\{\{#items\}\}...\{\{/items\}\}' }} {{ $tt('明细循环、') }}{{ '\{\{#header\}\}...\{\{/header\}\}' }} {{ $tt('条件块、') }}{{ '\{\{qr:bill\}\}' }} {{ $tt('二维码') }}</div>
     </div>
 
     <!-- 预览 iframe -->
-    <el-dialog v-model="previewVisible" title="打印预览" width="900px" top="5vh" destroy-on-close>
+    <el-dialog v-model="previewVisible" :title="$tt('打印预览')" width="900px" top="5vh" destroy-on-close>
       <iframe ref="previewIframeRef" class="pt-preview-iframe"></iframe>
     </el-dialog>
   </div>
 </template>
 
 <script setup>
+import { tt } from '@/i18n'
 import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { MagicStick, View, Check } from '@element-plus/icons-vue'
@@ -2157,7 +2158,7 @@ function dropFieldToCell(e, f, x, y) {
   const blockEl = e.target.closest('.pt-block')
   const td = e.target.closest('td,th')
   if (!blockEl || !td) {
-    ElMessage.warning('请先在纸面选中一个单元格，再把字段拖进去')
+    ElMessage.warning(tt('请先在纸面选中一个单元格，再把字段拖进去'))
     return
   }
   const id = blockEl.getAttribute('data-id')
@@ -2182,7 +2183,7 @@ function dropFieldToCell(e, f, x, y) {
       b.cfg.cols[c].fmt = f.fmt || defaultFmtOf(f.key)
     }
   } else {
-    ElMessage.warning('字段只能放进表格单元格')
+    ElMessage.warning(tt('字段只能放进表格单元格'))
     return
   }
   selectedId.value = b.id
@@ -2195,7 +2196,7 @@ function insertFieldToCell(f) {
   const b = selectedBlock.value
   const loc = selectedCell.value
   if (!b || !loc || loc.blockId !== b.id) {
-    ElMessage.warning('请先在纸面选中一个单元格，再点字段插入')
+    ElMessage.warning(tt('请先在纸面选中一个单元格，再点字段插入'))
     return
   }
   pushHistory()
@@ -2210,7 +2211,7 @@ function insertFieldToCell(f) {
     if (loc.r === -1) b.cfg.cols[loc.c].label = f.label
     else { b.cfg.cols[loc.c].bind = f.key; b.cfg.cols[loc.c].fmt = f.fmt || defaultFmtOf(f.key) }
   } else {
-    ElMessage.warning('字段只能放进表格单元格')
+    ElMessage.warning(tt('字段只能放进表格单元格'))
     return
   }
   syncToSource()
@@ -2401,7 +2402,7 @@ function toggleDetailField(key, checked) {
       blocks.value = blocks.value.filter(b => b.id !== table.id)
       selectedId.value = null
       selectedCell.value = null
-      ElMessage.info('明细列已全部取消，明细表已移除')
+      ElMessage.info(tt('明细列已全部取消，明细表已移除'))
     } else {
       selectBlock(table.id)
     }
@@ -2565,12 +2566,12 @@ function onColBindChange(col) {
 function sendImageBack() {
   if (selectedBlock.value?.type !== 'image') return
   zOrder('bottom')
-  ElMessage.success('已衬于文字下方，点击空白处查看效果')
+  ElMessage.success(tt('已衬于文字下方，点击空白处查看效果'))
 }
 function sendImageFront() {
   if (selectedBlock.value?.type !== 'image') return
   zOrder('top')
-  ElMessage.success('已浮于文字上方')
+  ElMessage.success(tt('已浮于文字上方'))
 }
 
 // ============ 新增块 ============
@@ -2607,21 +2608,21 @@ async function applyImageUrl() {
   const b = selectedBlock.value
   if (!b || b.type !== 'image') return
   if (!/^https?:\/\//i.test(url) && !url.startsWith('/uploads')) {
-    ElMessage.error('图片地址需为 http(s) 链接或系统附件路径')
+    ElMessage.error(tt('图片地址需为 http(s) 链接或系统附件路径'))
     return
   }
   pushHistory()
   b.cfg.src = url
   syncToSource()
   imageUrlInput.value = ''
-  ElMessage.success('图片已更新')
+  ElMessage.success(tt('图片已更新'))
 }
 function onFileChange(e) {
   const f = e.target.files[0]
   e.target.value = ''
   if (!f) return
   if (!/^image\/(png|jpeg|gif)$/.test(f.type)) {
-    ElMessage.error('仅支持 jpg / png / gif 图片')
+    ElMessage.error(tt('仅支持 jpg / png / gif 图片'))
     return
   }
   const b0 = selectedBlock.value
@@ -2635,9 +2636,9 @@ function onFileChange(e) {
       selectBlock(b.id)
     }
     syncToSource()
-    ElMessage.success('图片已插入')
+    ElMessage.success(tt('图片已插入'))
   }).catch(() => {
-    ElMessage.error('图片上传失败：网络或服务异常，请重试')
+    ElMessage.error(tt('图片上传失败：网络或服务异常，请重试'))
   })
 }
 function triggerImageUpload() { fileInputRef.value.click() }
@@ -2655,8 +2656,8 @@ function onCanvasPaste(e) {
           blocks.value.unshift(b)
           selectBlock(b.id)
           syncToSource()
-          ElMessage.success('图片已粘贴插入')
-        }).catch(() => ElMessage.error('图片上传失败：网络或服务异常，请重试'))
+          ElMessage.success(tt('图片已粘贴插入'))
+        }).catch(() => ElMessage.error(tt('图片上传失败：网络或服务异常，请重试')))
         return
       }
     }
@@ -2738,7 +2739,7 @@ function onBlockUp() {
         const ox = Math.max(0, Math.min(b.left + b.width, o.left + o.width) - Math.max(b.left, o.left))
         const oy = Math.max(0, Math.min(b.top + b.height, o.top + o.height) - Math.max(b.top, o.top))
         if (ox * oy > 0.5 * Math.min(b.width * b.height, o.width * o.height)) {
-          ElMessage.warning('元素有重叠：可通过属性面板层级调整叠放次序')
+          ElMessage.warning(tt('元素有重叠：可通过属性面板层级调整叠放次序'))
           break
         }
       }
@@ -2995,7 +2996,7 @@ function delGridCell(b, r, c) {
   const row = rows[r]
   const cell = row[c]
   if (!cell || cell.hide) return
-  if (row.filter(x => !x.hide).length <= 1) { ElMessage.warning('至少保留一个单元格'); return }
+  if (row.filter(x => !x.hide).length <= 1) { ElMessage.warning(tt('至少保留一个单元格')); return }
   const at = absStart(row, cell)
   // 当前格参与的合并先解除，避免留下悬空合并
   if (cell.span > 1 || cell.rspan > 1) splitGridMerge(b, cell)
@@ -3060,7 +3061,7 @@ function runCtx(k) {
     for (let i = 0; i < nCols; i++) nrow.push(mkCell())
     rows.splice(at, 0, nrow)
   } else if (k === 'delRow') {
-    if (rows.length <= 1) { ElMessage.warning('至少保留一行'); return }
+    if (rows.length <= 1) { ElMessage.warning(tt('至少保留一行')); return }
     // 收缩跨越本行的纵向合并
     rows.forEach((row, ri) => row.forEach(cc => {
       if (!cc.hide && cc.rspan > 1 && ri < r && ri + cc.rspan - 1 >= r) cc.rspan--
@@ -3079,7 +3080,7 @@ function cfgColCount(b) {
   return b.cfg.colW.length || Math.max(1, ...b.cfg.rows.map(row => row.reduce((s, c) => s + (c.hide ? 0 : Math.max(1, c.span)), 0)))
 }
 function insGridCol(b, at) {
-  if (cfgColCount(b) >= MAX_COLS) { ElMessage.warning('列数已达上限 20'); return }
+  if (cfgColCount(b) >= MAX_COLS) { ElMessage.warning(tt('列数已达上限 20')); return }
   const nCols = cfgColCount(b)
   b.cfg.rows.forEach(row => {
     // 找覆盖 at 列的可见格
@@ -3105,7 +3106,7 @@ function insGridCol(b, at) {
 }
 function delGridCol(b, at) {
   const nCols = cfgColCount(b)
-  if (nCols <= 1) { ElMessage.warning('至少保留一列'); return }
+  if (nCols <= 1) { ElMessage.warning(tt('至少保留一列')); return }
   b.cfg.rows.forEach(row => {
     let x = 0
     for (let i = 0; i < row.length; i++) {
@@ -3128,7 +3129,7 @@ function delGridCol(b, at) {
 function insCol(dir) {
   const b = selectedBlock.value
   if (!b || b.type !== 'dataTable') return
-  if (b.cfg.cols.length >= MAX_COLS) { ElMessage.warning('列数已达上限 20'); return }
+  if (b.cfg.cols.length >= MAX_COLS) { ElMessage.warning(tt('列数已达上限 20')); return }
   pushHistory()
   const at = dir < 0 ? 0 : b.cfg.cols.length
   b.cfg.cols.splice(at, 0, { label: '', bind: '', fmt: '', align: '', w: 0 })
@@ -3138,7 +3139,7 @@ function insCol(dir) {
 function delCol(ci) {
   const b = selectedBlock.value
   if (!b || b.type !== 'dataTable') return
-  if (b.cfg.cols.length <= 1) { ElMessage.warning('至少保留一列'); return }
+  if (b.cfg.cols.length <= 1) { ElMessage.warning(tt('至少保留一列')); return }
   pushHistory()
   b.cfg.cols.splice(ci, 1)
   dc.totalCols = dc.totalCols.filter(x => x !== ci).map(x => (x > ci ? x - 1 : x))
@@ -3179,12 +3180,12 @@ function runDtCtx(k) {
   if (!b || b.type !== 'dataTable') return
   const c = ctxMenu.c
   if (c == null || c < 0) return
-  if (b.cfg.cols.length >= MAX_COLS && k !== 'dtColDel') { ElMessage.warning('列数已达上限 20'); return }
+  if (b.cfg.cols.length >= MAX_COLS && k !== 'dtColDel') { ElMessage.warning(tt('列数已达上限 20')); return }
   pushHistory()
   if (k === 'dtColLeft') { b.cfg.cols.splice(c, 0, { label: '', bind: '', fmt: '', align: '', w: 0 }); fitNewColWidth(b) }
   else if (k === 'dtColRight') { b.cfg.cols.splice(c + 1, 0, { label: '', bind: '', fmt: '', align: '', w: 0 }); fitNewColWidth(b) }
   else if (k === 'dtColDel') {
-    if (b.cfg.cols.length <= 1) { ElMessage.warning('至少保留一列'); return }
+    if (b.cfg.cols.length <= 1) { ElMessage.warning(tt('至少保留一列')); return }
     b.cfg.cols.splice(c, 1)
   }
   loadPropsFromBlock(b)
@@ -3192,7 +3193,7 @@ function runDtCtx(k) {
 }
 function setRowMode(m) { dc.rowMode = m; if (m === 'fixed' && dc.rowAuto) dc.rowAuto = false; touchDc() }
 function setRowAuto(v) {
-  if (v && dc.rowMode === 'fixed') { ElMessage.warning('每页固定行数下行高固定，请切回按实际行数再开自适应'); return }
+  if (v && dc.rowMode === 'fixed') { ElMessage.warning(tt('每页固定行数下行高固定，请切回按实际行数再开自适应')); return }
   dc.rowAuto = v
   touchDc()
 }
@@ -3256,7 +3257,7 @@ function switchMode(m) {
       selectedCell.value = null
       clearHistory()
     } catch {
-      ElMessage.error('源码解析失败，请检查 HTML 语法')
+      ElMessage.error(tt('源码解析失败，请检查 HTML 语法'))
       return
     }
   }
@@ -3371,7 +3372,7 @@ function generateStandard(silent = false) {
   syncToSource()
   // 生成后按真实渲染高度顺排（标题→信息区→明细→签字），杜绝"签字压表格/内容出纸"
   nextTick(() => stackGen())
-  if (!silent) ElMessage.success('标准模板已生成：标题 / 信息区 / 明细表含合计 / 签字区，可直接微调')
+  if (!silent) ElMessage.success(tt('标准模板已生成：标题 / 信息区 / 明细表含合计 / 签字区，可直接微调'))
 }
 
 /** 一键生成的块：保持各自左边界与宽度，按真实高度自上而下顺排 */
@@ -3406,8 +3407,8 @@ function docTypeLabel(dt) {
 
 // ============ 预览（与真实打印同一套后端渲染） ============
 async function previewInPlace() {
-  if (!_p.docType) { ElMessage.warning('请先选择单据类型'); return }
-  if (!blocks.value.length) { ElMessage.warning('请先添加内容'); return }
+  if (!_p.docType) { ElMessage.warning(tt('请先选择单据类型')); return }
+  if (!blocks.value.length) { ElMessage.warning(tt('请先添加内容')); return }
   if (cellEdit.value) commitCellEdit()
   const payload = {
     templateName: _p.docLabel || docTypeLabel(_p.docType),
@@ -3425,7 +3426,7 @@ async function previewInPlace() {
   // 弹窗销毁重建后 iframe 需等渲染完成再写入（否则首次点击无反应）
   await nextTick()
   const iframe = previewIframeRef.value
-  if (!iframe) { ElMessage.error('预览打开失败，请重试'); return }
+  if (!iframe) { ElMessage.error(tt('预览打开失败，请重试')); return }
   try {
     const html = await printTemplateApi.previewHtml(payload)
     const doc = iframe.contentDocument || iframe.contentWindow.document
@@ -3433,14 +3434,14 @@ async function previewInPlace() {
     doc.write(html || '')
     doc.close()
   } catch (e) {
-    ElMessage.error('预览生成失败，请重试')
+    ElMessage.error(tt('预览生成失败，请重试'))
   }
 }
 
 // ============ 保存 ============
 function save() {
-  if (!_p.docType) { ElMessage.warning('请先选择单据类型'); return }
-  if (blocks.value.length === 0) { ElMessage.warning('请先添加内容'); return }
+  if (!_p.docType) { ElMessage.warning(tt('请先选择单据类型')); return }
+  if (blocks.value.length === 0) { ElMessage.warning(tt('请先添加内容')); return }
   if (cellEdit.value) commitCellEdit()
   saving.value = true
   const content = blocksToHtml()

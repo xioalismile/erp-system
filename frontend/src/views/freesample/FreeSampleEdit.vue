@@ -6,7 +6,7 @@
         <div>
           <el-button v-permission="perm('dlgCancel')" text @click="goBack">{{ $tt("◀ 返回列表") }}</el-button>
           <span class="title">{{ $tt("免费样品订单") }}</span>
-          <el-tag style="margin-left:10px;" :type="statusTagType(form.status)">{{ $dt(form.status || '草稿') }}</el-tag>
+          <el-tag style="margin-left:10px;" :type="statusTagType(form.status)">{{ $dt(form.status || $tt('草稿')) }}</el-tag>
         </div>
         <div>
           <el-button v-permission="perm('view')" v-if="!(!form.orderId && !form.deliveryId && !form.inboundId && !form.invoiceId && !form.voucherId && !form.contractId && !form.requisitionId && !form.stockCheckId && !form.transferId && !form.bomId && !form.sampleId && !form.freeSampleId && !form.workOrderId && !form.billId && !form.id)" @click="changeRecordVisible = true">
@@ -103,7 +103,7 @@
               <el-select
                 v-if="field.type === 'select'"
                 v-model="form[field.prop]"
-                :placeholder="field.placeholder || '请选择'"
+                :placeholder="field.placeholder || $tt('请选择')"
                 :filterable="field.filterable !== false"
                 style="width:100%"
                 :disabled="!editable"
@@ -131,7 +131,7 @@
                 v-model="form[field.prop]"
                 type="date"
                 value-format="YYYY-MM-DD"
-                :placeholder="field.placeholder || '选择日期'"
+                :placeholder="field.placeholder || $tt('选择日期')"
                 style="width:100%"
                 :disabled="!editable"
               />
@@ -140,13 +140,13 @@
                 v-model="form[field.prop]"
                 type="textarea"
                 :rows="field.rows || 3"
-                :placeholder="field.placeholder || '请输入'"
+                :placeholder="field.placeholder || $tt('请输入')"
                 :disabled="!editable"
               />
               <el-input
                 v-else
                 v-model="form[field.prop]"
-                :placeholder="field.placeholder || '请输入'"
+                :placeholder="field.placeholder || $tt('请输入')"
                 :disabled="!editable"
               />
             </el-form-item>
@@ -159,9 +159,9 @@
         v-model:collapsed="collapsed.items"
         :items="form.items"
         page-key="FreeSampleEdit_items"
-        title="样品明细"
-        subtitle="样品明细"
-        col-setting-title="样品明细列设置"
+        :title="$tt('样品明细')"
+        :subtitle="$tt('样品明细')"
+        :col-setting-title="$tt('样品明细列设置')"
         :columns="detailColumns"
         :custom-columns="itemCustomColumns"
         :readonly="!editable"
@@ -208,8 +208,8 @@
           v-model="form.attachmentUrls"
           type="free-sample"
           :disabled="!editable"
-          button-text="上传附件"
-          tip-text="支持图片、PDF、Word、Excel 等文件"
+          :button-text="$tt('上传附件')"
+          :tip-text="$tt('支持图片、PDF、Word、Excel 等文件')"
         />
       </div>
     </div>
@@ -218,7 +218,7 @@
     <ApprovalFlowTimeline bill-type="FREE_SAMPLE" :bill-id="form.sampleId" :status="form.status" />
 
     <!-- 发货弹窗 -->
-    <el-dialog v-model="shipVisible" :title="$tf('发货登记')" width="450px">
+    <el-dialog v-model="shipVisible" :title="$tf($tt('发货登记'))" width="450px">
       <el-form label-width="100px">
         <el-form-item :label="$tf('单号')">
           <span>{{ form.sampleNo }}</span>
@@ -237,7 +237,7 @@
     </el-dialog>
 
     <!-- 驳回弹窗 -->
-    <el-dialog v-model="rejectDialog" :title="$tf('驳回单据')" width="420px">
+    <el-dialog v-model="rejectDialog" :title="$tf($tt('驳回单据'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('驳回原因')">
           <el-input v-model="rejectReason" type="textarea" :rows="3" :placeholder="$tt('请输入驳回原因')" />
@@ -250,7 +250,7 @@
     </el-dialog>
 
     <!-- 作废弹窗 -->
-    <el-dialog v-model="voidDialog" :title="$tf('作废单据')" width="420px">
+    <el-dialog v-model="voidDialog" :title="$tf($tt('作废单据'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('作废原因')">
           <el-input v-model="voidReason" type="textarea" :rows="3" :placeholder="$tt('请输入作废原因')" />

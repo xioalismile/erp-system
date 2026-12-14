@@ -3,9 +3,7 @@
     <!-- 顶部页面标题 -->
     <div class="page-header">
       <div class="header-left">
-        <div class="page-title">
-          销售发票报表
-          <span class="title-badge">SALE INVOICE REPORT</span>
+        <div class="page-title"> {{ $tt('销售发票报表') }} <span class="title-badge">SALE INVOICE REPORT</span>
         </div>
         <div class="page-sub">{{ $tt("发票统计分析 · 税务合规监控 · 客户开票趋势") }}</div>
       </div>
@@ -32,8 +30,7 @@
           @keyup.enter="loadAll"
         />
         <el-button type="primary" :loading="loading.all" @click="loadAll">
-          <el-icon><Search /></el-icon>查询
-        </el-button>
+          <el-icon><Search /></el-icon>{{ $tt('查询') }} </el-button>
         <el-button @click="resetFilter">{{ $tt("重置") }}</el-button>
       </div>
     </div>
@@ -65,10 +62,9 @@
               <div class="title-wrap">
                 <span class="card-title">{{ $tt("发票统计概览") }}</span>
                 <el-button size="small" type="primary" plain @click="openDetail('invoice-overview')">
-                  <el-icon><View /></el-icon> 查看明细
-                </el-button>
+                  <el-icon><View /></el-icon> {{ $tt('查看明细') }} </el-button>
               </div>
-              <span class="card-sub">{{ filterYear.value || '全年' }}年度</span>
+              <span class="card-sub">{{ filterYear.value || $tt('全年') }}{{ $tt('年度') }}</span>
             </div>
           </template>
           <el-row :gutter="12">
@@ -96,8 +92,7 @@
               <div class="title-wrap">
                 <span class="card-title">{{ $tt("发票趋势分析") }}</span>
                 <el-button size="small" type="primary" plain @click="openDetail('invoice-trend')">
-                  <el-icon><View /></el-icon> 查看明细
-                </el-button>
+                  <el-icon><View /></el-icon> {{ $tt('查看明细') }} </el-button>
               </div>
               <el-radio-group v-model="trendPeriod" size="small" @change="loadTrend">
                 <el-radio-button value="month">{{ $tt("月度") }}</el-radio-button>
@@ -117,8 +112,7 @@
               <div class="title-wrap">
                 <span class="card-title">{{ $tt("客户发票分析") }}</span>
                 <el-button size="small" type="primary" plain @click="openDetail('customer-analysis')">
-                  <el-icon><View /></el-icon> 查看明细
-                </el-button>
+                  <el-icon><View /></el-icon> {{ $tt('查看明细') }} </el-button>
               </div>
               <el-select v-model="customerTopN" size="small" style="width: 100px" @change="loadCustomer">
                 <el-option label="Top 5" :value="5" />
@@ -129,8 +123,8 @@
           </template>
           <div ref="customerChartRef" class="mini-chart" style="height: 320px"></div>
           <div class="customer-summary">
-            <span>合计金额：¥{{ fmt(customerData.totalAmount) }}</span>
-            <span>合计发票：{{ customerData.totalInvoices || 0 }} 张</span>
+            <span>{{ $tt('合计金额：¥') }}{{ fmt(customerData.totalAmount) }}</span>
+            <span>{{ $tt('合计发票：') }}{{ customerData.totalInvoices || 0 }} {{ $tt('张') }}</span>
           </div>
         </el-card>
       </el-col>
@@ -143,8 +137,7 @@
               <div class="title-wrap">
                 <span class="card-title">{{ $tt("税务分析") }}</span>
                 <el-button size="small" type="primary" plain @click="openDetail('tax-analysis')">
-                  <el-icon><View /></el-icon> 查看明细
-                </el-button>
+                  <el-icon><View /></el-icon> {{ $tt('查看明细') }} </el-button>
               </div>
             </div>
           </template>
@@ -174,9 +167,7 @@
               </div>
             </el-col>
           </el-row>
-          <el-divider content-position="left">
-            税率分布（共 {{ taxData.rateDistribution?.length || 0 }} 个税率档）
-          </el-divider>
+          <el-divider content-position="left"> {{ $tt('税率分布（共') }} {{ taxData.rateDistribution?.length || 0 }} {{ $tt('个税率档）') }} </el-divider>
           <div ref="taxChartRef" class="mini-chart" style="height: 200px"></div>
         </el-card>
       </el-col>
@@ -198,12 +189,10 @@
           <el-input v-model="detailKeyword" :placeholder="$tt('搜索关键字')" clearable
             style="width: 220px" @keyup.enter="loadDetail" />
           <el-button type="primary" :loading="detailLoading" @click="loadDetail">
-            <el-icon><Search /></el-icon>查询
-          </el-button>
+            <el-icon><Search /></el-icon>{{ $tt('查询') }} </el-button>
           <el-button @click="resetDetail">{{ $tt("重置") }}</el-button>
           <el-button type="success" plain @click="handleExportDetail">
-            <el-icon><Download /></el-icon>导出
-          </el-button>
+            <el-icon><Download /></el-icon>{{ $tt('导出') }} </el-button>
         </div>
         <el-table :data="detailData" v-loading="detailLoading" border stripe size="small"
           max-height="560" style="margin-top: 12px;">

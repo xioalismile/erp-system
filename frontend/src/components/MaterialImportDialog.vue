@@ -1,7 +1,7 @@
 <template>
   <el-dialog
     v-model="visible"
-    :title="$tf('物料导入')"
+    :title="$tf($tt('物料导入'))"
     width="860px"
     :close-on-click-modal="false"
     @open="resetDialog"
@@ -14,8 +14,7 @@
       <div class="step-desc">{{ $tt("下载模板后按模板格式填写数据，支持 .xlsx / .xls 格式") }}</div>
       <div class="step-desc" style="color:#f56c6c;">{{ $tt("提示：模板中带") }} <b>*</b> {{ $tt("标记的字段为系统必填字段，请务必填写") }}</div>
       <el-button type="primary" v-permission="perm('downloadTemplate')" @click="handleDownloadTemplate" :loading="downloadingTemplate">
-        <el-icon><Download /></el-icon> 下载物料导入模板
-      </el-button>
+        <el-icon><Download /></el-icon> {{ $tt('下载物料导入模板') }} </el-button>
     </div>
 
     <!-- 物料图片导入指引 -->
@@ -25,7 +24,7 @@
         <span>{{ $tt("物料图片导入说明") }}</span>
       </div>
       <div class="tip-content">
-        <p><b>{{ $tt("方式1（推荐）：") }}</b>在Excel中选中"物料图片"单元格 → 插入 → 图片 → 此设备，选择本地图片插入</p>
+        <p><b>{{ $tt("方式1（推荐）：") }}</b>{{ $tt('在Excel中选中"物料图片"单元格 → 插入 → 图片 → 此设备，选择本地图片插入') }}</p>
         <p><b>{{ $tt("方式2：") }}</b>{{ $tt("直接填写图片URL（多张用英文逗号分隔），如：") }}<code>https://example.com/1.jpg,https://example.com/2.jpg</code></p>
         <p class="tip-warning">{{ $tt("注意：不支持本地文件路径（如 C:\\images\\1.jpg），因为服务器无法访问您的本地文件") }}</p>
       </div>
@@ -51,13 +50,10 @@
         class="import-uploader"
       >
         <el-icon class="el-icon--upload"><Upload /></el-icon>
-        <div class="el-upload__text">
-          将文件拖到此处，或<em>{{ $tt("点击上传") }}</em>
+        <div class="el-upload__text"> {{ $tt('将文件拖到此处，或') }}<em>{{ $tt("点击上传") }}</em>
         </div>
         <template #tip>
-          <div class="el-upload__tip">
-            请上传 .xlsx / .xls 格式文件，文件大小不超过 10MB
-          </div>
+          <div class="el-upload__tip"> {{ $tt('请上传 .xlsx / .xls 格式文件，文件大小不超过 10MB') }} </div>
         </template>
       </el-upload>
     </div>
@@ -75,7 +71,7 @@
       <!-- 解析失败 -->
       <el-alert v-if="!checkResult.parseSuccess" type="error" :closable="false" show-icon>
         <template #title>{{ $tt("文件检查未通过") }}</template>
-        <div>{{ checkResult.parseError || '文件格式不正确，请使用下载的模板重新填写' }}</div>
+        <div>{{ checkResult.parseError || $tt('文件格式不正确，请使用下载的模板重新填写') }}</div>
       </el-alert>
 
       <template v-else>
@@ -95,14 +91,11 @@
           :closable="false"
           class="row-error-alert"
         >
-          <template #title>有 {{ checkResult.errorCount }} 行未通过校验，不会被导入</template>
+          <template #title>{{ $tt('有') }} {{ checkResult.errorCount }} {{ $tt('行未通过校验，不会被导入') }}</template>
           <div class="error-list">
-            <div v-for="(err, idx) in (checkResult.errors || []).slice(0, 10)" :key="idx" class="error-item">
-              第 {{ err.rowIndex }} 行 {{ err.fieldName ? '[' + err.fieldName + ']' : '' }}: {{ err.message }}
+            <div v-for="(err, idx) in (checkResult.errors || []).slice(0, 10)" :key="idx" class="error-item"> {{ $tt('第') }} {{ err.rowIndex }} {{ $tt('行') }} {{ err.fieldName ? '[' + err.fieldName + ']' : '' }}: {{ err.message }}
             </div>
-            <div v-if="(checkResult.errors || []).length > 10" class="error-more">
-              ... 还有 {{ checkResult.errors.length - 10 }} 条错误
-            </div>
+            <div v-if="(checkResult.errors || []).length > 10" class="error-more"> {{ $tt('... 还有') }} {{ checkResult.errors.length - 10 }} {{ $tt('条错误') }} </div>
           </div>
         </el-alert>
 
@@ -110,7 +103,7 @@
         <div v-if="checkResult.hasConflict" class="conflict-section">
           <el-alert type="warning" :closable="false" show-icon>
             <template #title>
-              <span class="alert-title">发现 {{ checkResult.conflictCount }} 个物料存在重复（含文件内重复）</span>
+              <span class="alert-title">{{ $tt('发现') }} {{ checkResult.conflictCount }} {{ $tt('个物料存在重复（含文件内重复）') }}</span>
             </template>
             <template #default>
               <div class="alert-content">
@@ -150,13 +143,9 @@
           <div class="action-buttons">
             <el-radio-group v-model="onExistingConflict" size="large">
               <el-radio-button label="SKIP">
-                <el-icon><Minus /></el-icon>
-                跳过已存在（推荐）
-              </el-radio-button>
+                <el-icon><Minus /></el-icon> {{ $tt('跳过已存在（推荐）') }} </el-radio-button>
               <el-radio-button label="OVERWRITE">
-                <el-icon><RefreshRight /></el-icon>
-                覆盖已存在
-              </el-radio-button>
+                <el-icon><RefreshRight /></el-icon> {{ $tt('覆盖已存在') }} </el-radio-button>
             </el-radio-group>
           </div>
         </div>
@@ -201,10 +190,9 @@
         :closable="false"
         class="import-error-alert"
       >
-        <template #title>有 {{ importResult.failCount }} 条记录导入失败</template>
+        <template #title>{{ $tt('有') }} {{ importResult.failCount }} {{ $tt('条记录导入失败') }}</template>
         <div class="error-list">
-          <div v-for="(err, idx) in (importResult.errors || []).slice(0, 10)" :key="idx" class="error-item">
-            第 {{ err.rowIndex }} 行 {{ err.fieldName ? '[' + err.fieldName + ']' : '' }}: {{ err.message }}
+          <div v-for="(err, idx) in (importResult.errors || []).slice(0, 10)" :key="idx" class="error-item"> {{ $tt('第') }} {{ err.rowIndex }} {{ $tt('行') }} {{ err.fieldName ? '[' + err.fieldName + ']' : '' }}: {{ err.message }}
           </div>
         </div>
       </el-alert>
@@ -222,7 +210,7 @@
           :disabled="importing"
         >
           <el-icon><Upload /></el-icon>
-          {{ (checkResult.hasConflict && onExistingConflict === 'OVERWRITE') ? '覆盖并导入' : '开始导入' }}
+          {{ (checkResult.hasConflict && onExistingConflict === 'OVERWRITE') ? $tt('覆盖并导入') : $tt('开始导入') }}
         </el-button>
         <el-button
           v-else

@@ -1,6 +1,7 @@
 package com.erp.masterdata.entity;
 
 import com.baomidou.mybatisplus.annotation.*;
+import com.erp.common.handler.JsonbStringTypeHandler;
 import com.erp.export.annotation.ExportField;
 import lombok.Data;
 
@@ -176,7 +177,7 @@ public class Customer {
     private String crmStatus;
 
     /** 自定义字段快照（JSONB，仅 is_search=1 的高频字段同步） */
-    @TableField(value = "ext_data")
+    @TableField(value = "ext_data", typeHandler = JsonbStringTypeHandler.class)
     private String extData;
 
     @TableField("last_contact_date")
