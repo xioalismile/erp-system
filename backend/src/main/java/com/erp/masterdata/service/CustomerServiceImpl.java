@@ -272,6 +272,25 @@ public class CustomerServiceImpl extends ServiceImpl<CustomerMapper, Customer> i
     }
 
     @Override
+    public boolean existsByCustomerName(String customerName) {
+        if (customerName == null || customerName.isBlank()) return false;
+        QueryWrapper<Customer> wrapper = new QueryWrapper<>();
+        wrapper.eq("customer_name", customerName).eq("deleted", 0);
+        return baseMapper.exists(wrapper);
+    }
+
+    @Override
+    public boolean existsByCustomerNameExcludeId(String customerName, Long customerId) {
+        if (customerName == null || customerName.isBlank()) return false;
+        QueryWrapper<Customer> wrapper = new QueryWrapper<>();
+        wrapper.eq("customer_name", customerName).eq("deleted", 0);
+        if (customerId != null) {
+            wrapper.ne("customer_id", customerId);
+        }
+        return baseMapper.exists(wrapper);
+    }
+
+    @Override
     public IPage<Customer> crmFindPage(int page, int size, String keyword,
                                         String crmStatus, String salesStage,
                                         String intentionLevel, Integer isBlacklist,

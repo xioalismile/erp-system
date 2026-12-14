@@ -79,9 +79,8 @@ public class CustomerController {
 
         // === 设置中心：客户名称查重（sys.customer.duplicate.check）===
         if (dto.getCustomerName() != null && !dto.getCustomerName().isBlank()) {
-            long dupCount = customerService.count(new QueryWrapper<Customer>()
-                    .eq("customer_name", dto.getCustomerName()));
-            sysParamValidator.validateCustomerNameDuplicate(dto.getCustomerName(), dupCount > 0);
+            sysParamValidator.validateCustomerNameDuplicate(dto.getCustomerName(),
+                    customerService.existsByCustomerName(dto.getCustomerName()));
         }
 
         Customer customer = new Customer();
@@ -113,10 +112,8 @@ public class CustomerController {
 
         // === 设置中心：客户名称查重（sys.customer.duplicate.check）===
         if (dto.getCustomerName() != null && !dto.getCustomerName().isBlank()) {
-            long dupCount = customerService.count(new QueryWrapper<Customer>()
-                    .eq("customer_name", dto.getCustomerName())
-                    .ne("customer_id", id));
-            sysParamValidator.validateCustomerNameDuplicate(dto.getCustomerName(), dupCount > 0);
+            sysParamValidator.validateCustomerNameDuplicate(dto.getCustomerName(),
+                    customerService.existsByCustomerNameExcludeId(dto.getCustomerName(), id));
         }
 
         copyDtoToEntity(dto, customer);

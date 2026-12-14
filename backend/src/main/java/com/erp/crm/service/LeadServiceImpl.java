@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.erp.common.PageResult;
 import com.erp.config.BusinessException;
+import com.erp.config.SysParamValidator;
 import com.erp.crm.entity.Lead;
 import com.erp.crm.mapper.LeadMapper;
 import com.erp.masterdata.entity.Customer;
@@ -26,6 +27,7 @@ import java.util.Set;
 public class LeadServiceImpl extends ServiceImpl<LeadMapper, Lead> implements LeadService {
 
     private final CustomerService customerService;
+    private final SysParamValidator sysParamValidator;
     private final SysSerialNoConfigService sysSerialNoConfigService;
 
     private static final Set<String> VALID_SOURCES = Set.of("线上广告", "电话营销", "客户介绍", "网络搜索", "展会", "企查查", "天眼查", "官网咨询", "其他");
@@ -181,6 +183,11 @@ public class LeadServiceImpl extends ServiceImpl<LeadMapper, Lead> implements Le
         Customer customer = new Customer();
         customer.setCustomerCode(generateCustomerCode());
         customer.setCustomerName(lead.getCompanyName() != null ? lead.getCompanyName() : lead.getLeadName());
+        // 设置中心：客户名称查重（线索转客户同样落到客户主档，受 sys.customer.duplicate.check 控制）
+        if (customer.getCustomerName() != null && !customer.getCustomerName().isBlank()) {
+            sysParamValidator.validateCustomerNameDuplicate(customer.getCustomerName(),
+                    customerService.existsByCustomerName(customer.getCustomerName()));
+        }
         customer.setShortName(lead.getCompanyName());
         // 法人/联系人信息
         customer.setLegalPerson(lead.getContactPerson());

@@ -30,6 +30,11 @@ public interface CustomerService extends IService<Customer> {
     boolean existsByCustomerCode(String customerCode);
     boolean existsByCustomerCodeExcludeId(String customerCode, Long customerId);
 
+    /** 是否存在同名未删除客户（设置中心「客户名称查重」各保存入口共用） */
+    boolean existsByCustomerName(String customerName);
+    /** 是否存在同名未删除客户，编辑时排除自身 */
+    boolean existsByCustomerNameExcludeId(String customerName, Long customerId);
+
     /**
      * CRM客户分页查询：支持按CRM状态/销售阶段/意向等级/黑名单/分配销售员/标签/池类型筛选
      * 数据权限（2026-09-02 配置驱动）：scopeOwnerUserIds 非空时仅查询这些用户负责的客户+公海客户；

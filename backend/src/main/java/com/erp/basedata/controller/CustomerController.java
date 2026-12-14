@@ -3,6 +3,7 @@ package com.erp.basedata.controller;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.erp.common.Result;
 import com.erp.common.scope.DataScopeResolver;
+import com.erp.config.SysParamValidator;
 import com.erp.masterdata.entity.Customer;
 import com.erp.masterdata.service.CustomerService;
 import com.erp.masterdata.service.ReferenceCheckService;
@@ -21,14 +22,44 @@ import java.util.List;
 public class CustomerController extends BaseCrudController<Customer, Long> {
 
     private final CustomerService customerService;
+    private final SysParamValidator sysParamValidator;
     private final ReferenceCheckService referenceCheckService;
     private final DataScopeResolver dataScopeResolver;
 
-    public CustomerController(CustomerService customerService, ReferenceCheckService referenceCheckService,
+    public CustomerController(CustomerService customerService, SysParamValidator sysParamValidator,
+                              ReferenceCheckService referenceCheckService,
                               DataScopeResolver dataScopeResolver) {
         this.customerService = customerService;
+        this.sysParamValidator = sysParamValidator;
         this.referenceCheckService = referenceCheckService;
         this.dataScopeResolver = dataScopeResolver;
+    }
+
+    /**
+     * 客户档案保存：接设置中心「客户名称查重」（sys.customer.duplicate.check）。
+     * 此前该开关只接在 CRM 控制器 /api/customer，客户档案页实际走的 /basedata/customer 未校验，
+     * 导致开关开启也不拦截重名（2026-12-14 修复）。
+     */
+    @Override
+    @PostMapping
+    public Result<Void> save(@RequestBody Customer entity) {
+        if (entity.getCustomerName() != null && !entity.getCustomerName().isBlank()) {
+            sysParamValidator.validateCustomerNameDuplicate(entity.getCustomerName(),
+                    customerService.existsByCustomerName(entity.getCustomerName()));
+        }
+        return super.save(entity);
+    }
+
+    /** 客户档案编辑：同口径校验，排除自身。 */
+    @Override
+    @PutMapping
+    public Result<Void> update(@RequestBody Customer entity) {
+        if (entity.getCustomerName() != null && !entity.getCustomerName().isBlank()
+                && entity.getCustomerId() != null) {
+            sysParamValidator.validateCustomerNameDuplicate(entity.getCustomerName(),
+                    customerService.existsByCustomerNameExcludeId(entity.getCustomerName(), entity.getCustomerId()));
+        }
+        return super.update(entity);
     }
 
     /** 删除前校验：被业务数据引用的客户禁止删除（防止单据悬空引用） */

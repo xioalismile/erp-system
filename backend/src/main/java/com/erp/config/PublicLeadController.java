@@ -42,6 +42,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class PublicLeadController {
 
     private final CustomerService customerService;
+    private final SysParamValidator sysParamValidator;
 
     /** 手机号冷却：phone → 上次创建 epoch ms，60s 内直接拒绝 */
     private final Map<String, Long> phoneCooldown = new ConcurrentHashMap<>();
@@ -97,6 +98,11 @@ public class PublicLeadController {
         }
 
         try {
+            String customerName = dto.getCustomerName().trim();
+            // 设置中心：客户名称查重（官网留资同样写入客户主表，受 sys.customer.duplicate.check 控制）
+            sysParamValidator.validateCustomerNameDuplicate(customerName,
+                    customerService.existsByCustomerName(customerName));
+
             // 3. 客户编号：官网留资是免登录入口，没有"手动输入编号"的机会，必须由系统生成。
             // 原实现按系统参数 sys.auto.customer.no 二选一，该开关已下线（客户编号统一由
             // 「设置中心 → 自动编号设置 → 客户档案」规则管理），故这里恒走生成逻辑，不再依赖开关。
@@ -108,7 +114,7 @@ public class PublicLeadController {
 
             Customer c = new Customer();
             c.setCustomerCode(code);
-            c.setCustomerName(dto.getCustomerName().trim());
+            c.setCustomerName(customerName);
             c.setContactPerson(dto.getContactName().trim());
             c.setContactPhone(dto.getContactPhone().trim());
             if (dto.getCustomerDemand() != null && !dto.getCustomerDemand().isBlank()) {
@@ -145,9 +151,9 @@ public class PublicLeadController {
             // 发生异常释放冷却，避免用户被无意义冷却卡死
             phoneCooldown.remove(dto.getContactPhone());
             b.count.decrementAndGet();
-            // 客户名称重复拦截等友好提示
+            // 客户名称重复拦截等友好提示（设置中心客户查重 / 历史 duplicate 文案）
             String msg = e.getMessage() == null ? "提交失败" : e.getMessage();
-            if (msg.contains("duplicate") || msg.toLowerCase().contains("duplicate name")) {
+            if (msg.contains("【设置中心-客户查重】") || msg.contains("duplicate") || msg.toLowerCase().contains("duplicate name")) {
                 msg = "该公司名称已记录，我们已看到您的意向，会尽快联系您";
             }
             log.warn("官网线索写入失败: {}, phone={}", msg, maskPhone(dto.getContactPhone()), e);

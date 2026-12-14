@@ -34,6 +34,8 @@ import com.erp.crm.mapper.LeadMapper;
 import com.erp.crm.mapper.OpportunityMapper;
 import com.erp.crm.mapper.ComplaintMapper;
 import com.erp.crm.mapper.SurveyMapper;
+import com.erp.config.BusinessException;
+import com.erp.config.SysParamValidator;
 import com.erp.export.annotation.ExportField;
 import com.erp.export.dto.ExportConfigDTO;
 import com.erp.export.dto.ImportResultDTO;
@@ -107,6 +109,8 @@ public class ExcelServiceImpl implements ExcelService {
     private com.erp.common.scope.DataScopeResolver exportDataScopeResolver;
 
     private final CustomerMapper customerMapper;
+    /** 设置中心「客户名称查重」规则：客户导入直插 mapper，不经过 Controller，须在落库前逐行接同一校验 */
+    private final SysParamValidator sysParamValidator;
     /** 客户导入默认人（归属人/分配销售员）需要取当前账号及其员工档案（2026-09-21） */
     private final com.erp.system.mapper.SysUserMapper sysUserMapper;
     private final UnitOfMeasureMapper unitOfMeasureMapper;
@@ -8027,6 +8031,27 @@ public class ExcelServiceImpl implements ExcelService {
         for (int i = 0; i < entities.size(); i++) {
             Object entity = entities.get(i);
             try {
+                // 设置中心：客户名称查重（导入直插 mapper，不经过 CustomerController，须在此接同一规则）。
+                // 命中重复的行按失败处理、不入库；开关关闭时 validate 内部直接放行，导入行为与改造前一致。
+                if ("customer".equals(entityName) && entity instanceof Customer customerForDup) {
+                    String dupName = customerForDup.getCustomerName();
+                    if (dupName != null && !dupName.isBlank()) {
+                        Long dupCount = customerMapper.selectCount(new QueryWrapper<Customer>()
+                                .eq("customer_name", dupName).eq("deleted", 0));
+                        try {
+                            sysParamValidator.validateCustomerNameDuplicate(dupName, dupCount != null && dupCount > 0);
+                        } catch (BusinessException dupEx) {
+                            if (result != null) {
+                                if (result.getSuccessCount() > 0) {
+                                    result.setSuccessCount(result.getSuccessCount() - 1);
+                                }
+                                result.setFailCount(result.getFailCount() + 1);
+                                result.addError(0, "客户名称", dupEx.getMessage());
+                            }
+                            continue;
+                        }
+                    }
+                }
                 // 开启自动编码时，编码为空的行在入库前自动生成（导入直插 mapper 不经过各 Service 的兜底逻辑）
                 if (autoCode) {
                     fillAutoCode(entityName, entity);

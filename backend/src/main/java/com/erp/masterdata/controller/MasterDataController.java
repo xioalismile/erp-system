@@ -3,6 +3,7 @@ package com.erp.masterdata.controller;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.erp.common.Result;
 import com.erp.common.scope.DataScopeResolver;
+import com.erp.config.SysParamValidator;
 import com.erp.masterdata.entity.Customer;
 import com.erp.masterdata.entity.Material;
 import com.erp.masterdata.service.CustomerService;
@@ -19,6 +20,7 @@ import java.util.List;
 public class MasterDataController {
 
     private final CustomerService customerService;
+    private final SysParamValidator sysParamValidator;
     private final MaterialService materialService;
     private final ReferenceCheckService referenceCheckService;
     private final DataScopeResolver dataScopeResolver;
@@ -52,12 +54,22 @@ public class MasterDataController {
 
     @PostMapping("/customers")
     public Result<Customer> createCustomer(@RequestBody Customer customer) {
+        // 设置中心：客户名称查重（sys.customer.duplicate.check）
+        if (customer.getCustomerName() != null && !customer.getCustomerName().isBlank()) {
+            sysParamValidator.validateCustomerNameDuplicate(customer.getCustomerName(),
+                    customerService.existsByCustomerName(customer.getCustomerName()));
+        }
         customerService.save(customer);
         return Result.success(customer);
     }
 
     @PutMapping("/customers/{id}")
     public Result<Void> updateCustomer(@PathVariable Long id, @RequestBody Customer customer) {
+        // 设置中心：客户名称查重（编辑排除自身）
+        if (customer.getCustomerName() != null && !customer.getCustomerName().isBlank()) {
+            sysParamValidator.validateCustomerNameDuplicate(customer.getCustomerName(),
+                    customerService.existsByCustomerNameExcludeId(customer.getCustomerName(), id));
+        }
         customer.setCustomerId(id);
         customerService.updateById(customer);
         return Result.success();
