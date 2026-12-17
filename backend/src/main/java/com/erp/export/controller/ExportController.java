@@ -277,6 +277,21 @@ public class ExportController {
         return Result.success(excelService.confirmMaterialImport(file, onExistingConflict));
     }
 
+    /** 物料分类导入预检查（只读不写库） */
+    @PostMapping("/material-category/import/check")
+    public Result<com.erp.export.dto.CategoryImportCheckDTO> checkMaterialCategoryImport(
+            @RequestParam("file") MultipartFile file) {
+        return Result.success(excelService.checkMaterialCategoryImport(file));
+    }
+
+    /** 物料分类导入确认：onExistingConflict = SKIP 跳过已存在 / OVERWRITE 覆盖已存在 */
+    @PostMapping("/material-category/import/confirm")
+    public Result<ImportResultDTO> confirmMaterialCategoryImport(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "onExistingConflict", defaultValue = "SKIP") String onExistingConflict) {
+        return Result.success(excelService.confirmMaterialCategoryImport(file, onExistingConflict));
+    }
+
     @GetMapping("/bom/template")
     public void exportBomTemplate(
             @RequestParam(value = "fields", required = false) List<String> fields,

@@ -549,6 +549,42 @@ export function confirmMaterialImport(file, onExistingConflict = 'SKIP') {
     .then(response => parseJsonResponse(response, tt('导入失败')))
 }
 
+/**
+ * 物料分类导入预检查 - 按完整路径（如 E/01）与分类库比对，返回冲突清单供用户选择"覆盖/跳过"
+ * @param {File} file Excel文件
+ */
+export function checkMaterialCategoryImport(file) {
+  const token = localStorage.getItem('token')
+  const formData = new FormData()
+  formData.append('file', file)
+
+  return fetch(`${BASE_URL}/material-category/import/check`, {
+    method: 'POST',
+    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: formData
+  })
+    .then(response => parseJsonResponse(response, tt('预检查失败')))
+}
+
+/**
+ * 物料分类导入确认 - 按策略处理已存在分类
+ * @param {File} file Excel文件
+ * @param {'SKIP'|'OVERWRITE'} onExistingConflict SKIP=跳过已存在（默认）/ OVERWRITE=覆盖已存在
+ */
+export function confirmMaterialCategoryImport(file, onExistingConflict = 'SKIP') {
+  const token = localStorage.getItem('token')
+  const formData = new FormData()
+  formData.append('file', file)
+  formData.append('onExistingConflict', onExistingConflict || 'SKIP')
+
+  return fetch(`${BASE_URL}/material-category/import/confirm`, {
+    method: 'POST',
+    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: formData
+  })
+    .then(response => parseJsonResponse(response, tt('导入失败')))
+}
+
 function getTemplateFileName(entityName) {
   const nameMap = {
     customer: '客户导入模板.xlsx',

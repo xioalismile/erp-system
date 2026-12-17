@@ -283,6 +283,21 @@ public interface ExcelService {
      */
     ImportResultDTO confirmMaterialImport(MultipartFile file, String onExistingConflict);
 
+    /**
+     * 物料分类导入预检查：按完整路径（如 E/01）与分类库比对，不写库。
+     * @param file 上传的Excel文件
+     * @return 冲突清单 + 行级校验错误
+     */
+    com.erp.export.dto.CategoryImportCheckDTO checkMaterialCategoryImport(MultipartFile file);
+
+    /**
+     * 物料分类导入确认：按策略处理已存在分类（匹配键=完整路径，覆盖时保留分类ID与下级关系）。
+     * @param file 上传的Excel文件
+     * @param onExistingConflict SKIP=跳过已存在（默认）/ OVERWRITE=覆盖已存在
+     * @return 导入结果（新增/覆盖/跳过/失败）
+     */
+    ImportResultDTO confirmMaterialCategoryImport(MultipartFile file, String onExistingConflict);
+
     List<?> listAllData(String entityName);
 
     /**

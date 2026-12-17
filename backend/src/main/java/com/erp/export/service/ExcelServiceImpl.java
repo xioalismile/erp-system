@@ -28,6 +28,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.erp.basedata.entity.MaterialCategory;
 import com.erp.basedata.mapper.*;
 import com.erp.crm.entity.Lead;
 import com.erp.crm.mapper.LeadMapper;
@@ -41,6 +42,7 @@ import com.erp.export.dto.ExportConfigDTO;
 import com.erp.export.dto.ImportResultDTO;
 import com.erp.export.dto.BomImportCheckDTO;
 import com.erp.export.dto.MaterialImportCheckDTO;
+import com.erp.export.dto.CategoryImportCheckDTO;
 import com.erp.finance.mapper.PaymentReceiptMapper;
 import com.erp.finance.mapper.AccountsReceivableMapper;
 import com.erp.finance.mapper.AccountsPayableMapper;
@@ -429,6 +431,8 @@ public class ExcelServiceImpl implements ExcelService {
         return java.util.Map.ofEntries(
                 java.util.Map.entry("lead", this::importLeadsWithImages),
                 java.util.Map.entry("material", this::importMaterialsWithImages),
+                // 物料分类：导入默认按"跳过已存在"策略（路径匹配），覆盖需走 confirm 显式指定
+                java.util.Map.entry("materialCategory", this::importMaterialCategoryDefault),
                 java.util.Map.entry("saleOrder", this::importSaleOrders),
                 java.util.Map.entry("saleQuote", this::importSaleQuotes),
                 java.util.Map.entry("saleContract", this::importSaleContracts),
@@ -4394,6 +4398,10 @@ public class ExcelServiceImpl implements ExcelService {
 
     @Override
     public ImportResultDTO importData(String entityName, MultipartFile file) {
+        if ("materialCategory".equals(entityName)) {
+            // 分类导入统一走路径匹配的预检查/确认链路（默认跳过已存在，避免重复插入）
+            return confirmMaterialCategoryImport(file, CATEGORY_CONFLICT_SKIP);
+        }
         Class<?> entityClass = ENTITY_CLASS_MAP.get(entityName);
         if (entityClass == null) {
             throw new IllegalArgumentException("不支持的实体类型: " + entityName);
@@ -4458,11 +4466,6 @@ public class ExcelServiceImpl implements ExcelService {
                         result.setFailCount(result.getFailCount() + 1);
                         continue;
                     }
-                    // 物料分类特殊处理：通过 parentCode 查找 parentId（支持 E/01 路径写法；
-                    // 数据库暂未找到时不报错——父级可能在本批次内，留待保存阶段解析）
-                    if ("materialCategory".equals(entityName)) {
-                        resolveCategoryParent(entity, i + 1, result);
-                    }
                     // 物料：单位名称→单位ID、分类编码→分类ID；任一解析失败即报错并拒绝该行
                     if ("material".equals(entityName) && entity instanceof com.erp.masterdata.entity.Material materialEntity) {
                         resolveMaterialRefs(materialEntity, i + 1, result);
@@ -4486,10 +4489,7 @@ public class ExcelServiceImpl implements ExcelService {
                     }
                     customValuesList.add(customVals);
                     entities.add(entity);
-                    // 物料分类的成功数在保存成功后统计
-                    if (!"materialCategory".equals(entityName)) {
-                        result.setSuccessCount(result.getSuccessCount() + 1);
-                    }
+                    result.setSuccessCount(result.getSuccessCount() + 1);
                 } catch (Exception e) {
                     result.setFailCount(result.getFailCount() + 1);
                     result.addError(i + 1, "", "数据解析错误: " + e.getMessage());
@@ -4497,12 +4497,7 @@ public class ExcelServiceImpl implements ExcelService {
             }
 
             if (!entities.isEmpty()) {
-                // 物料分类特殊保存：先保存父级再保存子级
-                if ("materialCategory".equals(entityName)) {
-                    saveMaterialCategories(entities, result);
-                } else {
-                    saveEntitiesWithCustomFields(entityName, entities, customValuesList, result);
-                }
+                saveEntitiesWithCustomFields(entityName, entities, customValuesList, result);
             }
 
         } catch (IOException e) {
@@ -8627,245 +8622,496 @@ public class ExcelServiceImpl implements ExcelService {
         }, segmentQuery);
     }
 
-    /**
-     * 物料分类导入专用：通过 parentCode 解析 parentId
-     * 1. 如果 parentId 已有值，直接跳过
-     * 2. 如果 parentCode 有值，查数据库获取对应的 categoryId
-     */
-    private void resolveCategoryParent(Object entity, int rowIndex, ImportResultDTO result) {
-        try {
-            var clazz = entity.getClass();
-            java.lang.reflect.Field parentIdField = clazz.getDeclaredField("parentId");
-            java.lang.reflect.Field parentCodeField = clazz.getDeclaredField("parentCode");
-            parentIdField.setAccessible(true);
-            parentCodeField.setAccessible(true);
+    // ==================== 物料分类导入：路径匹配 / 预检查 / 跳过覆盖 ====================
 
-            Long parentId = (Long) parentIdField.get(entity);
-            if (parentId != null && parentId > 0) {
-                return;
+    /** 已存在物料分类处理策略：跳过（默认） */
+    public static final String CATEGORY_CONFLICT_SKIP = "SKIP";
+    /** 已存在物料分类处理策略：覆盖（按完整路径匹配，保留分类ID与下级关系） */
+    public static final String CATEGORY_CONFLICT_OVERWRITE = "OVERWRITE";
+
+    /** 兼容旧入口（/api/export/import/materialCategory、AI 工具等）：默认按“跳过已存在”策略 */
+    private ImportResultDTO importMaterialCategoryDefault(MultipartFile file) {
+        return confirmMaterialCategoryImport(file, CATEGORY_CONFLICT_SKIP);
+    }
+
+    /** 导入行上下文：解析+校验通过的一行分类 */
+    private static class CategoryImportRow {
+        int rowIndex;
+        MaterialCategory entity;
+        List<Object> rawRow;
+        String code;
+        String parentCodeRaw;
+        String parentPath;
+        String path;
+        int depth;
+        boolean resolved;
+        boolean fileDuplicate;
+        Long conflictExistingId;
+    }
+
+    private static class CategoryImportBundle {
+        boolean parseSuccess = true;
+        String parseError;
+        int totalCount;
+        int failedRowCount;
+        boolean autoCode;
+        List<CategoryImportRow> rows = new ArrayList<>();
+        List<ImportResultDTO.ErrorDetail> errors = new ArrayList<>();
+        Map<String, Integer> headerIndexMap = new HashMap<>();
+        Map<Long, MaterialCategory> existingById = new HashMap<>();
+        Map<Long, String> existingPathById = new HashMap<>();
+        Map<String, MaterialCategory> existingByPath = new HashMap<>();
+        Map<String, List<MaterialCategory>> existingByCode = new HashMap<>();
+        List<CategoryImportRow> resolvedRows = new ArrayList<>();
+        List<CategoryImportCheckDTO.ConflictItem> conflicts = new ArrayList<>();
+    }
+
+    @Override
+    public CategoryImportCheckDTO checkMaterialCategoryImport(MultipartFile file) {
+        CategoryImportCheckDTO out = new CategoryImportCheckDTO();
+        CategoryImportBundle bundle = parseMaterialCategoryImport(file);
+        if (!bundle.parseSuccess) {
+            out.setParseSuccess(false);
+            out.setParseError(bundle.parseError);
+            return out;
+        }
+        out.setTotalCount(bundle.totalCount);
+        out.setErrorCount(bundle.failedRowCount);
+        out.setErrors(new ArrayList<>(bundle.errors));
+        out.setConflicts(new ArrayList<>(bundle.conflicts));
+        out.setConflictCount(bundle.conflicts.size());
+        out.setHasConflict(!bundle.conflicts.isEmpty());
+        out.setNewCount(Math.max(0, bundle.resolvedRows.size() - bundle.conflicts.size()));
+        return out;
+    }
+
+    @Override
+    public ImportResultDTO confirmMaterialCategoryImport(MultipartFile file, String onExistingConflict) {
+        final String policy = CATEGORY_CONFLICT_OVERWRITE.equalsIgnoreCase(
+                onExistingConflict == null ? "" : onExistingConflict.trim())
+                ? CATEGORY_CONFLICT_OVERWRITE : CATEGORY_CONFLICT_SKIP;
+
+        ImportResultDTO result = new ImportResultDTO();
+        CategoryImportBundle bundle = parseMaterialCategoryImport(file);
+        if (!bundle.parseSuccess) {
+            result.addError(0, "", bundle.parseError);
+            result.setFailCount(1);
+            return result;
+        }
+        result.setTotalCount(bundle.totalCount);
+        result.getErrors().addAll(bundle.errors);
+        int failed = bundle.failedRowCount;
+        int created = 0;
+        int updated = 0;
+        int skipped = 0;
+
+        Map<String, Long> pathToId = new HashMap<>();
+        for (Map.Entry<String, MaterialCategory> e : bundle.existingByPath.entrySet()) {
+            if (e.getValue().getCategoryId() != null) pathToId.put(e.getKey(), e.getValue().getCategoryId());
+        }
+
+        // 先父后子：按路径深度稳定排序，保证同批次新父级先落库
+        List<CategoryImportRow> sorted = new ArrayList<>(bundle.resolvedRows);
+        sorted.sort(Comparator.comparingInt((CategoryImportRow r) -> r.depth).thenComparingInt(r -> r.rowIndex));
+
+        for (CategoryImportRow r : sorted) {
+            if (r.fileDuplicate) {
+                skipped++;
+                continue;
             }
-
-            String parentCode = (String) parentCodeField.get(entity);
-            if (parentCode == null || parentCode.trim().isEmpty()) {
-                return;
-            }
-
-            parentCode = parentCode.trim().replace('\\', '/');
-            Long resolved;
-            if (parentCode.contains("/")) {
-                // 路径写法（如 E/01）：逐级消歧解析
-                resolved = dbResolveCategoryPath(parentCode);
-                if (resolved == null) {
-                    return; // 父级可能在本批次内，留待保存阶段解析
-                }
-            } else {
-                // 纯编码写法：仅当数据库全局唯一时直接解析
-                var hits = materialCategoryMapper.selectList(
-                    new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<com.erp.basedata.entity.MaterialCategory>()
-                        .eq("category_code", parentCode));
-                if (hits.size() == 1) {
-                    resolved = hits.get(0).getCategoryId();
+            if (r.conflictExistingId != null) {
+                if (CATEGORY_CONFLICT_OVERWRITE.equals(policy)) {
+                    MaterialCategory cur = bundle.existingById.get(r.conflictExistingId);
+                    if (cur == null) {
+                        skipped++;
+                        continue;
+                    }
+                    try {
+                        applyCategoryOverwrite(cur, r, bundle);
+                        materialCategoryMapper.updateById(cur);
+                        updated++;
+                    } catch (Exception e) {
+                        failed++;
+                        result.addError(r.rowIndex, "", "覆盖失败: " + e.getMessage());
+                        log.warn("物料分类覆盖失败 row={}: {}", r.rowIndex, e.getMessage());
+                    }
                 } else {
-                    // 0个：父级可能在本批次内；多个：歧义，保存阶段结合批次索引再解析
-                    return;
+                    skipped++;
+                }
+                continue;
+            }
+            try {
+                MaterialCategory entity = r.entity;
+                entity.setCategoryId(null);
+                entity.setParentCode(null);
+                Long parentId = null;
+                if (!r.parentPath.isEmpty()) {
+                    parentId = pathToId.get(r.parentPath);
+                    if (parentId == null) {
+                        failed++;
+                        result.addError(r.rowIndex, "上级分类编码",
+                                "上级分类路径[" + r.parentPath + "]不存在，无法挂载");
+                        continue;
+                    }
+                }
+                entity.setParentId(parentId);
+                if (bundle.autoCode && (entity.getCategoryCode() == null || entity.getCategoryCode().isBlank())) {
+                    fillAutoCode("materialCategory", entity);
+                }
+                if (entity.getCategoryCode() != null) entity.setCategoryCode(entity.getCategoryCode().trim());
+                entity.setCategoryLevel(r.depth);
+                if (entity.getSortOrder() == null) entity.setSortOrder(0);
+                if (entity.getStatus() == null || entity.getStatus().isBlank()) entity.setStatus("启用");
+                materialCategoryMapper.insert(entity);
+                Long newId = entity.getCategoryId();
+                if (newId != null && entity.getCategoryCode() != null && !entity.getCategoryCode().isEmpty()) {
+                    String newPath = r.parentPath.isEmpty()
+                            ? entity.getCategoryCode()
+                            : r.parentPath + "/" + entity.getCategoryCode();
+                    pathToId.put(newPath, newId);
+                    r.path = newPath;
+                }
+                created++;
+            } catch (Exception e) {
+                failed++;
+                result.addError(r.rowIndex, "", "保存失败: " + e.getMessage());
+                log.warn("物料分类导入保存失败 row={}: {}", r.rowIndex, e.getMessage());
+            }
+        }
+
+        result.setSuccessCount(created);
+        result.setUpdatedCount(updated);
+        result.setSkipCount(skipped);
+        result.setFailCount(failed);
+        StringBuilder msg = new StringBuilder();
+        msg.append("新增 ").append(created).append(" 条");
+        if (updated > 0) msg.append("，覆盖 ").append(updated).append(" 条");
+        if (skipped > 0) msg.append("，跳过已存在 ").append(skipped).append(" 条");
+        if (failed > 0) msg.append("，失败 ").append(failed).append(" 条");
+        if (CATEGORY_CONFLICT_SKIP.equals(policy) && skipped > 0) {
+            msg.append("（当前策略：跳过已存在分类）");
+        }
+        result.setMessage(msg.toString());
+        return result;
+    }
+
+    /** 覆盖已存在分类：只更新 Excel 中确实填了值的字段；分类编码、父级关系与 ID 保持不变 */
+    private void applyCategoryOverwrite(MaterialCategory cur, CategoryImportRow r, CategoryImportBundle bundle) {
+        if (hasCategoryCellValue(r, bundle.headerIndexMap, "categoryName")) {
+            String name = r.entity.getCategoryName();
+            if (name != null && !name.isBlank()) cur.setCategoryName(name.trim());
+        }
+        // 层级由路径深度决定，保证与父子关系一致
+        cur.setCategoryLevel(Math.max(1, r.depth));
+        if (hasCategoryCellValue(r, bundle.headerIndexMap, "sortOrder") && r.entity.getSortOrder() != null) {
+            cur.setSortOrder(r.entity.getSortOrder());
+        }
+        if (hasCategoryCellValue(r, bundle.headerIndexMap, "status")) {
+            String status = r.entity.getStatus();
+            if (status != null && !status.isBlank()) cur.setStatus(status.trim());
+        }
+        if (hasCategoryCellValue(r, bundle.headerIndexMap, "remark")) {
+            cur.setRemark(r.entity.getRemark());
+        }
+    }
+
+    /** 该行在指定字段列上是否确实填了非空值（覆盖时留空单元格保留库中原值） */
+    private boolean hasCategoryCellValue(CategoryImportRow r, Map<String, Integer> headerIndexMap, String fieldName) {
+        Integer idx = headerIndexMap.get(fieldName);
+        if (idx == null || r.rawRow == null || idx < 0 || idx >= r.rawRow.size()) return false;
+        Object v = r.rawRow.get(idx);
+        return v != null && !v.toString().trim().isEmpty();
+    }
+
+    private ImportResultDTO.ErrorDetail categoryError(int rowIndex, String fieldName, String message) {
+        ImportResultDTO.ErrorDetail detail = new ImportResultDTO.ErrorDetail();
+        detail.setRowIndex(rowIndex);
+        detail.setFieldName(fieldName);
+        detail.setMessage(message);
+        return detail;
+    }
+
+    /** 规范化分类路径：反斜杠转 /，去空白段（E/01/ → E/01） */
+    private String normalizeCategoryPath(String raw) {
+        if (raw == null) return "";
+        String s = raw.trim().replace('\\', '/');
+        if (s.isEmpty()) return "";
+        List<String> segs = new ArrayList<>();
+        for (String part : s.split("/")) {
+            String seg = part.trim();
+            if (!seg.isEmpty()) segs.add(seg);
+        }
+        return String.join("/", segs);
+    }
+
+    /** 递归构建分类完整路径（编码用 / 连接，如 E/01/101）；编码为空或成环返回 null */
+    private String categoryPathOf(MaterialCategory c, Map<Long, MaterialCategory> byId,
+                                  Map<Long, String> cache, int guard) {
+        if (c == null || c.getCategoryId() == null || guard > 50) return null;
+        String cached = cache.get(c.getCategoryId());
+        if (cached != null) return cached;
+        String code = c.getCategoryCode() == null ? "" : c.getCategoryCode().trim();
+        if (code.isEmpty()) return null;
+        String parentPath = null;
+        Long pid = c.getParentId();
+        if (pid != null && pid > 0) {
+            MaterialCategory p = byId.get(pid);
+            if (p != null) parentPath = categoryPathOf(p, byId, cache, guard + 1);
+        }
+        String path = (parentPath == null || parentPath.isEmpty()) ? code : parentPath + "/" + code;
+        cache.put(c.getCategoryId(), path);
+        return path;
+    }
+
+    /**
+     * 解析导入行 → 校验 → 推导每行完整路径（父级支持：上级分类ID、上级分类编码纯编码、
+     * 上级分类编码路径 E/01；纯编码在库/批次内不唯一时报错，提示用路径写法）。
+     */
+    private CategoryImportBundle parseMaterialCategoryImport(MultipartFile file) {
+        CategoryImportBundle bundle = new CategoryImportBundle();
+        Class<?> entityClass = MaterialCategory.class;
+        Map<String, String> fieldLabelMap = getFieldLabelMap(entityClass);
+        bundle.autoCode = isAutoCodeEnabled("materialCategory");
+
+        List<List<Object>> excelData;
+        try (InputStream in = file.getInputStream()) {
+            excelData = convertExcelRowsToList(EasyExcel.read(in).headRowNumber(0).sheet().doReadSync());
+        } catch (Exception e) {
+            bundle.parseSuccess = false;
+            bundle.parseError = "文件读取失败：" + e.getMessage();
+            return bundle;
+        }
+        if (excelData.isEmpty()) {
+            bundle.parseSuccess = false;
+            bundle.parseError = "文件为空，请下载分类导入模板填写后再上传";
+            return bundle;
+        }
+
+        List<String> headers = convertToStringList(excelData.get(0));
+        Map<String, Integer> headerIndexMap = buildHeaderIndexMap(headers, fieldLabelMap);
+        bundle.headerIndexMap = headerIndexMap;
+        List<String> missing = new ArrayList<>();
+        if (!bundle.autoCode && !headerIndexMap.containsKey("categoryCode")) missing.add("分类编码");
+        if (!headerIndexMap.containsKey("categoryName")) missing.add("分类名称");
+        if (!missing.isEmpty()) {
+            bundle.parseSuccess = false;
+            bundle.parseError = "导入文件缺少必要列：" + String.join("、", missing) + "，请使用最新分类导入模板";
+            return bundle;
+        }
+
+        List<MaterialCategory> existing = materialCategoryMapper.selectList(null);
+        for (MaterialCategory c : existing) {
+            if (c.getCategoryId() != null) bundle.existingById.put(c.getCategoryId(), c);
+        }
+        for (MaterialCategory c : existing) {
+            if (c.getCategoryId() == null) continue;
+            String path = categoryPathOf(c, bundle.existingById, bundle.existingPathById, 0);
+            if (path == null || path.isEmpty()) continue;
+            bundle.existingByPath.putIfAbsent(path, c);
+            String code = c.getCategoryCode() == null ? "" : c.getCategoryCode().trim();
+            if (!code.isEmpty()) bundle.existingByCode.computeIfAbsent(code, k -> new ArrayList<>()).add(c);
+        }
+
+        com.erp.permission.service.FieldRequiredPermissionService.PageRequired permRequired =
+                resolvePermRequired(camelToSnake("materialCategory"));
+
+        for (int i = 1; i < excelData.size(); i++) {
+            List<Object> row = excelData.get(i);
+            if (isRowEmpty(row)) continue;
+            bundle.totalCount++;
+            int rowIndex = i + 1;
+            MaterialCategory entity = new MaterialCategory();
+            ImportResultDTO rowResult = new ImportResultDTO();
+            populateEntity(entity, row, headerIndexMap, fieldLabelMap, entityClass, rowIndex, rowResult, bundle.autoCode);
+            if (!permRequired.staticFields().isEmpty()) {
+                Map<String, String> labelValues = new LinkedHashMap<>();
+                for (Map.Entry<String, Integer> he : headerIndexMap.entrySet()) {
+                    String lb = fieldLabelMap.get(he.getKey());
+                    if (lb == null) continue;
+                    int ci = he.getValue();
+                    labelValues.put(lb, (ci < row.size() && row.get(ci) != null) ? String.valueOf(row.get(ci)).trim() : "");
+                }
+                for (String missLabel : fieldRequiredPermissionService.findMissingStaticLabels(labelValues, permRequired)) {
+                    rowResult.addError(rowIndex, missLabel, "不能为空");
                 }
             }
-            parentIdField.set(entity, resolved);
-        } catch (NoSuchFieldException | IllegalAccessException e) {
-            log.warn("解析物料分类父级失败: {}", e.getMessage());
+            if (!rowResult.getErrors().isEmpty()) {
+                bundle.errors.addAll(rowResult.getErrors());
+                bundle.failedRowCount++;
+                continue;
+            }
+
+            String code = entity.getCategoryCode() == null ? "" : entity.getCategoryCode().trim();
+            entity.setCategoryCode(code);
+            String name = entity.getCategoryName() == null ? "" : entity.getCategoryName().trim();
+            entity.setCategoryName(name);
+            if (code.isEmpty() && !bundle.autoCode) {
+                bundle.errors.add(categoryError(rowIndex, "分类编码", "不能为空"));
+                bundle.failedRowCount++;
+                continue;
+            }
+            if (name.isEmpty()) {
+                bundle.errors.add(categoryError(rowIndex, "分类名称", "不能为空"));
+                bundle.failedRowCount++;
+                continue;
+            }
+            if (entity.getParentId() != null && entity.getParentId() <= 0) entity.setParentId(null);
+            String parentCodeRaw = normalizeCategoryPath(entity.getParentCode());
+            entity.setParentCode(parentCodeRaw);
+
+            CategoryImportRow cr = new CategoryImportRow();
+            cr.rowIndex = rowIndex;
+            cr.entity = entity;
+            cr.rawRow = row;
+            cr.code = code;
+            cr.parentCodeRaw = parentCodeRaw;
+            bundle.rows.add(cr);
         }
+
+        resolveCategoryRows(bundle);
+        detectCategoryConflicts(bundle);
+        return bundle;
     }
 
-    /**
-     * 按路径逐级解析分类（每级在其父级子节点中查找，天然消歧）。
-     * 例：E/01 → 先在顶级找 E，再在 E 的子级找 01。
-     * @return 目标分类ID，任一段找不到返回 null
-     */
-    private Long dbResolveCategoryPath(String path) {
-        String[] segs = path.split("/");
-        Long parent = null; // null 表示根级
-        com.erp.basedata.entity.MaterialCategory node = null;
-        for (String seg : segs) {
-            String s = seg.trim();
-            if (s.isEmpty()) {
-                return null;
-            }
-            var qw = new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<com.erp.basedata.entity.MaterialCategory>()
-                    .eq("category_code", s);
-            if (parent == null) {
-                qw.and(w -> w.isNull("parent_id").or().eq("parent_id", 0));
-            } else {
-                qw.eq("parent_id", parent);
-            }
-            node = materialCategoryMapper.selectOne(qw.last("LIMIT 1"));
-            if (node == null) {
-                return null;
-            }
-            parent = node.getCategoryId();
+    /** 逐轮解析父级路径（支持父级在文件后部；无法解析/歧义/循环引用记为行错误） */
+    private void resolveCategoryRows(CategoryImportBundle bundle) {
+        Map<String, List<CategoryImportRow>> batchByCode = new HashMap<>();
+        for (CategoryImportRow r : bundle.rows) {
+            if (!r.code.isEmpty()) batchByCode.computeIfAbsent(r.code, k -> new ArrayList<>()).add(r);
         }
-        return node == null ? null : node.getCategoryId();
-    }
+        Map<String, CategoryImportRow> resolvedByPath = new HashMap<>();
+        List<CategoryImportRow> pending = new ArrayList<>(bundle.rows);
+        int maxRounds = Math.max(10, pending.size() + 2);
 
-    /** 查库构建分类完整路径（编码用 / 连接，如 E/01/101） */
-    private String dbCategoryPathOf(Long categoryId) {
-        java.util.List<String> chain = new java.util.ArrayList<>();
-        Long cur = categoryId;
-        int guard = 0;
-        while (cur != null && cur > 0 && guard++ < 20) {
-            com.erp.basedata.entity.MaterialCategory c = materialCategoryMapper.selectById(cur);
-            if (c == null) {
-                break;
-            }
-            chain.add(0, c.getCategoryCode());
-            cur = c.getParentId();
-        }
-        return String.join("/", chain);
-    }
-
-    /**
-     * 物料分类专用保存：分轮保存（先父后子）。
-     * 分类编码为「本位段」（如 E / 01 / 101），同一编码可挂在不同父级下，
-     * 因此用「路径 → id」索引消歧（E、E/01、E/01/101）；
-     * 纯编码引用仅在其全局（库+批次）唯一时生效。
-     * 成功数在保存成功后计入 result；因父级无法解析而未保存的行记为失败。
-     */
-    private void saveMaterialCategories(List<Object> entities, ImportResultDTO result) {
-        Map<String, Long> batchPathToId = new HashMap<>();  // 本批次已保存：路径 -> id
-        Map<Long, String> batchIdToPath = new HashMap<>();  // 本批次已保存：id -> 路径
-        Map<String, Long> batchCodeToId = new HashMap<>();  // 本批次：编码 -> id（重复时置 -1 标记歧义）
-        List<Object> remaining = new ArrayList<>(entities);
-        int maxRounds = 10;
-        int round = 0;
-
-        while (!remaining.isEmpty() && round < maxRounds) {
-            round++;
-
-            // 步骤1：收集本轮可保存的实体（父级为空=顶级，或父级已解析，或 parentCode 可解析）
-            List<Object> thisRound = new ArrayList<>();
-            Iterator<Object> it = remaining.iterator();
-
+        for (int round = 0; round < maxRounds && !pending.isEmpty(); round++) {
+            boolean progress = false;
+            Iterator<CategoryImportRow> it = pending.iterator();
             while (it.hasNext()) {
-                Object entity = it.next();
-                try {
-                    var clazz = entity.getClass();
-                    java.lang.reflect.Field parentIdField = clazz.getDeclaredField("parentId");
-                    java.lang.reflect.Field parentCodeField = clazz.getDeclaredField("parentCode");
-                    parentIdField.setAccessible(true);
-                    parentCodeField.setAccessible(true);
-
-                    Long parentId = (Long) parentIdField.get(entity);
-                    String parentCode = (String) parentCodeField.get(entity);
-
-                    if (parentId != null && parentId > 0) {
-                        // 父级已解析（数据库中已存在）
-                        thisRound.add(entity);
-                        it.remove();
-                    } else if (parentCode == null || parentCode.trim().isEmpty()) {
-                        // 顶级分类
-                        thisRound.add(entity);
-                        it.remove();
+                CategoryImportRow r = it.next();
+                String err = null;
+                boolean ready = false;
+                String parentPath = "";
+                Long parentIdRef = r.entity.getParentId();
+                if (parentIdRef != null && parentIdRef > 0) {
+                    MaterialCategory p = bundle.existingById.get(parentIdRef);
+                    if (p == null) {
+                        err = "上级分类ID[" + parentIdRef + "]不存在";
                     } else {
-                        // 尝试解析 parentCode：路径（批次索引→数据库）；纯编码（库唯一→批次唯一）
-                        Long resolved = resolveCategoryRef(parentCode.trim(), batchPathToId, batchCodeToId);
-                        if (resolved != null) {
-                            parentIdField.set(entity, resolved);
-                            thisRound.add(entity);
-                            it.remove();
+                        String pp = categoryPathOf(p, bundle.existingById, bundle.existingPathById, 0);
+                        if (pp == null || pp.isEmpty()) {
+                            err = "上级分类ID[" + parentIdRef + "]的分类编码为空，无法解析路径";
+                        } else {
+                            parentPath = pp;
+                            ready = true;
                         }
                     }
-                } catch (Exception e) {
-                    log.warn("解析物料分类失败: {}", e.getMessage());
-                }
-            }
-
-            if (thisRound.isEmpty()) {
-                log.warn("存在无法保存的物料分类，可能存在无效的父级依赖");
-                break;
-            }
-
-            // 步骤2：保存本轮实体并登记路径索引
-            for (Object entity : thisRound) {
-                try {
-                    var clazz = entity.getClass();
-                    java.lang.reflect.Field idField = clazz.getDeclaredField("categoryId");
-                    java.lang.reflect.Field codeField = clazz.getDeclaredField("categoryCode");
-                    java.lang.reflect.Field pidField = clazz.getDeclaredField("parentId");
-                    idField.setAccessible(true);
-                    codeField.setAccessible(true);
-                    pidField.setAccessible(true);
-
-                    // 分类自动编码开关（BD_MATERIAL_CATEGORY.auto_generate）打开时空编码自动生成；默认关闭保持手填
-                    if (isAutoCodeEnabled("materialCategory")) {
-                        fillAutoCode("materialCategory", entity);
+                } else if (r.parentCodeRaw.isEmpty()) {
+                    parentPath = "";
+                    ready = true;
+                } else if (r.parentCodeRaw.contains("/")) {
+                    if (bundle.existingByPath.containsKey(r.parentCodeRaw) || resolvedByPath.containsKey(r.parentCodeRaw)) {
+                        parentPath = r.parentCodeRaw;
+                        ready = true;
                     }
-
-                    materialCategoryMapper.insert((com.erp.basedata.entity.MaterialCategory) entity);
-
-                    Long newId = (Long) idField.get(entity);
-                    String code = (String) codeField.get(entity);
-                    Long pid = (Long) pidField.get(entity);
-
-                    String parentPath = null;
-                    if (pid != null && pid > 0) {
-                        parentPath = batchIdToPath.containsKey(pid) ? batchIdToPath.get(pid) : dbCategoryPathOf(pid);
+                } else {
+                    List<MaterialCategory> dbHits = bundle.existingByCode.get(r.parentCodeRaw);
+                    if (dbHits != null && dbHits.size() > 1) {
+                        err = "上级分类编码[" + r.parentCodeRaw + "]存在多个匹配，请用路径写法（如 E/01）";
+                    } else if (dbHits != null && dbHits.size() == 1) {
+                        String pp = categoryPathOf(dbHits.get(0), bundle.existingById, bundle.existingPathById, 0);
+                        if (pp == null || pp.isEmpty()) {
+                            err = "上级分类编码[" + r.parentCodeRaw + "]的分类编码为空，无法解析路径";
+                        } else {
+                            parentPath = pp;
+                            ready = true;
+                        }
+                    } else {
+                        List<CategoryImportRow> batchHits = batchByCode.get(r.parentCodeRaw);
+                        if (batchHits != null && batchHits.size() > 1) {
+                            err = "上级分类编码[" + r.parentCodeRaw + "]在本文件中存在多个匹配，请用路径写法（如 E/01）";
+                        } else if (batchHits != null && batchHits.size() == 1) {
+                            CategoryImportRow parentRow = batchHits.get(0);
+                            if (parentRow != r && parentRow.resolved && parentRow.path != null) {
+                                parentPath = parentRow.path;
+                                ready = true;
+                            }
+                        }
                     }
-                    String myPath = (parentPath == null || parentPath.isBlank()) ? code : parentPath + "/" + code;
-                    batchPathToId.put(myPath, newId);
-                    batchIdToPath.put(newId, myPath);
-                    batchCodeToId.merge(code, newId, (a, b) -> a.equals(b) ? a : -1L);
-
-                    result.setSuccessCount(result.getSuccessCount() + 1);
-                } catch (Exception e) {
-                    log.warn("保存物料分类失败: {}", e.getMessage());
-                    result.setFailCount(result.getFailCount() + 1);
-                    result.addError(0, "", "保存物料分类失败: " + e.getMessage());
                 }
+                if (err != null) {
+                    bundle.errors.add(categoryError(r.rowIndex, "上级分类编码", err));
+                    bundle.failedRowCount++;
+                    it.remove();
+                    progress = true;
+                    continue;
+                }
+                if (!ready) continue;
+                r.parentPath = parentPath;
+                r.depth = parentPath.isEmpty() ? 1 : (parentPath.split("/").length + 1);
+                r.path = r.code.isEmpty()
+                        ? ("__AUTO__" + r.rowIndex)
+                        : (parentPath.isEmpty() ? r.code : parentPath + "/" + r.code);
+                r.resolved = true;
+                resolvedByPath.putIfAbsent(r.path, r);
+                bundle.resolvedRows.add(r);
+                it.remove();
+                progress = true;
             }
+            if (!progress) break;
         }
 
-        // 因父级依赖未保存的行：记为失败并提示
-        for (Object entity : remaining) {
-            try {
-                var clazz = entity.getClass();
-                java.lang.reflect.Field codeField = clazz.getDeclaredField("categoryCode");
-                java.lang.reflect.Field parentCodeField = clazz.getDeclaredField("parentCode");
-                codeField.setAccessible(true);
-                parentCodeField.setAccessible(true);
-                String code = (String) codeField.get(entity);
-                String pc = (String) parentCodeField.get(entity);
-                result.setFailCount(result.getFailCount() + 1);
-                result.addError(0, "分类编码", "分类 '" + code + "' 的上级引用 '" + pc
-                        + "' 无法解析（该编码存在多个匹配时请用路径写法，如 E/01）");
-            } catch (Exception ignored) {
+        for (CategoryImportRow r : pending) {
+            String msg;
+            if (r.entity.getParentId() != null && r.entity.getParentId() > 0) {
+                msg = "上级分类ID[" + r.entity.getParentId() + "]无法解析";
+            } else if (r.parentCodeRaw.contains("/")) {
+                msg = "上级分类路径[" + r.parentCodeRaw + "]不存在或无法解析";
+            } else {
+                msg = "上级分类编码[" + r.parentCodeRaw + "]无法解析（不存在、存在多个匹配或存在循环引用，请用路径写法，如 E/01）";
+            }
+            bundle.errors.add(categoryError(r.rowIndex, "上级分类编码", msg));
+            bundle.failedRowCount++;
+        }
+    }
+
+    /** 路径与库中分类比对 + 文件内重复比对（匹配键=完整路径） */
+    private void detectCategoryConflicts(CategoryImportBundle bundle) {
+        Map<String, CategoryImportRow> seenPath = new HashMap<>();
+        for (CategoryImportRow r : bundle.resolvedRows) {
+            r.fileDuplicate = false;
+            r.conflictExistingId = null;
+            if (r.code.isEmpty()) continue;
+            if (seenPath.containsKey(r.path)) {
+                r.fileDuplicate = true;
+                bundle.conflicts.add(categoryConflict(r, "文件内重复", null, null));
+                continue;
+            }
+            seenPath.put(r.path, r);
+            MaterialCategory existing = bundle.existingByPath.get(r.path);
+            if (existing != null) {
+                r.conflictExistingId = existing.getCategoryId();
+                String existingPath = categoryPathOf(existing, bundle.existingById, bundle.existingPathById, 0);
+                bundle.conflicts.add(categoryConflict(r, "库中已存在", existing, existingPath));
             }
         }
     }
 
-    /**
-     * 解析上级分类引用。支持两种写法：
-     * 1. 路径：E/01（优先批次索引，其次数据库逐级解析）
-     * 2. 纯编码：E 或 101（仅当数据库+批次内指向唯一节点时生效）
-     */
-    private Long resolveCategoryRef(String ref, Map<String, Long> batchPathToId, Map<String, Long> batchCodeToId) {
-        String r = ref.replace('\\', '/').trim();
-        if (r.contains("/")) {
-            Long batchId = batchPathToId.get(r);
-            if (batchId != null) {
-                return batchId;
-            }
-            return dbResolveCategoryPath(r);
+    private CategoryImportCheckDTO.ConflictItem categoryConflict(CategoryImportRow r, String matchType,
+                                                                 MaterialCategory existing, String existingPath) {
+        CategoryImportCheckDTO.ConflictItem c = new CategoryImportCheckDTO.ConflictItem();
+        c.setRowIndex(r.rowIndex);
+        c.setMatchType(matchType);
+        c.setExcelCode(r.code);
+        c.setExcelName(r.entity.getCategoryName());
+        c.setExcelParentCode(r.parentPath);
+        c.setExcelPath(r.path);
+        if (existing != null) {
+            c.setExistingId(existing.getCategoryId());
+            c.setExistingCode(existing.getCategoryCode());
+            c.setExistingName(existing.getCategoryName());
+            c.setExistingPath(existingPath);
         }
-        var dbHits = materialCategoryMapper.selectList(
-                new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<com.erp.basedata.entity.MaterialCategory>()
-                        .eq("category_code", r));
-        if (dbHits.size() == 1) {
-            return dbHits.get(0).getCategoryId();
-        }
-        if (dbHits.size() > 1) {
-            return null; // 数据库内歧义
-        }
-        Long batchId = batchCodeToId.get(r);
-        return (batchId != null && batchId > 0) ? batchId : null;
+        return c;
     }
 
     private List<String> convertToStringList(List<Object> list) {

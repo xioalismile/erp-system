@@ -19,7 +19,7 @@ export const PAGE_ACTIONS = {
   'basedata:location': ["add","columnSetting","delete","deleteRow","dlgCancel","dlgClose","dlgConfirm","downloadTemplate","edit","export","import","print","query","refresh","reset","resetDefault","save"],
   'basedata:location-edit': ["dlgCancel","refresh","saveAndBack","saveDraft","view"],
   'basedata:material': ["add","columnSetting","delete","deleteRow","dlgCancel","dlgClose","dlgConfirm","downloadTemplate","edit","export","import","print","query","refresh","reset","resetDefault","save","saveAndBack","saveDraft","view"],
-  'basedata:material-category': ["downloadTemplate","query","reset"],
+  'basedata:material-category': ["downloadTemplate","export","query","reset"],
   'basedata:material-category-edit': ["dlgCancel","refresh","saveAndBack","saveDraft","view"],
   'basedata:price-level': ["add","columnSetting","delete","deleteRow","dlgCancel","dlgClose","dlgConfirm","downloadTemplate","edit","export","import","print","query","refresh","reset","resetDefault","save"],
   'basedata:price-level-edit': ["dlgCancel","refresh","saveAndBack","saveDraft","view"],
