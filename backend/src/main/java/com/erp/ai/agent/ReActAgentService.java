@@ -220,6 +220,10 @@ public class ReActAgentService {
     private final com.erp.ai.imports.ImportPermissionResolver importPermissionResolver;
     // 工序操作工具：确认卡片摘要需读一次工序（工单号/工序名），才能说清"对哪张工单的哪道工序做什么"
     private final com.erp.production.service.WorkOrderOperationService workOrderOperationService;
+    // 通用写操作确认预览：按参数实时查库生成清单/键值/修改前后（任何写工具都有兜底）
+    private final com.erp.ai.preview.WritePreviewService writePreviewService;
+    // 完整 Agent 消息轨迹（按 DeepSeek/OpenAI messages 原样持久化/回放）
+    private final com.erp.ai.service.AiAgentTranscriptStore transcriptStore;
 
     @Resource
     private AiAdapterResolver adapterResolver;
@@ -752,8 +756,9 @@ public class ReActAgentService {
     @SuppressWarnings("unchecked")
     /**
      * 工具清单装不进上下文预算时的降级集合（2026-11-27）：
-     * 保留常驻工具 + 常驻查询 + 全部只读 query_* + 单据只读清单工具。
-     * 丢掉设置中心/写操作/导入等大块头，保证"还能正常对话与查数"，而不是直接报上下文用尽。
+     * 保留常驻工具 + 常驻查询 + 全部只读 query_* + 删除类 CRUD 工具 + 单据只读清单工具。
+     * 丢掉设置中心/创建/修改/导入等大块头，保证"还能正常对话与查数"，而不是直接报上下文用尽；
+     * 删除类工具必须保留：此前整组被裁掉，用户要求“删除误导入数据”时小楷会误称没有删除能力。
      */
     private static List<Map<String, Object>> narrowToolsForBudget(List<Map<String, Object>> allTools) {
         List<Map<String, Object>> out = new ArrayList<>();
@@ -762,7 +767,7 @@ public class ReActAgentService {
             if (!(fn instanceof Map<?, ?> function)) continue;
             String name = String.valueOf(function.get("name"));
             if (ALWAYS_TOOLS.contains(name) || BASELINE_QUERY_TOOLS.contains(name)
-                    || name.startsWith("query_")
+                    || name.startsWith("query_") || name.startsWith("delete_")
                     || "bill_action_list".equals(name) || "bill_item_list".equals(name)) {
                 out.add(tool);
             }
@@ -881,7 +886,7 @@ public class ReActAgentService {
             // 思考强度登记到本次请求线程：适配器据此放大单轮输出上限（2026-11-22 三档）
             AiThoughtContextHolder.set(thoughtLevel);
             List<Map<String, Object>> conversationHistory = new ArrayList<>();
-            List<Map<String, String>> cacheHistory = getHistory(sessionId, scope.getUserId());
+            List<Map<String, Object>> cacheHistory = getHistory(sessionId, scope.getUserId());
 
             String userInput = request.getUserInput();
             if (request.getImageUrls() != null && !request.getImageUrls().isEmpty()) {
@@ -892,8 +897,18 @@ public class ReActAgentService {
             // 导致第2轮起AI看不到用户原话，把已识别的意图误判成"用户未说明需求"）
             Map<String, Object> currentUserMsg = new HashMap<>();
             currentUserMsg.put("role", "user");
-            currentUserMsg.put("content", userInput);
-
+            String modelInput = userInput;
+            currentUserMsg.put("content", modelInput);
+            // 完整消息轨迹：保存本轮用户输入与附件元数据；下一轮原样回放给模型
+            try {
+                Map<String, Object> att = new LinkedHashMap<>();
+                if (request.getFiles() != null && !request.getFiles().isEmpty()) att.put("files", request.getFiles());
+                if (request.getImageUrls() != null && !request.getImageUrls().isEmpty()) att.put("imageUrls", request.getImageUrls());
+                String attJson = att.isEmpty() ? null : mapper.writeValueAsString(att);
+                transcriptStore.appendMessage(sessionId, scope.getUserId(), currentUserMsg, attJson);
+            } catch (Exception e) {
+                log.warn("[Agent] 记录用户消息轨迹失败: {}", e.getMessage());
+            }
             int step = 0;
             String userDisplayInput = request.getUserInput();
 
@@ -915,13 +930,27 @@ public class ReActAgentService {
             List<Map<String, Object>> tools = filterToolsByUserInput(userInput, fullTools);
             log.info("[Agent] 工具预筛: 全量 {} 个 → 候选 {} 个", fullTools.size(), tools.size());
 
-            // ===== 上下文装配（2026-11-13 由"按轮数"改为"按 tokens 预算"）=====
-            // 预算 = 系统提示 + 历史对话 + 工具清单 + 当前输入 + 预留输出。
-            // 历史从最新一条往前累加，装不下就停（老对话仍永久保留在库里，只是不再灌进模型）。
-            int promptTokens = estimateTokens(buildSystemPrompt(knowledgeCtx, request.getFiles(),
+            // ===== 上下文装配（按 token 预算；完整回放 DeepSeek 消息结构）=====
+            // 预算 = 系统提示 + 历史消息 + 工具清单 + 当前输入 + 预留输出。
+            // 历史从最新一条往前按“完整工具调用组（assistant tool_calls + 其 tool 结果）”整组累加。
+            // 本轮没带附件时，沿用上一次上传的附件元数据（让“这份文件”在后续轮次系统提示中仍可识别）
+            List<Map<String, String>> promptFiles = request.getFiles();
+            if (promptFiles == null || promptFiles.isEmpty()) {
+                try {
+                    Map<String, Object> savedAtt = transcriptStore.loadLatestAttachments(sessionId, scope.getUserId());
+                    if (savedAtt != null && savedAtt.get("files") instanceof List<?> fList && !fList.isEmpty()) {
+                        @SuppressWarnings("unchecked")
+                        List<Map<String, String>> savedFiles = (List<Map<String, String>>) fList;
+                        promptFiles = savedFiles;
+                    }
+                } catch (Exception e) {
+                    log.warn("[Agent] 读取会话附件元数据失败: {}", e.getMessage());
+                }
+            }
+            int promptTokens = estimateTokens(buildSystemPrompt(knowledgeCtx, promptFiles,
                     request.getImageUrls(), request.getContext()));
             int outputReserve = Math.max(1024, aiConfigService.getChatMaxTokens());
-            int userTokens = estimateTokens(userInput) + 8;
+            int userTokens = estimateTokens(modelInput) + 8;
             int toolTokens = estimateJsonTokens(tools);
             // 工具清单预算保护（2026-11-27）：关键词零命中会回退全量（管理员账号 438 个工具 ≈ 112k tokens），
             // 直接把上下文撑爆 → 用户看到"上下文空间已用完"。工具装不下时改用核心读查询集，保证还能正常对话。
@@ -935,21 +964,10 @@ public class ReActAgentService {
                         beforeCount, beforeTokens, toolBudget, tools.size(), toolTokens);
             }
             int historyBudget = Math.max(0, contextLimit - promptTokens - toolTokens - outputReserve - userTokens);
-            // 「会话记忆轮数」保留为安全边界（配置仍在，默认 60 轮），与 token 预算取更严格的一方
-            int windowSize = maxHistory() * 2;
-            int fromIdx = Math.max(0, cacheHistory.size() - windowSize);
+            List<Map<String, Object>> historyMessages = selectHistoryWithinBudget(cacheHistory, historyBudget);
             int historyTokens = 0;
-            for (int i = cacheHistory.size() - 1; i >= fromIdx; i--) {
-                Map<String, String> h = cacheHistory.get(i);
-                if (h == null || h.get("role") == null || h.get("content") == null) continue;
-                int t = estimateTokens(h.get("content")) + 8;
-                if (historyTokens + t > historyBudget) break;
-                historyTokens += t;
-                Map<String, Object> m = new HashMap<>();
-                m.put("role", h.get("role"));
-                m.put("content", h.get("content"));
-                conversationHistory.add(0, m);
-            }
+            for (Map<String, Object> h : historyMessages) historyTokens += estimateMessageTokens(h);
+            conversationHistory.addAll(historyMessages);
             conversationHistory.add(currentUserMsg);
             contextTokens = promptTokens + toolTokens + userTokens + historyTokens;
             log.info("[Agent] 上下文预算: {} / {} tokens（系统 {} + 工具 {} + 历史 {} / {} 条 + 输入 {}）",
@@ -996,7 +1014,7 @@ public class ReActAgentService {
                         };
 
                 Map<String, Object> aiResult = adapter.chatWithTools(
-                        buildSystemPrompt(knowledgeCtx, request.getFiles(), request.getImageUrls(), request.getContext()),
+                        buildSystemPrompt(knowledgeCtx, promptFiles, request.getImageUrls(), request.getContext()),
                         userMsgForAi,
                         conversationHistory,
                         tools,
@@ -1030,11 +1048,56 @@ public class ReActAgentService {
                 }
 
                 if (toolCalls != null && !toolCalls.isEmpty()) {
-                    for (Map<String, Object> toolCall : toolCalls) {
-                        String toolName = (String) toolCall.get("name");
-                        String argumentsStr = (String) toolCall.get("arguments");
-                        String callId = (String) toolCall.get("id");
+                    // DeepSeek/OpenAI 消息协议：一条 assistant 消息携带该轮全部 tool_calls，
+                    // 随后按 tool_call_id 顺序追加每条 role=tool 结果；全部原样持久化并回放。
+                    List<Map<String, Object>> parsedCalls = new ArrayList<>();
+                    List<Map<String, Object>> tcList = new ArrayList<>();
+                    for (int ci = 0; ci < toolCalls.size(); ci++) {
+                        Map<String, Object> tc = toolCalls.get(ci);
+                        String toolName = (String) tc.get("name");
+                        String argumentsStr = (String) tc.get("arguments");
+                        String callId = (String) tc.get("id");
+                        if (callId == null || callId.isBlank()) callId = "call_" + step + "_" + (ci + 1);
+                        Map<String, Object> parsed = new LinkedHashMap<>();
+                        parsed.put("toolName", toolName);
+                        parsed.put("argumentsStr", argumentsStr);
+                        parsed.put("callId", callId);
+                        parsedCalls.add(parsed);
+                        Map<String, Object> tcForHistory = new LinkedHashMap<>();
+                        tcForHistory.put("id", callId);
+                        tcForHistory.put("type", "function");
+                        Map<String, Object> funcForHistory = new LinkedHashMap<>();
+                        funcForHistory.put("name", toolName);
+                        funcForHistory.put("arguments", argumentsStr != null ? argumentsStr : "{}");
+                        tcForHistory.put("function", funcForHistory);
+                        tcList.add(tcForHistory);
+                    }
 
+                    Map<String, Object> assistantMsg = new LinkedHashMap<>();
+                    assistantMsg.put("role", "assistant");
+                    String assistantContent = content != null ? content : "";
+                    assistantMsg.put("content", assistantContent);
+                    Object reasoningContent = aiResult.get("reasoning_content");
+                    if (reasoningContent != null) {
+                        assistantMsg.put("reasoning_content", reasoningContent);
+                    }
+                    if (aiResult.get("server_tool_calls") != null) {
+                        assistantMsg.put("server_tool_calls", aiResult.get("server_tool_calls"));
+                    }
+                    assistantMsg.put("tool_calls", tcList);
+                    conversationHistory.add(assistantMsg);
+                    try {
+                        transcriptStore.appendMessage(sessionId, scope.getUserId(), assistantMsg, null);
+                    } catch (Exception e) {
+                        log.warn("[Agent] 记录助手工具调用轨迹失败: {}", e.getMessage());
+                    }
+                    contextTokens += estimateMessageTokens(assistantMsg);
+
+                    boolean intercepted = false;
+                    for (Map<String, Object> pc : parsedCalls) {
+                        String toolName = (String) pc.get("toolName");
+                        String argumentsStr = (String) pc.get("argumentsStr");
+                        String callId = (String) pc.get("callId");
                         Map<String, Object> toolParams = new HashMap<>();
                         if (argumentsStr != null && !argumentsStr.isBlank()) {
                             try {
@@ -1043,93 +1106,96 @@ public class ReActAgentService {
                                 log.warn("[Agent] 解析工具参数失败: {}", argumentsStr);
                             }
                         }
-
-                        // 面向用户的步骤文案：不再把内部工具名丢给用户看
-                        // （2026-09-18 用户反馈"一点 agent 的思考都没有 / 结果工具和执行工具乱得很"）
-                        // 2026-10-13 用户要求"思考过程不再静默"：模型真实推理内容（reasoning_content）
-                        // 随思考步骤下发，前端折叠区展示真实思考；模型未返回推理时降级为业务化步骤说明。
-                        String reasoningOfRound = reasoningText(aiResult);
-                        AgentStep thoughtStep = reasoningOfRound != null
-                                ? AgentStep.thoughtWithReasoning(describeToolAction(toolName, toolParams, content), reasoningOfRound)
-                                : AgentStep.thought(describeToolAction(toolName, toolParams, content));
-                        steps.add(thoughtStep);
-                        if (stepCallback != null) stepCallback.accept(thoughtStep);
-
-                        AgentStep actionStep = AgentStep.action(toolName, toolParams);
-                        steps.add(actionStep);
-                        if (stepCallback != null) stepCallback.accept(actionStep);
-                        log.info("[Agent] 调用工具: {} 参数: {}", toolName, toolParams);
-
-                        // 写工具强制确认拦截：不执行，生成待确认卡片后结束本轮
-                        if (interceptWriteTool(toolName, toolParams, scope, steps, stepCallback,
-                                sessionId, userDisplayInput)) {
-                            return steps;
-                        }
-
+                        boolean skippedForConfirm = intercepted;
+                        boolean wasInterceptedNow = false;
                         Map<String, Object> toolResult;
-                        if (!toolRegistry.hasTool(toolName)) {
-                            toolResult = Map.of("success", false, "message", "工具不存在: " + toolName);
+                        if (skippedForConfirm) {
+                            toolResult = Map.of("success", false, "message", "等待用户确认，本次未执行");
                         } else {
-                            // 工具执行前权限校验（最后一道防线）
-                            String denyReason = toolRegistry.checkPermission(toolName, scope);
-                            if (denyReason != null) {
-                                toolResult = Map.of("success", false, "message", "权限拒绝: " + denyReason);
-                                log.warn("[Agent] 工具 {} 被权限拦截: {}", toolName, denyReason);
+                            // 面向用户的步骤文案：不再把内部工具名丢给用户看
+                            // 2026-10-13 用户要求"思考过程不再静默"：模型真实推理内容随思考步骤下发
+                            String reasoningOfRound = reasoningText(aiResult);
+                            AgentStep thoughtStep = reasoningOfRound != null
+                                    ? AgentStep.thoughtWithReasoning(describeToolAction(toolName, toolParams, content), reasoningOfRound)
+                                    : AgentStep.thought(describeToolAction(toolName, toolParams, content));
+                            steps.add(thoughtStep);
+                            if (stepCallback != null) stepCallback.accept(thoughtStep);
+
+                            AgentStep actionStep = AgentStep.action(toolName, new LinkedHashMap<>(toolParams));
+                            steps.add(actionStep);
+                            if (stepCallback != null) stepCallback.accept(actionStep);
+                            log.info("[Agent] 调用工具: {} 参数: {}", toolName, toolParams);
+
+                            // 写工具强制确认拦截：不执行，生成待确认卡片后结束本轮
+                            if (interceptWriteTool(toolName, toolParams, scope, steps, stepCallback,
+                                    sessionId, userDisplayInput)) {
+                                intercepted = true;
+                                wasInterceptedNow = true;
+                                toolResult = Map.of("success", false, "message", "等待用户确认，本次未执行");
+                            } else if (!toolRegistry.hasTool(toolName)) {
+                                toolResult = Map.of("success", false, "message", "工具不存在: " + toolName);
                             } else {
-                                // 关闭写确认时走这里的直执行路径：打码值同样禁止落库（2026-11-17 C 方案）
-                                String maskedPath = toolRegistry.isWriteTool(toolName)
-                                        ? com.erp.ai.util.SensitiveDataMasker.findMaskedValuePath(toolParams, "")
-                                        : null;
-                                if (maskedPath != null) {
-                                    toolResult = Map.of("success", false, "message",
-                                            "参数「" + maskedPath + "」里包含打码值（形如 138****8000），不能直接保存。"
-                                                    + "请把真实内容发给我，我再执行这一步。");
-                                    log.warn("[Agent] 写工具参数含打码值，已拦截直执行 tool={} path={}", toolName, maskedPath);
+                                // 工具执行前权限校验（最后一道防线）
+                                String denyReason = toolRegistry.checkPermission(toolName, scope);
+                                if (denyReason != null) {
+                                    toolResult = Map.of("success", false, "message", "权限拒绝: " + denyReason);
+                                    log.warn("[Agent] 工具 {} 被权限拦截: {}", toolName, denyReason);
                                 } else {
-                                    AiTool tool = toolRegistry.getTool(toolName);
-                                    toolResult = tool.execute(toolParams, scope);
+                                    // 关闭写确认时走这里的直执行路径：打码值同样禁止落库（2026-11-17 C 方案）
+                                    String maskedPath = toolRegistry.isWriteTool(toolName)
+                                            ? com.erp.ai.util.SensitiveDataMasker.findMaskedValuePath(toolParams, "")
+                                            : null;
+                                    if (maskedPath != null) {
+                                        toolResult = Map.of("success", false, "message",
+                                                "参数「" + maskedPath + "」里包含打码值（形如 138****8000），不能直接保存。"
+                                                        + "请把真实内容发给我，我再执行这一步。");
+                                        log.warn("[Agent] 写工具参数含打码值，已拦截直执行 tool={} path={}", toolName, maskedPath);
+                                    } else {
+                                        AiTool tool = toolRegistry.getTool(toolName);
+                                        toolResult = tool.execute(toolParams, scope);
+                                    }
                                 }
                             }
                         }
 
-                        AgentStep obsStep = AgentStep.observation(toolName, toolResult);
-                        steps.add(obsStep);
-                        if (stepCallback != null) stepCallback.accept(obsStep);
-
-                        Map<String, Object> assistantMsg = new HashMap<>();
-                        assistantMsg.put("role", "assistant");
-                        String assistantContent = content != null ? content : "";
-                        assistantMsg.put("content", assistantContent);
-                        // DeepSeek 思考模式（如 deepseek-flash）：带 tool_calls 的 assistant 消息必须把本轮返回的
-                        // reasoning_content 一并写回历史并回传，否则第二轮请求被上游 400 拒绝（历史问题：只回传
-                        // content → "读文档→查字段→建单"这类两轮以上工具调用必失败）。
-                        Object reasoningContent = aiResult.get("reasoning_content");
-                        if (reasoningContent != null && !String.valueOf(reasoningContent).isBlank()) {
-                            assistantMsg.put("reasoning_content", reasoningContent);
-                            // 模型思考内容也占上下文（回传给模型），计入用量供停止判断
-                            contextTokens += estimateTokens(String.valueOf(reasoningContent)) + 8;
+                        if (!skippedForConfirm && !wasInterceptedNow) {
+                            AgentStep obsStep = AgentStep.observation(toolName, toolResult);
+                            steps.add(obsStep);
+                            if (stepCallback != null) stepCallback.accept(obsStep);
                         }
-                        contextTokens += estimateTokens(assistantContent) + 8;
-                        List<Map<String, Object>> tcList = new ArrayList<>();
-                        Map<String, Object> tcForHistory = new HashMap<>();
-                        tcForHistory.put("id", callId != null ? callId : "call_" + step);
-                        tcForHistory.put("type", "function");
-                        Map<String, Object> funcForHistory = new HashMap<>();
-                        funcForHistory.put("name", toolName);
-                        funcForHistory.put("arguments", argumentsStr != null ? argumentsStr : "{}");
-                        tcForHistory.put("function", funcForHistory);
-                        tcList.add(tcForHistory);
-                        assistantMsg.put("tool_calls", tcList);
-                        conversationHistory.add(assistantMsg);
 
-                        Map<String, Object> toolMsg = new HashMap<>();
+                        Map<String, Object> toolMsg = new LinkedHashMap<>();
                         toolMsg.put("role", "tool");
-                        toolMsg.put("tool_call_id", callId != null ? callId : "call_" + step);
+                        toolMsg.put("tool_call_id", callId);
                         String toolResultJson = mapper.writeValueAsString(toolResult);
                         toolMsg.put("content", toolResultJson);
                         conversationHistory.add(toolMsg);
+                        try {
+                            transcriptStore.appendMessage(sessionId, scope.getUserId(), toolMsg, null);
+                        } catch (Exception e) {
+                            log.warn("[Agent] 记录工具结果轨迹失败: {}", e.getMessage());
+                        }
                         // 工具查回的数据计入上下文用量（2026-11-13）：停止判断依据真实占用，而非仅初始装配
-                        contextTokens += estimateTokens(toolResultJson) + 8;
+                        contextTokens += estimateMessageTokens(toolMsg);
+                    }
+                    if (intercepted) {
+                        String replyText = null;
+                        for (int si = steps.size() - 1; si >= 0; si--) {
+                            if (steps.get(si).getType() == AgentStep.StepType.FINAL_ANSWER) {
+                                replyText = steps.get(si).getContent();
+                                break;
+                            }
+                        }
+                        if (replyText != null) {
+                            Map<String, Object> finalAssistant = new LinkedHashMap<>();
+                            finalAssistant.put("role", "assistant");
+                            finalAssistant.put("content", replyText);
+                            try {
+                                transcriptStore.appendMessage(sessionId, scope.getUserId(), finalAssistant, null);
+                            } catch (Exception ignore) {
+                            }
+                        }
+                        return steps;
                     }
                 } else {
                     if (content != null && !content.isBlank()) {
@@ -1149,6 +1215,17 @@ public class ReActAgentService {
                         AgentStep finalStep = AgentStep.finalAnswer(safeContent);
                         steps.add(finalStep);
                         if (stepCallback != null) stepCallback.accept(finalStep);
+                        // 最终 assistant 消息（含 reasoning_content）也写入完整轨迹，下一轮原样回传
+                        Map<String, Object> finalAssistant = new LinkedHashMap<>();
+                        finalAssistant.put("role", "assistant");
+                        finalAssistant.put("content", safeContent);
+                        Object finalReasoningObj = aiResult.get("reasoning_content");
+                        if (finalReasoningObj != null) finalAssistant.put("reasoning_content", finalReasoningObj);
+                        try {
+                            transcriptStore.appendMessage(sessionId, scope.getUserId(), finalAssistant, null);
+                        } catch (Exception e) {
+                            log.warn("[Agent] 记录最终答复轨迹失败: {}", e.getMessage());
+                        }
                         saveHistory(sessionId, scope.getUserId(), userInput, safeContent);
                         log.info("[Agent] 最终答案: {}", safeContent.length() > 100 ? safeContent.substring(0, 100) + "..." : safeContent);
                         return steps;
@@ -1156,6 +1233,15 @@ public class ReActAgentService {
                         AgentStep errorStep = AgentStep.error("AI返回内容为空");
                         steps.add(errorStep);
                         if (stepCallback != null) stepCallback.accept(errorStep);
+                        try {
+                            Map<String, Object> emptyAssistant = new LinkedHashMap<>();
+                            emptyAssistant.put("role", "assistant");
+                            emptyAssistant.put("content", "");
+                            Object cr = aiResult.get("reasoning_content");
+                            if (cr != null) emptyAssistant.put("reasoning_content", cr);
+                            transcriptStore.appendMessage(sessionId, scope.getUserId(), emptyAssistant, null);
+                        } catch (Exception ignore) {
+                        }
                         return steps;
                     }
                 }
@@ -1236,12 +1322,77 @@ public class ReActAgentService {
         }
     }
 
+    /**
+     * 读取完整会话消息历史：优先从 ai_agent_transcript 读 DeepSeek/OpenAI 消息结构
+     * （含 assistant.tool_calls / reasoning_content 与 tool 消息）；旧会话无轨迹时回退 ai_chat_history 文本。
+     */
     @SuppressWarnings("unchecked")
-    private List<Map<String, String>> getHistory(String sessionId, Long userId) {
+    private List<Map<String, Object>> getHistory(String sessionId, Long userId) {
         if (sessionId == null || sessionId.isBlank()) return new ArrayList<>();
-        // 2026-10-20 起会话历史落数据库（永久保留）；注入模型的窗口 = 设置中心「会话记忆轮数」
-        // 2026-10-22：按登录人隔离 —— 别人拿到同样的会话号也读不到你的上下文
-        return aiChatHistoryStore.load(sessionId, userId, maxHistory() * 2);
+        List<Map<String, Object>> msgs = transcriptStore.loadMessages(sessionId, userId);
+        if (msgs != null && !msgs.isEmpty()) return msgs;
+        List<Map<String, Object>> legacy = new ArrayList<>();
+        List<Map<String, String>> old = aiChatHistoryStore.load(sessionId, userId, maxHistory() * 2);
+        if (old != null) {
+            for (Map<String, String> h : old) {
+                if (h == null || h.get("role") == null) continue;
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("role", h.get("role"));
+                m.put("content", h.get("content") == null ? "" : h.get("content"));
+                legacy.add(m);
+            }
+        }
+        return legacy;
+    }
+
+    /** 估算一条完整消息的 token 占用（含 tool_calls / reasoning_content 等） */
+    private int estimateMessageTokens(Map<String, Object> msg) {
+        if (msg == null) return 0;
+        try {
+            return estimateTokens(mapper.writeValueAsString(msg)) + 8;
+        } catch (Exception e) {
+            Object c = msg.get("content");
+            return estimateTokens(c == null ? "" : String.valueOf(c)) + 8;
+        }
+    }
+
+    /**
+     * 按 token 预算从最新消息往前选取历史；
+     * assistant(tool_calls) 与其后紧跟的 tool 结果视为一组整体保留/裁剪，避免出现孤立 tool 消息。
+     */
+    private List<Map<String, Object>> selectHistoryWithinBudget(List<Map<String, Object>> all, int budget) {
+        if (all == null || all.isEmpty()) return new ArrayList<>();
+        List<List<Map<String, Object>>> units = new ArrayList<>();
+        int i = 0;
+        while (i < all.size()) {
+            Map<String, Object> m = all.get(i);
+            List<Map<String, Object>> unit = new ArrayList<>();
+            unit.add(m);
+            boolean hasTools = "assistant".equals(String.valueOf(m.get("role")))
+                    && m.get("tool_calls") instanceof List<?> tc && !tc.isEmpty();
+            if (hasTools) {
+                int j = i + 1;
+                while (j < all.size() && "tool".equals(String.valueOf(all.get(j).get("role")))) {
+                    unit.add(all.get(j));
+                    j++;
+                }
+                i = j;
+            } else {
+                i++;
+            }
+            units.add(unit);
+        }
+        List<Map<String, Object>> picked = new ArrayList<>();
+        int used = 0;
+        for (int u = units.size() - 1; u >= 0; u--) {
+            List<Map<String, Object>> unit = units.get(u);
+            int t = 0;
+            for (Map<String, Object> m : unit) t += estimateMessageTokens(m);
+            if (used + t > budget && !picked.isEmpty()) break;
+            picked.addAll(0, unit);
+            used += t;
+        }
+        return picked;
     }
 
     private void saveHistory(String sessionId, Long userId, String userMsg, String aiReply) {
@@ -1432,9 +1583,19 @@ public class ReActAgentService {
 
         try {
             String summary = buildWriteSummary(toolName, toolParams, scope);
-            String token = aiConfirmService.createPending(toolName, toolParams, scope, summary);
+            Map<String, Object> confirmPreview = null;
+            try {
+                com.erp.ai.tool.AiTool writeTool = toolRegistry.getTool(toolName);
+                if (writeTool != null) confirmPreview = writeTool.preview(toolParams, scope);
+            } catch (Exception e) {
+                log.warn("[Agent] 工具自定义预览失败，改用通用预览 tool={}: {}", toolName, e.getMessage());
+            }
+            if (confirmPreview == null) {
+                confirmPreview = writePreviewService.build(toolName, toolParams, scope, summary);
+            }
+            String token = aiConfirmService.createPending(toolName, toolParams, scope, summary, sessionId);
 
-            AgentStep confirmStep = AgentStep.confirmNeeded(toolName, toolParams, token, summary);
+            AgentStep confirmStep = AgentStep.confirmNeeded(toolName, toolParams, token, summary, confirmPreview);
             steps.add(confirmStep);
             if (stepCallback != null) stepCallback.accept(confirmStep);
 

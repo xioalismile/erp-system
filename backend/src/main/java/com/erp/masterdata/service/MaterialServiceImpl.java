@@ -41,6 +41,13 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
     @Override
     @org.springframework.transaction.annotation.Transactional(rollbackFor = Exception.class)
     public boolean save(Material entity) {
+        // 与物料编辑页默认值同口径：绕过页面写入（小楷、导入）也必须落默认状态与保密标志
+        if (entity.getStatus() == null || entity.getStatus().isBlank()) {
+            entity.setStatus("正常");
+        }
+        if (entity.getIsConfidential() == null) {
+            entity.setIsConfidential((short) 0);
+        }
         if (entity.getMaterialCode() == null || entity.getMaterialCode().isBlank()) {
             // 设置中心已关闭自动生成时，要求手动输入编码
             if (!serialNoService.isAutoGenerate("MD_MATERIAL")) {

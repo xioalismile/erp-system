@@ -300,7 +300,8 @@
                 <span class="step-label" style="color:#b45309">{{ $tt("待确认操作") }}</span>
               </div>
               <div class="step-content">
-                <pre class="confirm-summary">{{ step.content }}</pre>
+                <ConfirmPreview v-if="step.confirmPreview" :preview="step.confirmPreview" />
+                <pre v-else class="confirm-summary">{{ step.content }}</pre>
                 <div v-if="!step.confirmStatus" class="confirm-buttons">
                   <el-button type="primary" size="small" v-permission="perm('dlgConfirm')" :loading="step.confirming" @click="confirmWriteTool(step)"> {{ $tt('✓ 确认执行') }} </el-button>
                   <el-button size="small" v-permission="perm('dlgCancel')" @click="cancelWriteTool(step)">{{ $tt("取消") }}</el-button>
@@ -672,6 +673,7 @@ import { retryAiTaskFailed, undoAiTask } from '@/api/ai/task'
 import { tt } from '@/i18n'
 // 首次使用协议闸门：协议正文写死在前端常量（constants/xiaokaiDisclaimer.js），同意记录存后端账号级
 import XiaokaiDisclaimerDialog from './Ai/XiaokaiDisclaimerDialog.vue'
+import ConfirmPreview from './Ai/ConfirmPreview.vue'
 import { usePagePerm } from '@/utils/pagePerm'
 
 const perm = usePagePerm('system:ai-assistant-settings')

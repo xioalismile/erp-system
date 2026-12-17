@@ -6481,6 +6481,12 @@ public class ExcelServiceImpl implements ExcelService {
             try {
                 if (c == null) {
                     // 新物料：正常入库
+                    if (r.material.getStatus() == null || r.material.getStatus().isBlank()) {
+                        r.material.setStatus("正常");
+                    }
+                    if (r.material.getIsConfidential() == null) {
+                        r.material.setIsConfidential((short) 0);
+                    }
                     if (isAutoCodeEnabled("material")) {
                         fillAutoCode("material", r.material);
                     }

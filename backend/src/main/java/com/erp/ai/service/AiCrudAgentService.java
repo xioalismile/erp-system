@@ -1761,7 +1761,15 @@ public class AiCrudAgentService {
                     String op = config.getAiFilterOperator().toLowerCase();
                     switch (op) {
                         case "eq" -> w.eq(config.getAiFilterColumn(), config.getAiFilterValue());
-                        case "ne" -> w.ne(config.getAiFilterColumn(), config.getAiFilterValue());
+                        case "ne" -> {
+                            // 保密物料过滤：is_confidential 为空的历史/小楷建档行也要可见，
+                            // 与系统其它物料查询的 IS NULL OR <> 1 口径一致（PostgreSQL 下 <> 1 不包含 NULL）
+                            if ("is_confidential".equalsIgnoreCase(config.getAiFilterColumn())) {
+                                w.and(q -> q.isNull("is_confidential").or().ne("is_confidential", config.getAiFilterValue()));
+                            } else {
+                                w.ne(config.getAiFilterColumn(), config.getAiFilterValue());
+                            }
+                        }
                         case "gt" -> w.gt(config.getAiFilterColumn(), config.getAiFilterValue());
                         case "ge" -> w.ge(config.getAiFilterColumn(), config.getAiFilterValue());
                         case "lt" -> w.lt(config.getAiFilterColumn(), config.getAiFilterValue());
@@ -3002,6 +3010,47 @@ public class AiCrudAgentService {
             matched = intent;
         }
         return matched;
+    }
+
+    /** 供确认卡通用预览复用：按意图取实体 CRUD 配置（只读） */
+    public EntityCrudConfig getEntityConfigForPreview(String intent) {
+        return getConfig(intent);
+    }
+
+    /**
+     * 供确认卡通用预览复用：按工具参数回读目标记录（只读，不写库）。
+     * 查找口径与 delete/update 执行时一致：先按主键，再按名称/编码；查不到返回 null。
+     */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public Object findEntityForPreview(String intent, Map<String, Object> params) {
+        EntityCrudConfig config = getConfig(intent);
+        if (config == null || params == null) return null;
+        try {
+            IService service = getService(config);
+            Object idValue = params.get(config.getPrimaryKeyField());
+            if (idValue == null) idValue = params.get("id");
+            if (idValue != null) {
+                Long id = null;
+                if (idValue instanceof Number num) id = num.longValue();
+                else {
+                    try { id = Long.parseLong(String.valueOf(idValue).trim()); } catch (Exception ignored) {}
+                }
+                if (id != null) return service.getById(id);
+            }
+            String name = params.get(config.getNameField()) == null ? null : String.valueOf(params.get(config.getNameField()));
+            String code = config.getCodeField() == null || params.get(config.getCodeField()) == null
+                    ? null : String.valueOf(params.get(config.getCodeField()));
+            if (name != null || code != null) {
+                QueryWrapper<Object> wrapper = new QueryWrapper<>();
+                if (name != null) wrapper.eq(columnOf(config.getEntityClass(), config.getNameField()), name);
+                if (code != null) wrapper.eq(columnOf(config.getEntityClass(), config.getCodeField()), code);
+                wrapper.last("LIMIT 1");
+                return service.getOne(wrapper);
+            }
+        } catch (Exception e) {
+            log.warn("[AI确认预览] 查询目标记录失败 intent={}: {}", intent, e.getMessage());
+        }
+        return null;
     }
 
     /** 由意图取面向用户的实体中文名（取不到时返回"该实体"） */

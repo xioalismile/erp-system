@@ -39,6 +39,8 @@ public class AgentStep {
     private Map<String, Object> toolResult;
     /** CONFIRM_NEEDED 专用：确认令牌（一次性，5分钟有效） */
     private String confirmToken;
+    /** CONFIRM_NEEDED 专用：通用结构化确认预览（表格/键值/修改前后），由服务端实时查库生成 */
+    private Map<String, Object> confirmPreview;
     /** THOUGHT 专用：模型真实推理内容（reasoning_content）；null = 模型本轮未返回思考（前端降级显示步骤说明） */
     private String reasoning;
     /** USAGE 专用：本轮总耗时（毫秒，从收到用户输入到答复完成） */
@@ -159,12 +161,19 @@ public class AgentStep {
 
     public static AgentStep confirmNeeded(String toolName, Map<String, Object> toolParams,
                                           String confirmToken, String summary) {
+        return confirmNeeded(toolName, toolParams, confirmToken, summary, null);
+    }
+
+    public static AgentStep confirmNeeded(String toolName, Map<String, Object> toolParams,
+                                          String confirmToken, String summary,
+                                          Map<String, Object> confirmPreview) {
         return AgentStep.builder()
                 .type(StepType.CONFIRM_NEEDED)
                 .toolName(toolName)
                 .toolParams(toolParams)
                 .confirmToken(confirmToken)
                 .content(summary)
+                .confirmPreview(confirmPreview)
                 .timestamp(System.currentTimeMillis())
                 .build();
     }

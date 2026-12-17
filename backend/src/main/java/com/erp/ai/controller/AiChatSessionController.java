@@ -1,5 +1,6 @@
 package com.erp.ai.controller;
 
+import com.erp.ai.service.AiAgentTranscriptStore;
 import com.erp.ai.service.AiChatHistoryStore;
 import com.erp.common.Result;
 import com.erp.common.util.SecurityUtils;
@@ -24,6 +25,7 @@ import java.util.Map;
 public class AiChatSessionController {
 
     private final AiChatHistoryStore historyStore;
+    private final AiAgentTranscriptStore transcriptStore;
 
     /** 我的历史会话列表（按最近对话时间倒序） */
     @GetMapping("")
@@ -48,6 +50,7 @@ public class AiChatSessionController {
         if (userId == null) return Result.error(401, "未登录");
         int deleted = historyStore.deleteSession(userId, sessionId);
         if (deleted <= 0) return Result.error(404, "会话不存在或不属于当前登录人");
+        transcriptStore.deleteSession(userId, sessionId);
         return Result.success(Map.of("deleted", deleted));
     }
 }

@@ -118,6 +118,18 @@ public class AiChatHistoryStore {
         }
     }
 
+    /** 仅追加一条助手侧系统事实（如确认卡执行结果回写），不额外造一条用户消息。 */
+    public void appendAssistant(String sessionId, Long userId, String content) {
+        if (sessionId == null || sessionId.isBlank()) return;
+        try {
+            ensureTable();
+            jdbcTemplate.update("INSERT INTO ai_chat_history (session_id, user_id, role, content) VALUES (?,?,?,?)",
+                    sessionId, userId, "assistant", content == null ? "" : content);
+        } catch (Exception e) {
+            log.warn("[AI会话] 写入系统执行结果失败 ({}): {}", sessionId, e.getMessage());
+        }
+    }
+
     /**
      * 我的历史会话列表（按最后一条消息时间倒序）。
      * 标题取该会话第一条用户提问的前 30 字；没有用户提问时用"新对话"。

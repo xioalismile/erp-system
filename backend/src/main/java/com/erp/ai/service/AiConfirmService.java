@@ -38,6 +38,8 @@ public class AiConfirmService {
     private final CacheService cache;
     private final ToolRegistry toolRegistry;
     private final SysConfigService sysConfigService;
+    private final AiChatHistoryStore chatHistoryStore;
+    private final AiAgentTranscriptStore transcriptStore;
     private final ObjectMapper mapper = new ObjectMapper()
             .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule())
             .disable(com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
@@ -49,10 +51,13 @@ public class AiConfirmService {
     private final boolean envConfirmWriteEnabled;
 
     public AiConfirmService(CacheService cache, ToolRegistry toolRegistry, Environment env,
-                            SysConfigService sysConfigService) {
+                            SysConfigService sysConfigService, AiChatHistoryStore chatHistoryStore,
+                            AiAgentTranscriptStore transcriptStore) {
         this.cache = cache;
         this.toolRegistry = toolRegistry;
         this.sysConfigService = sysConfigService;
+        this.chatHistoryStore = chatHistoryStore;
+        this.transcriptStore = transcriptStore;
         this.envConfirmWriteEnabled = env.getProperty("erp.ai.confirm-write-enabled", Boolean.class, true);
     }
 
@@ -98,6 +103,11 @@ public class AiConfirmService {
      * 暂存待确认的写操作，返回确认token
      */
     public String createPending(String toolName, Map<String, Object> params, AiDataScope scope, String summary) throws Exception {
+        return createPending(toolName, params, scope, summary, null);
+    }
+
+    public String createPending(String toolName, Map<String, Object> params, AiDataScope scope,
+                                String summary, String sessionId) throws Exception {
         String token = UUID.randomUUID().toString().replace("-", "");
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("toolName", toolName);
@@ -105,6 +115,7 @@ public class AiConfirmService {
         data.put("userId", scope != null ? scope.getUserId() : null);
         data.put("username", scope != null ? scope.getUsername() : null);
         data.put("summary", summary);
+        data.put("sessionId", sessionId);
         // 展示口径偏好随待确认记录一起暂存：用户点"确认执行"时是**另一次请求**，
         // 执行结果文案/语音播报必须与确认卡片同口径（服务端暂存，不依赖前端二次传值）
         data.put("displayPrefs", scope != null ? scope.getDisplayPrefs() : null);
@@ -163,11 +174,47 @@ public class AiConfirmService {
             log.info("[AI确认] 用户确认执行 tool={} user={} params={}", toolName, scope.getUsername(), params);
             Map<String, Object> result = tool.execute(params, scope);
             log.info("[AI确认] 执行完成 tool={} success={}", toolName, result.get("success"));
+            // 执行结果回写会话历史：下一轮模型能看到已确认执行的真实结果，不再沿用旧前提
+            try {
+                Object sidObj = data.get("sessionId");
+                String sid = sidObj == null ? null : String.valueOf(sidObj);
+                if (sid != null && !sid.isBlank()) {
+                    String fact = buildExecutionFact(toolName, data.get("summary"), result);
+                    chatHistoryStore.appendAssistant(sid, pendingUserId, fact);
+                    transcriptStore.appendAssistantText(sid, pendingUserId, fact);
+                }
+            } catch (Exception ignore) {
+                log.warn("[AI确认] 执行结果回写会话历史失败 tool={}: {}", toolName, ignore.getMessage());
+            }
             return result;
         } catch (Exception e) {
             log.error("[AI确认] 执行失败", e);
             return Map.of("success", false, "message", "执行失败: " + e.getMessage());
         }
+    }
+
+    /** 把确认执行结果整理成一条系统事实，写回会话历史供下一轮模型使用 */
+    private String buildExecutionFact(String toolName, Object summaryObj, Map<String, Object> result) {
+        String summary = summaryObj == null ? "" : String.valueOf(summaryObj).trim();
+        boolean ok = result != null && Boolean.TRUE.equals(result.get("success"));
+        String message = result == null || result.get("message") == null ? "" : String.valueOf(result.get("message")).trim();
+        StringBuilder sb = new StringBuilder("【系统执行结果】已确认执行");
+        if (!summary.isBlank()) sb.append("：").append(clip(summary, 300));
+        sb.append("；结果：").append(ok ? "成功" : "失败");
+        if (result != null && result.get("status") != null) {
+            sb.append("（").append(result.get("status")).append("）");
+        }
+        if (result != null && (result.get("successCount") != null || result.get("failCount") != null)) {
+            sb.append("，成功 ").append(result.get("successCount")).append(" 步，失败 ")
+                    .append(result.get("failCount")).append(" 步");
+        }
+        if (!message.isBlank()) sb.append("；").append(clip(message, 300));
+        return sb.toString();
+    }
+
+    private String clip(String s, int max) {
+        if (s == null) return "";
+        return s.length() <= max ? s : s.substring(0, max) + "…";
     }
 
     /**
@@ -191,6 +238,19 @@ public class AiConfirmService {
         String key = KEY_PREFIX + token;
         String json = cache.get(key);
         cache.delete(key);
+        try {
+            if (json != null && !json.isBlank()) {
+                Map<String, Object> data = mapper.readValue(json, Map.class);
+                Object sidObj = data.get("sessionId");
+                String sid = sidObj == null ? null : String.valueOf(sidObj);
+                Long uid = data.get("userId") == null ? null : Long.valueOf(String.valueOf(data.get("userId")));
+                if (sid != null && !sid.isBlank()) {
+                    transcriptStore.appendAssistantText(sid, uid, "【系统执行结果】用户已取消该操作，未做任何数据变更");
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[AI确认] 取消结果回写轨迹失败: {}", e.getMessage());
+        }
         log.info("[AI确认] 用户取消待确认操作 token={} exists={}", token, json != null);
         return Map.of("success", true, "message", "已取消该操作，未做任何数据变更");
     }

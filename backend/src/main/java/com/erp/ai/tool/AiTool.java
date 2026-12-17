@@ -21,4 +21,13 @@ public interface AiTool {
     default Map<String, Object> execute(Map<String, Object> params, AiDataScope scope) {
         return execute(params, scope != null ? scope.getUserId() : null);
     }
+
+    /**
+     * 写操作确认卡的通用结构化预览（可选实现）。
+     * 返回 {title,warning,source,total,truncated,blocks}；返回 null 时由系统通用预览服务兜底。
+     * 实现方必须按参数实时查库返回真实记录，不得用模型文案拼清单。
+     */
+    default Map<String, Object> preview(Map<String, Object> params, AiDataScope scope) {
+        return null;
+    }
 }
