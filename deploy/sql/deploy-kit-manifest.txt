@@ -664,12 +664,34 @@ field_permission_schema.sql
 --      同内容文件另存 deploy/sql/197_work_order_share.sql（守则04 编号体系）。
 197_work_order_share.sql
 
+-- 198：物料采购批量政策（2026-11-25）：物料档案补采购批量/最小订货量两列
+--      + 采购订单/领料单两个校验开关（默认关）。ADD COLUMN IF NOT EXISTS + 配置 ON CONFLICT
+--      收敛名称，幂等；不新增菜单与按钮权限。此前只靠启动自愈补，未登记进清单。
+--      同内容文件另存 deploy/sql/198_material_purchase_batch.sql（守则04 编号体系）。
+198_material_purchase_batch.sql
+
 -- 199：工艺路线多物料/多分类绑定 + 工序自定义字段（2026-11-26）
 --      routing_material / routing_material_category / routing_operation_field 三张表；
 --      routing_operation 补 operation_key、work_order_operation 补 routing_operation_key；
 --      存量单物料自动迁入关联表、存量工序补稳定标识；全部 IF NOT EXISTS / 幂等。
 --      同内容文件另存 deploy/sql/199_routing_material_and_operation_fields.sql（守则04 编号体系）。
 199_routing_material_and_operation_fields.sql
+
+-- 200：委外实际材料成本留痕 + 成品成本归集（2026-11-26）：委外发料/补料/退料/入库明细
+--      补 avg_cost / unit_cost / material_cost / batch_no。ADD COLUMN IF NOT EXISTS，幂等。
+--      同内容文件另存 deploy/sql/200_subcontract_cost_trace.sql（守则04 编号体系）。
+200_subcontract_cost_trace.sql
+
+-- 201：销售退货「回库 / 不回库」（2026-11-28）：表头 stock_effect + 明细 avg_cost（原出库成本）。
+--      ADD COLUMN IF NOT EXISTS；存量回填只动 NULL 行。此前未登记进清单，发布时被结构自检
+--      按 BigDecimal 默认建成 NUMERIC(18,2)，精度由 205 修正。
+--      同内容文件另存 deploy/sql/201_sale_return_stock_effect.sql（守则04 编号体系）。
+201_sale_return_stock_effect.sql
+
+-- 202：免费样品单发货扣库存留痕（2026-11-28）：表头 stock_deducted + 明细 avg_cost。
+--      ADD COLUMN IF NOT EXISTS；存量回填只动 NULL 行。同 201，精度由 205 修正。
+--      同内容文件另存 deploy/sql/202_free_sample_stock_trace.sql（守则04 编号体系）。
+202_free_sample_stock_trace.sql
 
 -- 202：版本划分模块级同步（2026-12-03）：按 route_path 模块归属重刷 STANDARD/CRM/ULTIMATE/通用，
 --      并补齐版本管理员菜单授权；179 批记录中心菜单补 ULTIMATE。
@@ -680,3 +702,9 @@ field_permission_schema.sql
 --      按勾选清单逐条重刷 194 条路由 + 售后维修按钮码；NULL=仅开发版可见（平台管理/电商平台）；
 --      并重算 ADMIN_STANDARD/ADMIN_CRM/ADMIN_ULTIMATE 菜单授权；幂等。121 不执行。
 204_version_division.sql
+
+-- 205：修正 avg_cost 精度（2026-11-29）：201/202 曾被结构自检建成 NUMERIC(18,2)，
+--      与设计口径 NUMERIC(18,6) 不一致；列当前无业务数据，放宽无损。ALTER 幂等。
+--      应用启动时 SchemaUpgradeEnsurer.ensureAvgCostPrecision 三库兜底。
+--      同内容文件另存 deploy/sql/205_fix_avg_cost_precision.sql（守则04 编号体系）。
+205_fix_avg_cost_precision.sql

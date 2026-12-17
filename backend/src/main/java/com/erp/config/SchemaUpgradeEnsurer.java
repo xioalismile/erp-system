@@ -635,6 +635,8 @@ public class SchemaUpgradeEnsurer {
             // 补列全部走 BUSINESS_COLUMN_SPECS（唯一清单，见类顶部字段：主库 + 每个租户库共用同一份）。
 
             for (String[] spec : BUSINESS_COLUMN_SPECS) ensureColumnIfMissing(spec[0], spec[1], spec[2]);
+            // 回库/发货成本精度收敛（2026-11-29）：已有 avg_cost 列若是旧结构自检建的 NUMERIC(18,2)，放宽到 NUMERIC(18,6)
+            ensureAvgCostPrecision(jdbcTemplate);
 
             // 多计量单位（2026-11-09）：物料辅计量字段 + 换算关系表 + 单据明细折算列 + 库存双数量
             ensureMultiUnitSupportOn(jdbcTemplate);
@@ -3039,6 +3041,7 @@ public class SchemaUpgradeEnsurer {
                 for (String[] spec : BUSINESS_COLUMN_SPECS) {
                     if (ensureColumnIfMissing(tenant, spec[0], spec[1], spec[2])) addedTotal++;
                 }
+                ensureAvgCostPrecision(tenant);
                 // 建表类（非补列）也要覆盖租户库：质检模块表在 2026-10-07 新增两张关联表，
                 // 早于本次创建/克隆的租户库不会有 → 这里逐库幂等补齐（含旧物料单值迁移）
                 ensureQcTablesOn(tenant);
@@ -4159,6 +4162,32 @@ public class SchemaUpgradeEnsurer {
             log.debug("[SchemaUpgradeEnsurer] {}.{} skip: {}", table, column, e.getMessage());
         }
         return false;
+    }
+
+    /**
+     * 回库/发货成本精度收敛（2026-11-29）：旧版结构自检按 BigDecimal 默认把 sale_return_item /
+     * free_sample_order_item 的 avg_cost 建成 NUMERIC(18,2)；补列语句遇到已存在列不会改类型。
+     * 这里按 numeric_scale 判断，小于 6 时放宽到设计口径 NUMERIC(18,6)；幂等，缺表/缺列跳过。
+     */
+    private void ensureAvgCostPrecision(JdbcTemplate target) {
+        for (String table : new String[]{"sale_return_item", "free_sample_order_item"}) {
+            try {
+                java.util.List<java.util.Map<String, Object>> rows = target.queryForList(
+                        "SELECT numeric_scale FROM information_schema.columns"
+                                + " WHERE table_schema = current_schema() AND table_name = ?"
+                                + " AND column_name = 'avg_cost' AND data_type = 'numeric'",
+                        table);
+                if (rows == null || rows.isEmpty()) continue;
+                Object scaleObj = rows.get(0).get("numeric_scale");
+                int scale = scaleObj == null ? 0 : Integer.parseInt(String.valueOf(scaleObj));
+                if (scale < 6) {
+                    target.execute("ALTER TABLE " + table + " ALTER COLUMN avg_cost TYPE NUMERIC(18,6)");
+                    log.info("[SchemaUpgradeEnsurer] {}.avg_cost widened to NUMERIC(18,6) from scale {}.", table, scale);
+                }
+            } catch (Exception e) {
+                log.debug("[SchemaUpgradeEnsurer] {}.avg_cost precision skip: {}", table, e.getMessage());
+            }
+        }
     }
 
     /**
