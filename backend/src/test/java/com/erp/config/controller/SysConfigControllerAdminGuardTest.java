@@ -36,12 +36,13 @@ import static org.mockito.Mockito.*;
 class SysConfigControllerAdminGuardTest {
 
     @Mock private SysConfigService sysConfigService;
+    @Mock private com.erp.masterdata.service.BaseDataDedupService baseDataDedupService;
 
     private SysConfigController controller;
 
     @BeforeEach
     void setUp() {
-        controller = new SysConfigController(sysConfigService);
+        controller = new SysConfigController(sysConfigService, baseDataDedupService);
     }
 
     @AfterEach

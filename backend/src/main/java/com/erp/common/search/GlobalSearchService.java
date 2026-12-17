@@ -36,6 +36,8 @@ public class GlobalSearchService {
     private final JdbcTemplate jdbcTemplate;
     private final BillLinkRegistry registry;
     private final DataScopeResolver dataScopeResolver;
+    private final com.erp.permission.datascope.DataScopeRuleService dataScopeRuleService;
+    private final com.erp.permission.datascope.DataScopeObjectRegistry dataScopeObjectRegistry;
 
     /** 每类单据模糊命中最多返回条数 */
     private static final int PER_TYPE_LIMIT = 3;
@@ -109,7 +111,7 @@ public class GlobalSearchService {
             params.add(doc.docType);
             params.add(doc.name);
             params.add(exact ? kw : escapeLike(kw));
-            sql.append(scopeWhere(ctx, params));
+            sql.append(scopeWhere(ctx, doc, params));
             sql.append(" order by ").append(doc.dateCol).append(" desc limit ").append(exact ? 1 : PER_TYPE_LIMIT);
             sql.append(") s").append(i);
         }
@@ -137,23 +139,44 @@ public class GlobalSearchService {
         }
     }
 
-    /** 数据权限追加条件（仅本人/本部门按创建人过滤；全部数据返回空串） */
-    private String scopeWhere(DataScopeResolver.DataScopeContext ctx, List<Object> params) {
+    /** 数据权限追加条件（按单据对象解析统一规则：默认范围 + 指定部门/指定记录授权并集） */
+    private String scopeWhere(DataScopeResolver.DataScopeContext ctx, BillLinkRegistry.DocDef doc, List<Object> params) {
         if (ctx.isAll()) return "";
-        if (DataScopeResolver.SCOPE_DEPT.equals(ctx.getScope()) && !ctx.getDeptUsernames().isEmpty()) {
+        com.erp.permission.datascope.DataScopeRuleService.EffectiveScope eff = dataScopeRuleService.resolve(
+                ctx.getUserId(), ctx.getUsername(), ctx.getEmployeeId(), ctx.getDeptId(), ctx.getRoles(),
+                doc.table, "VIEW");
+        if (eff == null) return " and 1 = 0";
+        if (eff.all) return "";
+        List<String> ors = new ArrayList<>();
+        if (!eff.usernames.isEmpty() && hasCreatedByColumn(doc.table)) {
             List<String> holders = new ArrayList<>();
-            for (String u : ctx.getDeptUsernames()) {
+            for (String u : eff.usernames) {
                 holders.add("?");
                 params.add(u);
             }
-            return " and created_by in (" + String.join(",", holders) + ")";
+            ors.add("created_by in (" + String.join(",", holders) + ")");
         }
-        if (ctx.getUsername() != null && !ctx.getUsername().isBlank()) {
-            params.add(ctx.getUsername());
-            return " and created_by = ?";
+        com.erp.permission.datascope.DataScopeObjectRegistry.ScopeObject obj = dataScopeObjectRegistry.get(doc.table);
+        if (obj != null && obj.ownerColumn != null && !eff.employeeIds.isEmpty()
+                && dataScopeObjectRegistry.hasColumn(doc.table, obj.ownerColumn)) {
+            List<String> holders = new ArrayList<>();
+            for (Long eid : eff.employeeIds) {
+                holders.add("?");
+                params.add(eid);
+            }
+            ors.add(obj.ownerColumn + " in (" + String.join(",", holders) + ")");
         }
-        // 无法确定当前用户 = 一律不可见（防越权兜底）
-        return " and 1 = 0";
+        String idCol = dataScopeObjectRegistry.idColumn(doc.table);
+        if (idCol != null && !eff.recordIds.isEmpty()) {
+            List<String> holders = new ArrayList<>();
+            for (Long rid : eff.recordIds) {
+                holders.add("?");
+                params.add(rid);
+            }
+            ors.add(idCol + " in (" + String.join(",", holders) + ")");
+        }
+        if (ors.isEmpty()) return " and 1 = 0";
+        return " and (" + String.join(" or ", ors) + ")";
     }
 
     /** 探测表是否有 created_by 列（information_schema，结果按表名缓存） */

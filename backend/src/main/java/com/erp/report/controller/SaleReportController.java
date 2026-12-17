@@ -91,7 +91,7 @@ public class SaleReportController {
         // 数据权限口径：员工级目标按被考核员工归属过滤
         QueryWrapper<SalesTargetEmployee> empQw = new QueryWrapper<SalesTargetEmployee>()
                 .eq("target_year", year);
-        dataScopeResolver.resolve(req).applyTo(empQw, "employee_id", "create_by");
+        dataScopeResolver.applyVisibleObject(empQw, "sales_target_employee", "employee_id", "create_by");
         List<SalesTargetEmployee> employees = targetEmployeeMapper.selectList(empQw);
 
         // 实际完成（按销售员统计本年已生效订单金额）
@@ -439,7 +439,7 @@ public class SaleReportController {
         // 数据权限口径：员工级目标按被考核员工归属过滤
         QueryWrapper<SalesTargetEmployee> tgtQw = new QueryWrapper<SalesTargetEmployee>()
                 .eq("target_year", year);
-        dataScopeResolver.resolve(req).applyTo(tgtQw, "employee_id", "create_by");
+        dataScopeResolver.applyVisibleObject(tgtQw, "sales_target_employee", "employee_id", "create_by");
         List<SalesTargetEmployee> targets = targetEmployeeMapper.selectList(tgtQw);
         Map<Long, BigDecimal> monthlyTarget = new HashMap<>();
         int quarter = (month - 1) / 3 + 1;
@@ -608,7 +608,7 @@ public class SaleReportController {
         // 数据权限口径：员工级目标按被考核员工归属过滤
         QueryWrapper<SalesTargetEmployee> empQw = new QueryWrapper<SalesTargetEmployee>()
                 .eq("target_year", year);
-        dataScopeResolver.resolve(req).applyTo(empQw, "employee_id", "create_by");
+        dataScopeResolver.applyVisibleObject(empQw, "sales_target_employee", "employee_id", "create_by");
         List<SalesTargetEmployee> employees = targetEmployeeMapper.selectList(empQw);
 
         // 年度实际订单
@@ -871,7 +871,7 @@ public class SaleReportController {
         QueryWrapper<SalesTargetEmployee> tgtQw = new QueryWrapper<SalesTargetEmployee>()
                 .eq("target_year", year);
         // 数据权限（按角色 data_scope）：员工级目标按"被考核员工"归属过滤（与其它目标端点同口径）
-        dataScopeResolver.resolve(req).applyTo(tgtQw, "employee_id", "create_by");
+        dataScopeResolver.applyVisibleObject(tgtQw, "sales_target_employee", "employee_id", "create_by");
         List<SalesTargetEmployee> targets = targetEmployeeMapper.selectList(tgtQw);
         int quarter = (month - 1) / 3 + 1;
         for (SalesTargetEmployee e : targets) {
@@ -1281,7 +1281,7 @@ public class SaleReportController {
     private List<SaleInvoice> listSaleInvoices(HttpServletRequest req, LocalDate start, LocalDate end) {
         QueryWrapper<SaleInvoice> qw = new QueryWrapper<SaleInvoice>()
                 .between("invoice_date", start, end);
-        dataScopeResolver.resolve(req).applyTo(qw, "saler_id");
+        dataScopeResolver.applyVisibleObject(qw, "sale_invoice", "saler_id");
         return saleInvoiceMapper.selectList(qw);
     }
 
@@ -1349,7 +1349,7 @@ public class SaleReportController {
 
     /** 销售订单数据权限：统一走 DataScopeResolver（created_by OR saler_id=当前员工） */
     private void applyOrderDataPermission(HttpServletRequest req, QueryWrapper<SaleOrder> qw) {
-        dataScopeResolver.resolve(req).applyTo(qw, "saler_id");
+        dataScopeResolver.applyVisibleObject(qw, "sale_order", "saler_id");
     }
 
     private Map<String, Object> toOrderDetail(SaleOrder o) {

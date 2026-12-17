@@ -562,21 +562,8 @@ router.beforeEach((to, from, next) => {
     return
   }
 
-  // ---- 分支 2：开发环境跳过登录验证（按原有约定）----
-  // 2026-09-29 收紧：这条"跳过"的本意是跳过**权限/菜单校验**（本地菜单与权限数据常和线上不一致，
-  // 不该把人拦成 403），并不包含"没有登录态也放行"。原写法无条件 next()，导致本地无 token 直接
-  // 打开「/」或工作台时，工作台/消息铃铛/工序待办/小助手配置等组件照常挂载、抢跑十几个业务接口
-  // （全部 401），又被 401 拦截器整页硬跳回登录页 —— 表现为"打开首页闪一下 + 一串 401 报错"。
-  // 现与生产环境对齐：无 token 且目标不在白名单 → 先回登录页，不再挂载业务页面。
-  // （有 token 时行为完全不变：仍然跳过菜单/权限拦截，不会出现 403。）
-  if (import.meta.env.DEV) {
-    if (!inWhite && !token) {
-      next({ path: '/login', query: { redirect: to.fullPath } })
-      return
-    }
-    next()
-    return
-  }
+  // ---- 开发环境与生产同口径：只跳过"无 token 也放行"的旧逻辑，菜单权限同样严格校验 ----
+  // 用户口径：菜单权限给了才有、没给就没有；直接输入地址也必须拦截，不能靠开发模式绕过。 ----
 
   // ---- 分支 3：非白名单 + 无 token → 跳登录（带上原路径便于登录后回跳）----
   if (!inWhite && !token) {
@@ -641,52 +628,51 @@ router.beforeEach((to, from, next) => {
     const roles = JSON.parse(localStorage.getItem('roles') || '[]')
     const isSuperAdmin = roles.includes('SUPER_ADMIN')
     
-    // 如果有 menuRoutePaths，使用它来检查权限
+    // 如果有 menuRoutePaths，使用它来检查权限（严格菜单口径：给了才有，没给就没有）
     if (menuRoutePaths.length > 0) {
-      // 构建一个可访问的路径前缀集合
-      // menuRoutePaths 可能包含：/sale/order, /crm/lead 等完整路径
-      // 我们需要检查 to.path 的前缀是否在 menuRoutePaths 中
-      const allowedPathPrefixes = new Set()
-      for (const rp of menuRoutePaths) {
-        // 添加完整路径
-        allowedPathPrefixes.add(rp)
-        // 添加一级路径前缀（如 /sale/order → /sale）
-        const parts = rp.split('/')
-        if (parts.length >= 2) {
-          allowedPathPrefixes.add('/' + parts[1])
+      // 仅"页面路由"可作为授权依据：目录菜单（如 /purchase）不是页面，不能靠它放行其下未授权页面；
+      // 详情/新增/编辑页等子路由通过"已授权的列表页路径前缀"放行。
+      const pageRoutePaths = new Set()
+      for (const r of router.getRoutes()) {
+        if (r.redirect) continue
+        if (r.components && Object.keys(r.components).length > 0) {
+          const p = (r.path || '').replace(/\/+$/, '') || '/'
+          pageRoutePaths.add(p)
         }
       }
-      
-      // 检查当前路径是否在允许列表中
-      const currentPath = to.path
-      let hasAccess = allowedPathPrefixes.has(currentPath)
-      
-      // 检查路径的各级前缀
-      if (!hasAccess) {
+      const grantedPaths = new Set()
+      for (const raw of menuRoutePaths) {
+        if (raw == null) continue
+        const base = String(raw).split('?')[0].replace(/\/+$/, '') || '/'
+        grantedPaths.add(base)
+      }
+
+      const currentPath = (to.path || '/').replace(/\/+$/, '') || '/'
+      let hasAccess = false
+      {
         const pathParts = currentPath.split('/').filter(Boolean)
         let prefix = ''
         for (let i = 0; i < pathParts.length; i++) {
           prefix += '/' + pathParts[i]
-          if (allowedPathPrefixes.has(prefix)) {
+          if (grantedPaths.has(prefix) && pageRoutePaths.has(prefix)) {
             hasAccess = true
             break
           }
         }
       }
-      
+
       // 超级管理员可以访问平台管理模块
       if (!hasAccess && isSuperAdmin && to.path.startsWith('/admin')) {
         hasAccess = true
       }
-      
-      // 系统设置特殊处理
+
+      // 系统设置特殊处理（设置中心为单一路由 /system/settings，子项按 query 切换）
       if (!hasAccess && to.path.startsWith('/system')) {
-        // 检查是否有 /system/settings 权限或 ADMIN 角色
-        if (menuRoutePaths.includes('/system/settings') || roles.includes('ADMIN') || isSuperAdmin) {
+        if (grantedPaths.has('/system/settings') || roles.includes('ADMIN') || isSuperAdmin) {
           hasAccess = true
         }
       }
-      
+
       if (!hasAccess) {
         next('/403')
         return

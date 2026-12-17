@@ -1943,29 +1943,24 @@ public class CustomReportSqlBuilder {
         if (scopeCtx == null || scopeCtx.isAll()) return;
         String createdAlias = findColumnAlias(ctx, "created_by");
         String ownerAlias = ctx.ownerColumn == null ? null : findColumnAlias(ctx, ctx.ownerColumn);
-        if (createdAlias == null && ownerAlias == null) {
+        String idColumn = dataScopeResolver.recordIdColumn(ctx.table);
+        String idAlias = idColumn == null ? null : findColumnAlias(ctx, idColumn);
+        if (createdAlias == null && ownerAlias == null && idAlias == null) {
             log.warn("[自定义报表] 主数据源 {} 无 created_by/归属列，数据权限未过滤", ctx.table);
             return;
         }
+        com.erp.permission.datascope.DataScopeRuleService.EffectiveScope eff =
+                dataScopeResolver.effectiveScopeFor(scopeCtx, ctx.table, "VIEW");
+        if (eff == null || eff.all) return;
         StringBuilder cond = new StringBuilder();
-        if (DataScopeResolver.SCOPE_DEPT.equals(scopeCtx.getScope())) {
-            if (createdAlias != null) {
-                if (!scopeCtx.getDeptUsernames().isEmpty()) {
-                    appendIn(cond, createdAlias, "created_by", scopeCtx.getDeptUsernames(), params);
-                } else if (scopeCtx.getUsername() != null) {
-                    appendEq(cond, createdAlias, "created_by", scopeCtx.getUsername(), params);
-                }
-            }
-            if (ownerAlias != null && !scopeCtx.getDeptEmployeeIds().isEmpty()) {
-                appendIn(cond, ownerAlias, ctx.ownerColumn, scopeCtx.getDeptEmployeeIds(), params);
-            }
-        } else {
-            if (createdAlias != null && scopeCtx.getUsername() != null) {
-                appendEq(cond, createdAlias, "created_by", scopeCtx.getUsername(), params);
-            }
-            if (ownerAlias != null && scopeCtx.getEmployeeId() != null) {
-                appendEq(cond, ownerAlias, ctx.ownerColumn, scopeCtx.getEmployeeId(), params);
-            }
+        if (createdAlias != null && !eff.usernames.isEmpty()) {
+            appendIn(cond, createdAlias, "created_by", new java.util.ArrayList<>(eff.usernames), params);
+        }
+        if (ownerAlias != null && !eff.employeeIds.isEmpty()) {
+            appendIn(cond, ownerAlias, ctx.ownerColumn, new java.util.ArrayList<>(eff.employeeIds), params);
+        }
+        if (idAlias != null && !eff.recordIds.isEmpty()) {
+            appendIn(cond, idAlias, idColumn, new java.util.ArrayList<>(eff.recordIds), params);
         }
         if (cond.length() == 0) {
             // 数据范围无法定位到任何人 → 条件恒假，防越权

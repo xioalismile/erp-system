@@ -21,6 +21,7 @@ import java.math.BigDecimal;
 public class SysParamValidator {
 
     private final SysConfigService sysConfigService;
+    private final com.erp.masterdata.service.BaseDataDedupService baseDataDedupService;
 
     private static final BigDecimal HUNDRED = new BigDecimal("100");
     private static final int SCALE = 2;
@@ -55,7 +56,7 @@ public class SysParamValidator {
      * @param duplicateExists 是否已存在同名客户
      */
     public void validateCustomerNameDuplicate(String customerName, boolean duplicateExists) {
-        boolean checkEnabled = sysConfigService.getBooleanValue("sys.customer.duplicate.check", true);
+        boolean checkEnabled = baseDataDedupService == null || baseDataDedupService.isNameCheckEnabled("customer");
         if (checkEnabled && duplicateExists) {
             throw new BusinessException("【设置中心-客户查重】客户名称[" + customerName + "]已存在，不允许保存");
         }
@@ -82,7 +83,7 @@ public class SysParamValidator {
      * 当 sys.supplier.duplicate.check 为 true 时，若供应商名称已存在则阻止保存。
      */
     public void validateSupplierNameDuplicate(String supplierName, boolean duplicateExists) {
-        boolean checkEnabled = sysConfigService.getBooleanValue("sys.supplier.duplicate.check", true);
+        boolean checkEnabled = baseDataDedupService == null || baseDataDedupService.isNameCheckEnabled("supplier");
         if (checkEnabled && duplicateExists) {
             throw new BusinessException("【设置中心-供应商查重】供应商名称[" + supplierName + "]已存在，不允许保存");
         }

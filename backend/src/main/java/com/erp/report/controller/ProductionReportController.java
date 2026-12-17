@@ -201,7 +201,7 @@ public class ProductionReportController {
 
         QueryWrapper<CostCalculation> qw = new QueryWrapper<CostCalculation>()
                 .between("calc_date", startDate, endDate);
-        dataScopeResolver.resolve(req).applyTo(qw, null);
+        dataScopeResolver.applyVisibleObject(qw, "cost_calculation", null);
         List<CostCalculation> calcs = costCalculationMapper.selectList(qw);
 
         BigDecimal totalMaterial = calcs.stream()
@@ -319,7 +319,7 @@ public class ProductionReportController {
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int size) {
         QueryWrapper<CostCalculation> qw = new QueryWrapper<>();
-        dataScopeResolver.resolve(req).applyTo(qw, null);
+        dataScopeResolver.applyVisibleObject(qw, "cost_calculation", null);
         if (startDate != null) qw.ge("calc_date", startDate);
         if (endDate != null) qw.le("calc_date", endDate);
         if (status != null && !status.isEmpty()) qw.eq("status", status);
@@ -538,12 +538,12 @@ public class ProductionReportController {
 
     /** 工单数据权限：统一走 DataScopeResolver（work_order 按 created_by） */
     private void applyWorkOrderDataPermission(HttpServletRequest req, QueryWrapper<WorkOrder> qw) {
-        dataScopeResolver.resolve(req).applyTo(qw, null);
+        dataScopeResolver.applyVisibleObject(qw, "production_order", null);
     }
 
     /** 报工数据权限：统一走 DataScopeResolver（operation_report 按 created_by） */
     private void applyOperationDataPermission(HttpServletRequest req, QueryWrapper<OperationReport> qw) {
-        dataScopeResolver.resolve(req).applyTo(qw, null);
+        dataScopeResolver.applyVisibleObject(qw, "operation_report", null);
     }
 
     private Map<String, Object> toWorkOrderDetail(WorkOrder o) {

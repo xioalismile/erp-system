@@ -37,11 +37,14 @@ class SysParamValidatorTest {
     @Mock
     private SysConfigService sysConfigService;
 
+    @Mock
+    private com.erp.masterdata.service.BaseDataDedupService baseDataDedupService;
+
     private SysParamValidator validator;
 
     @BeforeEach
     void setUp() {
-        validator = new SysParamValidator(sysConfigService);
+        validator = new SysParamValidator(sysConfigService, baseDataDedupService);
     }
 
     // ==================== 1. 来源单号校验 ====================
@@ -93,7 +96,11 @@ class SysParamValidatorTest {
             case "supplier" -> "sys.supplier.duplicate.check";
             default -> throw new IllegalArgumentException();
         };
-        when(sysConfigService.getBooleanValue(configKey, true)).thenReturn(true);
+        if ("material".equals(type)) {
+            when(sysConfigService.getBooleanValue(configKey, true)).thenReturn(true);
+        } else {
+            when(baseDataDedupService.isNameCheckEnabled(type)).thenReturn(true);
+        }
 
         BusinessException ex = assertThrows(BusinessException.class, () -> {
             switch (type) {
@@ -108,7 +115,7 @@ class SysParamValidatorTest {
     @Test
     @DisplayName("客户查重：开关关 + 重复 → 放行（不抛错）")
     void validateCustomerNameDuplicate_disabledEvenIfDuplicate_shouldPass() {
-        when(sysConfigService.getBooleanValue("sys.customer.duplicate.check", true)).thenReturn(false);
+        when(baseDataDedupService.isNameCheckEnabled("customer")).thenReturn(false);
         assertDoesNotThrow(() ->
                 validator.validateCustomerNameDuplicate("任何名称", true));
     }
@@ -116,7 +123,7 @@ class SysParamValidatorTest {
     @Test
     @DisplayName("客户查重：开关开 + 无重复 → 放行")
     void validateCustomerNameDuplicate_enabledNoDuplicate_shouldPass() {
-        when(sysConfigService.getBooleanValue("sys.customer.duplicate.check", true)).thenReturn(true);
+        when(baseDataDedupService.isNameCheckEnabled("customer")).thenReturn(true);
         assertDoesNotThrow(() ->
                 validator.validateCustomerNameDuplicate("新客户", false));
     }

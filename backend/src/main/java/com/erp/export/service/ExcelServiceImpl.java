@@ -165,6 +165,8 @@ public class ExcelServiceImpl implements ExcelService {
     private final com.erp.customfield.service.CustomFieldService customFieldService;
     /** 设置中心「货品查重字段」规则（物料导入冲突判定 + 模板必填标记） */
     private final com.erp.masterdata.service.MaterialDedupService materialDedupService;
+    /** 基础资料统一查重（除物料外的标准查重；导入逐行校验） */
+    private final com.erp.masterdata.service.BaseDataDedupService baseDataDedupService;
     /** 字段权限（角色必填）：模板星号与导入校验都叠加此口径，保证"界面必填 = 模板星号 = 导入必填" */
     private final com.erp.permission.service.FieldRequiredPermissionService fieldRequiredPermissionService;
     /** 字段权限-不可见：导出写盘前剔列（与列表响应过滤同一份口径，2026-11-27） */
@@ -7462,19 +7464,15 @@ public class ExcelServiceImpl implements ExcelService {
             conditioned = true;
         }
 
-        // ② 数据权限（与各列表 Service 的 DataScopeResolver.applyTo(...) 一一对应）
+        // ② 数据权限（与各列表 Service 的统一解析器同口径：对象 × 查看动作，含指定部门/指定记录授权）
         if (bill != null && bill.scopeEnabled()) {
             jakarta.servlet.http.HttpServletRequest req = currentRequest();
             if (req != null) { // 非 Web 上下文（内部调用/定时任务）：保持旧行为
                 com.erp.common.scope.DataScopeResolver.DataScopeContext ctx = exportDataScopeResolver.resolve(req);
                 if (!ctx.isAll()) { // 全部数据（管理员等）：不加权限条件，与改造前逐条一致
-                    String idColumn = whitelistIdColumn(bill.scopeWhitelist());
-                    if (idColumn != null) {
-                        ctx.applyToWithWhitelist(qw, idColumn, whitelistOf(bill, ctx),
-                                bill.scopeOwnerColumn(), bill.scopeCreatedByColumn());
-                    } else {
-                        ctx.applyTo(qw, bill.scopeOwnerColumn(), bill.scopeCreatedByColumn());
-                    }
+                    String objectCode = resolveExportObjectCode(bill);
+                    exportDataScopeResolver.applyToObject(qw, ctx, objectCode, "VIEW",
+                            bill.scopeOwnerColumn(), bill.scopeCreatedByColumn());
                     conditioned = true;
                 }
             }
@@ -7482,29 +7480,29 @@ public class ExcelServiceImpl implements ExcelService {
         return conditioned ? qw : null;
     }
 
-    /** 白名单对应的主键列（与 Warehouse/Supplier/Material/Customer 列表页覆写的 applyDataScopeFilter 一致） */
-    private static String whitelistIdColumn(com.erp.export.registry.BillExcelRegistry.WhitelistKind kind) {
-        if (kind == null) return null;
-        return switch (kind) {
-            case CUSTOMER -> "customer_id";
-            case SUPPLIER -> "supplier_id";
-            case WAREHOUSE -> "stock_id";
-            case MATERIAL_CATEGORY -> "category_id";
-            default -> null;
-        };
-    }
-
-    private static List<Long> whitelistOf(com.erp.export.registry.BillExcelRegistry.Bill bill,
-                                          com.erp.common.scope.DataScopeResolver.DataScopeContext ctx) {
+    /** 导出实体 → 数据权限对象编码（主表名；主档按白名单种类归到对应档案对象） */
+    private static String resolveExportObjectCode(com.erp.export.registry.BillExcelRegistry.Bill bill) {
+        if (bill == null) return null;
         com.erp.export.registry.BillExcelRegistry.WhitelistKind kind = bill.scopeWhitelist();
-        if (kind == null) return Collections.emptyList();
-        return switch (kind) {
-            case CUSTOMER -> ctx.getCustomerWhitelist();
-            case SUPPLIER -> ctx.getSupplierWhitelist();
-            case WAREHOUSE -> ctx.getWarehouseWhitelist();
-            case MATERIAL_CATEGORY -> ctx.getCategoryWhitelist();
-            default -> Collections.emptyList();
-        };
+        if (kind != null) {
+            switch (kind) {
+                case CUSTOMER: return "customer";
+                case SUPPLIER: return "supplier";
+                case WAREHOUSE: return "warehouse";
+                case MATERIAL_CATEGORY: return "material_category";
+                default: break;
+            }
+        }
+        try {
+            Class<?> ec = bill.entityClass();
+            if (ec != null) {
+                com.baomidou.mybatisplus.annotation.TableName tn =
+                        ec.getAnnotation(com.baomidou.mybatisplus.annotation.TableName.class);
+                if (tn != null && tn.value() != null && !tn.value().isBlank()) return tn.value();
+            }
+        } catch (Exception ignore) {
+        }
+        return null;
     }
 
     /** 取当前 Web 请求（导出接口必然在请求内；拿不到则视为无上下文，不套权限，保持旧行为） */
@@ -7956,6 +7954,18 @@ public class ExcelServiceImpl implements ExcelService {
                 if (autoCode) {
                     fillAutoCode(entityName, entity);
                 }
+                // 基础资料统一查重（编码始终唯一；名称按设置中心多选范围；文件内先入行也会被后续行查到）
+                String dupErr = baseDataDedupService == null ? null : baseDataDedupService.validate(entity, null);
+                if (dupErr != null) {
+                    if (result != null) {
+                        if (result.getSuccessCount() > 0) {
+                            result.setSuccessCount(result.getSuccessCount() - 1);
+                        }
+                        result.setFailCount(result.getFailCount() + 1);
+                        result.addError(0, "", "第" + (i + 1) + "条记录保存失败: " + dupErr);
+                    }
+                    continue;
+                }
                 ((BaseMapper<Object>) mapper).insert(entity);
             } catch (Exception e) {
                 // 【2026-09-14 修复】原实现只 log.warn 吞掉异常：解析阶段已经 successCount+1，
@@ -8034,30 +8044,21 @@ public class ExcelServiceImpl implements ExcelService {
         for (int i = 0; i < entities.size(); i++) {
             Object entity = entities.get(i);
             try {
-                // 设置中心：客户名称查重（导入直插 mapper，不经过 CustomerController，须在此接同一规则）。
-                // 命中重复的行按失败处理、不入库；开关关闭时 validate 内部直接放行，导入行为与改造前一致。
-                if ("customer".equals(entityName) && entity instanceof Customer customerForDup) {
-                    String dupName = customerForDup.getCustomerName();
-                    if (dupName != null && !dupName.isBlank()) {
-                        Long dupCount = customerMapper.selectCount(new QueryWrapper<Customer>()
-                                .eq("customer_name", dupName).eq("deleted", 0));
-                        try {
-                            sysParamValidator.validateCustomerNameDuplicate(dupName, dupCount != null && dupCount > 0);
-                        } catch (BusinessException dupEx) {
-                            if (result != null) {
-                                if (result.getSuccessCount() > 0) {
-                                    result.setSuccessCount(result.getSuccessCount() - 1);
-                                }
-                                result.setFailCount(result.getFailCount() + 1);
-                                result.addError(0, "客户名称", dupEx.getMessage());
-                            }
-                            continue;
-                        }
-                    }
-                }
                 // 开启自动编码时，编码为空的行在入库前自动生成（导入直插 mapper 不经过各 Service 的兜底逻辑）
                 if (autoCode) {
                     fillAutoCode(entityName, entity);
+                }
+                // 基础资料统一查重（编码始终唯一；名称按设置中心多选范围）
+                String dupErr = baseDataDedupService == null ? null : baseDataDedupService.validate(entity, null);
+                if (dupErr != null) {
+                    if (result != null) {
+                        if (result.getSuccessCount() > 0) {
+                            result.setSuccessCount(result.getSuccessCount() - 1);
+                        }
+                        result.setFailCount(result.getFailCount() + 1);
+                        result.addError(0, "", "第" + (i + 1) + "条记录保存失败: " + dupErr);
+                    }
+                    continue;
                 }
                 ((BaseMapper<Object>) mapper).insert(entity);
                 // 回填自定义字段值（无定义/无值/无ID时自动跳过）

@@ -70,15 +70,15 @@ public class FinanceReportController {
 
         QueryWrapper<AccountsPayable> apQw = new QueryWrapper<AccountsPayable>()
                 .between("ap_date", startDate, endDate);
-        dataScopeResolver.resolve(req).applyTo(apQw, "buyer_id");
+        dataScopeResolver.applyVisibleObject(apQw, "account_payable", "buyer_id");
         List<AccountsPayable> apList = apMapper.selectList(apQw);
         QueryWrapper<PaymentReceipt> recQw = new QueryWrapper<PaymentReceipt>()
                 .between("receipt_date", startDate, endDate);
-        dataScopeResolver.resolve(req).applyTo(recQw, null);
+        dataScopeResolver.applyVisibleObject(recQw, "cash_receipt", null);
         List<PaymentReceipt> receipts = receiptMapper.selectList(recQw);
         QueryWrapper<PaymentVoucher> vouQw = new QueryWrapper<PaymentVoucher>()
                 .between("payment_date", startDate, endDate);
-        dataScopeResolver.resolve(req).applyTo(vouQw, null);
+        dataScopeResolver.applyVisibleObject(vouQw, "cash_payment", null);
         List<PaymentVoucher> vouchers = voucherMapper.selectList(vouQw);
 
         BigDecimal totalReceivable = arList.stream()
@@ -191,7 +191,7 @@ public class FinanceReportController {
         QueryWrapper<SaleOrder> saleQw = new QueryWrapper<SaleOrder>()
                 .between("order_date", startDate, endDate)
                 .eq("approval_status", "已生效");
-        dataScopeResolver.resolve(req).applyTo(saleQw, "saler_id");
+        dataScopeResolver.applyVisibleObject(saleQw, "sale_order", "saler_id");
         List<SaleOrder> saleOrders = saleOrderMapper.selectList(saleQw);
         BigDecimal revenue = saleOrders.stream()
                 .map(o -> o.getTotalAmount() == null ? BigDecimal.ZERO : o.getTotalAmount())
@@ -204,7 +204,7 @@ public class FinanceReportController {
         QueryWrapper<PurchaseOrder> costQw = new QueryWrapper<PurchaseOrder>()
                 .between("order_date", startDate, endDate)
                 .eq("approval_status", "已生效");
-        dataScopeResolver.resolve(req).applyTo(costQw, "buyer_id");
+        dataScopeResolver.applyVisibleObject(costQw, "purchase_order", "buyer_id");
         List<PurchaseOrder> purchaseOrders = purchaseOrderMapper.selectList(costQw);
         BigDecimal purchaseCost = purchaseOrders.stream()
                 .map(o -> o.getTotalAmount() == null ? BigDecimal.ZERO : o.getTotalAmount())
@@ -214,7 +214,7 @@ public class FinanceReportController {
         QueryWrapper<OperationExpense> expQw = new QueryWrapper<OperationExpense>()
                 .between("expense_date", startDate, endDate)
                 .eq("status", "已生效");
-        dataScopeResolver.resolve(req).applyTo(expQw, null, "applicant_name");
+        dataScopeResolver.applyVisibleObject(expQw, "operation_expense", null, "applicant_name");
         List<OperationExpense> expenses = operationExpenseMapper.selectList(expQw);
         BigDecimal totalExpense = expenses.stream()
                 .map(e -> e.getAmount() == null ? BigDecimal.ZERO : e.getAmount())
@@ -268,7 +268,7 @@ public class FinanceReportController {
         QueryWrapper<OperationExpense> expQw = new QueryWrapper<OperationExpense>()
                 .between("expense_date", startDate, endDate)
                 .eq("status", "已生效");
-        dataScopeResolver.resolve(req).applyTo(expQw, null, "applicant_name");
+        dataScopeResolver.applyVisibleObject(expQw, "operation_expense", null, "applicant_name");
         List<OperationExpense> expenses = operationExpenseMapper.selectList(expQw);
 
         BigDecimal total = expenses.stream()
@@ -375,7 +375,7 @@ public class FinanceReportController {
         // 应付记录
         if (billType == null || billType.isEmpty() || "AP".equalsIgnoreCase(billType)) {
             QueryWrapper<AccountsPayable> qw = new QueryWrapper<>();
-            dataScopeResolver.resolve(req).applyTo(qw, "buyer_id");
+            dataScopeResolver.applyVisibleObject(qw, "account_payable", "buyer_id");
             if (startDate != null) qw.ge("ap_date", startDate);
             if (endDate != null) qw.le("ap_date", endDate);
             if (status != null && !status.isEmpty()) qw.eq("status", status);
@@ -453,17 +453,17 @@ public class FinanceReportController {
         QueryWrapper<SaleOrder> saleQw = new QueryWrapper<SaleOrder>()
                 .between("order_date", startDate, endDate)
                 .eq("approval_status", "已生效");
-        dataScopeResolver.resolve(req).applyTo(saleQw, "saler_id");
+        dataScopeResolver.applyVisibleObject(saleQw, "sale_order", "saler_id");
         List<SaleOrder> saleOrders = saleOrderMapper.selectList(saleQw);
         QueryWrapper<PurchaseOrder> costQw = new QueryWrapper<PurchaseOrder>()
                 .between("order_date", startDate, endDate)
                 .eq("approval_status", "已生效");
-        dataScopeResolver.resolve(req).applyTo(costQw, "buyer_id");
+        dataScopeResolver.applyVisibleObject(costQw, "purchase_order", "buyer_id");
         List<PurchaseOrder> purchaseOrders = purchaseOrderMapper.selectList(costQw);
         QueryWrapper<OperationExpense> expQw = new QueryWrapper<OperationExpense>()
                 .between("expense_date", startDate, endDate)
                 .eq("status", "已生效");
-        dataScopeResolver.resolve(req).applyTo(expQw, null, "applicant_name");
+        dataScopeResolver.applyVisibleObject(expQw, "operation_expense", null, "applicant_name");
         List<OperationExpense> expenses = operationExpenseMapper.selectList(expQw);
 
         Map<String, BigDecimal> revenueByMonth = new HashMap<>();
@@ -524,7 +524,7 @@ public class FinanceReportController {
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int size) {
         QueryWrapper<OperationExpense> qw = new QueryWrapper<>();
-        dataScopeResolver.resolve(req).applyTo(qw, null, "applicant_name");
+        dataScopeResolver.applyVisibleObject(qw, "operation_expense", null, "applicant_name");
         if (startDate != null) qw.ge("expense_date", startDate);
         if (endDate != null) qw.le("expense_date", endDate);
         if (expenseType != null && !expenseType.isEmpty()) qw.eq("expense_type", expenseType);
@@ -544,7 +544,7 @@ public class FinanceReportController {
 
     /** 应收数据权限：统一走 DataScopeResolver（created_by OR saler_id=当前员工） */
     private void applyArDataPermission(HttpServletRequest req, QueryWrapper<AccountsReceivable> qw) {
-        dataScopeResolver.resolve(req).applyTo(qw, "saler_id");
+        dataScopeResolver.applyVisibleObject(qw, "account_receivable", "saler_id");
     }
 
     private Map<String, Object> toArApDetail(AccountsReceivable ar) {

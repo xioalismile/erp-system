@@ -67,7 +67,11 @@
                           />
                         </el-option-group>
                       </el-select>
-                      <div class="field-hint">{{ $tt("所选字段各自不允许重复；清空表示不做查重") }}</div>
+                      <div class="field-hint">{{
+                        item.configKey === 'sys.basedata.duplicate.scope'
+                          ? $tt('勾选的档案开启名称查重（默认全选）；清空表示名称均不查重；编码唯一始终校验')
+                          : $tt('所选字段各自不允许重复；清空表示不做查重')
+                      }}</div>
                     </template>
                     <!-- 数字输入 -->
                     <template v-else-if="item.configType === 'number'">
@@ -109,7 +113,7 @@ const perm = usePagePerm('system:sys-param')
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { InfoFilled, Loading } from '@element-plus/icons-vue'
-import { getSysConfigByGroup, batchUpdateSysConfig } from '@/api/system/sysConfig'
+import { getSysConfigByGroup, batchUpdateSysConfig, getBaseDataDedupOptions } from '@/api/system/sysConfig'
 import { useColumnConfigStore } from '@/stores/columnConfig'
 import { getMaterialDedupFieldOptions } from '@/api/basedata/material'
 import { tt } from '@/i18n'
@@ -162,6 +166,8 @@ const cfgValues = reactive({})
 const HIDDEN_CONFIG_KEYS = [
   // ---- 历史遗留（本次之前已停用）----
   'sys.display.specs', 'sys.material.duplicate.check', 'sys.auto.customer.no', 'sys.auto.supplier.no',
+  // ---- 已并入「基础资料查重范围」多选（2026-12-17），不再单开关展示 ----
+  'sys.customer.duplicate.check', 'sys.supplier.duplicate.check',
   // ---- 基础参数：无业务消费 ----
   'system.default.lang', 'system.default.timezone', 'system.default.page.size',
   'sys.phone.duplicate.check', 'sys.show.spec.in.dropdown', 'sys.base.currency',
@@ -259,7 +265,8 @@ async function onSelectChange (item) {
 const fieldOptions = reactive({})
 const fieldOptionsLoading = reactive({})
 const OPTION_SOURCE_LOADERS = {
-  material: getMaterialDedupFieldOptions
+  material: getMaterialDedupFieldOptions,
+  basedata_archives: getBaseDataDedupOptions
 }
 
 /** 解析 config_options 中的选项来源标识 */
@@ -311,6 +318,29 @@ function groupedFieldOptions(item) {
 /** 默认查重字段（与后端 MaterialDedupService.DEFAULT_FIELDS 保持一致） */
 const DEFAULT_MULTI_FIELDS = ['materialCode', 'materialName']
 
+/** 基础资料查重范围默认全选（与后端 BaseDataDedupService 档案清单保持一致） */
+const DEFAULT_BASEDATA_DEDUP_SCOPE = [
+  'customer', 'supplier', 'warehouse', 'department', 'employee', 'unit', 'currency',
+  'settlement_mode', 'price_level', 'payment_term', 'location', 'material_category',
+  'bank_account', 'account'
+]
+
+/** 解析「基础资料查重范围」：缺失/非法 → 默认全选；[] → 全部不查名称 */
+function parseArchiveScope(raw) {
+  if (raw == null || raw === '') return [...DEFAULT_BASEDATA_DEDUP_SCOPE]
+  const s = String(raw).trim()
+  if (s === 'true' || s === 'false') return [...DEFAULT_BASEDATA_DEDUP_SCOPE]
+  if (s.startsWith('[')) {
+    try {
+      const arr = JSON.parse(s)
+      return Array.isArray(arr) ? arr.map(v => String(v)) : [...DEFAULT_BASEDATA_DEDUP_SCOPE]
+    } catch (e) {
+      return [...DEFAULT_BASEDATA_DEDUP_SCOPE]
+    }
+  }
+  return [...DEFAULT_BASEDATA_DEDUP_SCOPE]
+}
+
 /**
  * 解析 multi_fields 配置值：
  * 缺失 / boolean 时代旧值 / 解析失败 → 默认「物料编码+物料名称」；解析出空数组 → 不查重
@@ -358,7 +388,9 @@ async function loadConfig() {
           cfgValues[key] = item.configValue != null && item.configValue !== '' ? Number(item.configValue) : 0
         } else if (item.configType === 'multi_fields') {
           // 多选字段：解析 JSON 数组填编辑态，并异步加载可选字段清单（含自定义字段）
-          cfgValues[key] = parseFieldList(item.configValue)
+          cfgValues[key] = item.configKey === 'sys.basedata.duplicate.scope'
+            ? parseArchiveScope(item.configValue)
+            : parseFieldList(item.configValue)
           ensureFieldOptions(item)
         } else if (item.configType === 'password' || item.configType === 'secret') {
           // 安全：密钥/密码类不回填真值（留空＝不修改），避免把密钥明文放进页面

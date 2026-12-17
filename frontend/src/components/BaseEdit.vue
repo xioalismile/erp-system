@@ -597,10 +597,7 @@ async function saveAndBack() {
 }
 
 async function saveDraft() {
-  // 草稿状态：若有 status 字段则置为停用
-  if ('status' in form) {
-    form.status = '停用'
-  }
+  // 草稿保存只跳过「保存并返回」的必填校验，不改动档案状态（新增沿用字段默认值、编辑保持原状态）
   // 草稿模式不校验必填项，只记录内容
   // 但数据库NOT NULL字段（如编码、名称）为空时INSERT会失败，
   // 这里静默填充草稿占位值以保证保存成功，用户后续可在"保存并返回"时修改

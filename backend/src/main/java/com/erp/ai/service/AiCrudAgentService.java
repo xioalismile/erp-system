@@ -47,6 +47,9 @@ public class AiCrudAgentService {
     /** 字段权限：页面键按实体 @TableName 自动推导；小助手线程无请求上下文时按用户显式解析 */
     private final BillPermissionPathRegistry billPermissionPathRegistry;
     private final FieldPermissionOutputFilter fieldPermissionOutputFilter;
+    private final com.erp.permission.datascope.DataScopeRuleService dataScopeRuleService;
+    private final com.erp.permission.datascope.DataScopeObjectRegistry dataScopeObjectRegistry;
+    private final com.erp.masterdata.service.BaseDataDedupService baseDataDedupService;
 
     private final Map<String, EntityCrudConfig> configMap = new LinkedHashMap<>();
 
@@ -1751,7 +1754,7 @@ public class AiCrudAgentService {
             // 构建查询条件（用于count和list共用条件）
             java.util.function.Consumer<QueryWrapper<Object>> applyConditions = w -> {
                 // 数据权限过滤（服务端强制，不信任AI传入的任何过滤参数）
-                applyDataScope(w, intent, scope);
+                applyDataScope(w, intent, scope, config);
 
                 if (config.getAiFilterColumn() != null && !config.getAiFilterColumn().isBlank()
                         && config.getAiFilterValue() != null && config.getAiFilterOperator() != null) {
@@ -2114,22 +2117,59 @@ public class AiCrudAgentService {
      * - 普通员工查销售/CRM业务单据：按 created_by 过滤
      * - 基础资料/系统数据：共享数据，不过滤
      */
-    private void applyDataScope(QueryWrapper<Object> w, String intent, com.erp.ai.dto.AiDataScope scope) {
+    private void applyDataScope(QueryWrapper<Object> w, String intent, com.erp.ai.dto.AiDataScope scope,
+                                EntityCrudConfig config) {
         if (scope == null || scope.isAdmin()) {
             return;
         }
-        String upper = intent == null ? "" : intent.toUpperCase();
-        if ("QUERY_SALE_ORDER".equals(upper) && scope.isSalesOnly() && scope.getEmployeeId() != null) {
-            w.eq("saler_id", scope.getEmployeeId());
-            return;
+        String objectCode = null;
+        try {
+            if (config != null && config.getEntityClass() != null) {
+                com.baomidou.mybatisplus.annotation.TableName tn = config.getEntityClass()
+                        .getAnnotation(com.baomidou.mybatisplus.annotation.TableName.class);
+                if (tn != null && tn.value() != null && !tn.value().isBlank()) objectCode = tn.value();
+            }
+        } catch (Exception ignore) {
         }
-        if (scope.isRegularEmployee()
-                && (upper.startsWith("QUERY_SALE_") || upper.startsWith("QUERY_CRM_"))) {
-            String username = scope.getUsername();
-            if (username != null && !username.isBlank()) {
-                w.eq("created_by", username);
+        String resolveObject = objectCode == null ? "*" : objectCode;
+        com.erp.permission.datascope.DataScopeRuleService.EffectiveScope eff = dataScopeRuleService.resolve(
+                scope.getUserId(), scope.getUsername(), scope.getEmployeeId(), scope.getDeptId(), scope.getRoles(),
+                resolveObject, "VIEW");
+        if (eff == null || eff.all) return;
+
+        String cbCol = "created_by";
+        String ownerCol = null;
+        String idCol = null;
+        if (objectCode != null) {
+            com.erp.permission.datascope.DataScopeObjectRegistry.ScopeObject obj = dataScopeObjectRegistry.get(objectCode);
+            if (obj != null) {
+                if (obj.createdByColumn != null && dataScopeObjectRegistry.hasColumn(objectCode, obj.createdByColumn)) {
+                    cbCol = obj.createdByColumn;
+                } else if (!dataScopeObjectRegistry.hasColumn(objectCode, "created_by")) {
+                    cbCol = null;
+                }
+                if (obj.ownerColumn != null && dataScopeObjectRegistry.hasColumn(objectCode, obj.ownerColumn)) {
+                    ownerCol = obj.ownerColumn;
+                }
+                idCol = dataScopeObjectRegistry.idColumn(objectCode);
             }
         }
+        final String cb = cbCol;
+        boolean hasUser = cb != null && !eff.usernames.isEmpty();
+        boolean hasEmp = ownerCol != null && !eff.employeeIds.isEmpty();
+        boolean hasRec = idCol != null && !eff.recordIds.isEmpty();
+        if (!hasUser && !hasEmp && !hasRec) {
+            w.apply("1 = 0");
+            return;
+        }
+        final String ow = ownerCol;
+        final String ic = idCol;
+        w.and(inner -> {
+            boolean first = true;
+            if (hasUser) { inner.in(cb, eff.usernames); first = false; }
+            if (hasEmp) { if (!first) inner.or(); inner.in(ow, eff.employeeIds); first = false; }
+            if (hasRec) { if (!first) inner.or(); inner.in(ic, eff.recordIds); }
+        });
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
@@ -2287,6 +2327,14 @@ public class AiCrudAgentService {
                     genericCodeUsed = true;
                 }
                 material.setMaterialCode(generated);
+            }
+
+            // 基础资料统一查重（页面/导入口径一致；物料走原有专用查重不在此列）
+            if (baseDataDedupService != null) {
+                String dupErr = baseDataDedupService.validate(entity, null);
+                if (dupErr != null) {
+                    return Map.of("success", false, "message", dupErr);
+                }
             }
 
             // 带明细的单据必须走 Service 的「表头 + 明细」保存入口：
@@ -2821,6 +2869,14 @@ public class AiCrudAgentService {
                     updatedBy.set(entity, userId != null ? userId.toString() : "AI");
                 }
             } catch (Exception ignored) {}
+
+            // 基础资料统一查重（编辑排除自身）
+            if (baseDataDedupService != null) {
+                String dupErr = baseDataDedupService.validate(entity, ((Number) idValue).longValue());
+                if (dupErr != null) {
+                    return Map.of("success", false, "message", dupErr);
+                }
+            }
 
             service.updateById(entity);
 

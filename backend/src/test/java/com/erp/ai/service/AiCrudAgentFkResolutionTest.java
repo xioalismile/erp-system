@@ -41,13 +41,17 @@ class AiCrudAgentFkResolutionTest {
     @Mock private com.erp.ai.bill.BillActionRegistry billActionRegistry;
     @Mock private com.erp.permission.config.BillPermissionPathRegistry billPermissionPathRegistry;
     @Mock private com.erp.permission.service.FieldPermissionOutputFilter fieldPermissionOutputFilter;
+    @Mock private com.erp.permission.datascope.DataScopeRuleService dataScopeRuleService;
+    @Mock private com.erp.permission.datascope.DataScopeObjectRegistry dataScopeObjectRegistry;
+    @Mock private com.erp.masterdata.service.BaseDataDedupService baseDataDedupService;
 
     private AiCrudAgentService service;
 
     @BeforeEach
     void setUp() {
         service = new AiCrudAgentService(applicationContext, jdbcTemplate, materialCodeRuleService,
-                serialNoConfigService, billActionRegistry, billPermissionPathRegistry, fieldPermissionOutputFilter);
+                serialNoConfigService, billActionRegistry, billPermissionPathRegistry, fieldPermissionOutputFilter,
+                dataScopeRuleService, dataScopeObjectRegistry, baseDataDedupService);
         lenient().when(applicationContext.getBean(CustomerService.class)).thenReturn(customerService);
     }
 

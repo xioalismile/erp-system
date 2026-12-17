@@ -700,6 +700,10 @@ public class SchemaUpgradeEnsurer {
 
             // 工艺路线多物料/多分类 + 工序自定义字段（2026-11-26）
             ensureRoutingBindingTablesOn(jdbcTemplate);
+            // 统一数据权限（角色数据规则 + 员工例外规则）：建表 + 存量迁移
+            ensureDataScopeTablesOn(jdbcTemplate);
+            // 基础资料统一查重范围配置（多选，默认全选）
+            ensureBaseDataDedupScopeOn(jdbcTemplate);
 
             // 化妆品批记录完整闭环（2026-11-06）：放行单/留样/批生产记录/记录更正/电子签名 5 表
             // + 批次质量状态列 + 质检环节列 + 参数与默认模板种子（主库兜底，租户库见 ensureColumnsOnTenantDatabases）
@@ -916,6 +920,157 @@ public class SchemaUpgradeEnsurer {
         n += jdbc.update(
                 "UPDATE sys_config SET config_value = 'done', updated_at = NOW() WHERE config_key = 'tenant.onboarding.status'");
         return n;
+    }
+
+    /**
+     * 统一数据权限（角色数据规则 + 员工例外规则）：建表 + 存量迁移，幂等，主库与租户库共用。
+     * 存量迁移内容：
+     * 1) 每个角色的 data_scope 全局数据范围 → 默认规则（object_code='*', action='*'）；
+     * 2) 旧 sys_config.employee_perm_{employeeId} 四类白名单 → 员工例外规则（SPECIFIC_RECORDS, VIEW）；
+     *    货品类别白名单按类别展开为该类别下的物料记录。
+     */
+    private void ensureDataScopeTablesOn(JdbcTemplate target) {
+        try {
+            target.execute("CREATE TABLE IF NOT EXISTS sys_role_data_rule ("
+                    + "rule_id BIGSERIAL PRIMARY KEY, role_id BIGINT NOT NULL, "
+                    + "object_code VARCHAR(64) NOT NULL DEFAULT '*', action VARCHAR(32) NOT NULL DEFAULT '*', "
+                    + "scope_type VARCHAR(32) NOT NULL, scope_value TEXT, "
+                    + "created_at TIMESTAMP DEFAULT NOW(), updated_at TIMESTAMP DEFAULT NOW(), "
+                    + "UNIQUE (role_id, object_code, action))");
+            target.execute("CREATE INDEX IF NOT EXISTS idx_role_data_rule_role ON sys_role_data_rule(role_id)");
+            target.execute("CREATE TABLE IF NOT EXISTS sys_employee_data_rule ("
+                    + "rule_id BIGSERIAL PRIMARY KEY, employee_id BIGINT NOT NULL, "
+                    + "object_code VARCHAR(64) NOT NULL DEFAULT '*', action VARCHAR(32) NOT NULL DEFAULT '*', "
+                    + "scope_type VARCHAR(32) NOT NULL, scope_value TEXT, "
+                    + "created_at TIMESTAMP DEFAULT NOW(), updated_at TIMESTAMP DEFAULT NOW(), "
+                    + "UNIQUE (employee_id, object_code, action))");
+            target.execute("CREATE INDEX IF NOT EXISTS idx_employee_data_rule_emp ON sys_employee_data_rule(employee_id)");
+        } catch (Exception e) {
+            log.warn("[SchemaUpgradeEnsurer] 数据权限表初始化失败: {}", e.getMessage());
+            return;
+        }
+
+        try {
+            target.update("INSERT INTO sys_role_data_rule (role_id, object_code, action, scope_type, scope_value) "
+                    + "SELECT r.role_id, '*', '*', CASE "
+                    + " WHEN COALESCE(r.data_scope, '') LIKE '%全部%' OR UPPER(COALESCE(r.data_scope, '')) LIKE '%ALL%' THEN 'ALL' "
+                    + " WHEN COALESCE(r.data_scope, '') LIKE '%子部门%' THEN 'DEPT_AND_CHILD' "
+                    + " WHEN COALESCE(r.data_scope, '') LIKE '%部门%' OR UPPER(COALESCE(r.data_scope, '')) LIKE '%DEPT%' THEN 'DEPT' "
+                    + " ELSE 'SELF' END, NULL FROM sys_role r "
+                    + "WHERE NOT EXISTS (SELECT 1 FROM sys_role_data_rule x "
+                    + " WHERE x.role_id = r.role_id AND x.object_code = '*' AND x.action = '*')");
+        } catch (Exception e) {
+            log.warn("[SchemaUpgradeEnsurer] 角色数据范围迁移跳过: {}", e.getMessage());
+        }
+
+        try {
+            java.util.List<Map<String, Object>> rows = target.queryForList(
+                    "SELECT config_key, config_value FROM sys_config WHERE config_key LIKE 'employee_perm_%'");
+            com.fasterxml.jackson.databind.ObjectMapper om = new com.fasterxml.jackson.databind.ObjectMapper();
+            for (Map<String, Object> row : rows) {
+                String key = row.get("config_key") == null ? "" : String.valueOf(row.get("config_key"));
+                String val = row.get("config_value") == null ? null : String.valueOf(row.get("config_value"));
+                if (val == null || val.isBlank()) continue;
+                long empId;
+                try {
+                    empId = Long.parseLong(key.substring("employee_perm_".length()));
+                } catch (Exception ignore) {
+                    continue;
+                }
+                com.fasterxml.jackson.databind.JsonNode node;
+                try {
+                    node = om.readTree(val);
+                } catch (Exception ignore) {
+                    continue;
+                }
+                String[][] mapping = {
+                        {"warehouseIds", "warehouse"},
+                        {"customerIds", "customer"},
+                        {"supplierIds", "supplier"}
+                };
+                for (String[] m : mapping) {
+                    java.util.List<Long> ids = new java.util.ArrayList<>();
+                    com.fasterxml.jackson.databind.JsonNode arr = node.get(m[0]);
+                    if (arr != null && arr.isArray()) {
+                        for (com.fasterxml.jackson.databind.JsonNode n : arr) {
+                            if (n != null && n.canConvertToLong() && n.asLong() > 0) ids.add(n.asLong());
+                        }
+                    }
+                    if (!ids.isEmpty()) migrateEmployeeRecordRule(target, empId, m[1], ids);
+                }
+                com.fasterxml.jackson.databind.JsonNode catArr = node.get("categoryIds");
+                if (catArr != null && catArr.isArray()) {
+                    java.util.List<Long> catIds = new java.util.ArrayList<>();
+                    for (com.fasterxml.jackson.databind.JsonNode n : catArr) {
+                        if (n != null && n.canConvertToLong() && n.asLong() > 0) catIds.add(n.asLong());
+                    }
+                    if (!catIds.isEmpty()) {
+                        try {
+                            String in = String.join(",", java.util.Collections.nCopies(catIds.size(), "?"));
+                            java.util.List<Long> matIds = target.queryForList(
+                                    "SELECT material_id FROM material WHERE category_id IN (" + in + ")",
+                                    Long.class, catIds.toArray());
+                            if (!matIds.isEmpty()) migrateEmployeeRecordRule(target, empId, "material", matIds);
+                        } catch (Exception e) {
+                            log.warn("[SchemaUpgradeEnsurer] 货品类别白名单迁移跳过 emp={}: {}", empId, e.getMessage());
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.debug("[SchemaUpgradeEnsurer] 员工权限补充迁移跳过: {}", e.getMessage());
+        }
+    }
+
+    private void migrateEmployeeRecordRule(JdbcTemplate target, long empId, String objectCode, java.util.List<Long> ids) {
+        try {
+            Integer count = target.queryForObject(
+                    "SELECT COUNT(*) FROM sys_employee_data_rule WHERE employee_id = ? AND object_code = ? AND action = 'VIEW'",
+                    Integer.class, empId, objectCode);
+            if (count != null && count > 0) return;
+            String json = new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(ids);
+            target.update("INSERT INTO sys_employee_data_rule (employee_id, object_code, action, scope_type, scope_value, created_at, updated_at) "
+                    + "VALUES (?, ?, 'VIEW', 'SPECIFIC_RECORDS', ?, NOW(), NOW())", empId, objectCode, json);
+        } catch (Exception e) {
+            log.warn("[SchemaUpgradeEnsurer] 员工例外规则迁移失败 emp={}, object={}: {}", empId, objectCode, e.getMessage());
+        }
+    }
+
+    /**
+     * 基础资料统一查重范围（设置中心多选，默认全选）。旧单开关（客户/供应商名称查重）迁移：
+     * 旧开关为 false 时对应档案默认不勾选，其余保持勾选；行已存在则不覆盖用户配置。幂等。
+     */
+    private void ensureBaseDataDedupScopeOn(JdbcTemplate target) {
+        try {
+            java.util.List<String> all = java.util.List.of(
+                    "customer", "supplier", "warehouse", "department", "employee", "unit", "currency",
+                    "settlement_mode", "price_level", "payment_term", "location", "material_category",
+                    "bank_account", "account");
+            java.util.List<String> selected = new java.util.ArrayList<>(all);
+            try {
+                String cs = target.queryForObject(
+                        "SELECT config_value FROM sys_config WHERE config_key = 'sys.customer.duplicate.check'", String.class);
+                if ("false".equalsIgnoreCase(String.valueOf(cs).trim())) selected.remove("customer");
+            } catch (Exception ignore) {
+            }
+            try {
+                String ss = target.queryForObject(
+                        "SELECT config_value FROM sys_config WHERE config_key = 'sys.supplier.duplicate.check'", String.class);
+                if ("false".equalsIgnoreCase(String.valueOf(ss).trim())) selected.remove("supplier");
+            } catch (Exception ignore) {
+            }
+            String json = new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(selected);
+            target.update("INSERT INTO sys_config (config_key, config_value, config_name, config_group, config_type, "
+                    + "config_options, sort_order, remark, config_section, created_at, updated_at, created_by, updated_by) "
+                    + "SELECT 'sys.basedata.duplicate.scope', ?, '基础资料查重范围', 'sys_param', 'multi_fields', "
+                    + "'{\"source\":\"basedata_archives\"}', 95, "
+                    + "'勾选的档案开启名称查重（默认全选）；清空表示名称均不查重；编码唯一始终校验', "
+                    + "'界面显示', NOW(), NOW(), 'system', 'system' "
+                    + "WHERE NOT EXISTS (SELECT 1 FROM sys_config WHERE config_key = 'sys.basedata.duplicate.scope')",
+                    json);
+        } catch (Exception e) {
+            log.warn("[SchemaUpgradeEnsurer] 基础资料查重范围配置初始化跳过: {}", e.getMessage());
+        }
     }
 
     /**
@@ -2886,6 +3041,10 @@ public class SchemaUpgradeEnsurer {
                 ensureQcTablesOn(tenant);
                 // 工艺路线多物料/多分类 + 工序自定义字段（2026-11-26）：逐租户库幂等补齐
                 ensureRoutingBindingTablesOn(tenant);
+                // 统一数据权限：逐租户库建表 + 存量迁移
+                ensureDataScopeTablesOn(tenant);
+                // 基础资料统一查重范围配置：逐租户库补齐
+                ensureBaseDataDedupScopeOn(tenant);
                 // 化妆品批记录完整闭环（2026-11-06）：逐租户库幂等补齐 5 张表 + 批次质量列 + 参数种子
                 ensureBatchRecordTablesOn(tenant);
                 // 批次号规则生效 + 批次溯源（2026-11-06）：逐租户库幂等补齐索引 + 唯一口径 + 参数

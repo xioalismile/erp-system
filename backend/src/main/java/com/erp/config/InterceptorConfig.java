@@ -11,6 +11,7 @@ public class InterceptorConfig implements WebMvcConfigurer {
 
     private final AuthInterceptor authInterceptor;
     private final ButtonPermissionInterceptor buttonPermissionInterceptor;
+    private final com.erp.permission.datascope.DataScopeInterceptor dataScopeInterceptor;
     private final LangInterceptor langInterceptor;
 
     @Override
@@ -40,6 +41,10 @@ public class InterceptorConfig implements WebMvcConfigurer {
         registry.addInterceptor(buttonPermissionInterceptor)
                 .addPathPatterns("/api/**")
                 .order(2);
+        // 统一数据权限：设置请求级受控对象 + 详情/写操作单条记录范围校验（在鉴权与按钮权限之后）
+        registry.addInterceptor(dataScopeInterceptor)
+                .addPathPatterns("/api/**")
+                .order(3);
         // 小楷独立版拦截器由 com.erp.kai.config.KaiWebConfig 自注册（2026-10-12 客户包收敛）：
         // 客户包（mvn -P customer）编译期排除 com/erp/kai/** 后该配置类不存在，拦截器自动消失；
         // 主工程不得 import com.erp.kai.** 任何类，否则排除编译会失败（该失败本身即是防护）。

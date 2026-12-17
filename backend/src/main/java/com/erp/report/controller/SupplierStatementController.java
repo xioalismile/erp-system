@@ -92,7 +92,7 @@ public class SupplierStatementController {
                         .like(keyword != null && !keyword.isEmpty(), "order_no", keyword)
                         .in(!targetSup.isEmpty(), "supplier_id", targetSup);
         // 数据权限：与导出端点逐字同口径 applyIfLimited(qw, "buyer_id", "created_by")
-        dataScopeResolver.applyIfLimited(orderQw, "buyer_id", "created_by");
+        dataScopeResolver.applyVisibleObject(orderQw, "purchase_order", "buyer_id", "created_by");
         Map<String, BigDecimal> apPaidOrder = apPaidByOrderNo();
         Map<String, BigDecimal> apPaidInvoice = apPaidByInvoiceNo();
         for (PurchaseOrder o : purchaseOrderMapper.selectList(orderQw)) {
@@ -111,7 +111,7 @@ public class SupplierStatementController {
                         .like(keyword != null && !keyword.isEmpty(), "receipt_no", keyword)
                         .in(!targetSup.isEmpty(), "supplier_id", targetSup);
         // 数据权限：与导出端点逐字同口径 applyIfLimited(qw, "buyer_id", "created_by")
-        dataScopeResolver.applyIfLimited(inboundQw, "buyer_id", "created_by");
+        dataScopeResolver.applyVisibleObject(inboundQw, "purchase_receipt", "buyer_id", "created_by");
         List<PurchaseInbound> inbounds = purchaseInboundMapper.selectList(inboundQw);
         Map<String, BigDecimal> inboundPaid = apPaidByInboundNo(
                 inbounds.stream().map(PurchaseInbound::getReceiptNo).collect(Collectors.toList()));
@@ -132,7 +132,7 @@ public class SupplierStatementController {
                         .le(end != null, "invoice_date", end)
                         .like(keyword != null && !keyword.isEmpty(), "invoice_no", keyword)
                         .in(!targetSup.isEmpty(), "supplier_id", targetSup);
-        dataScopeResolver.applyIfLimited(invoiceQw, null, "created_by");
+        dataScopeResolver.applyVisibleObject(invoiceQw, "purchase_invoice", null, "created_by");
         for (PurchaseInvoice inv : purchaseInvoiceMapper.selectList(invoiceQw)) {
             BigDecimal amt = inv.getAmount() == null ? BigDecimal.ZERO : inv.getAmount();
             if (inv.getIsRedInvoice() != null && inv.getIsRedInvoice() == 1) amt = amt.negate();
@@ -150,7 +150,7 @@ public class SupplierStatementController {
                         .like(keyword != null && !keyword.isEmpty(), "return_no", keyword)
                         .in(!targetSup.isEmpty(), "supplier_id", targetSup);
         // 数据权限：与导出端点逐字同口径 applyIfLimited(qw, "buyer_id", "created_by")
-        dataScopeResolver.applyIfLimited(returnQw, "buyer_id", "created_by");
+        dataScopeResolver.applyVisibleObject(returnQw, "purchase_return", "buyer_id", "created_by");
         for (PurchaseReturn r : purchaseReturnMapper.selectList(returnQw)) {
             BigDecimal amt = r.getTotalAmount() == null ? BigDecimal.ZERO : r.getTotalAmount().negate();
             accumulateSupplier(acc, r.getSupplierId(), "purchaseReturnAmount", r.getReturnDate(), amt, 1);
@@ -164,7 +164,7 @@ public class SupplierStatementController {
                         .le(end != null, "payment_date", end)
                         .like(keyword != null && !keyword.isEmpty(), "payment_no", keyword)
                         .in(!targetSup.isEmpty(), "supplier_id", targetSup);
-        dataScopeResolver.applyIfLimited(paymentQw, null, "created_by");
+        dataScopeResolver.applyVisibleObject(paymentQw, "cash_payment", null, "created_by");
         for (PaymentVoucher pv : paymentVoucherMapper.selectList(paymentQw)) {
             accumulateSupplier(acc, pv.getSupplierId(), "currentPaid", pv.getPaymentDate(), pv.getAmount(), 1);
         }
@@ -281,7 +281,7 @@ public class SupplierStatementController {
                         .lt("ap_date", start)
                         .in(!targetSup.isEmpty(), "supplier_id", targetSup);
         // 数据权限：与导出端点逐字同口径 applyIfLimited(qw, "buyer_id", "created_by")
-        dataScopeResolver.applyIfLimited(apQw, "buyer_id", "created_by");
+        dataScopeResolver.applyVisibleObject(apQw, "account_payable", "buyer_id", "created_by");
         for (AccountsPayable ap : apMapper.selectList(apQw)) {
             if (ap.getSupplierId() == null) continue;
             result.merge(ap.getSupplierId(), nz(ap.getBalanceAmount()), BigDecimal::add);
@@ -367,7 +367,7 @@ public class SupplierStatementController {
                         .le(end != null, "order_date", end)
                         .like(keyword != null && !keyword.isEmpty(), "order_no", keyword)
                         .in(!targetSup.isEmpty(), "supplier_id", targetSup);
-        dataScopeResolver.applyIfLimited(orderQw, "buyer_id", "created_by");
+        dataScopeResolver.applyVisibleObject(orderQw, "purchase_order", "buyer_id", "created_by");
         List<PurchaseOrder> orders = purchaseOrderMapper.selectList(orderQw);
 
         // 2) 下推单据：采购入库 / 采购发票 / 采购退货（同一期间与数据权限）
@@ -377,7 +377,7 @@ public class SupplierStatementController {
                         .ge(start != null, "receipt_date", start)
                         .le(end != null, "receipt_date", end)
                         .in(!targetSup.isEmpty(), "supplier_id", targetSup);
-        dataScopeResolver.applyIfLimited(inboundQw, "buyer_id", "created_by");
+        dataScopeResolver.applyVisibleObject(inboundQw, "purchase_receipt", "buyer_id", "created_by");
         List<PurchaseInbound> inbounds = purchaseInboundMapper.selectList(inboundQw);
 
         com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<PurchaseInvoice> invoiceQw =
@@ -386,7 +386,7 @@ public class SupplierStatementController {
                         .ge(start != null, "invoice_date", start)
                         .le(end != null, "invoice_date", end)
                         .in(!targetSup.isEmpty(), "supplier_id", targetSup);
-        dataScopeResolver.applyIfLimited(invoiceQw, null, "created_by");
+        dataScopeResolver.applyVisibleObject(invoiceQw, "purchase_invoice", null, "created_by");
         List<PurchaseInvoice> invoices = purchaseInvoiceMapper.selectList(invoiceQw);
 
         com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<PurchaseReturn> returnQw =
@@ -395,7 +395,7 @@ public class SupplierStatementController {
                         .ge(start != null, "return_date", start)
                         .le(end != null, "return_date", end)
                         .in(!targetSup.isEmpty(), "supplier_id", targetSup);
-        dataScopeResolver.applyIfLimited(returnQw, "buyer_id", "created_by");
+        dataScopeResolver.applyVisibleObject(returnQw, "purchase_return", "buyer_id", "created_by");
         List<PurchaseReturn> returns = purchaseReturnMapper.selectList(returnQw);
 
         // 3) 入库单号 → 订单号（发票/退货可能挂在入库单上）
@@ -619,7 +619,7 @@ public class SupplierStatementController {
         }
         aw.in(!targetSup.isEmpty(), "supplier_id", targetSup);
         // 数据权限：与「应付账款」列表同口径（buyer_id）；报表页与导出共用本方法 → 两边同时生效
-        dataScopeResolver.applyIfLimited(aw, "buyer_id", "created_by");
+        dataScopeResolver.applyVisibleObject(aw, "account_payable", "buyer_id", "created_by");
         aw.orderByDesc("ap_date");
         List<AccountsPayable> aps = apMapper.selectList(aw);
         if (aps.isEmpty()) return new ArrayList<>();

@@ -195,7 +195,7 @@ public class CustomerController {
         // 解析口径统一收敛到 DataScopeResolver.visibleOwnerUserIds（私海卡片 crmDashboard 调用同一方法，
         // 禁止各调用方自己拼——历史 BUG：卡片与列表两套口径，同一页面出现 2 与 1 打架）
         List<Long> scopeOwnerUserIds = dataScopeResolver.visibleOwnerUserIds(ctx, currentUserId);
-        List<Long> whitelist = ctx.getCustomerWhitelist();
+        List<Long> whitelist = dataScopeResolver.grantedRecordIds(req, "customer", "VIEW");
 
         IPage<Customer> pageResult = customerService.crmFindPage(
                 page, size, keyword, crmStatus, salesStage, intentionLevel, isBlacklist,
@@ -325,7 +325,7 @@ public class CustomerController {
         DataScopeResolver.DataScopeContext scopeCtx = dataScopeResolver.resolve(req);
         Long currentUserId = (Long) req.getAttribute("currentUserId");
         List<Long> ownerIds = dataScopeResolver.visibleOwnerUserIds(scopeCtx, currentUserId);
-        List<Long> whitelist = scopeCtx.getCustomerWhitelist();
+        List<Long> whitelist = dataScopeResolver.grantedRecordIds(req, "customer", "VIEW");
         Map<String, Object> data = new HashMap<>();
 
         // CRM状态分布

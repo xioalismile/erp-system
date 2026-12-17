@@ -345,6 +345,82 @@
             </div>
           </div>
         </el-tab-pane>
+
+        <!-- Tab5: 数据权限 - 对象 × 动作 × 范围 -->
+        <el-tab-pane :label="$tf('数据权限')" name="data">
+          <div class="perm-role-info">
+            <el-icon><Lock /></el-icon>
+            <span>{{ currentRole.roleName || form.roleName }} {{ $tt('· 数据范围（对象 × 动作 × 范围）') }}</span>
+          </div>
+          <div class="data-perm-layout" v-loading="dataRulesLoading">
+            <div class="data-left">
+              <div class="data-object-item" :class="{ active: dataSelectedObject === '*' }" @click="dataSelectedObject = '*'">
+                {{ $tt('默认规则') }}
+              </div>
+              <div v-for="group in dataObjectGroups" :key="group.name" class="data-object-group">
+                <div class="data-group-title">{{ $tf(group.name) }}</div>
+                <div
+                  v-for="o in group.items"
+                  :key="o.code"
+                  class="data-object-item"
+                  :class="{ active: dataSelectedObject === o.code }"
+                  @click="onDataSelectObject(o.code)"
+                >
+                  {{ $tf(o.label) }}
+                  <span v-if="dataObjectConfigured(o.code)" class="data-dot"></span>
+                </div>
+              </div>
+            </div>
+            <div class="data-right">
+              <template v-if="dataSelectedObject === '*'">
+                <el-alert type="info" :closable="false" style="margin-bottom:10px"
+                  :title="$tt('默认规则作用于所有受控对象；某对象单独配置了规则时，该对象以单独规则为准。')" />
+                <div class="data-default-row">
+                  <span class="data-action-label">{{ $tf('默认数据范围') }}</span>
+                  <el-select v-model="dataDefaultScope" size="small" style="width:220px">
+                    <el-option v-for="s in defaultScopeOptions" :key="s.value" :label="$tf(s.label)" :value="s.value" />
+                  </el-select>
+                </div>
+              </template>
+              <template v-else>
+                <div class="data-object-title">{{ $tf(dataSelectedObjectLabel) }}</div>
+                <el-table :data="dataActionRows" size="small" border>
+                  <el-table-column :label="$tf('动作')" width="90">
+                    <template #default="{ row }">{{ $tf(row.label) }}</template>
+                  </el-table-column>
+                  <el-table-column :label="$tf('范围')" min-width="170">
+                    <template #default="{ row }">
+                      <el-select v-model="dataActionRules[row.key].scopeType" size="small" style="width:100%" @change="onDataScopeTypeChange(row.key)">
+                        <el-option :label="$tf('继承默认规则')" value="" />
+                        <el-option v-for="s in objectScopeOptions" :key="s.value" :label="$tf(s.label)" :value="s.value" />
+                      </el-select>
+                    </template>
+                  </el-table-column>
+                  <el-table-column :label="$tf('范围内容')" min-width="320">
+                    <template #default="{ row }">
+                      <template v-if="dataActionRules[row.key].scopeType === 'SPECIFIC_DEPTS'">
+                        <el-select v-model="dataActionRules[row.key].deptIds" multiple filterable collapse-tags size="small"
+                          style="width:100%" :placeholder="$tt('选择部门')">
+                          <el-option v-for="d in dataDeptOptions" :key="d.deptId" :label="d.label" :value="d.deptId" />
+                        </el-select>
+                        <el-checkbox v-model="dataActionRules[row.key].includeChildren" size="small" style="margin-top:4px">
+                          {{ $tt('含下级部门') }}
+                        </el-checkbox>
+                      </template>
+                      <template v-else-if="dataActionRules[row.key].scopeType === 'SPECIFIC_RECORDS'">
+                        <el-button size="small" @click="openDataRecordDialog(row.key)">
+                          {{ $tt('选择记录') }}（{{ dataActionRules[row.key].recordIds.length }}）
+                        </el-button>
+                        <div class="data-record-preview">{{ dataRecordPreview(row.key) }}</div>
+                      </template>
+                      <span v-else class="data-empty-hint">{{ $tt('按所选范围生效') }}</span>
+                    </template>
+                  </el-table-column>
+                </el-table>
+              </template>
+            </div>
+          </div>
+        </el-tab-pane>
       </el-tabs>
 
       <template #footer>
@@ -353,6 +429,27 @@
         <el-button v-else-if="activeTab === 'menu'" type="primary" v-permission="perm('apply')" @click="onSubmitMenuPermissions">{{ $tt("保存菜单权限") }}</el-button>
         <el-button v-else-if="activeTab === 'button'" type="primary" :loading="btnPermSaving" v-permission="perm('apply')" @click="onSubmitButtonPermissions">{{ $tt("保存按钮权限") }}</el-button>
         <el-button v-else-if="activeTab === 'field'" type="primary" v-permission="perm('apply')" @click="onSaveFieldPermission">{{ $tt("保存字段权限") }}</el-button>
+        <el-button v-else-if="activeTab === 'data'" type="primary" :loading="dataSaving" v-permission="perm('apply')" @click="onSaveDataRules">{{ $tt("保存数据权限") }}</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 数据权限：指定记录选择窗 -->
+    <el-dialog v-model="dataRecordDialogVisible" :title="$tt('选择记录')" width="620px" append-to-body>
+      <div class="data-record-toolbar">
+        <el-input v-model="dataRecordKeyword" size="small" clearable :placeholder="$tt('搜索名称/编码')" style="width:240px"
+          @keyup.enter="loadDataRecordOptions" @clear="loadDataRecordOptions" />
+        <el-button size="small" type="primary" @click="loadDataRecordOptions">{{ $tt("查询") }}</el-button>
+        <span class="data-record-count">{{ $tt('已选') }} {{ dataRecordSelected.length }}</span>
+      </div>
+      <el-table :data="dataRecordOptions" ref="dataRecordTableRef" height="360" border size="small" v-loading="dataRecordLoading"
+        @selection-change="onDataRecordSelectionChange">
+        <el-table-column type="selection" width="46" :reserve-selection="true" />
+        <el-table-column prop="id" :label="$tf('ID')" width="90" />
+        <el-table-column prop="label" :label="$tf('名称')" min-width="240" show-overflow-tooltip />
+      </el-table>
+      <template #footer>
+        <el-button size="small" @click="dataRecordDialogVisible = false">{{ $tt("取消") }}</el-button>
+        <el-button size="small" type="primary" @click="confirmDataRecordSelection">{{ $tt("确定") }}</el-button>
       </template>
     </el-dialog>
   </div>
@@ -373,6 +470,9 @@ import {
 import {
   getRoleFieldPermission, saveRoleFieldPermission, getFieldMetaList, getAvailablePages, getRoleConfiguredPages
 } from '@/api/system/fieldPermission'
+import {
+  getDataScopeObjects, getDataScopeDepartments, getRoleDataRules, saveRoleDataRules, searchDataScopeRecords
+} from '@/api/system/dataRule'
 import { MENU_GROUPS } from '@/config/menuConfig'
 import { usePagePerm } from '@/utils/pagePerm'
 import { BUTTON_ACTION_GROUPS, SETTINGS_ACTION_CODES, ACTION_LIMITED_TO_PREFIXES, PRIVILEGED_ACTIONS, DEFAULT_VISIBLE_ACTIONS, defaultVisibleOffCode, isDefaultVisibleOffCode } from '@/utils/pagePerm'
@@ -1137,6 +1237,7 @@ function onAdd() {
 function onDialogClose() {
   formRef.value && formRef.value.resetFields()
   resetForm()
+  resetDataPermState()
   Object.assign(currentRole, { roleId: null, roleCode: '', roleName: '' })
 }
 
@@ -1171,6 +1272,7 @@ watch(activeTab, (t) => {
   if (t === 'button' && !btnActiveModule.value && buttonGroups.value.length) {
     selectModule(buttonGroups.value[0].key)
   }
+  if (t === 'data') ensureDataPermLoaded()
 })
 
 /** 点击角色名称：打开编辑弹窗，加载基本信息+菜单+按钮+字段权限回显 */
@@ -1188,6 +1290,7 @@ async function onEditRole(row) {
   // 重置权限选中状态
   menuChecked.clear()
   buttonChecked.clear()
+  resetDataPermState()
   fieldList.value = []
   fieldOriginalList.value = []
   fieldSelectedPageKey.value = ''
@@ -1226,6 +1329,285 @@ async function onEditRole(row) {
   } catch (e) { /* 回显失败不阻塞 */ }
   // 加载字段权限页面树
   loadFieldPageTree()
+}
+
+// ===== 数据权限页签（对象 × 动作 × 范围） =====
+const dataObjList = ref([])
+const dataDeptList = ref([])
+const dataRulesRaw = ref([])
+const dataRulesLoading = ref(false)
+const dataSaving = ref(false)
+const dataLoadedRoleId = ref(null)
+const dataSelectedObject = ref('*')
+const dataDefaultScope = ref('SELF')
+const DATA_ACTIONS = [
+  { key: 'VIEW', label: '查看' },
+  { key: 'EDIT', label: '修改' },
+  { key: 'DELETE', label: '删除' },
+  { key: 'APPROVE', label: '审核' },
+  { key: 'UNAPPROVE', label: '反审核' }
+]
+const dataActionRows = DATA_ACTIONS
+const defaultScopeOptions = [
+  { value: 'ALL', label: '全部数据' },
+  { value: 'DEPT_AND_CHILD', label: '本部门及子部门' },
+  { value: 'DEPT', label: '本部门' },
+  { value: 'SELF', label: '仅本人' }
+]
+const objectScopeOptions = [
+  ...defaultScopeOptions,
+  { value: 'SPECIFIC_DEPTS', label: '指定部门' },
+  { value: 'SPECIFIC_RECORDS', label: '指定记录' }
+]
+function emptyActionModel() {
+  return { scopeType: '', deptIds: [], includeChildren: true, recordIds: [] }
+}
+const dataActionRules = reactive({
+  VIEW: emptyActionModel(), EDIT: emptyActionModel(), DELETE: emptyActionModel(),
+  APPROVE: emptyActionModel(), UNAPPROVE: emptyActionModel()
+})
+const dataModelCache = reactive({})
+const dataRecordLabels = reactive({})
+const dataRecordDialogVisible = ref(false)
+const dataRecordLoading = ref(false)
+const dataRecordKeyword = ref('')
+const dataRecordOptions = ref([])
+const dataRecordSelected = ref([])
+const dataRecordDialogAction = ref('')
+const dataRecordTableRef = ref(null)
+
+const dataObjectGroups = computed(() => {
+  const map = new Map()
+  for (const o of dataObjList.value) {
+    if (!map.has(o.group)) map.set(o.group, [])
+    map.get(o.group).push(o)
+  }
+  return Array.from(map.entries()).map(([name, items]) => ({ name, items }))
+})
+// 部门下拉显示「上级/部门名称」：按部门上下级拼出完整路径，避免同名部门分不清
+const dataDeptOptions = computed(() => {
+  const byId = new Map(dataDeptList.value.map(d => [String(d.deptId), d]))
+  const pathOf = (dept) => {
+    const names = [dept.deptName || ('#' + dept.deptId)]
+    let pid = dept.parentDeptId
+    const seen = new Set([String(dept.deptId)])
+    let guard = 0
+    while (pid != null && byId.has(String(pid)) && !seen.has(String(pid)) && guard++ < 30) {
+      const parent = byId.get(String(pid))
+      seen.add(String(pid))
+      names.unshift(parent.deptName || ('#' + parent.deptId))
+      pid = parent.parentDeptId
+    }
+    return names.join(' / ')
+  }
+  return dataDeptList.value.map(d => ({ deptId: d.deptId, label: pathOf(d) }))
+})
+const dataSelectedObjectLabel = computed(() => {
+  if (dataSelectedObject.value === '*') return tt('默认规则')
+  const hit = dataObjList.value.find(o => o.code === dataSelectedObject.value)
+  return hit ? hit.label : dataSelectedObject.value
+})
+
+function scopeTextToCode(text) {
+  const s = String(text || '')
+  if (s.includes('全部') || s.toUpperCase().includes('ALL')) return 'ALL'
+  if (s.includes('子部门')) return 'DEPT_AND_CHILD'
+  if (s.includes('部门') || s.toUpperCase().includes('DEPT')) return 'DEPT'
+  return 'SELF'
+}
+
+function applyRuleToModel(model, r) {
+  model.scopeType = r.scopeType || ''
+  model.deptIds = []
+  model.includeChildren = true
+  model.recordIds = []
+  if (r.scopeType === 'SPECIFIC_DEPTS') {
+    try {
+      const v = r.scopeValue ? JSON.parse(r.scopeValue) : null
+      if (Array.isArray(v)) model.deptIds = v.filter(x => x != null)
+      else if (v && Array.isArray(v.deptIds)) {
+        model.deptIds = v.deptIds.filter(x => x != null)
+        model.includeChildren = v.includeChildren !== false
+      }
+    } catch (e) { /* ignore */ }
+  } else if (r.scopeType === 'SPECIFIC_RECORDS') {
+    try {
+      const v = r.scopeValue ? JSON.parse(r.scopeValue) : []
+      if (Array.isArray(v)) model.recordIds = v.filter(x => x != null)
+    } catch (e) { /* ignore */ }
+  }
+}
+
+function resetDataPermState() {
+  dataLoadedRoleId.value = null
+  dataSelectedObject.value = '*'
+  dataDefaultScope.value = 'SELF'
+  dataRulesRaw.value = []
+  dataRecordDialogVisible.value = false
+  for (const k of Object.keys(dataActionRules)) Object.assign(dataActionRules[k], emptyActionModel())
+  Object.keys(dataModelCache).forEach(k => delete dataModelCache[k])
+  Object.keys(dataRecordLabels).forEach(k => delete dataRecordLabels[k])
+}
+
+function dataObjectConfigured(code) {
+  const cached = dataModelCache[code]
+  if (!cached) return false
+  return Object.values(cached).some(m => m && m.scopeType)
+}
+
+function stashCurrentObjectModels() {
+  const code = dataSelectedObject.value
+  if (!code || code === '*') return
+  dataModelCache[code] = {}
+  for (const a of DATA_ACTIONS) {
+    dataModelCache[code][a.key] = JSON.parse(JSON.stringify(dataActionRules[a.key]))
+  }
+}
+
+function onDataSelectObject(code) {
+  stashCurrentObjectModels()
+  dataSelectedObject.value = code
+  for (const a of DATA_ACTIONS) Object.assign(dataActionRules[a.key], emptyActionModel())
+  const cached = dataModelCache[code]
+  if (cached) {
+    for (const a of DATA_ACTIONS) {
+      if (cached[a.key]) Object.assign(dataActionRules[a.key], JSON.parse(JSON.stringify(cached[a.key])))
+    }
+  }
+}
+
+async function ensureDataPermLoaded() {
+  const roleId = currentRole.roleId
+  if (!roleId || dataLoadedRoleId.value === roleId) return
+  dataRulesLoading.value = true
+  try {
+    if (!dataObjList.value.length) {
+      const [objs, depts] = await Promise.all([
+        getDataScopeObjects().catch(() => []),
+        getDataScopeDepartments().catch(() => [])
+      ])
+      dataObjList.value = objs || []
+      dataDeptList.value = depts || []
+      dataDeptList.value.sort((a, b) => String(a.deptId).localeCompare(String(b.deptId)))
+    }
+    const rules = await getRoleDataRules(roleId).catch(() => [])
+    dataRulesRaw.value = rules || []
+    for (const k of Object.keys(dataActionRules)) Object.assign(dataActionRules[k], emptyActionModel())
+    Object.keys(dataModelCache).forEach(k => delete dataModelCache[k])
+    dataSelectedObject.value = '*'
+    const def = dataRulesRaw.value.find(r => r.objectCode === '*' && (r.action === '*' || r.action === 'VIEW'))
+    dataDefaultScope.value = def ? def.scopeType : scopeTextToCode(form.dataScope)
+    for (const r of dataRulesRaw.value) {
+      if (r.objectCode === '*') continue
+      if (!dataModelCache[r.objectCode]) {
+        dataModelCache[r.objectCode] = {}
+        for (const a of DATA_ACTIONS) dataModelCache[r.objectCode][a.key] = emptyActionModel()
+      }
+      if (dataModelCache[r.objectCode][r.action]) applyRuleToModel(dataModelCache[r.objectCode][r.action], r)
+    }
+    dataLoadedRoleId.value = roleId
+  } finally {
+    dataRulesLoading.value = false
+  }
+}
+
+function onDataScopeTypeChange(actionKey) {
+  const m = dataActionRules[actionKey]
+  if (!m) return
+  if (m.scopeType === 'SPECIFIC_DEPTS' && !m.deptIds) m.deptIds = []
+  if (m.scopeType === 'SPECIFIC_RECORDS' && !m.recordIds) m.recordIds = []
+}
+
+function dataRecordPreview(actionKey) {
+  const m = dataActionRules[actionKey]
+  if (!m || !m.recordIds || !m.recordIds.length) return ''
+  const labels = m.recordIds.slice(0, 3).map(id => dataRecordLabels[id] || ('#' + id))
+  return m.recordIds.length > 3 ? labels.join('、') + '…' : labels.join('、')
+}
+
+async function openDataRecordDialog(actionKey) {
+  dataRecordDialogAction.value = actionKey
+  dataRecordKeyword.value = ''
+  dataRecordSelected.value = [...(dataActionRules[actionKey].recordIds || [])]
+  dataRecordDialogVisible.value = true
+  await loadDataRecordOptions()
+}
+
+async function loadDataRecordOptions() {
+  if (!dataSelectedObject.value || dataSelectedObject.value === '*') return
+  dataRecordLoading.value = true
+  try {
+    const rows = await searchDataScopeRecords(dataSelectedObject.value, dataRecordKeyword.value).catch(() => [])
+    dataRecordOptions.value = rows || []
+    for (const r of dataRecordOptions.value) dataRecordLabels[r.id] = r.label
+    await nextTick()
+    if (dataRecordTableRef.value) {
+      const sel = new Set(dataRecordSelected.value)
+      dataRecordOptions.value.forEach(row => {
+        dataRecordTableRef.value.toggleRowSelection(row, sel.has(row.id))
+      })
+    }
+  } finally {
+    dataRecordLoading.value = false
+  }
+}
+
+function onDataRecordSelectionChange(rows) {
+  const currentIds = new Set(dataRecordOptions.value.map(o => o.id))
+  const selectedNow = new Set((rows || []).map(r => r.id))
+  const kept = dataRecordSelected.value.filter(id => !currentIds.has(id))
+  dataRecordSelected.value = [...kept, ...Array.from(selectedNow)]
+}
+
+function confirmDataRecordSelection() {
+  const m = dataActionRules[dataRecordDialogAction.value]
+  if (m) m.recordIds = [...dataRecordSelected.value]
+  dataRecordDialogVisible.value = false
+}
+
+async function onSaveDataRules() {
+  if (!currentRole.roleId) {
+    ElMessage.warning(tt('请先保存角色基本信息'))
+    return
+  }
+  stashCurrentObjectModels()
+  dataSaving.value = true
+  try {
+    const rules = [{ objectCode: '*', action: '*', scopeType: dataDefaultScope.value, scopeValue: null }]
+    for (const code of Object.keys(dataModelCache)) {
+      const objModels = dataModelCache[code]
+      for (const a of DATA_ACTIONS) {
+        const m = objModels[a.key]
+        if (!m || !m.scopeType) continue
+        let scopeValue = null
+        if (m.scopeType === 'SPECIFIC_DEPTS') {
+          if (!m.deptIds || !m.deptIds.length) {
+            ElMessage.warning(tt('请选择部门'))
+            dataSaving.value = false
+            return
+          }
+          scopeValue = JSON.stringify({ deptIds: m.deptIds, includeChildren: !!m.includeChildren })
+        } else if (m.scopeType === 'SPECIFIC_RECORDS') {
+          if (!m.recordIds || !m.recordIds.length) {
+            ElMessage.warning(tt('请选择记录'))
+            dataSaving.value = false
+            return
+          }
+          scopeValue = JSON.stringify(m.recordIds)
+        }
+        rules.push({ objectCode: code, action: a.key, scopeType: m.scopeType, scopeValue })
+      }
+    }
+    await saveRoleDataRules(currentRole.roleId, rules)
+    dataRulesRaw.value = rules
+    const scopeTextMap = { ALL: '全部数据', DEPT_AND_CHILD: '本部门及子部门', DEPT: '本部门数据', SELF: '仅本人数据' }
+    if (scopeTextMap[dataDefaultScope.value]) form.dataScope = scopeTextMap[dataDefaultScope.value]
+    ElMessage.success(tt('数据权限已保存'))
+  } catch (e) {
+    ElMessage.error(tt('保存失败'))
+  } finally {
+    dataSaving.value = false
+  }
 }
 </script>
 
@@ -1272,6 +1654,30 @@ async function onEditRole(row) {
 /* 弹窗内容滚动区 */
 .role-tabs { max-height: 65vh; }
 .role-tabs :deep(.el-tabs__content) { overflow-y: auto; max-height: calc(65vh - 42px); padding-right: 4px; }
+
+/* ===== 数据权限页签 ===== */
+.data-perm-layout { display: flex; gap: 12px; min-height: 360px; }
+.data-left {
+  width: 190px; flex-shrink: 0; border: 1px solid #e4e7ed; border-radius: 6px;
+  padding: 6px; overflow-y: auto; max-height: 58vh;
+}
+.data-object-item {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 6px 8px; font-size: 13px; border-radius: 4px; cursor: pointer; color: #606266;
+}
+.data-object-item:hover { background: #f5f7fa; }
+.data-object-item.active { background: #ecf5ff; color: #409eff; font-weight: 600; }
+.data-object-group { margin-top: 6px; }
+.data-group-title { font-size: 12px; color: #909399; padding: 4px 8px; border-bottom: 1px solid #f0f0f0; margin-bottom: 2px; }
+.data-dot { width: 6px; height: 6px; border-radius: 50%; background: #67c23a; }
+.data-right { flex: 1; min-width: 0; }
+.data-object-title { font-size: 14px; font-weight: 600; margin-bottom: 8px; color: #303133; }
+.data-default-row { display: flex; align-items: center; gap: 12px; }
+.data-action-label { font-size: 13px; color: #606266; }
+.data-record-preview { font-size: 12px; color: #909399; margin-top: 4px; word-break: break-all; }
+.data-empty-hint { font-size: 12px; color: #c0c4cc; }
+.data-record-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.data-record-count { margin-left: auto; font-size: 12px; color: #909399; }
 
 /* ===== 菜单权限：分组卡片 ===== */
 .menu-group-grid {

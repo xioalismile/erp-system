@@ -818,7 +818,6 @@ async function saveDraft() {
       return
     }
   }
-  form.status = '停用' // 草稿标记（沿用原口径）
   saving.value = true
   try {
     await doSave()

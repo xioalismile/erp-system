@@ -66,6 +66,11 @@ export function refreshSysConfig() {
   return request.post(`${BASE}/refresh`)
 }
 
+/** 设置中心「基础资料查重范围」可选档案清单 */
+export function getBaseDataDedupOptions() {
+  return request.get(`${BASE}/basedata-dedup-options`)
+}
+
 /**
  * 全局开关「启用浮动单位」是否开启（2026-11-10 多单位换算）
  * 设置中心 → 系统参数维护该键；未配置/读取异常后端一律返回 false（单据明细浮动两列整列隐藏 = 旧行为）

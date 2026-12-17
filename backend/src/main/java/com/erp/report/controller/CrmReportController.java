@@ -424,17 +424,17 @@ public class CrmReportController {
 
     /** 商机数据权限：统一走 DataScopeResolver（created_by OR assigned_sales_id=当前员工） */
     private void applyOppDataPermission(HttpServletRequest req, QueryWrapper<Opportunity> qw) {
-        dataScopeResolver.resolve(req).applyTo(qw, "assigned_sales_id");
+        dataScopeResolver.applyVisibleObject(qw, "crm_opportunity", "assigned_sales_id");
     }
 
     /** 销售订单数据权限：统一走 DataScopeResolver（created_by OR saler_id=当前员工） */
     private void applyOrderDataPermission(HttpServletRequest req, QueryWrapper<SaleOrder> qw) {
-        dataScopeResolver.resolve(req).applyTo(qw, "saler_id");
+        dataScopeResolver.applyVisibleObject(qw, "sale_order", "saler_id");
     }
 
     /** 应收数据权限：统一走 DataScopeResolver（created_by OR saler_id=当前员工） */
     private void applyArDataPermission(HttpServletRequest req, QueryWrapper<AccountsReceivable> qw) {
-        dataScopeResolver.resolve(req).applyTo(qw, "saler_id");
+        dataScopeResolver.applyVisibleObject(qw, "account_receivable", "saler_id");
     }
 
     /** 商机明细（含→销售订单联动字段：saleOrderId/saleOrderNo/actualAmount 销售订单审核时回写） */

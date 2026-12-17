@@ -22,6 +22,9 @@ public class MaterialCategoryController extends BaseCrudController<MaterialCateg
     private final MaterialCategoryService materialCategoryService;
     private final DataScopeResolver dataScopeResolver;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.masterdata.service.BaseDataDedupService baseDataDedupService;
+
     public MaterialCategoryController(MaterialCategoryService materialCategoryService,
                                       DataScopeResolver dataScopeResolver) {
         this.materialCategoryService = materialCategoryService;
@@ -36,7 +39,7 @@ public class MaterialCategoryController extends BaseCrudController<MaterialCateg
     @Override
     protected void applyDataScopeFilter(QueryWrapper<MaterialCategory> qw) {
         DataScopeResolver.DataScopeContext ctx = dataScopeResolver.resolve(currentRequest());
-        ctx.applyToWithWhitelist(qw, "category_id", ctx.getCategoryWhitelist());
+        dataScopeResolver.applyToObject(qw, ctx, "material_category", "VIEW", null, "created_by");
     }
 
     @Override
@@ -55,25 +58,25 @@ public class MaterialCategoryController extends BaseCrudController<MaterialCateg
     @Override
     protected List<String> getSearchFields() { return List.of("category_code", "category_name"); }
 
-    /** 新增：同级（同一父分类下）编码唯一。分类编码为本位段，如 01 可同时存在于 E、M 系列 */
+    /** 新增：同级（同一父分类下）编码唯一 + 名称查重（按设置中心范围） */
     @Override
     @PostMapping
     public Result<MaterialCategory> save(@RequestBody MaterialCategory entity) {
-        if (entity.getCategoryCode() != null && !entity.getCategoryCode().isBlank()
-                && materialCategoryService.existsUnderParent(entity.getCategoryCode(), entity.getParentId(), null)) {
-            return Result.error(409, "同级下已存在该分类编码");
+        if (baseDataDedupService != null) {
+            String dupErr = baseDataDedupService.validate(entity, null);
+            if (dupErr != null) return Result.error(409, dupErr);
         }
         materialCategoryService.save(entity);
         return Result.success(entity);
     }
 
-    /** 编辑：同级编码唯一（排除自身） */
+    /** 编辑：同级编码/名称查重（排除自身） */
     @Override
     @PutMapping
     public Result<Void> update(@RequestBody MaterialCategory entity) {
-        if (entity.getCategoryCode() != null && !entity.getCategoryCode().isBlank()
-                && materialCategoryService.existsUnderParent(entity.getCategoryCode(), entity.getParentId(), entity.getCategoryId())) {
-            return Result.error(409, "同级下已存在该分类编码");
+        if (baseDataDedupService != null) {
+            String dupErr = baseDataDedupService.validate(entity, entity.getCategoryId());
+            if (dupErr != null) return Result.error(409, dupErr);
         }
         materialCategoryService.updateById(entity);
         return Result.success();

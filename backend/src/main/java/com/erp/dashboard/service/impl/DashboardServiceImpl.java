@@ -68,9 +68,17 @@ public class DashboardServiceImpl implements DashboardService {
         }
     }
 
-    /** 单据归属过滤：ownerField 为业务归属列，创建人列沿用统一件的默认 created_by */
+    /** 单据归属过滤：ownerField 为业务归属列，按对应单据对象应用统一数据权限（含指定部门/记录授权） */
     private void applyScope(QueryWrapper<?> wrapper, String ownerField, DataScopeResolver.DataScopeContext scope) {
-        if (scope != null) scope.applyTo(wrapper, ownerField);
+        if (scope == null) return;
+        String objectCode = null;
+        if ("saler_id".equals(ownerField)) objectCode = "sale_order";
+        else if ("buyer_id".equals(ownerField)) objectCode = "purchase_order";
+        if (objectCode != null) {
+            dataScopeResolver.applyVisibleObject(wrapper, scope, objectCode, ownerField, "created_by");
+        } else {
+            scope.applyTo(wrapper, ownerField);
+        }
     }
 
     /** 可见仓库ID集合：null=不过滤；空列表=无任何可见仓库（相关数字应计 0） */

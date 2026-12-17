@@ -131,7 +131,7 @@ public class OperationBoardService {
 
     private Object countWorkOrders(QueryWrapper<WorkOrder> w) {
         try {
-            dataScopeResolver.applyIfLimited(w, null, "created_by");
+            dataScopeResolver.applyVisibleObject(w, "production_order", null);
             return workOrderMapper.selectCount(w);
         } catch (Exception e) {
             log.warn("[经营看板] 生产工单取数失败（返回空）：{}", e.getMessage());
@@ -141,7 +141,7 @@ public class OperationBoardService {
 
     private Object countPurchaseOrders(QueryWrapper<PurchaseOrder> w) {
         try {
-            dataScopeResolver.applyIfLimited(w, "buyer_id", "created_by");
+            dataScopeResolver.applyVisibleObject(w, "purchase_order", "buyer_id", "created_by");
             return purchaseOrderMapper.selectCount(w);
         } catch (Exception e) {
             log.warn("[经营看板] 采购订单取数失败（返回空）：{}", e.getMessage());
@@ -155,7 +155,7 @@ public class OperationBoardService {
                     .select("COALESCE(SUM(net_amount),0) AS amt")
                     .between("order_date", from, to)
                     .eq("status", "已生效");
-            dataScopeResolver.applyIfLimited(w, "buyer_id", "created_by");
+            dataScopeResolver.applyVisibleObject(w, "purchase_order", "buyer_id", "created_by");
             List<Object> vals = purchaseOrderMapper.selectObjs(w);
             return (vals == null || vals.isEmpty()) ? null : vals.get(0);
         } catch (Exception e) {

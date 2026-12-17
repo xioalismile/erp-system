@@ -17,9 +17,18 @@ import java.util.Map;
 public class SysConfigController {
 
     private final SysConfigService sysConfigService;
+    private final com.erp.masterdata.service.BaseDataDedupService baseDataDedupService;
 
-    public SysConfigController(SysConfigService sysConfigService) {
+    public SysConfigController(SysConfigService sysConfigService,
+                               com.erp.masterdata.service.BaseDataDedupService baseDataDedupService) {
         this.sysConfigService = sysConfigService;
+        this.baseDataDedupService = baseDataDedupService;
+    }
+
+    /** 设置中心「基础资料查重范围」多选选项：基础资料档案类型清单 */
+    @GetMapping("/basedata-dedup-options")
+    public Result<List<Map<String, Object>>> basedataDedupOptions() {
+        return Result.success(baseDataDedupService.listOptions());
     }
 
     /**

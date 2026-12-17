@@ -27,6 +27,9 @@ public class EmployeeController extends BaseCrudController<Employee, Long> {
     /** 员工下拉要显示「姓名 (部门)」，需回填部门名称（Employee.deptName 是 @TableField(exist=false)，SQL 不带出） */
     private final DepartmentService departmentService;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.masterdata.service.BaseDataDedupService baseDataDedupService;
+
     public EmployeeController(EmployeeService employeeService, DepartmentService departmentService) {
         this.employeeService = employeeService;
         this.departmentService = departmentService;
@@ -58,10 +61,10 @@ public class EmployeeController extends BaseCrudController<Employee, Long> {
     @Override
     @PostMapping
     public Result<Employee> save(@RequestBody Employee employee) {
-        // 编码唯一性校验（编码留空 = 由 saveWithUser 按编号规则自动生成，不能拿空串查重）
-        if (employee.getEmployeeCode() != null && !employee.getEmployeeCode().isBlank()
-                && employeeService.existsByCode(employee.getEmployeeCode())) {
-            return Result.error(409, "编码已存在");
+        // 基础资料统一查重（编码始终唯一；名称按设置中心「基础资料查重范围」多选开关）
+        if (baseDataDedupService != null) {
+            String dupErr = baseDataDedupService.validate(employee, null);
+            if (dupErr != null) return Result.error(409, dupErr);
         }
         employeeService.saveWithUser(employee);
         // 泛型擦除：raw Result 携带 employeeId（签名是 Result<Employee>，data 实际放 Long）
@@ -98,10 +101,10 @@ public class EmployeeController extends BaseCrudController<Employee, Long> {
     @Override
     @PutMapping
     public Result<Void> update(@RequestBody Employee employee) {
-        // 编辑时排除自身的编码唯一性校验
-        if (employee.getEmployeeCode() != null && employee.getEmployeeId() != null
-                && employeeService.existsByCodeExcludeId(employee.getEmployeeCode(), employee.getEmployeeId())) {
-            return Result.error(409, "编码已存在");
+        // 基础资料统一查重（编辑排除自身；存量重复记录未改冲突字段时放行）
+        if (baseDataDedupService != null) {
+            String dupErr = baseDataDedupService.validate(employee, employee.getEmployeeId());
+            if (dupErr != null) return Result.error(409, dupErr);
         }
         employeeService.updateWithUser(employee);
         return Result.success();

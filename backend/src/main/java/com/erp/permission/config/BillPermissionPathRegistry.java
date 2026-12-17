@@ -103,6 +103,9 @@ public class BillPermissionPathRegistry {
         put("/api/finance/receipts", "cash_receipt");
         put("/api/finance/vouchers", "cash_payment");
         put("/api/finance/operation-expense", "operation_expense");
+        put("/api/sale-expense", "sale_expense");
+        put("/api/purchase-expense", "purchase_expense");
+        put("/api/crm/opportunity", "crm_opportunity");
         put("/api/finance/wage-settlements", "wage_settlement");
         put("/api/sale-pre-receipt", "sale_pre_receipt");
         put("/api/sale-pre-receipts", "sale_pre_receipt");
@@ -137,6 +140,11 @@ public class BillPermissionPathRegistry {
     /** 列表接口兜底登记条数（自检日志用） */
     public int listPathCount() {
         return LIST_PATHS.size();
+    }
+
+    /** 数据权限解析用：路径前缀 → 对象编码（= 主表名 / page_key），与字段权限同口径 */
+    public Map<String, String> pathMappings() {
+        return java.util.Collections.unmodifiableMap(LIST_PATHS);
     }
 
     /** 请求路径 → page_key；未登记返回 null（字段权限不生效，保持旧行为） */

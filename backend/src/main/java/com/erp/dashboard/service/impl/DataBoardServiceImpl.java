@@ -149,7 +149,7 @@ public class DataBoardServiceImpl implements DataBoardService {
 
         // ---- 应收（2026-10-19 设计 v3：销售订单口径，未收余额 = 订单价税合计 − 订单已收） ----
         QueryWrapper<SaleOrder> arSoWrapper = new QueryWrapper<SaleOrder>().eq("status", "已生效");
-        if (scopeCtx != null) scopeCtx.applyTo(arSoWrapper, "saler_id");
+        dataScopeResolver.applyVisibleObject(arSoWrapper, scopeCtx, "sale_order", "saler_id", "created_by");
         List<SaleOrder> openArOrders = saleOrderMapper.selectList(arSoWrapper);
         Map<Long, Integer> paymentDays = paymentDaysMap();
         Map<Long, Integer> customerDays = customerPaymentDaysMap(paymentDays);
@@ -287,7 +287,7 @@ public class DataBoardServiceImpl implements DataBoardService {
 
         // 回款率 = 订单已收 / 订单应收（按单封顶，超额收款不放大回款率）
         QueryWrapper<SaleOrder> allSoWrapper = new QueryWrapper<SaleOrder>().eq("status", "已生效");
-        if (scopeCtx != null) scopeCtx.applyTo(allSoWrapper, "saler_id");
+        dataScopeResolver.applyVisibleObject(allSoWrapper, scopeCtx, "sale_order", "saler_id", "created_by");
         List<SaleOrder> allSo = saleOrderMapper.selectList(allSoWrapper);
         // 客户名称解析（订单行冗余可能为空，从客户档案兜底）
         Map<Long, String> soCustName = customerMapper.selectList(null).stream()
@@ -336,7 +336,7 @@ public class DataBoardServiceImpl implements DataBoardService {
 
         // 商机储备（未关闭，数据权限过滤）
         QueryWrapper<Opportunity> oppWrapper = new QueryWrapper<Opportunity>().eq("is_closed", 0);
-        if (scopeCtx != null) scopeCtx.applyTo(oppWrapper, "assigned_sales_id");
+        dataScopeResolver.applyVisibleObject(oppWrapper, scopeCtx, "crm_opportunity", "assigned_sales_id", "created_by");
         List<Opportunity> opps = opportunityMapper.selectList(oppWrapper);
         BigDecimal pipeline = opps.stream().map(o -> nvl(o.getEstimatedAmount())).reduce(BigDecimal.ZERO, BigDecimal::add);
 
@@ -836,7 +836,7 @@ public class DataBoardServiceImpl implements DataBoardService {
         QueryWrapper<SaleOrder> wrapper = new QueryWrapper<SaleOrder>()
                 .eq("status", AUDITED).ge("order_date", start).lt("order_date", end);
         // 数据权限（2026-09-02 配置驱动）：仅本人=自己创建/经手的订单；本部门=部门成员的；全部=不过滤
-        if (scopeCtx != null) scopeCtx.applyTo(wrapper, "saler_id");
+        dataScopeResolver.applyVisibleObject(wrapper, scopeCtx, "sale_order", "saler_id", "created_by");
         return saleOrderMapper.selectList(wrapper);
     }
 
@@ -1103,7 +1103,7 @@ public class DataBoardServiceImpl implements DataBoardService {
         // 有效口径 = 已生效 + 已分摊（已分摊单据金额仍然发生）
         QueryWrapper<SaleExpense> wrapper = new QueryWrapper<SaleExpense>()
                 .in("status", 2, 3).ge("expense_date", start).lt("expense_date", end);
-        if (scopeCtx != null) scopeCtx.applyTo(wrapper, null, "create_by");
+        dataScopeResolver.applyVisibleObject(wrapper, scopeCtx, "sale_expense", null, "create_by");
         return saleExpenseMapper.selectList(wrapper);
     }
 
@@ -1111,14 +1111,14 @@ public class DataBoardServiceImpl implements DataBoardService {
         // purchase_expense.status 同为 integer 数字枚举，口径与 saleExpenseList 一致
         QueryWrapper<PurchaseExpense> wrapper = new QueryWrapper<PurchaseExpense>()
                 .in("status", 2, 3).ge("expense_date", start).lt("expense_date", end);
-        if (scopeCtx != null) scopeCtx.applyTo(wrapper, null, "create_by");
+        dataScopeResolver.applyVisibleObject(wrapper, scopeCtx, "purchase_expense", null, "create_by");
         return purchaseExpenseMapper.selectList(wrapper);
     }
 
     private List<OperationExpense> operationExpenseList(LocalDate start, LocalDate end, com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx) {
         QueryWrapper<OperationExpense> wrapper = new QueryWrapper<OperationExpense>()
                 .eq("status", AUDITED).ge("expense_date", start).lt("expense_date", end);
-        if (scopeCtx != null) scopeCtx.applyTo(wrapper, null, "applicant_name");
+        dataScopeResolver.applyVisibleObject(wrapper, scopeCtx, "operation_expense", null, "applicant_name");
         return operationExpenseMapper.selectList(wrapper);
     }
 
@@ -1200,7 +1200,7 @@ public class DataBoardServiceImpl implements DataBoardService {
         QueryWrapper<PaymentReceipt> wrapper = new QueryWrapper<PaymentReceipt>()
                 .in("status", "已确认", AUDITED)
                 .ge("receipt_date", start).lt("receipt_date", end);
-        if (scopeCtx != null) scopeCtx.applyTo(wrapper, null);
+        dataScopeResolver.applyVisibleObject(wrapper, scopeCtx, "cash_receipt", null, "created_by");
         return paymentReceiptMapper.selectList(wrapper)
                 .stream().map(r -> nvl(r.getTotalAmount())).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
@@ -1209,7 +1209,7 @@ public class DataBoardServiceImpl implements DataBoardService {
         QueryWrapper<PaymentVoucher> wrapper = new QueryWrapper<PaymentVoucher>()
                 .in("status", "已确认", AUDITED)
                 .ge("payment_date", start).lt("payment_date", end);
-        if (scopeCtx != null) scopeCtx.applyTo(wrapper, null);
+        dataScopeResolver.applyVisibleObject(wrapper, scopeCtx, "cash_payment", null, "created_by");
         return paymentVoucherMapper.selectList(wrapper)
                 .stream().map(p -> nvl(p.getTotalAmount())).reduce(BigDecimal.ZERO, BigDecimal::add);
     }

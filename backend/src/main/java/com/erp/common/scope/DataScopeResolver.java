@@ -34,7 +34,31 @@ import java.util.List;
 public class DataScopeResolver {
 
     private final JdbcTemplate jdbcTemplate;
+    private final com.erp.permission.datascope.DataScopeRuleService ruleService;
+    private final com.erp.permission.datascope.DataScopeObjectRegistry objectRegistry;
     private static final ObjectMapper JSON = new ObjectMapper();
+
+    /** 请求级当前受控对象（由数据权限拦截器设置），使散落在各 Service 的 applyTo 自动叠加对象专属授权 */
+    private static final ThreadLocal<String> CURRENT_OBJECT = new ThreadLocal<>();
+    private static final ThreadLocal<String> CURRENT_ACTION = new ThreadLocal<>();
+
+    public static void setCurrentObject(String objectCode, String action) {
+        CURRENT_OBJECT.set(objectCode);
+        CURRENT_ACTION.set(action == null ? "VIEW" : action);
+    }
+
+    public static void clearCurrentObject() {
+        CURRENT_OBJECT.remove();
+        CURRENT_ACTION.remove();
+    }
+
+    public static String currentObjectCode() {
+        return CURRENT_OBJECT.get();
+    }
+
+    public static String currentAction() {
+        return CURRENT_ACTION.get();
+    }
 
     public static final String SCOPE_ALL = "ALL";
     public static final String SCOPE_DEPT = "DEPT";
@@ -53,6 +77,18 @@ public class DataScopeResolver {
         private final List<Long> customerWhitelist;
         private final List<Long> supplierWhitelist;
         private final List<Long> categoryWhitelist;
+        private Long deptId;
+        private List<String> roles;
+        private DataScopeResolver resolver;
+
+        void bindScopeMeta(Long deptId, List<String> roles, DataScopeResolver resolver) {
+            this.deptId = deptId;
+            this.roles = roles;
+            this.resolver = resolver;
+        }
+
+        public Long getDeptId() { return deptId; }
+        public List<String> getRoles() { return roles == null ? Collections.emptyList() : roles; }
 
         DataScopeContext(String scope, String username, Long userId, Long employeeId,
                          List<String> deptUsernames, List<Long> deptUserIds, List<Long> deptEmployeeIds,
@@ -91,6 +127,12 @@ public class DataScopeResolver {
          * 同上，支持自定义创建人列名（部分表用 create_by 而非 created_by，如 sale_pre_receipt）。
          */
         public void applyTo(QueryWrapper<?> qw, String ownerField, String createdByColumn) {
+            String obj = CURRENT_OBJECT.get();
+            if (obj != null && resolver != null) {
+                String act = CURRENT_ACTION.get() == null ? "VIEW" : CURRENT_ACTION.get();
+                resolver.applyToObjectInternal(this, qw, obj, act, ownerField, createdByColumn);
+                return;
+            }
             if (isAll()) return;
             qw.and(w -> applyScopeInner(w, createdByColumn, ownerField));
         }
@@ -135,16 +177,64 @@ public class DataScopeResolver {
          */
         public void applyToWithWhitelist(QueryWrapper<?> qw, String idField, List<Long> whitelist,
                                          String ownerField, String createdByColumn) {
-            if (isAll()) return;
-            if (whitelist == null || whitelist.isEmpty()) {
-                applyTo(qw, ownerField, createdByColumn);
-                return;
-            }
-            qw.and(outer -> {
-                outer.and(inner -> applyScopeInner(inner, createdByColumn, ownerField));
-                outer.or().in(idField, whitelist);
-            });
+            // 旧白名单机制已迁移到统一规则表，这里统一走对象范围过滤（保留签名兼容存量调用）
+            applyTo(qw, ownerField, createdByColumn);
         }
+    }
+
+    public void applyToObject(QueryWrapper<?> qw, DataScopeContext ctx, String objectCode, String action,
+                              String ownerField, String createdByColumn) {
+        if (ctx == null) return;
+        applyToObjectInternal(ctx, qw, objectCode, action, ownerField, createdByColumn);
+    }
+
+    /**
+     * 统一对象范围过滤：有效范围 = 多角色规则并集（取最宽）+ 员工例外并集。
+     * 谓词：created_by ∈ 允许用户名 ∪ 归属字段 ∈ 允许员工ID ∪ 主键 ∈ 指定记录。
+     */
+    public void applyToObjectInternal(DataScopeContext ctx, QueryWrapper<?> qw, String objectCode, String action,
+                                      String ownerField, String createdByColumn) {
+        if (ctx == null) return;
+        if (ctx.isAll()) return;
+        if (ctx.getUserId() == null) {
+            qw.apply("1 = 0");
+            return;
+        }
+        com.erp.permission.datascope.DataScopeRuleService.EffectiveScope eff =
+                ruleService.resolve(ctx.getUserId(), ctx.getUsername(), ctx.getEmployeeId(), ctx.getDeptId(),
+                        ctx.getRoles(), objectCode, action);
+        if (eff.all) return;
+        boolean hasUserCond = !eff.usernames.isEmpty();
+        boolean hasEmpCond = ownerField != null && !eff.employeeIds.isEmpty();
+        String idColumn = null;
+        if (objectCode != null) {
+            com.erp.permission.datascope.DataScopeObjectRegistry.ScopeObject obj = objectRegistry.get(objectCode);
+            if (obj != null) {
+                idColumn = objectRegistry.idColumn(obj.table);
+            }
+        }
+        boolean hasRecCond = idColumn != null && !eff.recordIds.isEmpty();
+        if (!hasUserCond && !hasEmpCond && !hasRecCond) {
+            qw.apply("1 = 0");
+            return;
+        }
+        final String idCol = idColumn;
+        qw.and(w -> {
+            boolean first = true;
+            if (hasUserCond) {
+                w.in(createdByColumn, eff.usernames);
+                first = false;
+            }
+            if (hasEmpCond) {
+                if (!first) w.or();
+                w.in(ownerField, eff.employeeIds);
+                first = false;
+            }
+            if (hasRecCond) {
+                if (!first) w.or();
+                w.in(idCol, eff.recordIds);
+            }
+        });
     }
 
     /**
@@ -230,32 +320,17 @@ public class DataScopeResolver {
             }
         }
 
-        // 4. 员工权限补充白名单
+        // 4. 旧员工权限补充白名单已迁移到 sys_employee_data_rule，不再读 sys_config 旧键
         List<Long> warehouseWl = Collections.emptyList();
         List<Long> customerWl = Collections.emptyList();
         List<Long> supplierWl = Collections.emptyList();
         List<Long> categoryWl = Collections.emptyList();
-        if (employeeId != null) {
-            try {
-                String configValue = jdbcTemplate.queryForObject(
-                        "SELECT config_value FROM sys_config WHERE config_key = ?",
-                        String.class, "employee_perm_" + employeeId);
-                if (configValue != null && !configValue.isBlank()) {
-                    JsonNode node = JSON.readTree(configValue);
-                    warehouseWl = readIdArray(node, "warehouseIds");
-                    customerWl = readIdArray(node, "customerIds");
-                    supplierWl = readIdArray(node, "supplierIds");
-                    categoryWl = readIdArray(node, "categoryIds");
-                }
-            } catch (Exception e) {
-                // 无配置或解析失败=无白名单，不影响主流程
-                log.debug("[DataScope] 员工白名单未配置或解析失败 employeeId={}: {}", employeeId, e.getMessage());
-            }
-        }
 
-        return new DataScopeContext(scope, username, userId, employeeId,
+        DataScopeContext ctx = new DataScopeContext(scope, username, userId, employeeId,
                 deptUsernames, deptUserIds, deptEmployeeIds,
                 warehouseWl, customerWl, supplierWl, categoryWl);
+        ctx.bindScopeMeta(deptId, roles, this);
+        return ctx;
     }
 
     /**
@@ -327,27 +402,53 @@ public class DataScopeResolver {
 
     /** 同上（已持有上下文时复用，避免重复解析）。 */
     public void applyVisibleCustomers(QueryWrapper<?> qw, DataScopeContext ctx) {
-        ctx.applyToWithWhitelist(qw, "customer_id", ctx.getCustomerWhitelist());
+        applyToObjectInternal(ctx, qw, "customer", "VIEW", null, "created_by");
         // 档案域准入：CRM 私海培育中的潜在/意向/休眠/已流失客户不进客户档案与单据选客户下拉
+        qw.and(w -> w.eq("crm_status", "正式客户").or().isNull("crm_status"));
+        // 客户档案审批：最新审批任务为待审批/已驳回的不算创建成功，不进客户档案列表与单据选客户下拉；
+        // 无审批记录（未开启审批时新增/历史客户）与最新任务已通过的照常可见。
+        applyCustomerArchiveApprovalVisible(qw);
+    }
+
+    /** 客户档案审批未通过过滤（统一口径）：待审批/已驳回客户不算创建成功，不进客户列表与下拉 */
+    public void applyCustomerArchiveApprovalVisible(QueryWrapper<?> qw) {
+        qw.apply(CUSTOMER_ARCHIVE_UNAPPROVED_FILTER);
+    }
+
+    /**
+     * 客户档案列表页可见客户：数据范围 + 档案域准入，**不过滤客户档案审批状态**。
+     * 供客户档案列表展示审批中/已驳回记录及「审批状态」列；单据选客户/下拉仍走 applyVisibleCustomers。
+     */
+    public void applyArchiveVisibleCustomers(QueryWrapper<?> qw, HttpServletRequest req) {
+        applyArchiveVisibleCustomers(qw, resolve(req));
+    }
+
+    public void applyArchiveVisibleCustomers(QueryWrapper<?> qw, DataScopeContext ctx) {
+        applyToObjectInternal(ctx, qw, "customer", "VIEW", null, "created_by");
         qw.and(w -> w.eq("crm_status", "正式客户").or().isNull("crm_status"));
     }
 
-    /** 可见供应商（供应商档案 / 供应商下拉统一口径）：数据范围 + 供应商白名单。 */
+    /** 客户档案审批未通过过滤 SQL（billType=CUSTOMER_ARCHIVE，billId=customer_id，取最新一条任务判定） */
+    private static final String CUSTOMER_ARCHIVE_UNAPPROVED_FILTER =
+            "NOT EXISTS (SELECT 1 FROM approval_task apv "
+            + "WHERE apv.bill_type = 'CUSTOMER_ARCHIVE' AND apv.bill_id = customer.customer_id "
+            + "AND apv.task_status IN ('pending','rejected') "
+            + "AND apv.task_id = (SELECT MAX(apv2.task_id) FROM approval_task apv2 "
+            + "WHERE apv2.bill_type = 'CUSTOMER_ARCHIVE' AND apv2.bill_id = customer.customer_id))";
+
+    /** 可见供应商（供应商档案 / 供应商下拉统一口径）：数据范围 + 指定记录/部门授权。 */
     public void applyVisibleSuppliers(QueryWrapper<?> qw, HttpServletRequest req) {
-        DataScopeContext ctx = resolve(req);
-        ctx.applyToWithWhitelist(qw, "supplier_id", ctx.getSupplierWhitelist());
+        applyToObjectInternal(resolve(req), qw, "supplier", "VIEW", null, "created_by");
     }
 
-    /** 可见仓库（仓库档案 / 仓库下拉统一口径）：数据范围 + 仓库白名单。 */
+    /** 可见仓库（仓库档案 / 仓库下拉统一口径）：数据范围 + 指定记录/部门授权。 */
     public void applyVisibleWarehouses(QueryWrapper<?> qw, HttpServletRequest req) {
-        DataScopeContext ctx = resolve(req);
-        ctx.applyToWithWhitelist(qw, "stock_id", ctx.getWarehouseWhitelist());
+        applyToObjectInternal(resolve(req), qw, "warehouse", "VIEW", null, "created_by");
     }
 
-    /** 可见物料（物料档案 / 物料下拉统一口径）：数据范围 + 货品类别白名单。 */
+    /** 可见物料（物料档案 / 物料下拉统一口径）：数据范围 + 指定记录/部门授权。 */
     public void applyVisibleMaterials(QueryWrapper<?> qw, HttpServletRequest req) {
-        DataScopeContext ctx = resolve(req);
-        ctx.applyToWithWhitelist(qw, "category_id", ctx.getCategoryWhitelist());
+        applyToObjectInternal(resolve(req), qw, "material", "VIEW", null, "created_by");
     }
 
     /**
@@ -449,27 +550,81 @@ public class DataScopeResolver {
     public List<Long> visibleWarehouseIds(DataScopeContext ctx) {
         if (ctx.isAll()) return null;
         List<Long> ids = new ArrayList<>();
-        if (SCOPE_DEPT.equals(ctx.getScope()) && !ctx.getDeptUsernames().isEmpty()) {
+        com.erp.permission.datascope.DataScopeRuleService.EffectiveScope eff = ruleService.resolve(
+                ctx.getUserId(), ctx.getUsername(), ctx.getEmployeeId(), ctx.getDeptId(), ctx.getRoles(),
+                "warehouse", "VIEW");
+        if (eff != null && eff.all) return null;
+        if (eff != null && !eff.usernames.isEmpty()) {
             ids.addAll(jdbcTemplate.queryForList(
                     "SELECT stock_id FROM warehouse WHERE created_by IN ("
-                            + String.join(",", Collections.nCopies(ctx.getDeptUsernames().size(), "?")) + ")",
-                    Long.class, ctx.getDeptUsernames().toArray()));
-        } else if (ctx.getUsername() != null) {
-            ids.addAll(jdbcTemplate.queryForList(
-                    "SELECT stock_id FROM warehouse WHERE created_by = ?", Long.class, ctx.getUsername()));
+                            + String.join(",", Collections.nCopies(eff.usernames.size(), "?")) + ")",
+                    Long.class, eff.usernames.toArray()));
         }
-        // 白名单仓库直接可见
-        for (Long wid : ctx.getWarehouseWhitelist()) {
-            if (!ids.contains(wid)) ids.add(wid);
+        if (eff != null) {
+            for (Long rid : eff.recordIds) {
+                if (!ids.contains(rid)) ids.add(rid);
+            }
         }
         return ids;
     }
 
+    // ==================== 报表/看板/打印/AI 显式对象入口 ====================
+
+    /** 当前请求下按「对象 + 查看动作」追加范围条件（created_by 列默认 created_by） */
+    public void applyVisibleObject(QueryWrapper<?> qw, String objectCode, String ownerField) {
+        applyVisibleObject(qw, objectCode, ownerField, "created_by");
+    }
+
+    public void applyVisibleObject(QueryWrapper<?> qw, String objectCode, String ownerField, String createdByColumn) {
+        HttpServletRequest req = currentRequestOrNull();
+        if (req == null) return;
+        applyToObjectInternal(resolve(req), qw, objectCode, "VIEW", ownerField, createdByColumn);
+    }
+
+    /** 已持有范围上下文时按对象过滤（看板/服务内部复用同一上下文） */
+    public void applyVisibleObject(QueryWrapper<?> qw, DataScopeContext ctx, String objectCode,
+                                   String ownerField, String createdByColumn) {
+        applyToObjectInternal(ctx, qw, objectCode, "VIEW", ownerField, createdByColumn);
+    }
+
+    /** 取指定对象 + 动作的有效范围（供明细报表拼 SQL 条件等场景复用同一解析） */
+    public com.erp.permission.datascope.DataScopeRuleService.EffectiveScope effectiveScopeFor(
+            DataScopeContext ctx, String objectCode, String action) {
+        if (ctx == null) return null;
+        if (ctx.isAll()) {
+            com.erp.permission.datascope.DataScopeRuleService.EffectiveScope eff =
+                    new com.erp.permission.datascope.DataScopeRuleService.EffectiveScope();
+            eff.all = true;
+            return eff;
+        }
+        return ruleService.resolve(ctx.getUserId(), ctx.getUsername(), ctx.getEmployeeId(), ctx.getDeptId(),
+                ctx.getRoles(), objectCode, action);
+    }
+
+    /** 对象对应的主键列（对象未登记返回 null） */
+    public String recordIdColumn(String objectCode) {
+        if (objectCode == null) return null;
+        com.erp.permission.datascope.DataScopeObjectRegistry.ScopeObject obj = objectRegistry.get(objectCode);
+        return obj == null ? null : objectRegistry.idColumn(obj.table);
+    }
+
+    /** 当前请求用户在指定对象上的「指定记录」授权ID（CRM 等按记录ID白名单追加的场景用） */
+    public List<Long> grantedRecordIds(HttpServletRequest req, String objectCode, String action) {
+        DataScopeContext ctx = resolve(req);
+        if (ctx.isAll()) return Collections.emptyList();
+        com.erp.permission.datascope.DataScopeRuleService.EffectiveScope eff = ruleService.resolve(
+                ctx.getUserId(), ctx.getUsername(), ctx.getEmployeeId(), ctx.getDeptId(), ctx.getRoles(),
+                objectCode, action);
+        return eff == null ? Collections.emptyList() : new ArrayList<>(eff.recordIds);
+    }
+
     private DataScopeContext allContext(String username, Long userId, Long employeeId) {
-        return new DataScopeContext(SCOPE_ALL, username, userId, employeeId,
+        DataScopeContext ctx = new DataScopeContext(SCOPE_ALL, username, userId, employeeId,
                 Collections.emptyList(), Collections.emptyList(), Collections.emptyList(),
                 Collections.emptyList(), Collections.emptyList(),
                 Collections.emptyList(), Collections.emptyList());
+        ctx.bindScopeMeta(null, Collections.emptyList(), this);
+        return ctx;
     }
 
     /** data_scope 字段值标准化（兼容中文配置值与英文枚举值） */

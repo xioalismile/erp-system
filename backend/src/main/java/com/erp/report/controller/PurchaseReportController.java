@@ -701,7 +701,7 @@ public class PurchaseReportController {
     private List<PurchaseInvoice> listPurchaseInvoices(LocalDate start, LocalDate end) {
         QueryWrapper<PurchaseInvoice> qw = new QueryWrapper<PurchaseInvoice>()
                 .between("invoice_date", start, end);
-        dataScopeResolver.applyIfLimited(qw, null, "created_by");
+        dataScopeResolver.applyVisibleObject(qw, "purchase_invoice", null, "created_by");
         return purchaseInvoiceMapper.selectList(qw);
     }
 
@@ -853,7 +853,7 @@ public class PurchaseReportController {
 
     /** 采购订单数据权限：统一走 DataScopeResolver（created_by OR buyer_id=当前员工） */
     private void applyPurchaseDataPermission(HttpServletRequest req, QueryWrapper<PurchaseOrder> qw) {
-        dataScopeResolver.resolve(req).applyTo(qw, "buyer_id");
+        dataScopeResolver.applyVisibleObject(qw, "purchase_order", "buyer_id");
     }
 
     /** 关键字匹配（任一字段包含即命中，关键字为空时恒真） */

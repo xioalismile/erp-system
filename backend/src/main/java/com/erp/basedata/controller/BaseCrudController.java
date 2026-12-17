@@ -35,6 +35,24 @@ public abstract class BaseCrudController<T, ID extends Serializable> {
     @Autowired
     private BillCascadeDeleteService billCascadeDeleteService;
 
+    /** 数据权限单条记录校验（查看/修改/删除/审核/反审核） */
+    @Autowired
+    private com.erp.permission.datascope.DataScopeGuard dataScopeGuard;
+
+    /** 基础资料统一查重（除物料外的标准档案） */
+    @Autowired
+    private com.erp.masterdata.service.BaseDataDedupService baseDataDedupService;
+
+    private Long scopeId(Object raw) {
+        if (raw == null) return null;
+        if (raw instanceof Number) return ((Number) raw).longValue();
+        try {
+            return Long.valueOf(String.valueOf(raw));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
     /**
      * 数据权限过滤钩子（2026-09-02 数据权限体系落地）：
      * page/list/listAll 查询构建后统一调用；默认不过滤。
@@ -185,6 +203,7 @@ public abstract class BaseCrudController<T, ID extends Serializable> {
 
     @GetMapping("/{id}")
     public Result<T> get(@PathVariable ID id) {
+        if (dataScopeGuard != null) dataScopeGuard.assertAccessByRequest(currentRequest(), "VIEW", toLongId(id));
         return Result.success(getService().getById(id));
     }
 
@@ -213,21 +232,11 @@ public abstract class BaseCrudController<T, ID extends Serializable> {
 
     @PostMapping
     public Result<T> save(@RequestBody T entity) {
-        // 编码唯一性校验
-        if (getCodeField() != null) {
-            try {
-                String codeProp = toJavaProperty(getCodeField());
-                Object codeVal = entity.getClass().getMethod("get" + capitalize(codeProp)).invoke(entity);
-                // 编码留空 = 交由 Service 按编号规则自动生成（前端新增页不再预填编码），
-                // 此时不能拿空串去查重：库里若有历史空编码行会被误判成"编码已存在"而拦死新增。
-                if (codeVal != null && !String.valueOf(codeVal).isBlank()) {
-                    long count = getService().count(new QueryWrapper<T>().eq(getCodeField(), codeVal));
-                    if (count > 0) {
-                        return Result.error(409, "编码已存在");
-                    }
-                }
-            } catch (Exception e) {
-                throw new BusinessException("保存失败：编码查重失败：" + e.getMessage());
+        // 基础资料统一查重：编码始终唯一；名称按设置中心「基础资料查重范围」多选开关校验（物料走专用查重，不在此列）
+        if (baseDataDedupService != null) {
+            String dupErr = baseDataDedupService.validate(entity, null);
+            if (dupErr != null) {
+                return Result.error(409, dupErr);
             }
         }
         getService().save(entity);
@@ -237,33 +246,26 @@ public abstract class BaseCrudController<T, ID extends Serializable> {
 
     @PutMapping
     public Result<Void> update(@RequestBody T entity) {
-        // 编辑时排除自身的编码唯一性校验
         Object idVal = null;
-        String codeProp = toJavaProperty(getCodeField());
         String idProp = toJavaProperty(getIdField());
-        if (getCodeField() != null && getIdField() != null) {
+        if (getIdField() != null) {
             try {
-                Object codeVal = entity.getClass().getMethod("get" + capitalize(codeProp)).invoke(entity);
                 idVal = entity.getClass().getMethod("get" + capitalize(idProp)).invoke(entity);
-                if (codeVal != null && idVal != null) {
-                    long count = getService().count(new QueryWrapper<T>()
-                            .eq(getCodeField(), codeVal).ne(getIdField(), idVal));
-                    if (count > 0) {
-                        return Result.error(409, "编码已存在");
-                    }
-                }
-            } catch (Exception e) {
-                throw new BusinessException("保存失败：编码查重失败：" + e.getMessage());
+            } catch (Exception ignored) {
             }
-        }
-        // 写操作存在性校验（安全审计）：id 为空或目标记录不存在时返回 404，避免影响 0 行仍报成功
-        if (idVal == null && getIdField() != null) {
-            try {
-                idVal = entity.getClass().getMethod("get" + capitalize(idProp)).invoke(entity);
-            } catch (Exception ignored) {}
         }
         if (idVal == null) {
             return Result.error(404, "记录不存在或已被删除");
+        }
+        // 基础资料统一查重（编辑排除自身；存量重复记录未改冲突字段时放行）
+        if (baseDataDedupService != null) {
+            String dupErr = baseDataDedupService.validate(entity, scopeId(idVal));
+            if (dupErr != null) {
+                return Result.error(409, dupErr);
+            }
+        }
+        if (dataScopeGuard != null) {
+            dataScopeGuard.assertAccessByRequest(currentRequest(), "EDIT", scopeId(idVal));
         }
         if (!getService().updateById(entity)) {
             return Result.error(404, "记录不存在或已被删除");
@@ -274,6 +276,7 @@ public abstract class BaseCrudController<T, ID extends Serializable> {
     @DeleteMapping("/{id}")
     @Transactional
     public Result<Void> delete(@PathVariable ID id) {
+        if (dataScopeGuard != null) dataScopeGuard.assertAccessByRequest(currentRequest(), "DELETE", toLongId(id));
         // 【2026-09-19 整单删除】先清明细/从表，再删主表（用户硬要求：不允许留孤儿明细）
         billCascadeDeleteService.deleteChildrenByEntity(getService().getEntityClass(), id);
         // 写操作存在性校验（安全审计）：删除不存在的记录返回 404，避免"成功假象"
@@ -293,6 +296,7 @@ public abstract class BaseCrudController<T, ID extends Serializable> {
         if (ids == null || ids.isEmpty()) return Result.success();
         // 【2026-09-19 整单删除】批量删除前逐条清理明细/从表（用户硬要求：不允许留孤儿明细）
         for (ID id : ids) {
+            if (dataScopeGuard != null) dataScopeGuard.assertAccessByRequest(currentRequest(), "DELETE", toLongId(id));
             billCascadeDeleteService.deleteChildrenByEntity(getService().getEntityClass(), id);
         }
         // 一次 DELETE ... WHERE id IN (...)；回读实际影响行数，与请求条数不一致时如实报错（不静默）
@@ -323,6 +327,10 @@ public abstract class BaseCrudController<T, ID extends Serializable> {
         for (ID id : ids) {
             Long val = toLongId(id);
             if (val != null && getService().getById(id) != null) {
+                if (dataScopeGuard != null && !dataScopeGuard.canAccessByRequest(currentRequest(), "DELETE", val)) {
+                    out.getBlocked().add(new BatchDeleteCheckDTO.Blocked(val, "无数据权限"));
+                    continue;
+                }
                 out.getDeletable().add(val);
             } else {
                 out.getBlocked().add(new BatchDeleteCheckDTO.Blocked(val, "记录不存在或已被删除"));
@@ -360,6 +368,7 @@ public abstract class BaseCrudController<T, ID extends Serializable> {
     }
 
     private void updateStatus(ID id, String status) {
+        if (dataScopeGuard != null) dataScopeGuard.assertAccessByRequest(currentRequest(), "EDIT", toLongId(id));
         T entity = getService().getById(id);
         if (entity != null) {
             try {

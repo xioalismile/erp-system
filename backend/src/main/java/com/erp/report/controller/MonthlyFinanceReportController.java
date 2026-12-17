@@ -91,7 +91,7 @@ public class MonthlyFinanceReportController {
         QueryWrapper<SaleInvoice> invQw = new QueryWrapper<SaleInvoice>()
                 .between("invoice_date", yearStart, yearEnd)
                 .eq("approval_status", "已生效");
-        dataScopeResolver.resolve(req).applyTo(invQw, "saler_id");
+        dataScopeResolver.applyVisibleObject(invQw, "sale_invoice", "saler_id");
         List<SaleInvoice> invoices = invoiceMapper.selectList(invQw);
         Map<String, BigDecimal> invAmountByYm = new HashMap<>();
         Map<String, BigDecimal> invTaxByYm = new HashMap<>();
@@ -120,7 +120,7 @@ public class MonthlyFinanceReportController {
         QueryWrapper<SaleOrder> orderQw = new QueryWrapper<SaleOrder>()
                 .between("order_date", yearStart, yearEnd)
                 .eq("approval_status", "已生效");
-        dataScopeResolver.resolve(req).applyTo(orderQw, "saler_id");
+        dataScopeResolver.applyVisibleObject(orderQw, "sale_order", "saler_id");
         List<SaleOrder> yearOrders = orderMapper.selectList(orderQw);
         Map<String, BigDecimal> uninvByYm = new HashMap<>();
         if (!yearOrders.isEmpty()) {
@@ -226,7 +226,7 @@ public class MonthlyFinanceReportController {
             QueryWrapper<SaleInvoice> invQw = new QueryWrapper<SaleInvoice>()
                     .between("invoice_date", start, end)
                     .eq("approval_status", "已生效");
-            dataScopeResolver.resolve(req).applyTo(invQw, "saler_id");
+            dataScopeResolver.applyVisibleObject(invQw, "sale_invoice", "saler_id");
             List<SaleInvoice> invoices = invoiceMapper.selectList(invQw);
             Map<Long, String> cusNames = loadCustomerNames(invoices.stream()
                     .map(SaleInvoice::getCustomerId).filter(Objects::nonNull).collect(Collectors.toSet()));
@@ -253,7 +253,7 @@ public class MonthlyFinanceReportController {
             QueryWrapper<SaleOrder> moQw = new QueryWrapper<SaleOrder>()
                     .between("order_date", start, end)
                     .eq("approval_status", "已生效");
-            dataScopeResolver.resolve(req).applyTo(moQw, "saler_id");
+            dataScopeResolver.applyVisibleObject(moQw, "sale_order", "saler_id");
             List<SaleOrder> monthOrders = orderMapper.selectList(moQw);
             if (!monthOrders.isEmpty()) {
                 List<Long> ids = monthOrders.stream().map(SaleOrder::getOrderId).collect(Collectors.toList());
@@ -694,7 +694,7 @@ public class MonthlyFinanceReportController {
 
     /** 应收数据权限：统一走 DataScopeResolver（created_by OR saler_id=当前员工） */
     private void applyArDataPermission(HttpServletRequest req, QueryWrapper<AccountsReceivable> qw) {
-        dataScopeResolver.resolve(req).applyTo(qw, "saler_id");
+        dataScopeResolver.applyVisibleObject(qw, "account_receivable", "saler_id");
     }
 
     private List<PaymentReceipt> effectiveReceipts(LocalDate start, LocalDate end) {
@@ -702,7 +702,7 @@ public class MonthlyFinanceReportController {
                 .between("receipt_date", start, end)
                 .and(w -> w.in("status", RECEIPT_EFFECTIVE_STATUS)
                         .or().eq("approval_status", "已生效"));
-        dataScopeResolver.applyIfLimited(qw, null, "created_by");
+        dataScopeResolver.applyVisibleObject(qw, "cash_receipt", null, "created_by");
         return receiptMapper.selectList(qw);
     }
 
@@ -710,7 +710,7 @@ public class MonthlyFinanceReportController {
         QueryWrapper<SalePreReceipt> qw = new QueryWrapper<SalePreReceipt>()
                 .between("receipt_date", start, end)
                 .in("status", PRE_RECEIPT_EFFECTIVE_STATUS);
-        dataScopeResolver.applyIfLimited(qw, null, "create_by");
+        dataScopeResolver.applyVisibleObject(qw, "sale_pre_receipt", null, "create_by");
         return preReceiptMapper.selectList(qw);
     }
 

@@ -425,50 +425,33 @@ public class BillDetailReportEngine {
         if (ctx == null || ctx.isAll()) return "";
         String cb = cfg.dataScopeCreatedByColumn;
         String ow = cfg.dataScopeOwnerColumn;
-        if ((cb == null || cb.isBlank()) && (ow == null || ow.isBlank())) return "";
+        String idCol = dataScopeResolver.recordIdColumn(cfg.mainTable);
+        if ((cb == null || cb.isBlank()) && (ow == null || ow.isBlank()) && idCol == null) return "";
+
+        // 统一对象规则：角色默认范围 + 指定部门/指定记录追加授权（主表名即对象编码）
+        com.erp.permission.datascope.DataScopeRuleService.EffectiveScope eff =
+                dataScopeResolver.effectiveScopeFor(ctx, cfg.mainTable, "VIEW");
+        if (eff == null || eff.all) return "";
 
         StringBuilder sb = new StringBuilder(" AND (");
         boolean any = false;
-
-        if (DataScopeResolver.SCOPE_DEPT.equals(ctx.getScope())) {
-            if (cb != null && !cb.isBlank()) {
-                if (!ctx.getDeptUsernames().isEmpty()) {
-                    sb.append("o.").append(cb).append(" IN (").append(placeholders(ctx.getDeptUsernames().size())).append(")");
-                    params.addAll(ctx.getDeptUsernames());
-                    any = true;
-                } else if (ctx.getUsername() != null) {
-                    sb.append("o.").append(cb).append(" = ?");
-                    params.add(ctx.getUsername());
-                    any = true;
-                }
-            }
-            if (ow != null && !ow.isBlank()) {
-                if (!ctx.getDeptEmployeeIds().isEmpty()) {
-                    if (any) sb.append(" OR ");
-                    sb.append("o.").append(ow).append(" IN (").append(placeholders(ctx.getDeptEmployeeIds().size())).append(")");
-                    params.addAll(ctx.getDeptEmployeeIds());
-                    any = true;
-                } else if (ctx.getEmployeeId() != null) {
-                    if (any) sb.append(" OR ");
-                    sb.append("o.").append(ow).append(" = ?");
-                    params.add(ctx.getEmployeeId());
-                    any = true;
-                }
-            }
-        } else {
-            if (cb != null && !cb.isBlank() && ctx.getUsername() != null) {
-                sb.append("o.").append(cb).append(" = ?");
-                params.add(ctx.getUsername());
-                any = true;
-            }
-            if (ow != null && !ow.isBlank() && ctx.getEmployeeId() != null) {
-                if (any) sb.append(" OR ");
-                sb.append("o.").append(ow).append(" = ?");
-                params.add(ctx.getEmployeeId());
-                any = true;
-            }
+        if (cb != null && !cb.isBlank() && !eff.usernames.isEmpty()) {
+            sb.append("o.").append(cb).append(" IN (").append(placeholders(eff.usernames.size())).append(")");
+            params.addAll(eff.usernames);
+            any = true;
         }
-
+        if (ow != null && !ow.isBlank() && !eff.employeeIds.isEmpty()) {
+            if (any) sb.append(" OR ");
+            sb.append("o.").append(ow).append(" IN (").append(placeholders(eff.employeeIds.size())).append(")");
+            params.addAll(eff.employeeIds);
+            any = true;
+        }
+        if (idCol != null && !idCol.isBlank() && !eff.recordIds.isEmpty()) {
+            if (any) sb.append(" OR ");
+            sb.append("o.").append(idCol).append(" IN (").append(placeholders(eff.recordIds.size())).append(")");
+            params.addAll(eff.recordIds);
+            any = true;
+        }
         if (!any) sb.append("1 = 0");
         sb.append(")");
         return sb.toString();

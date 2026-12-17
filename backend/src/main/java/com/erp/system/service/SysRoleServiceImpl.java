@@ -14,6 +14,7 @@ import com.erp.system.mapper.SysRoleMapper;
 import com.erp.system.mapper.SysRolePermissionMapper;
 import com.erp.system.mapper.SysUserRoleMapper;
 import com.erp.permission.entity.SysRoleFieldPermission;
+import com.erp.permission.entity.SysRoleDataRule;
 import com.erp.permission.mapper.SysRoleFieldPermissionMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -55,6 +56,7 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
     private final SysSerialNoConfigService serialNoService;
     private final SysUserRoleMapper userRoleMapper;
     private final SysRoleFieldPermissionMapper roleFieldPermissionMapper;
+    private final com.erp.permission.mapper.SysRoleDataRuleMapper roleDataRuleMapper;
 
     /**
      * 权限/角色变更后必须清理鉴权缓存（AuthInterceptor 的 30 秒缓存），
@@ -102,6 +104,7 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
         if (role.getSortOrder() == null) role.setSortOrder(0);
         if (role.getStatus() == null) role.setStatus("启用");
         save(role);
+        syncDefaultDataRule(role.getRoleId(), role.getDataScope(), true);
         authInterceptor.evictAll();
         log.info("新增角色: {} 编码: {}", role.getRoleName(), role.getRoleCode());
     }
@@ -114,8 +117,43 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
             throw new BusinessException("角色编码已存在");
         }
         updateById(role);
+        if (role.getDataScope() != null && !role.getDataScope().isBlank()) {
+            syncDefaultDataRule(role.getRoleId(), role.getDataScope(), false);
+        }
         authInterceptor.evictAll();
         log.info("更新角色: id={}", role.getRoleId());
+    }
+
+    /** 基本信息里的全局数据范围与数据权限页签的默认规则保持同步（同一口径，不出现两处打架） */
+    private void syncDefaultDataRule(Long roleId, String dataScopeText, boolean forceInsert) {
+        if (roleId == null || dataScopeText == null || dataScopeText.isBlank()) return;
+        String code = scopeTextToCode(dataScopeText);
+        SysRoleDataRule existing = roleDataRuleMapper.selectOne(new QueryWrapper<SysRoleDataRule>()
+                .eq("role_id", roleId).eq("object_code", "*").eq("action", "*").last("LIMIT 1"));
+        if (existing != null) {
+            if (!code.equals(existing.getScopeType())) {
+                existing.setScopeType(code);
+                existing.setScopeValue(null);
+                roleDataRuleMapper.updateById(existing);
+            }
+            return;
+        }
+        if (forceInsert) {
+            SysRoleDataRule def = new SysRoleDataRule();
+            def.setRoleId(roleId);
+            def.setObjectCode("*");
+            def.setAction("*");
+            def.setScopeType(code);
+            roleDataRuleMapper.insert(def);
+        }
+    }
+
+    private String scopeTextToCode(String raw) {
+        String s = raw == null ? "" : raw.trim();
+        if (s.contains("全部") || "ALL".equalsIgnoreCase(s)) return "ALL";
+        if (s.contains("子部门")) return "DEPT_AND_CHILD";
+        if (s.contains("部门") || "DEPT".equalsIgnoreCase(s)) return "DEPT";
+        return "SELF";
     }
 
     @Override
@@ -134,6 +172,7 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
         // 守卫2：一并清理按钮权限(sys_role_permission)与字段权限(sys_role_field_permission)，避免孤儿行
         rolePermissionMapper.delete(new QueryWrapper<SysRolePermission>().eq("role_id", id));
         roleFieldPermissionMapper.delete(new QueryWrapper<SysRoleFieldPermission>().eq("role_id", id));
+        roleDataRuleMapper.delete(new QueryWrapper<com.erp.permission.entity.SysRoleDataRule>().eq("role_id", id));
         removeById(id);
         authInterceptor.evictAll();
         log.info("删除角色: id={}", id);

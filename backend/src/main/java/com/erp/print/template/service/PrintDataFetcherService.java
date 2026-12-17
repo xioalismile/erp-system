@@ -57,6 +57,8 @@ public class PrintDataFetcherService {
     /** 字段权限：打印数据统一剔除不可见字段（与列表/导出同一份规则） */
     private final com.erp.permission.service.FieldPermissionOutputFilter fieldPermissionOutputFilter;
     private final com.erp.permission.config.BillPermissionPathRegistry pageKeyResolver;
+    private final com.erp.permission.datascope.DataScopeGuard dataScopeGuard;
+    private final com.erp.permission.datascope.DataScopeObjectRegistry dataScopeObjectRegistry;
 
     private final ObjectMapper objectMapper = new ObjectMapper()
             .registerModule(new JavaTimeModule())
@@ -176,6 +178,92 @@ public class PrintDataFetcherService {
         // 字段权限：打印与列表/导出使用同一份不可见字段规则（按单据类型自动对应主表）
         applyFieldPermission(billType, map);
         return map;
+    }
+
+    /** 打印取数前的数据权限校验：与单据详情同口径（查看动作；越权直接 403，不输出任何字段） */
+    private void enforceDataScope(String billType, Long billId) {
+        if (billId == null) return;
+        try {
+            jakarta.servlet.http.HttpServletRequest req = currentRequestOrNull();
+            if (req == null) return;
+            String objectCode = resolvePrintObjectCode(billType);
+            if (objectCode == null) return;
+            if (!dataScopeGuard.canAccessRecord(req, objectCode, "VIEW", billId)) {
+                throw new com.erp.config.BusinessException(403,
+                        "无数据权限：该【" + dataScopeObjectRegistry.labelOf(objectCode) + "】记录不在您的授权范围内，不能打印");
+            }
+        } catch (com.erp.config.BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            log.warn("[打印取数] 数据权限判定异常，放行: billType={}, id={}, err={}", billType, billId, e.getMessage());
+        }
+    }
+
+    private static jakarta.servlet.http.HttpServletRequest currentRequestOrNull() {
+        try {
+            org.springframework.web.context.request.ServletRequestAttributes attrs =
+                    (org.springframework.web.context.request.ServletRequestAttributes)
+                            org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+            return attrs == null ? null : attrs.getRequest();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** 打印单据类型 → 数据权限对象编码（表名）；未在受控清单中的类型返回 null（不校验，保持旧行为） */
+    private String resolvePrintObjectCode(String billType) {
+        if (billType == null) return null;
+        String upper = billType.toUpperCase();
+        String key = pageKeyResolver.fromBillType(upper);
+        if (key != null && dataScopeObjectRegistry.get(key) != null) return key;
+        String code;
+        switch (upper) {
+            case "SALE_QUOTE": case "SALE_QUOTATION": code = "sale_quote"; break;
+            case "SALE_ORDER": code = "sale_order"; break;
+            case "SALE_DELIVERY": code = "sale_delivery"; break;
+            case "SALE_RETURN": code = "sale_return"; break;
+            case "SALE_EXCHANGE": code = "sale_exchange"; break;
+            case "SALE_REPAIR": code = "sale_repair"; break;
+            case "SALE_INVOICE": code = "sale_invoice"; break;
+            case "SALE_CONTRACT": code = "sale_contract"; break;
+            case "PURCHASE_REQUEST": code = "purchase_request"; break;
+            case "PURCHASE_ORDER": code = "purchase_order"; break;
+            case "PURCHASE_INBOUND": code = "purchase_receipt"; break;
+            case "PURCHASE_RETURN": code = "purchase_return"; break;
+            case "PURCHASE_INVOICE": code = "purchase_invoice"; break;
+            case "PURCHASE_CONTRACT": code = "purchase_contract"; break;
+            case "STOCK_TRANSFER": code = "stock_transfer"; break;
+            case "STOCK_CHECK": code = "stock_check"; break;
+            case "MATERIAL_REQUISITION": code = "material_requisition"; break;
+            case "OTHER_RECEIPT": code = "other_receipt"; break;
+            case "OTHER_ISSUE": code = "other_issue"; break;
+            case "PRODUCTION_ORDER": case "WORK_ORDER": code = "production_order"; break;
+            case "PRODUCTION_RECEIPT": code = "production_receipt"; break;
+            case "OPERATION_REPORT": code = "operation_report"; break;
+            case "MRP_PLAN": code = "mrp_plan"; break;
+            case "PRODUCE_ASSEMBLE": code = "produce_assemble"; break;
+            case "PRODUCE_DISASSEMBLE": code = "produce_disassemble"; break;
+            case "BOM": code = "bom"; break;
+            case "SUBCONTRACT_ORDER": code = "subcontract_order"; break;
+            case "SUBCONTRACT_PICK": code = "subcontract_pick"; break;
+            case "SUBCONTRACT_INBOUND": code = "subcontract_inbound"; break;
+            case "SUBCONTRACT_RETURN": code = "subcontract_return"; break;
+            case "SUBCONTRACT_SUPPLEMENT": code = "subcontract_supplement"; break;
+            case "PAYMENT_RECEIPT": code = "cash_receipt"; break;
+            case "PAYMENT_VOUCHER": code = "cash_payment"; break;
+            case "SALE_PRE_RECEIPT": code = "sale_pre_receipt"; break;
+            case "PURCHASE_PRE_PAYMENT": code = "purchase_pre_payment"; break;
+            case "OPERATION_EXPENSE": code = "operation_expense"; break;
+            case "COST_CALCULATION": code = "cost_calculation"; break;
+            case "WAGE_SETTLEMENT": code = "wage_settlement"; break;
+            case "SAMPLE": case "SAMPLE_ORDER": code = "sample_order"; break;
+            case "FREE_SAMPLE": code = "free_sample_order"; break;
+            case "SALE_PRICE_STRATEGY": code = "sale_price_strategy"; break;
+            case "PURCHASE_PRICE_STRATEGY": code = "purchase_price_strategy"; break;
+            case "MATERIAL": case "MATERIAL_LABEL": code = "material"; break;
+            default: return null;
+        }
+        return dataScopeObjectRegistry.get(code) != null ? code : null;
     }
 
     /** 剔除当前用户不可见的字段（表头 + 明细行）；管理员/无配置不处理 */

@@ -99,6 +99,7 @@ public class ButtonPermissionInterceptor implements HandlerInterceptor {
     static {
         // ===== 设置中心各子页（URL 前缀取自各控制器 @RequestMapping / 前端 api 封装实测） =====
         registerSetting("/system/role", "system:role-perm", "角色权限设置");
+        registerSetting("/system/data-rule", "system:role-perm", "角色权限设置");
         registerSetting("/role-field-permission", "system:role-perm", "角色权限设置");
         registerSetting("/system/maintain", "system:data-maintain", "数据维护");
         registerSetting("/system/i18n", "system:i18n-manager", "语言管理");

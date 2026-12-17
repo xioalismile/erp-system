@@ -81,31 +81,6 @@ public class SupplierController extends BaseCrudController<Supplier, Long> {
         dataScopeResolver.applyVisibleSuppliers(qw, currentRequest());
     }
 
-    /**
-     * 重写保存：编码留空时交由 Service 按「自动编号设置 → 供应商档案」规则取号。
-     *
-     * <p>历史上这里有一条基于系统参数 {@code sys.auto.supplier.no} 的本地取号（SUP+日期+序号），
-     * 与专用页规则重复且会盖掉用户配置的前缀/日期/流水格式，已移除，改为单一事实来源 = 专用页。</p>
-     */
-    @Override
-    @PostMapping
-    public Result<Supplier> save(@RequestBody Supplier entity) {
-        // 编码唯一性校验（编码留空 = 交由 Service 按编号规则自动生成，不能拿空串查重）
-        if (entity.getSupplierCode() != null && !entity.getSupplierCode().isBlank()) {
-            long count = supplierService.count(new QueryWrapper<Supplier>().eq("supplier_code", entity.getSupplierCode()));
-            if (count > 0) {
-                return Result.error(409, "编码已存在");
-            }
-        }
-        // === 设置中心：供应商名称查重（sys.supplier.duplicate.check）===
-        if (entity.getSupplierName() != null && !entity.getSupplierName().isBlank()) {
-            long nameCount = supplierService.count(new QueryWrapper<Supplier>().eq("supplier_name", entity.getSupplierName()));
-            sysParamValidator.validateSupplierNameDuplicate(entity.getSupplierName(), nameCount > 0);
-        }
-        supplierService.save(entity);
-        return Result.success(entity);
-    }
-
     /** 可排序列白名单（实体全部数据库列，自动生成） */
     @Override
     protected Set<String> getSortableColumns() {
