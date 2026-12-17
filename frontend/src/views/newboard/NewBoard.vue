@@ -31,6 +31,10 @@
         <button class="nb-icon-btn" :class="{ 'is-spinning': refreshing }" title="刷新" @click="refreshCurrent">
           <el-icon :size="15"><Refresh /></el-icon>
         </button>
+        <button class="nb-icon-btn nb-screen-btn" :title="$tt(isFullscreen ? '退出全屏' : '大屏')" @click="toggleFullscreen">
+          <el-icon :size="15"><FullScreen /></el-icon>
+          <span>{{ isFullscreen ? $tt('退出全屏') : $tt('大屏') }}</span>
+        </button>
       </div>
     </header>
 
@@ -1542,9 +1546,10 @@ import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import dayjs from 'dayjs'
 import {
-  Aim, Box, CircleCheck, Coin, Connection, DataAnalysis, DocumentChecked, Monitor, OfficeBuilding, PieChart,
+  Aim, Box, CircleCheck, Coin, Connection, DataAnalysis, DocumentChecked, FullScreen, Monitor, OfficeBuilding, PieChart,
   Refresh, ShoppingCart, Tickets, Timer, TrendCharts, Van, Warning
 } from '@element-plus/icons-vue'
+import { isRouteVisible } from '@/utils/versionGate'
 import { fetchProductionBoard } from '@/api/newBoard'
 import { getSaleBoard, getFinanceBoard, getInventoryBoard, getWipValuation } from '@/api/dashboard/dataBoard'
 import { opportunityDashboard, listOpportunity } from '@/api/crm/opportunity'
@@ -1606,20 +1611,48 @@ const FLOOR_ZONE_POSITIONS = [
 ]
 const CENTER_COLORS = ['#38e1ff', '#54f0c1', '#ffb454', '#a78bfa', '#ff5f7a']
 
-const scenes = SCENES
+// 2026-12-17 版本划分重构：新看板按勾选的菜单/版本显示场景——
+// 生产现场只给能看到「生产管理」菜单的账号（生产管理=旗舰版专属）；销售/采购/财务/订单流转/公司沙盘 三档都可看
+const scenes = computed(() => SCENES.filter((item) => item.key !== 'production'
+  || isRouteVisible('/production', userStore.menuRoutePaths || [])))
 const periods = PERIODS
 
 function defaultScene() {
+  const keys = scenes.value.map((item) => item.key)
   const roles = (userStore.roles || []).map((role) => String(role).toUpperCase())
-  if (userStore.isAdmin || roles.some((role) => ['ADMIN', 'SUPER_ADMIN'].includes(role))) return 'sandbox'
-  if (roles.some((role) => role.startsWith('FINANCE'))) return 'finance'
-  if (roles.some((role) => role.startsWith('PURCHASE') || role.startsWith('WAREHOUSE'))) return 'purchase'
-  if (roles.some((role) => role.startsWith('PRODUCTION') || role.startsWith('QC'))) return 'production'
-  if (roles.some((role) => role.startsWith('SALES') || role.startsWith('CRM'))) return 'sales'
-  return 'production'
+  let preferred = 'production'
+  if (userStore.isAdmin || roles.some((role) => ['ADMIN', 'SUPER_ADMIN'].includes(role))) preferred = 'sandbox'
+  else if (roles.some((role) => role.startsWith('FINANCE'))) preferred = 'finance'
+  else if (roles.some((role) => role.startsWith('PURCHASE') || role.startsWith('WAREHOUSE'))) preferred = 'purchase'
+  else if (roles.some((role) => role.startsWith('PRODUCTION') || role.startsWith('QC'))) preferred = 'production'
+  else if (roles.some((role) => role.startsWith('SALES') || role.startsWith('CRM'))) preferred = 'sales'
+  if (keys.includes(preferred)) return preferred
+  return keys[0] || preferred
 }
 
 const perspective = ref(defaultScene())
+// 可见场景变化（如登录信息刷新）时，当前场景不在可见列表则切到第一个可用场景
+watch(scenes, (list) => {
+  if (list.length && !list.some((item) => item.key === perspective.value)) {
+    perspective.value = list[0].key
+  }
+})
+
+// 大屏：整页进入浏览器全屏，再点退出
+const isFullscreen = ref(false)
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    const el = document.documentElement
+    if (el && el.requestFullscreen) {
+      el.requestFullscreen().then(() => { isFullscreen.value = true }).catch(() => {})
+    }
+  } else if (document.exitFullscreen) {
+    document.exitFullscreen().then(() => { isFullscreen.value = false }).catch(() => {})
+  }
+}
+function onFullscreenChange() {
+  isFullscreen.value = !!document.fullscreenElement
+}
 const period = ref('month')
 const loading = ref(true)
 const productionLoaded = ref(false)
@@ -3604,9 +3637,11 @@ onMounted(() => {
   clockTimer = setInterval(() => {
     now.value = dayjs()
   }, 1000)
+  document.addEventListener('fullscreenchange', onFullscreenChange)
 })
 onBeforeUnmount(() => {
   clearInterval(clockTimer)
+  document.removeEventListener('fullscreenchange', onFullscreenChange)
 })
 </script>
 
@@ -3695,6 +3730,7 @@ onBeforeUnmount(() => {
 }
 .nb-icon-btn:hover { color: var(--nb-cyan); border-color: rgba(56, 225, 255, 0.4); }
 .nb-icon-btn.is-spinning :deep(.el-icon) { animation: nb-spin 0.9s linear infinite; }
+.nb-screen-btn { width: auto; padding: 0 10px; display: inline-flex; gap: 5px; align-items: center; font-family: inherit; font-size: 11px; }
 @keyframes nb-spin { to { transform: rotate(360deg); } }
 
 .nb-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 0 12px; }

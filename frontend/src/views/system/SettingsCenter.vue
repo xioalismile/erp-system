@@ -256,15 +256,12 @@ import { useUserStore } from '@/stores/user'
 const userStore = useUserStore()
 const allowedPaths = computed(() => {
   const paths = Array.isArray(userStore.menuRoutePaths) ? userStore.menuRoutePaths : []
-  const roles = Array.isArray(userStore.roles) ? userStore.roles : []
-  // ADMIN/SUPER_ADMIN / 租户管理员(is_admin=1，角色码不一定是 ADMIN_*)或通配符权限：全部可见
-  if (roles.includes('ADMIN') || roles.includes('SUPER_ADMIN') || userStore.isAdmin || paths.includes('*')) {
-    return null // null 表示全部放行
-  }
+  // 2026-12-17 版本划分重构：设置中心逐项按登录下发的菜单清单显示（管理员也一样），
+  // 不再对 ADMIN/SUPER_ADMIN/isAdmin 直接放行全部 —— 避免标准版/CRM版在设置中心看到未划入本版本的设置项。
+  // 开发版（默认租户/独立部署）登录下发的就是全量菜单，开发版自然看到全部。
   return new Set(paths)
 })
 function canAccessItem(item) {
-  if (allowedPaths.value === null) return true
   // 子功能路径格式：/system/settings?item=<key>
   return allowedPaths.value.has(`/system/settings?item=${item.key}`)
 }

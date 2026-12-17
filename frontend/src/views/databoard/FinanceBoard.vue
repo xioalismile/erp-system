@@ -235,8 +235,9 @@ import { useBoardLayout } from '@/composables/useBoardLayout'
 
 const perm = usePagePerm('databoard:finance')
 const userStore = useUserStore()
-// 版本隔离（2026-10-10）：费用分摊属旗舰版，标准版/CRM版不展示"费用结构"块与下钻
-const canSeeExpenseSplit = computed(() => (userStore.tenantVersion || '').toUpperCase() === 'ULTIMATE')
+// 2026-12-17 版本划分重构：费用分摊已按菜单勾选归属（三档都有）；入口是否显示跟随菜单可见性，
+// 不再按"旗舰版"硬编码判断（旗舰版不再是全量）
+const canSeeExpenseSplit = computed(() => isRouteVisible('/finance/operation-expense', userStore.menuRoutePaths || []))
 // 卡片下钻目标不属于当前账号可见菜单 → 整张卡不显示
 const canSee = (path) => isRouteVisible(path, userStore.menuRoutePaths || [])
 

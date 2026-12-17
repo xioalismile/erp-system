@@ -675,3 +675,8 @@ field_permission_schema.sql
 --      并补齐版本管理员菜单授权；179 批记录中心菜单补 ULTIMATE。
 --      121 不执行；只用于多租户主库/模板/租户库。
 202_version_module_sync.sql
+
+-- 204：版本划分重构（2026-12-17）：sys_menu.version 改多选版本集合（STANDARD,CRM,ULTIMATE 逗号分隔），
+--      按勾选清单逐条重刷 194 条路由 + 售后维修按钮码；NULL=仅开发版可见（平台管理/电商平台）；
+--      并重算 ADMIN_STANDARD/ADMIN_CRM/ADMIN_ULTIMATE 菜单授权；幂等。121 不执行。
+204_version_division.sql

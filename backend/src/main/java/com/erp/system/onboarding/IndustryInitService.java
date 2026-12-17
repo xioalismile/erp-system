@@ -544,11 +544,11 @@ public class IndustryInitService {
         ensureFieldLabelTableOn(jdbcTemplate);
     }
 
-    /** 与登录下发口径完全一致：默认租户(ID=1)不受版本限制=ULTIMATE；其他租户取 sys_tenant.version */
+    /** 与登录下发口径完全一致：默认租户(ID=1)/无平台库 = 开发版（全菜单不过滤）；其他租户取 sys_tenant.version */
     private String tenantVersion() {
         Long tenantId = TenantContextHolder.getTenantId();
         if (tenantId == null || platformJdbcTemplate == null) return null;
-        if (tenantId == 1L) return "ULTIMATE";
+        if (tenantId == 1L) return "DEVELOPER";
         try {
             List<Map<String, Object>> rows = platformJdbcTemplate.queryForList(
                     "SELECT version FROM sys_tenant WHERE tenant_id = ?", tenantId);
@@ -561,14 +561,19 @@ public class IndustryInitService {
         }
     }
 
-    /** 版本过滤片段（与登录下发口径一致：STANDARD=标准+通用，CRM=标准+CRM+通用，旗舰=全部） */
+    /**
+     * 版本过滤片段（与登录下发口径一致，2026-12-17 重构：多选版本集合）：
+     * null/DEVELOPER = 开发版不过滤；STANDARD/CRM/ULTIMATE = sys_menu.version 含本版本标记；
+     * 未识别版本 = 不下发任何菜单。
+     */
     private static String versionFilter(String version) {
         if (version == null) return "1=1";
-        switch (version.toUpperCase()) {
-            case "STANDARD": return "(m.version IS NULL OR m.version = 'STANDARD')";
-            case "CRM": return "(m.version IS NULL OR m.version IN ('STANDARD','CRM'))";
-            default: return "1=1";
+        String v = version.trim().toUpperCase();
+        if ("DEVELOPER".equals(v)) return "1=1";
+        if ("STANDARD".equals(v) || "CRM".equals(v) || "ULTIMATE".equals(v)) {
+            return "(m.version IS NOT NULL AND m.version LIKE '%" + v + "%')";
         }
+        return "1=0";
     }
 
     private Long findRoleId(String roleCode) {

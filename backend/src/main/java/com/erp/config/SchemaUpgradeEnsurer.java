@@ -2309,7 +2309,7 @@ public class SchemaUpgradeEnsurer {
                     "SELECT menu_id FROM sys_menu WHERE menu_code = 'basedata'", Long.class);
             ensureMenu("qc_template", "质检模板", basedataId, "MENU",
                     "/masterdata/qc-template", "basedata:qc-template", "masterdata/QcTemplateList",
-                    16, "Checked", true, "ULTIMATE");
+                    16, "Checked", true, "STANDARD,CRM,ULTIMATE");
             ensureMenuRoleGrants("qc_template", "/masterdata/qc-template", new String[]{
                     "ADMIN", "SUPER_ADMIN", "MANAGER",
                     "SALES_MANAGER", "SALES", "PURCHASE_MANAGER", "PURCHASE",
@@ -2428,34 +2428,34 @@ public class SchemaUpgradeEnsurer {
         try {
             // 1. 设置中心（顶级MENU，route_path=/system/settings 是 MainLayout 齿轮可见性判定条件）
             ensureMenu("system_settings_center", "设置中心", null, "MENU",
-                    "/system/settings", null, null, 6, "Setting", true);
+                    "/system/settings", null, null, 6, "Setting", true, "STANDARD,CRM,ULTIMATE");
 
             // 2. AI用量管理（挂在设置中心下，SettingsCenter 左栏通过 ?group=system&item=ai-token-usage 定位）
             Long settingsId = jdbcTemplate.queryForObject(
                     "SELECT menu_id FROM sys_menu WHERE menu_code = 'system_settings_center'", Long.class);
             ensureMenu("system_ai_token_usage", "AI用量管理", settingsId, "MENU",
-                    "/system/settings", "system:ai-token-usage", null, 99, "Key", true);
+                    "/system/settings", "system:ai-token-usage", null, 99, "Key", true, "STANDARD,CRM,ULTIMATE");
 
             // 3. AI两级额度管理权限码承载菜单（隐藏，仅用于后端接口权限校验）
             Long aiMenuId = jdbcTemplate.queryForObject(
                     "SELECT menu_id FROM sys_menu WHERE menu_code = 'system_ai_token_usage'", Long.class);
             ensureMenu("system_ai_tenant_key", "AI租户自有Key", aiMenuId, "C",
-                    "/system/ai/tenant-key", "ai:key:tenant", null, 1, "Key", false);
+                    "/system/ai/tenant-key", "ai:key:tenant", null, 1, "Key", false, "STANDARD,CRM,ULTIMATE");
             ensureMenu("system_ai_tenant_quota", "AI租户额度", aiMenuId, "C",
-                    "/system/ai/tenant-quota", "ai:quota:tenant", null, 2, "Coin", false);
+                    "/system/ai/tenant-quota", "ai:quota:tenant", null, 2, "Coin", false, "STANDARD,CRM,ULTIMATE");
             ensureMenu("system_ai_user_quota", "AI用户额度", aiMenuId, "C",
-                    "/system/ai/user-quota", "ai:quota:user", null, 3, "User", false);
+                    "/system/ai/user-quota", "ai:quota:user", null, 3, "User", false, "STANDARD,CRM,ULTIMATE");
 
             // 4. 设置中心「AI」分组子项（2026-09-19）：4 个新入口，route_path 带 ?item= 参数定位
             //    （另 3 项 ai-data-policy / ai-token-usage / ai-knowledge 菜单已存在，item key 不变，无需重复插入）
             ensureMenu("system_ai_overview", "AI 设置总览", settingsId, "MENU",
-                    "/system/settings?item=ai-overview", null, null, 30, "MagicStick", true);
+                    "/system/settings?item=ai-overview", null, null, 30, "MagicStick", true, "STANDARD,CRM,ULTIMATE");
             ensureMenu("system_ai_assistant_settings", "AI 助手设置", settingsId, "MENU",
-                    "/system/settings?item=ai-assistant-settings", null, null, 31, "Setting", true);
+                    "/system/settings?item=ai-assistant-settings", null, null, 31, "Setting", true, "STANDARD,CRM,ULTIMATE");
             ensureMenu("system_ai_disclaimer", "协议与免责声明", settingsId, "MENU",
-                    "/system/settings?item=ai-disclaimer", null, null, 32, "Document", true);
+                    "/system/settings?item=ai-disclaimer", null, null, 32, "Document", true, "STANDARD,CRM,ULTIMATE");
             ensureMenu("system_ai_tool_permission", "AI 工具权限", settingsId, "MENU",
-                    "/system/settings?item=ai-tool-permission", null, null, 33, "Key", true);
+                    "/system/settings?item=ai-tool-permission", null, null, 33, "Key", true, "STANDARD,CRM,ULTIMATE");
 
             // 4.6 销售换货单（2026-11-17 替换货）：与销售退货单同级，自动授权超管/销售主管/销售
             try {
@@ -2465,7 +2465,7 @@ public class SchemaUpgradeEnsurer {
                 if (!saleParents.isEmpty() && !isMenuHiddenByCustomerPackage("sale_exchanges")) {
                     ensureMenu("sale_exchanges", "销售换货单", saleParents.get(0), "MENU",
                             "/sale/exchanges", "sale:exchanges", "views/sale/SaleExchangeList",
-                            7, "Document", true, "STANDARD");
+                            7, "Document", true, "STANDARD,CRM,ULTIMATE");
                     ensureMenuRoleGrants("sale_exchanges", "/sale/exchanges",
                             new String[]{"ADMIN", "SALES_MANAGER", "SALES"});
                 }
@@ -2481,7 +2481,7 @@ public class SchemaUpgradeEnsurer {
                 if (!repairParents.isEmpty() && !isMenuHiddenByCustomerPackage("sale_repairs")) {
                     ensureMenu("sale_repairs", "售后维修单", repairParents.get(0), "MENU",
                             "/sale/repairs", "sale:repairs", "views/sale/SaleRepairList",
-                            8, "Tools", true, "STANDARD");
+                            8, "Tools", true, "STANDARD,CRM,ULTIMATE");
                     ensureMenuRoleGrants("sale_repairs", "/sale/repairs",
                             new String[]{"ADMIN", "SALES_MANAGER", "SALES"});
                 }
@@ -2531,7 +2531,7 @@ public class SchemaUpgradeEnsurer {
                     };
                     for (String[] b : repairButtons) {
                         ensureMenu(b[0], b[1], repairMenuId, "C", b[2], b[2], null,
-                                Integer.parseInt(b[3]), "Pointer", false, "STANDARD");
+                                Integer.parseInt(b[3]), "Pointer", false, "STANDARD,CRM,ULTIMATE");
                         ensureMenuRoleGrants(b[0], b[2],
                                 new String[]{"ADMIN", "SALES_MANAGER", "SALES"});
                     }
@@ -2547,23 +2547,23 @@ public class SchemaUpgradeEnsurer {
             //    等价脚本：deploy/sql/69_sale_detail_reports_menu.sql、70_purchase_detail_reports_menu.sql。
             //    新增模块只需再调一次 ensureDetailReportMenus。
             ensureDetailReportMenus("/sale/report/analysis", new String[][]{
-                    {"sale_report_order_detail", "销售订单明细报表", "/sale/report/sale-order-detail", "sale:report-order-detail", "9", "STANDARD"},
-                    {"sale_report_delivery_detail", "销售出库明细报表", "/sale/report/sale-delivery-detail", "sale:report-delivery-detail", "10", "STANDARD"},
-                    {"sale_report_invoice_detail", "销售发票明细报表", "/sale/report/sale-invoice-detail", "sale:report-invoice-detail", "11", "STANDARD"}
+                    {"sale_report_order_detail", "销售订单明细报表", "/sale/report/sale-order-detail", "sale:report-order-detail", "9", "STANDARD,CRM,ULTIMATE"},
+                    {"sale_report_delivery_detail", "销售出库明细报表", "/sale/report/sale-delivery-detail", "sale:report-delivery-detail", "10", "STANDARD,CRM,ULTIMATE"},
+                    {"sale_report_invoice_detail", "销售发票明细报表", "/sale/report/sale-invoice-detail", "sale:report-invoice-detail", "11", "STANDARD,CRM,ULTIMATE"}
             }, new String[]{"ADMIN", "SALES_MANAGER", "SALES"});
             ensureDetailReportMenus("/purchase/report/analysis", new String[][]{
-                    {"purchase_report_request_detail", "采购申请单明细报表", "/purchase/report/purchase-request-detail", "purchase:report-request-detail", "8", "STANDARD"},
-                    {"purchase_report_contract_detail", "采购合同明细报表", "/purchase/report/purchase-contract-detail", "purchase:report-contract-detail", "9", "STANDARD"},
-                    {"purchase_report_order_detail", "采购订单明细报表", "/purchase/report/purchase-order-detail", "purchase:report-order-detail", "10", "STANDARD"},
-                    {"purchase_report_inbound_detail", "采购入库单明细报表", "/purchase/report/purchase-inbound-detail", "purchase:report-inbound-detail", "11", "STANDARD"},
-                    {"purchase_report_return_detail", "采购退货单明细报表", "/purchase/report/purchase-return-detail", "purchase:report-return-detail", "12", "STANDARD"},
-                    {"purchase_report_invoice_detail", "采购发票明细报表", "/purchase/report/purchase-invoice-detail", "purchase:report-invoice-detail", "13", "STANDARD"}
+                    {"purchase_report_request_detail", "采购申请单明细报表", "/purchase/report/purchase-request-detail", "purchase:report-request-detail", "8", "STANDARD,CRM,ULTIMATE"},
+                    {"purchase_report_contract_detail", "采购合同明细报表", "/purchase/report/purchase-contract-detail", "purchase:report-contract-detail", "9", "STANDARD,CRM,ULTIMATE"},
+                    {"purchase_report_order_detail", "采购订单明细报表", "/purchase/report/purchase-order-detail", "purchase:report-order-detail", "10", "STANDARD,CRM,ULTIMATE"},
+                    {"purchase_report_inbound_detail", "采购入库单明细报表", "/purchase/report/purchase-inbound-detail", "purchase:report-inbound-detail", "11", "STANDARD,CRM,ULTIMATE"},
+                    {"purchase_report_return_detail", "采购退货单明细报表", "/purchase/report/purchase-return-detail", "purchase:report-return-detail", "12", "STANDARD,CRM,ULTIMATE"},
+                    {"purchase_report_invoice_detail", "采购发票明细报表", "/purchase/report/purchase-invoice-detail", "purchase:report-invoice-detail", "13", "STANDARD,CRM,ULTIMATE"}
             }, new String[]{"ADMIN", "PURCHASE_MANAGER", "PURCHASE", "SALES"});
             ensureDetailReportMenus("/inventory/report/analysis", new String[][]{
-                    {"inventory_report_other_receipt_detail", "其他入库单明细报表", "/inventory/report/other-receipt-detail", "inventory:report-other-receipt-detail", "10", "STANDARD"},
-                    {"inventory_report_other_issue_detail", "其他出库单明细报表", "/inventory/report/other-issue-detail", "inventory:report-other-issue-detail", "11", "STANDARD"},
-                    {"inventory_report_stock_transfer_detail", "库存调拨单明细报表", "/inventory/report/stock-transfer-detail", "inventory:report-stock-transfer-detail", "12", "STANDARD"},
-                    {"inventory_report_stock_check_detail", "库存盘点单明细报表", "/inventory/report/stock-check-detail", "inventory:report-stock-check-detail", "13", "STANDARD"},
+                    {"inventory_report_other_receipt_detail", "其他入库单明细报表", "/inventory/report/other-receipt-detail", "inventory:report-other-receipt-detail", "10", "STANDARD,CRM,ULTIMATE"},
+                    {"inventory_report_other_issue_detail", "其他出库单明细报表", "/inventory/report/other-issue-detail", "inventory:report-other-issue-detail", "11", "STANDARD,CRM,ULTIMATE"},
+                    {"inventory_report_stock_transfer_detail", "库存调拨单明细报表", "/inventory/report/stock-transfer-detail", "inventory:report-stock-transfer-detail", "12", "STANDARD,CRM,ULTIMATE"},
+                    {"inventory_report_stock_check_detail", "库存盘点单明细报表", "/inventory/report/stock-check-detail", "inventory:report-stock-check-detail", "13", "STANDARD,CRM,ULTIMATE"},
                     {"inventory_report_material_requisition_detail", "生产领料单明细报表", "/inventory/report/material-requisition-detail", "inventory:report-material-requisition-detail", "14", "ULTIMATE"}
             // 授权面刻意比同组「分析报表」（实库仅 ADMIN+SALES）宽：库存单据明细是仓管员日常报表，
             // 只授 ADMIN+SALES 会让真正用它的人看不到；数据行仍由 DataScopeResolver 按角色过滤。
@@ -2594,14 +2594,14 @@ public class SchemaUpgradeEnsurer {
             // 10. 开账引导（2026-10-11）：设置中心 → 自定义 → 字段名称设置
             //     等价脚本：deploy/sql/149_onboarding_industry_init.sql
             ensureMenu("system_field_name_settings", "字段名称设置", settingsId, "MENU",
-                    "/system/settings?item=field-name", null, null, 21, "Edit", true);
+                    "/system/settings?item=field-name", null, null, 21, "Edit", true, "STANDARD,CRM,ULTIMATE");
             ensureMenuRoleGrants("system_field_name_settings", "/system/settings?item=field-name",
                     new String[]{"ADMIN", "SUPER_ADMIN"});
 
             // 11. 自动下推设置（2026-11-08）：设置中心 → 业务 → 自动下推设置
             //     等价脚本：deploy/sql/189_sale_auto_push.sql
             ensureMenu("system_auto_push_settings", "自动下推设置", settingsId, "MENU",
-                    "/system/settings?item=auto-push", null, null, 24, "Connection", true);
+                    "/system/settings?item=auto-push", null, null, 24, "Connection", true, "STANDARD,CRM,ULTIMATE");
             ensureMenuRoleGrants("system_auto_push_settings", "/system/settings?item=auto-push",
                     new String[]{"ADMIN", "SUPER_ADMIN"});
 
@@ -2615,17 +2615,19 @@ public class SchemaUpgradeEnsurer {
     private void ensureMenu(String menuCode, String menuName, Long parentId, String menuType,
                             String routePath, String permissionCode, String componentPath,
                             int sortOrder, String icon, boolean visible) {
-        // 未声明版本 = 三档通用（设置中心等与版本无关的入口走这里）
+        // 未声明版本 = 不划给任何租户版本（仅开发版可见）；要划给租户版本请用带 version 的重载显式声明
         ensureMenu(menuCode, menuName, parentId, menuType, routePath, permissionCode,
                 componentPath, sortOrder, icon, visible, null);
     }
 
     /**
-     * 带「版本」的菜单兜底插入（2026-10-10 版本划分重构）。
+     * 带「版本」的菜单兜底插入（2026-12-17 版本划分重构：多选版本集合）。
      *
-     * <p>version = {@code STANDARD} / {@code CRM} / {@code ULTIMATE}；{@code null} = 三档通用。
+     * <p>version 为逗号分隔的版本集合，如 {@code STANDARD,CRM,ULTIMATE}（三档共有）、
+     * {@code CRM,ULTIMATE}（CRM+旗舰）、{@code ULTIMATE}（仅旗舰）；
+     * {@code null} = 不划给任何租户版本（仅开发版可见）。开发版不受版本过滤，全菜单可见。
      * 规则（守则 2.7.2-4 默认值对齐 + 版本隔离）：新增菜单**必须显式声明版本**，
-     * 否则会再次出现"不属于某版本的功能出现在该版本"（历史遗留的越界根因）。</p>
+     * 否则租户三档都看不到，避免"不属于某版本的功能出现在该版本"（历史遗留的越界根因）。</p>
      */
     private void ensureMenu(String menuCode, String menuName, Long parentId, String menuType,
                             String routePath, String permissionCode, String componentPath,
@@ -2661,7 +2663,7 @@ public class SchemaUpgradeEnsurer {
                     "SELECT menu_id FROM sys_menu WHERE menu_code = 'crm'", Long.class);
             if (!crmParents.isEmpty()) {
                 ensureMenu("crm_sales_activity", "销售过程", crmParents.get(0), "MENU",
-                        "/crm/sales-activity", "crm:sales-activity", null, 7, "DataLine", true, "CRM");
+                        "/crm/sales-activity", "crm:sales-activity", null, 7, "DataLine", true, "CRM,ULTIMATE");
                 ensureMenuRoleGrants("crm_sales_activity", "/crm/sales-activity",
                         new String[]{"ADMIN", "SUPER_ADMIN", "SALES_MANAGER", "SALES"});
             } else {
@@ -2673,7 +2675,7 @@ public class SchemaUpgradeEnsurer {
                     Long.class);
             if (!boardParents.isEmpty()) {
                 ensureMenu("databoard_operation", "经营看板", boardParents.get(0), "MENU",
-                        "/databoard/operation", "databoard:operation", null, 4, "TrendCharts", true, "ULTIMATE");
+                        "/databoard/operation", "databoard:operation", null, 4, "TrendCharts", true, "STANDARD,CRM,ULTIMATE");
                 ensureMenuRoleGrants("databoard_operation", "/databoard/operation",
                         new String[]{"ADMIN", "SUPER_ADMIN", "SALES_MANAGER", "SALES",
                                 "PURCHASE_MANAGER", "WAREHOUSE_MANAGER", "PRODUCTION_MANAGER",
@@ -2713,7 +2715,7 @@ public class SchemaUpgradeEnsurer {
             }
             Long crmId = crmParents.get(0);
             ensureMenu("crm_automation", "自动化管控", crmId, "CATALOG", null,
-                    "crm:automation", null, 2, "MagicStick", true, "CRM");
+                    "crm:automation", null, 2, "MagicStick", true, "CRM,ULTIMATE");
             Long groupId = jdbcTemplate.queryForObject(
                     "SELECT menu_id FROM sys_menu WHERE menu_code = 'crm_automation'", Long.class);
             if (groupId == null) return;

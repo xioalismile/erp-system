@@ -778,20 +778,22 @@ public class AuthController {
         info.put("roles", roleCodes);
 
         // —— 关键：版本控制逻辑 ——
+        // 口径（2026-12-17 重构）：开发版（默认租户 ID=1 / 独立部署无平台库）= 全菜单不过滤；
+        // 租户只有三档（STANDARD / CRM / ULTIMATE），按 sys_menu.version 勾选清单过滤
+        // （version 为逗号分隔的版本集合，如 STANDARD,CRM,ULTIMATE；NULL/空 = 不划给任何租户版本，仅开发版可见）。
+        // 旗舰版（ULTIMATE）不是全量，不再是"不过滤"。
         // 配置开关 erp.tenant.version-control-enabled:
-        //   false (默认): 独立部署模式，所有租户不受版本限制，保持全功能访问
-        //   true: 多租户模式，只有默认租户(ID=1)不受限制，其他租户按版本限制
-        // 连接了平台库（platformJdbcTemplate 可用）= 多租户/SaaS 形态，
-        // 版本控制强制生效，不依赖人工配置（历史bug：本地开关默认 false，
-        // 导致独立库租户被当 ULTIMATE 全量放行）；独立部署客户包无平台库则保持 false。
+        //   false (默认): 独立部署模式，视为开发版，不受版本限制
+        //   true: 多租户模式，只有默认租户(ID=1)视为开发版不受限制，其他租户按版本清单过滤
+        // 连接了平台库（platformJdbcTemplate 可用）= 多租户/SaaS 形态，版本控制强制生效，不依赖人工配置。
         boolean versionControlEnabled = erpProperties.isTenantVersionControlEnabled()
                 || platformJdbcTemplate != null;
         Long tenantId = TenantContextHolder.getTenantId();
         String tenantVersion = null;
-        
-        // 独立部署模式：直接设置为 ULTIMATE，跳过版本限制
+
+        // 独立部署模式：视为开发版，跳过版本限制
         if (!versionControlEnabled) {
-            tenantVersion = "ULTIMATE";
+            tenantVersion = "DEVELOPER";
         } else {
             // 多租户模式：检查租户版本
             boolean isDefaultTenant = tenantId != null && tenantId == 1;
@@ -809,9 +811,9 @@ public class AuthController {
                 }
             }
             
-            // 默认租户不受版本限制
+            // 默认租户视为开发版（全菜单可见，不是"旗舰版"）
             if (isDefaultTenant) {
-                tenantVersion = "ULTIMATE";
+                tenantVersion = "DEVELOPER";
             }
             
             // 兜底逻辑：从用户自身获取租户信息
@@ -833,7 +835,7 @@ public class AuthController {
                         
                         boolean userIsDefaultTenant = userTenantId != null && userTenantId == 1;
                         if (userIsDefaultTenant) {
-                            tenantVersion = "ULTIMATE";
+                            tenantVersion = "DEVELOPER";
                         } else if (userRow.get("tenant_version") != null) {
                             tenantVersion = userRow.get("tenant_version").toString().toUpperCase();
                         }
@@ -1030,17 +1032,24 @@ public class AuthController {
         return key.matches("^[A-Za-z][A-Za-z0-9_-]*(:[A-Za-z0-9_-]+){2,}$");
     }
 
+    /**
+     * 版本过滤片段（2026-12-17 重构：多选版本集合）：
+     * <ul>
+     *   <li>DEVELOPER（开发版：默认租户/独立部署）= 不过滤，全菜单可见</li>
+     *   <li>STANDARD / CRM / ULTIMATE = sys_menu.version 含本版本标记（逗号分隔，如 STANDARD,CRM,ULTIMATE）</li>
+     *   <li>version 为 NULL/空 = 不划给任何租户版本，仅开发版可见</li>
+     *   <li>未识别的租户版本 = 不下发任何菜单（安全兜底，避免误放全量）</li>
+     * </ul>
+     */
     private String buildVersionFilter(String tenantVersion) {
-        if (tenantVersion == null || tenantVersion.isEmpty() || "ULTIMATE".equals(tenantVersion)) {
+        if ("DEVELOPER".equalsIgnoreCase(tenantVersion)) {
             return "";
         }
-        if ("STANDARD".equals(tenantVersion)) {
-            return " AND (m.version IS NULL OR m.version = 'STANDARD')";
+        String v = tenantVersion == null ? "" : tenantVersion.trim().toUpperCase();
+        if ("STANDARD".equals(v) || "CRM".equals(v) || "ULTIMATE".equals(v)) {
+            return " AND m.version IS NOT NULL AND m.version LIKE '%" + v + "%'";
         }
-        if ("CRM".equals(tenantVersion)) {
-            return " AND (m.version IS NULL OR m.version = 'STANDARD' OR m.version = 'CRM')";
-        }
-        return "";
+        return " AND 1=0";
     }
 
     @Data

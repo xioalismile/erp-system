@@ -106,12 +106,12 @@ CREATE TABLE IF NOT EXISTS ecom_platform_order_item (
 CREATE INDEX IF NOT EXISTS idx_ecom_order_item_order ON ecom_platform_order_item (order_id);
 
 -- ---------- 5. 一级菜单「电商平台」+ 三个子菜单 ----------
--- 顶级目录：参照现有惯例（CATALOG / keepalive=0 / version='STANDARD' / permission_code 空）
+-- 顶级目录：电商平台不划给任何租户版本（version=NULL，仅开发版可见；204_version_division.sql 同口径）
 INSERT INTO sys_menu
   (menu_code, menu_name, parent_menu_id, menu_type, route_path, permission_code,
    sort_order, icon, is_visible, is_enabled, is_cache, keepalive, status, version)
 SELECT 'ecommerce', '电商平台', NULL, 'CATALOG', '/ecommerce', NULL,
-       160, 'Cpu', 1, 1, 0, 0, '启用', 'STANDARD'
+       160, 'Cpu', 1, 1, 0, 0, '启用', NULL
 WHERE NOT EXISTS (SELECT 1 FROM sys_menu m WHERE m.menu_code = 'ecommerce');
 
 INSERT INTO sys_menu
@@ -120,7 +120,7 @@ INSERT INTO sys_menu
 SELECT v.menu_code, v.menu_name,
        (SELECT menu_id FROM sys_menu WHERE menu_code = 'ecommerce'),
        'MENU', v.route_path, v.permission_code,
-       v.sort_order, NULL, 1, 1, 0, 0, '启用', 'STANDARD'
+       v.sort_order, NULL, 1, 1, 0, 0, '启用', NULL
 FROM (VALUES
     ('ecommerce_shop',    '店铺授权',  '/ecommerce/shop',    'ecommerce:shop',    10),
     ('ecommerce_orders',  '亚马逊订单','/ecommerce/orders',  'ecommerce:orders',  20),

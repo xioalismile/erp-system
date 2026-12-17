@@ -435,6 +435,12 @@ public class TenantService {
             // （历史bug：此处原来静默 return，导致"切换版本后重新登录菜单不变"）
             newRoleId = createVersionAdminRole(tenantTpl, newRoleCode, newVersion);
             log.info("租户库动态创建版本管理员角色: tenantId={}, roleCode={}, roleId={}", tenantId, newRoleCode, newRoleId);
+        } else {
+            // 目标角色已存在（如历史角色残留）：按最新版本清单补授缺失菜单，避免切版本后菜单不全
+            int regranted = grantVersionMenus(tenantTpl, newRoleId, newVersion);
+            if (regranted > 0) {
+                log.info("租户库已有版本管理员角色补授权: tenantId={}, roleCode={}, menus={}", tenantId, newRoleCode, regranted);
+            }
         }
         if (newRoleId == null) {
             log.warn("租户库缺少目标角色({})且创建失败，跳过角色切换", newRoleCode);
@@ -460,8 +466,9 @@ public class TenantService {
 
     /**
      * 在租户库动态创建版本管理员角色，并按 sys_menu.version 授权。
-     * 授权口径与 AuthController.buildVersionFilter 完全一致：
-     * STANDARD=STANDARD+NULL，CRM=STANDARD+CRM+NULL，ULTIMATE=全部；
+     * 授权口径与 AuthController.buildVersionFilter 完全一致（2026-12-17 重构：多选版本集合）：
+     * sys_menu.version 为逗号分隔的版本集合（如 STANDARD,CRM,ULTIMATE），各版本按"包含本版本标记"过滤；
+     * NULL/空 = 不划给任何租户版本（仅开发版可见）；旗舰版不是全量。
      * menu_id 存 route_path（与 99_init_roles.sql 格式一致）。
      */
     private Long createVersionAdminRole(JdbcTemplate tenantTpl, String roleCode, String version) {
@@ -478,31 +485,33 @@ public class TenantService {
                         "VALUES (?, ?, '系统角色', '全部', 1, '启用', 1, CURRENT_TIMESTAMP) RETURNING role_id",
                 roleCode, roleName);
         Long roleId = ((Number) created.get(0).get("role_id")).longValue();
+        int granted = grantVersionMenus(tenantTpl, roleId, version);
+        log.info("版本管理员角色授权完成: roleCode={}, menus={}", roleCode, granted);
+        return roleId;
+    }
 
-        String menuFilter;
-        switch (version == null ? "" : version.toUpperCase()) {
-            case "STANDARD":
-                menuFilter = "m.version IS NULL OR m.version = 'STANDARD'";
-                break;
-            case "CRM":
-                menuFilter = "m.version IS NULL OR m.version IN ('STANDARD','CRM')";
-                break;
-            default:
-                menuFilter = "1=1";
-                break;
+    /** 版本 → sys_menu.version 过滤片段（多选版本集合：包含本版本标记即命中；未识别版本不下发任何菜单） */
+    private String versionMenuFilter(String version) {
+        String v = version == null ? "" : version.trim().toUpperCase();
+        if ("STANDARD".equals(v) || "CRM".equals(v) || "ULTIMATE".equals(v)) {
+            return "m.version IS NOT NULL AND m.version LIKE '%" + v + "%'";
         }
+        return "1=0";
+    }
+
+    /** 按版本清单给指定角色补授缺失的菜单路径（幂等，只补不删） */
+    private int grantVersionMenus(JdbcTemplate tenantTpl, Long roleId, String version) {
+        String menuFilter = versionMenuFilter(version);
         // DISTINCT 必需：sys_menu 里同一 route_path 可能有多行（实测模板库 23 个重复路径，
         // 如 /system/settings?item=menu-name 重复 45 行）；不带 DISTINCT 会插出
         // (role_id, menu_id, permission_type) 重复行 → 撞唯一键导致建租户整体失败。
-        int granted = tenantTpl.update(
+        return tenantTpl.update(
                 "INSERT INTO sys_role_permission (role_id, menu_id, permission_type, permission_value, created_at) " +
                         "SELECT DISTINCT ?, m.route_path, '菜单', 1, CURRENT_TIMESTAMP FROM sys_menu m " +
                         "WHERE m.route_path IS NOT NULL AND m.route_path != '' AND (" + menuFilter + ") " +
                         "AND NOT EXISTS (SELECT 1 FROM sys_role_permission p WHERE p.role_id = ? " +
                         "                AND p.menu_id = m.route_path AND p.permission_type = '菜单')",
                 roleId, roleId);
-        log.info("版本管理员角色授权完成: roleCode={}, menus={}", roleCode, granted);
-        return roleId;
     }
 
     /**

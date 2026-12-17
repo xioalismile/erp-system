@@ -692,3 +692,8 @@ field_permission_schema.sql
 -- 103：英文语言包增量（2026-12-12）：14,576 条静态盘点 + 真实页面审计补全的显示层译文，
 --      按 key+lang 先查后插、不覆盖人工改过的译文，幂等；须排在 62/105/203 放宽列宽之后。
 103_i18n_en_fragments.sql
+
+-- 204：版本划分重构（2026-12-17）：sys_menu.version 改多选版本集合（STANDARD,CRM,ULTIMATE 逗号分隔），
+--      按勾选清单逐条重刷 194 条路由 + 售后维修按钮码；NULL=仅开发版可见（平台管理/电商平台）；
+--      并重算 ADMIN_STANDARD/ADMIN_CRM/ADMIN_ULTIMATE 菜单授权；幂等。121 不执行。
+204_version_division.sql
