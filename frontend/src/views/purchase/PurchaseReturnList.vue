@@ -279,6 +279,7 @@ const batchActions = [
     label: tt('批量导出'),
     perm: 'purchase:returns:export',
     entity: 'purchaseReturn',
+    columns: () => visibleSortedColumns.value,
     idOf: (row) => row.returnId
   }
 ]
@@ -314,7 +315,8 @@ const statusOptions = [
   { label: '草稿', value: '草稿' },
   { label: '待审核', value: '待审核' },
   { label: '已生效', value: '已生效' },
-  { label: '已取消', value: '已取消' }
+  { label: '已取消', value: '已取消' },
+  { label: '已作废', value: '已作废' }
 ]
 
 // ============ 筛选条件自定义（2026-10-14 全面推广 · 销售订单试点标准） ============

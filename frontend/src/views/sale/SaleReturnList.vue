@@ -229,6 +229,7 @@ const batchActions = [
     label: tt('批量导出'),
     perm: 'sale:returns:export',
     entity: 'saleReturn',
+    columns: () => visibleSortedColumns.value,
     idOf: (row) => row.returnId
   }
 ]

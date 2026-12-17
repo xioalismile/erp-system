@@ -117,7 +117,7 @@ const batchActions = [
     label: tt('批量提交'),
     type: 'primary',
     perm: 'sale:repairs:submit',
-    exec: (row) => submitRepair(row.repairId),
+    exec: (row) => submitRepair(row._docId ?? row.repairId),
     skipReason: (row) => (!row.status || row.status !== '草稿' && row.status !== '已驳回'
       ? tt('当前状态：') + (row.status || '-') + tt('，不是草稿，无需提交') : '')
   },
@@ -125,7 +125,7 @@ const batchActions = [
     key: 'approve',
     label: tt('批量审批'),
     perm: 'sale:repairs:audit',
-    exec: (row) => approveRepair(row.repairId),
+    exec: (row) => approveRepair(row._docId ?? row.repairId),
     skipReason: (row) => (row.status !== '待审核'
       ? tt('当前状态：') + (row.status || '-') + tt('，不是待审核，无需审批') : '')
   },
@@ -133,14 +133,14 @@ const batchActions = [
     key: 'reverse',
     label: tt('批量重置草稿'),
     perm: 'sale:repairs:reverseApprove',
-    exec: (row) => reverseApproveRepair(row.repairId)
+    exec: (row) => reverseApproveRepair(row._docId ?? row.repairId)
   },
   {
     key: 'delete',
     label: tt('批量删除'),
     type: 'danger',
     perm: 'sale:repairs:delete',
-    exec: (row) => deleteRepair(row.repairId),
+    exec: (row) => deleteRepair(row._docId ?? row.repairId),
     disabledReason: (rows) => (rows.some(r => r.status && r.status !== '草稿' && r.status !== '已驳回')
       ? tt('非草稿不能删除，请先重置草稿') : '')
   },
@@ -149,7 +149,8 @@ const batchActions = [
     label: tt('批量导出'),
     perm: 'sale:repairs:export',
     entity: 'saleRepair',
-    idOf: (row) => row.repairId
+    columns: () => visibleSortedColumns.value,
+    idOf: (row) => row._docId ?? row.repairId
   }
 ]
 
@@ -219,7 +220,7 @@ const STD_BY_KEY = { status: 'status', repairDate: 'date', customerName: 'custom
 const detailFilterDefs = computed(() => detailFilterDefsOf(detailFiltersMeta.value, STD_BY_KEY))
 
 function handlePrint(row) {
-  printBillId.value = row.repairId
+  printBillId.value = row._docId ?? row.repairId
   printVisible.value = true
 }
 

@@ -316,7 +316,7 @@ import BatchResultDialog from '@/components/bill/BatchResultDialog.vue'
 import MaterialFieldCell from '@/components/MaterialFieldCell.vue'
 import { usePrecision } from '@/composables/usePrecision'
 import { useBillBatch } from '@/composables/useBillBatch'
-import { exportSelectedRows, exportAsSeen } from '@/utils/exportUtil'
+import { exportSelectedRows, exportAsSeen, exportSelectedAsSeen } from '@/utils/exportUtil'
 // 设置中心系统参数读取（2026-10-14 双视图二期）：「列表默认视图」全局默认值的装载来源
 import { useSysConfig } from '@/composables/useSysConfig'
 // 批量动作完成后刷新本页（列表 + 顶部统计卡）：复用页面注册的软刷新，页面零改动
@@ -361,6 +361,7 @@ const props = defineProps({
   summaryMethod: { type: Function, default: undefined },     // 合计行取值方法（showSummary=true 时由页面提供）
   // ===== 批量操作（2026-09-19）=====
   // 动作声明数组：[{ key, label, type, perm, entity, exec(row), idOf(row), labelOf(row), fields(), skipReason(row), disabledReason(rows) }]
+  // columns() 提供当前可见列定义，支持汇总行计算值和自定义列。
   // fields() 仅供导出动作使用：返回页面当前可见列（columnsToExportFields 结果），声明后勾选导出按"页面可见列"输出
   // 空数组 = 本页不启用批量条；确认弹窗、执行、结果面板、失败清单全部由壳统一处理，页面只声明"怎么执行"
   batchActions: { type: Array, default: () => [] },
@@ -562,15 +563,17 @@ async function onBatchAction(key) {
   } catch (e) {
     return // 用户取消
   }
-  // ② 批量导出：一次请求（后端按 ids 取数，仍套数据权限）
+  // ② 批量导出。明细视图按单据去重，独立的导出选中明细按钮仍按明细行导出。
   if (action.entity) {
     try {
       const idOf = typeof action.idOf === 'function' ? action.idOf : defaultRowId
-      const ids = rows.map(idOf).filter(v => v !== null && v !== undefined)
-      // 2026-09-24 全站口径：勾选导出同样"页面看到什么列就导出什么列" ——
-      // 页面对 batchAction 声明 fields() 时走「按页面可见列导出」；未声明则保持原行为（向后兼容）
+      const ids = rows.map(r => isDetail.value ? (r._docId ?? idOf(r)) : idOf(r))
+        .filter(v => v !== null && v !== undefined)
       const fields = typeof action.fields === 'function' ? action.fields() : null
-      if (fields && fields.length) {
+      if (typeof action.columns === 'function') {
+        if (ids.length !== rows.length) throw new Error(tt('选中单据缺少主键，请刷新后重试'))
+        await exportSelectedAsSeen(action.entity, action.columns(), isDetail.value ? null : rows, ids)
+      } else if (fields && fields.length) {
         await exportAsSeen(action.entity, fields, ids)
       } else {
         await exportSelectedRows(action.entity, ids)

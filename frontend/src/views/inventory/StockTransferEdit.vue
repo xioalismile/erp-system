@@ -412,7 +412,7 @@ import {
   customFieldsToTableColumns,
   injectMaterialCustomFields,
   copyCustomFieldValues,
-  remapItemIdsAfterSave,
+  saveDetailCustomFields,
 } from '@/composables/useCustomField'
 import BillItemsTable from '@/components/bill/BillItemsTable.vue'
 import UnitPickerCell from '@/components/bill/UnitPickerCell.vue'
@@ -962,27 +962,9 @@ async function onSave(silent, opts = {}) {
       }
       await saveCustomFieldValues('stock_transfer', form.transferId, headerValues, headerFormulaFields.value)
     }
-    if (itemCustomFields.value.length > 0 && form.items && form.items.length > 0) {
-      // 关键修复（2026-09-22，同销售订单 bug）：保存主表时后端"明细先删后插"，明细主键会变 →
-      // 必须先按保存后的新主键重新对齐，否则明细级自定义字段会写到已删除的旧行上（报表永远空白）。
-      try {
-        const fresh = await getStockTransfer(form.transferId)
-        remapItemIdsAfterSave(form.items, (fresh && fresh.items) || [], 'transferItemId')
-      } catch (e) {
-        console.warn('[stockTransfer] 保存后刷新明细主键失败，明细级自定义字段可能挂到旧行', e)
-      }
-      const itemKeys = new Set(itemCustomFields.value.map(f => f.fieldKey))
-      for (let i = 0; i < form.items.length; i++) {
-        const row = form.items[i]
-        if (!row.itemId && !row.transferItemId) continue
-        const itemId = row.itemId || row.transferItemId
-        const values = {}
-        for (const key of itemKeys) {
-          if (key in row) values[key] = row[key]
-        }
-        await saveCustomFieldValues('stock_transfer_item', itemId, values)
-      }
-    }
+    await saveDetailCustomFields(() => getStockTransfer(form.transferId),
+      { rows: form.items, fields: itemCustomFields.value, entity: 'stock_transfer_item', idField: 'transferItemId' }
+    )
     triggerListRefresh('/inventory/stock-transfers')
     if (!silent) ElMessage.success(tt('保存成功'))
 

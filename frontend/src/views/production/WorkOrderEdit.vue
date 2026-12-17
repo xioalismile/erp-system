@@ -842,6 +842,24 @@
     <ApprovalFlowTimeline bill-type="PRODUCTION_ORDER" :bill-id="workOrder.orderId" :status="form.status" />
 
     <!-- 关闭工单弹窗 -->
+    <el-dialog :model-value="!!selectedReport" :title="$tf($tt('汇报记录'))" width="min(600px, 92vw)"
+      @update:model-value="open => { if (!open) selectedReport = null }">
+      <el-descriptions v-if="selectedReport" :column="2" border>
+        <el-descriptions-item :label="$tf($tt('汇报单号'))" :span="2">{{ selectedReport.reportNo || '—' }}</el-descriptions-item>
+        <el-descriptions-item :label="$tf($tt('汇报日期'))">{{ selectedReport.reportDate || '—' }}</el-descriptions-item>
+        <el-descriptions-item :label="$tf($tt('状态'))">{{ $dt(selectedReport.status) }}</el-descriptions-item>
+        <el-descriptions-item :label="$tf($tt('工序'))">{{ selectedReport.operationName || '—' }}</el-descriptions-item>
+        <el-descriptions-item :label="$tf($tt('工序号'))">{{ selectedReport.processNo || '—' }}</el-descriptions-item>
+        <el-descriptions-item :label="$tf($tt('操作工'))">{{ selectedReport.employeeName || '—' }}</el-descriptions-item>
+        <el-descriptions-item :label="$tf($tt('班次'))">{{ selectedReport.shiftType || '—' }}</el-descriptions-item>
+        <el-descriptions-item :label="$tf($tt('数量'))">{{ selectedReport.totalQuantity ?? 0 }}</el-descriptions-item>
+        <el-descriptions-item :label="$tf($tt('工时(h)'))">{{ selectedReport.workHours ?? '—' }}</el-descriptions-item>
+        <el-descriptions-item :label="$tf($tt('合格'))">{{ selectedReport.qualifiedQuantity ?? 0 }}</el-descriptions-item>
+        <el-descriptions-item :label="$tf($tt('报废'))">{{ selectedReport.rejectedQuantity ?? 0 }}</el-descriptions-item>
+        <el-descriptions-item :label="$tf($tt('备注'))" :span="2">{{ selectedReport.remark || '—' }}</el-descriptions-item>
+      </el-descriptions>
+    </el-dialog>
+
     <el-dialog v-model="closeDialog" :title="$tf($tt('关闭工单'))" width="420px">
       <el-form label-width="80px">
         <el-form-item :label="$tf('关闭原因')">
@@ -1671,14 +1689,10 @@ function goToSaleOrder() {
   }
 }
 
-// 跳转到报工单详情（汇报记录）
+// 独立报工页已下线。使用本工单已加载的汇报行，避免离开工单或丢失无 ID 的记录。
+const selectedReport = ref(null)
 function goToReport(row) {
-  const id = row.reportId || row.id
-  if (id) {
-    router.push(`/production/operation-reports/edit/${id}`)
-  } else {
-    router.push({ path: '/production/operation-report', query: { keyword: row.reportNo || '' } })
-  }
+  selectedReport.value = row
 }
 
 // 原料需求总数量

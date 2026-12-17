@@ -483,7 +483,7 @@ import {
   injectMaterialCustomFields,
   copyCustomFieldValues,
   validateItemCustomRequired,
-  remapItemIdsAfterSave,
+  saveDetailCustomFields,
 } from '@/composables/useCustomField'
 import ChangeRecordDialog from '@/components/ChangeRecordDialog.vue'
 import PrintPreviewDialog from '@/components/PrintPreviewDialog.vue'
@@ -1152,27 +1152,9 @@ async function onSave(silent, opts = {}) {
       }
       await saveCustomFieldValues('sale_return', form.returnId, headerValues, headerFormulaFields.value)
     }
-    if (itemCustomFields.value.length > 0 && form.items && form.items.length > 0) {
-      // 关键修复（2026-09-22）：保存主表时后端走"明细先删后插"，明细主键已变 →
-      // 必须先按保存后的新主键重新对齐，否则明细级自定义字段会写到已删除的旧行上（报表永远空白）。
-      try {
-        const fresh = await getSaleReturn(form.returnId)
-        remapItemIdsAfterSave(form.items, (fresh && fresh.items) || [], 'returnItemId')
-      } catch (e) {
-        console.warn('[saleReturn] 保存后刷新明细主键失败，明细级自定义字段可能挂到旧行', e)
-      }
-      const itemKeys = new Set(itemCustomFields.value.map(f => f.fieldKey))
-      for (let i = 0; i < form.items.length; i++) {
-        const row = form.items[i]
-        if (!row.itemId && !row.returnItemId) continue
-        const itemId = row.itemId || row.returnItemId
-        const values = {}
-        for (const key of itemKeys) {
-          if (key in row) values[key] = row[key]
-        }
-        await saveCustomFieldValues('sale_return_item', itemId, values)
-      }
-    }
+    await saveDetailCustomFields(() => getSaleReturn(form.returnId),
+      { rows: form.items, fields: itemCustomFields.value, entity: 'sale_return_item', idField: 'returnItemId' }
+    )
     triggerListRefresh('/sale/returns')
     if (!silent) ElMessage.success(tt('保存成功'))
 

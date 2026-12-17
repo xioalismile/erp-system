@@ -71,6 +71,7 @@ class ProductionReceiptReverseApproveTest {
                 workOrderProductMapper, workOrderMaterialMapper, materialCostService, batchNoRuleService, inboundQcService,
                 sysSerialNoConfigService, materialMapper));
         // 继承自 ServiceImpl 的写库方法在单测中不落库（部分用例走异常分支不会用到，故 lenient）
+        lenient().doReturn(true).when(service).updateById(any(ProductionReceipt.class));
         lenient().doReturn(true).when(service).update(any(Wrapper.class));
         // 审批引擎防护字段为 @Lazy @Autowired（构造器注入不到）→ 单测显式注入；
         // 返回 null = 无在途审批任务，走原有重置草稿分支
@@ -87,6 +88,7 @@ class ProductionReceiptReverseApproveTest {
         r.setReceiptNo("MOIN-TEST-0001");
         r.setStatus(status);
         r.setWarehouseId(3L);
+        r.setApprovedBy("tester");
         return r;
     }
 
@@ -97,6 +99,7 @@ class ProductionReceiptReverseApproveTest {
         it.setMaterialId(5L);
         it.setStockId(3L);
         it.setQuantity(qty);
+        it.setAvgCost(new BigDecimal("8.25"));
         it.setQualifiedQuantity(qualified);
         it.setWorkOrderLineNo(lineNo);
         return it;
@@ -149,10 +152,10 @@ class ProductionReceiptReverseApproveTest {
         service.reverseApprove(1L, "tester");
 
         // 1) 库存回冲：按审核时的 item.quantity 扣回，且来源类型为 *_REVERSE
-        verify(inventoryService, times(1)).deductStock(
+        verify(inventoryService, times(1)).deductStockAtCost(
                 eq(3L), isNull(), eq(5L), isNull(),
                 eq(new BigDecimal("10")),
-                eq("MOIN-TEST-0001"), eq("PRODUCTION_RECEIPT_REVERSE"),
+                eq(new BigDecimal("8.25")), eq("MOIN-TEST-0001"), eq("PRODUCTION_RECEIPT_REVERSE"),
                 eq("ProductionReceipt"), eq("MOIN-TEST-0001"), eq("tester"));
 
         // 2) 工单完工数量回到重置草稿前的值
@@ -176,9 +179,9 @@ class ProductionReceiptReverseApproveTest {
 
         service.reverseApprove(1L, "tester");
 
-        verify(inventoryService, times(1)).deductStock(
+        verify(inventoryService, times(1)).deductStockAtCost(
                 eq(3L), isNull(), eq(5L), isNull(), eq(new BigDecimal("2")),
-                eq("MOIN-TEST-0001"), eq("PRODUCTION_RECEIPT_REVERSE"),
+                eq(new BigDecimal("8.25")), eq("MOIN-TEST-0001"), eq("PRODUCTION_RECEIPT_REVERSE"),
                 eq("ProductionReceipt"), eq("MOIN-TEST-0001"), eq("tester"));
         verifyNoInteractions(workOrderMapper);
     }

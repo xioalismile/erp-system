@@ -343,7 +343,7 @@ export const MENU_GROUPS = [
     ]
   },
   // 电商平台（亚马逊北美站 + 拼多多国内站）：店铺授权 / 平台订单 / 商品映射
-  {
+  ...(import.meta.env.VITE_HIDE_ECOMMERCE === 'true' ? [] : [{
     key: 'ecommerce',
     label: '电商平台',
     icon: 'Cpu',
@@ -353,7 +353,7 @@ export const MENU_GROUPS = [
       { path: '/ecommerce/orders', label: '平台订单', itemKey: 'orders' },
       { path: '/ecommerce/mapping', label: '商品映射', itemKey: 'mapping' }
     ]
-  },
+  }]),
   {
     key: 'system',
     label: '系统管理',

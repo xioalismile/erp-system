@@ -1,6 +1,5 @@
 package com.erp.purchase.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.erp.config.BusinessException;
 import com.erp.purchase.entity.PurchaseRequest;
 import com.erp.purchase.entity.PurchaseRequestItem;
@@ -34,7 +33,7 @@ import static org.mockito.Mockito.*;
  * 但未做任何状态守卫（AbstractBillService基类有统一实现，而本类绕过直接写库）。
  *
  * 高影响缺陷覆盖：
- *   1. deleteBill 无状态守卫 → 已生效单据被直接删除，数据永久丢失且下游来源悬空
+ *   1. deleteBill 按通用机制检查下游，生效族先冲回再级联删除，待审核、已作废禁止删除
  *   2. reject 无状态守卫 → 已生效单据直接驳回到草稿，approved_by 残留，状态不一致
  *   3. voidBill 无状态守卫 → 已结案/已作废/已被下游引用的单据仍能作废
  *   4. unvoidBill 无状态守卫 → 从未作废过的单据可被"反作废"，审计字段被清空
@@ -47,6 +46,7 @@ import static org.mockito.Mockito.*;
 class PurchaseRequestStatusGuardTest {
 
     @Mock private PurchaseRequestMapper requestMapper;
+    @Mock private com.erp.common.bill.BillRelationService billRelationService;
     @Mock private PurchaseRequestItemMapper itemMapper;
     @Mock private PurchaseOrderMapper purchaseOrderMapper;
     @Mock private com.erp.serialno.service.SysSerialNoConfigService sysSerialNoConfigService;
@@ -72,6 +72,8 @@ class PurchaseRequestStatusGuardTest {
     @BeforeEach
     void injectFieldsMockitoMissed() throws Exception {
         setFieldIfPresent("baseMapper", requestMapper);
+        lenient().doReturn(PurchaseRequest.class).when(service).getEntityClass();
+        setFieldIfPresent("billRelationService", billRelationService);
         setFieldIfPresent("billCascadeDeleteService", billCascadeDeleteService);
         // 纯单元测试没有 MyBatis 运行环境，ServiceImpl.removeById 取不到表信息（NPE）。
         // 桩掉它但**转发**到真实 Mapper 调用，这样「删主表」这个动作仍然可被断言验证。
@@ -129,7 +131,7 @@ class PurchaseRequestStatusGuardTest {
         void delete_draft_noDownstream_shouldSucceed() {
             PurchaseRequest draft = buildRequest(1L, "草稿", "PR-TEST-001");
             when(requestMapper.selectById(1L)).thenReturn(draft);
-            when(purchaseOrderMapper.selectCount(any(QueryWrapper.class))).thenReturn(0L);
+            when(billRelationService.listApprovedDownstream(any(), any())).thenReturn(java.util.List.of());
 
             assertDoesNotThrow(() -> service.deleteBill(1L));
             verify(requestMapper, times(1)).deleteById(eq(1L));
@@ -140,32 +142,46 @@ class PurchaseRequestStatusGuardTest {
         void delete_rejected_shouldSucceed() {
             PurchaseRequest r = buildRequest(2L, "已驳回", "PR-TEST-002");
             when(requestMapper.selectById(2L)).thenReturn(r);
-            when(purchaseOrderMapper.selectCount(any(QueryWrapper.class))).thenReturn(0L);
+            when(billRelationService.listApprovedDownstream(any(), any())).thenReturn(java.util.List.of());
 
             assertDoesNotThrow(() -> service.deleteBill(2L));
             verify(requestMapper, times(1)).deleteById(eq(2L));
         }
 
         @Test
-        @DisplayName("删除-已生效：必须拒绝，避免数据丢失")
-        void delete_approved_shouldThrow() {
-            PurchaseRequest approved = buildRequest(3L, "已生效", "PR-TEST-003");
-            when(requestMapper.selectById(3L)).thenReturn(approved);
-
-            BusinessException ex = assertThrows(BusinessException.class,
-                    () -> service.deleteBill(3L));
-            assertTrue(ex.getMessage().contains("非草稿不能删除"),
-                    "错误信息应明确要求草稿态，实际: " + ex.getMessage());
-            verify(requestMapper, never()).deleteById(anyLong());
+        @DisplayName("已生效无下游，先冲回再级联删除")
+        void delete_approved_shouldReverseBeforeCascade() {
+            assertApprovedDelete(3L, "已生效");
         }
 
         @Test
-        @DisplayName("删除-老状态别名'已审批'：同样必须拒绝")
-        void delete_legacyApproved_shouldThrow() {
-            PurchaseRequest r = buildRequest(4L, "已审批", "PR-TEST-004");
-            when(requestMapper.selectById(4L)).thenReturn(r);
+        @DisplayName("历史已审批别名也走生效族的冲回流程")
+        void delete_legacyApproved_shouldReverseBeforeCascade() {
+            assertApprovedDelete(4L, "已审批");
+        }
 
-            assertThrows(BusinessException.class, () -> service.deleteBill(4L));
+        private void assertApprovedDelete(Long id, String state) {
+            PurchaseRequest r = buildRequest(id, state, "PR-TEST-00" + id);
+            when(requestMapper.selectById(id)).thenReturn(r);
+            service.deleteBill(id);
+            var order = inOrder(billRelationService, service, billCascadeDeleteService, requestMapper);
+            order.verify(billRelationService).listApprovedDownstream(any(), eq(r.getRequestNo()));
+            order.verify(service).onReverseApproved(r);
+            order.verify(billCascadeDeleteService).deleteChildrenByEntity(PurchaseRequest.class, id);
+            order.verify(requestMapper).deleteById(id);
+        }
+
+        @Test
+        @DisplayName("有效下游在冲回和删除之前拦截")
+        void delete_approved_withDownstream_shouldNotReverse() {
+            PurchaseRequest r = buildRequest(8L, "已生效", "PR-TEST-008");
+            when(requestMapper.selectById(8L)).thenReturn(r);
+            when(billRelationService.listApprovedDownstream(any(), eq(r.getRequestNo())))
+                    .thenReturn(java.util.List.of("采购订单 QA-2"));
+            BusinessException ex = assertThrows(BusinessException.class, () -> service.deleteBill(8L));
+            assertTrue(ex.getMessage().contains("已被下游引用"));
+            verify(service, never()).onReverseApproved(any());
+            verifyNoInteractions(billCascadeDeleteService);
             verify(requestMapper, never()).deleteById(anyLong());
         }
 
@@ -194,11 +210,11 @@ class PurchaseRequestStatusGuardTest {
         void delete_draft_withDownstream_shouldThrow() {
             PurchaseRequest draft = buildRequest(7L, "草稿", "PR-TEST-007");
             when(requestMapper.selectById(7L)).thenReturn(draft);
-            when(purchaseOrderMapper.selectCount(any(QueryWrapper.class))).thenReturn(1L);
+            when(billRelationService.listApprovedDownstream(any(), eq("PR-TEST-007"))).thenReturn(java.util.List.of("采购订单 QA-1"));
 
             BusinessException ex = assertThrows(BusinessException.class,
                     () -> service.deleteBill(7L));
-            assertTrue(ex.getMessage().contains("已被下游采购订单引用"),
+            assertTrue(ex.getMessage().contains("已被下游引用，不能删除"),
                     "错误信息应提示下游引用，实际: " + ex.getMessage());
             verify(requestMapper, never()).deleteById(anyLong());
         }
@@ -278,7 +294,7 @@ class PurchaseRequestStatusGuardTest {
         void void_draft_noDownstream_shouldSucceed() {
             PurchaseRequest draft = buildRequest(20L, "草稿", "PR-TEST-020");
             when(requestMapper.selectById(20L)).thenReturn(draft);
-            when(purchaseOrderMapper.selectCount(any(QueryWrapper.class))).thenReturn(0L);
+            when(billRelationService.listApprovedDownstream(any(), any())).thenReturn(java.util.List.of());
 
             assertDoesNotThrow(() -> service.voidBill(20L, "tester", "作废原因"));
         }
@@ -313,11 +329,11 @@ class PurchaseRequestStatusGuardTest {
         void void_approved_withDownstream_shouldThrow() {
             PurchaseRequest approved = buildRequest(23L, "已生效", "PR-TEST-023");
             when(requestMapper.selectById(23L)).thenReturn(approved);
-            when(purchaseOrderMapper.selectCount(any(QueryWrapper.class))).thenReturn(2L);
+            when(billRelationService.listApprovedDownstream(any(), eq("PR-TEST-023"))).thenReturn(java.util.List.of("采购订单 QA-1", "采购订单 QA-2"));
 
             BusinessException ex = assertThrows(BusinessException.class,
                     () -> service.voidBill(23L, "tester", "原因"));
-            assertTrue(ex.getMessage().contains("已被下游采购订单引用"),
+            assertTrue(ex.getMessage().contains("已被下游单据引用") && ex.getMessage().contains("采购订单 QA-1"),
                     "实际信息: " + ex.getMessage());
         }
     }

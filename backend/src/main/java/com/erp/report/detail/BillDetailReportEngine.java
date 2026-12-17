@@ -218,7 +218,7 @@ public class BillDetailReportEngine {
             m.put("type", c.filterType);
             m.put("defaultChecked", c.filterDefault);
             m.put("optionSource", c.optionSource);
-            List<String> opts = BillDetailReportConfig.staticOptions(c.optionSource);
+            List<String> opts = cfg.filterOptions(c.optionSource);
             if (opts != null) m.put("options", opts);
             // 单据日期 = 默认时间口径：前端据此把该条件预置为「本月 1 日 ~ 今天」
             if (c.key.equals(cfg.docDateFilterKey)) m.put("defaultCurrentMonth", true);

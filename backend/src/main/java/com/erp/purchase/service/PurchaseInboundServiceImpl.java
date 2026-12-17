@@ -374,12 +374,7 @@ public class PurchaseInboundServiceImpl extends AbstractBillService<PurchaseInbo
         if (items == null || items.isEmpty()) {
             throw new BusinessException("采购入库单至少需要一行明细");
         }
-        // 查找源采购订单
-        PurchaseOrder sourceOrder = null;
-        if (inbound.getSourceBillNo() != null && !inbound.getSourceBillNo().isBlank()) {
-            sourceOrder = purchaseOrderMapper.selectOne(
-                    new QueryWrapper<PurchaseOrder>().eq("order_no", inbound.getSourceBillNo()).last("LIMIT 1"));
-        }
+        Map<Long, BigDecimal> submitted = new java.util.HashMap<>();
         for (int i = 0; i < items.size(); i++) {
             PurchaseInboundItem item = items.get(i);
             // 入库数量必须大于0
@@ -421,35 +416,16 @@ public class PurchaseInboundServiceImpl extends AbstractBillService<PurchaseInbo
                     }
                 }
             }
-            // 校验可入库数量并带出源单单价（来源单优先取表头，行级来源兜底）
-            String sourceNoForLine = (inbound.getSourceBillNo() != null && !inbound.getSourceBillNo().isBlank())
-                    ? inbound.getSourceBillNo() : item.getSourceBillNo();
-            PurchaseOrder orderForLine = sourceOrder;
-            if (orderForLine == null && sourceNoForLine != null && !sourceNoForLine.isBlank()) {
-                orderForLine = purchaseOrderMapper.selectOne(new QueryWrapper<PurchaseOrder>()
-                        .eq("order_no", sourceNoForLine).last("LIMIT 1"));
-            }
-            if (orderForLine != null && item.getSourceRowNo() != null) {
-                PurchaseOrderItem orderItem = purchaseOrderItemMapper.selectOne(
-                        new QueryWrapper<PurchaseOrderItem>()
-                                .eq("order_id", orderForLine.getOrderId())
-                                .eq("line_no", item.getSourceRowNo())
-                                .last("LIMIT 1"));
-                if (orderItem != null) {
-                    BigDecimal orderQty = orderItem.getQuantity() != null ? orderItem.getQuantity() : BigDecimal.ZERO;
-                    BigDecimal received = orderItem.getReceivedQuantity() != null ? orderItem.getReceivedQuantity() : BigDecimal.ZERO;
-                    BigDecimal returned = orderItem.getTurnedReturnQuantity() != null ? orderItem.getTurnedReturnQuantity() : BigDecimal.ZERO;
-                    // 可入库 = 订购 − 已入库 + 已退货：退货释放的额度允许重新入库（2026-12-04）
-                    BigDecimal canInbound = orderQty.subtract(received).add(returned);
-                    // 设置中心「超过来源单数量入库」三态：不控制 / 预警提示（放行+预警）/ 不允许（阻断）
-                    sysParamValidator.applyOverQtyPolicy("purchase.inbound.over.qty", "采购入库单", i + 1,
-                            item.getQuantity().compareTo(canInbound) > 0,
-                            "入库数量超过可入库数量，最大可入库: " + canInbound + "，本次: " + item.getQuantity());
-                    // 入库单价取源单(采购订单)单价
-                    if (item.getUnitPrice() == null) {
-                        item.setUnitPrice(orderItem.getUnitPrice());
-                    }
-                }
+            PurchaseOrderItem source = PurchaseSourceLines.order(inbound, item, purchaseOrderMapper,
+                    purchaseOrderItemMapper, false);
+            if (source != null) {
+                BigDecimal total = submitted.merge(source.getOrderItemId(), item.getQuantity(), BigDecimal::add);
+                BigDecimal remaining = nvl(source.getQuantity()).subtract(nvl(source.getReceivedQuantity()))
+                        .add(nvl(source.getTurnedReturnQuantity()));
+                sysParamValidator.applyOverQtyPolicy("purchase.inbound.over.qty", "采购入库单", i + 1,
+                        total.compareTo(remaining) > 0,
+                        "入库数量超过可入库数量，最大可入库: " + remaining + "，本次累计: " + total);
+                if (item.getUnitPrice() == null) item.setUnitPrice(source.getUnitPrice());
             }
         }
     }
@@ -772,6 +748,8 @@ public class PurchaseInboundServiceImpl extends AbstractBillService<PurchaseInbo
         boolean qcOn = inbound.getQcEnabled() != null && inbound.getQcEnabled() == 1;
         for (PurchaseInboundItem item : items) {
             Long materialId = item.getMaterialId();
+            PurchaseOrderItem source = PurchaseSourceLines.order(inbound, item, purchaseOrderMapper,
+                    purchaseOrderItemMapper, true);
             BigDecimal qty = nvl(item.getQuantity());
             BigDecimal unitCost = item.getUnitPrice() != null ? item.getUnitPrice() : BigDecimal.ZERO;
             BigDecimal qualified = qcOn ? nvl(item.getQualifiedQuantity()) : qty;
@@ -846,15 +824,11 @@ public class PurchaseInboundServiceImpl extends AbstractBillService<PurchaseInbo
 
             // 回写采购订单已入库数量（放行/报废按全量，自动退货按合格数量）
             BigDecimal writebackQty = InboundQcService.HANDLE_RETURN.equals(handling) ? qualified : qty;
-            if (writebackQty.compareTo(BigDecimal.ZERO) > 0) {
-                writebackOrderReceivedQty(sourceNo(inbound.getSourceBillNo(), item.getSourceBillNo()),
-                        item.getSourceRowNo(), writebackQty, increase);
-                if (item.getSourceId() != null && item.getSourceItemId() != null) {
-                    // 反审/作废时同步回冲订单已入库勾稽数量，否则明细执行数会虚高
-                    purchaseOrderService.updateTurnedQuantity(
-                            item.getSourceId(), item.getSourceItemId(),
-                            increase ? writebackQty : writebackQty.negate(), "input");
-                }
+            if (source != null && writebackQty.signum() > 0) {
+                BigDecimal delta = increase ? writebackQty : writebackQty.negate();
+                source.setReceivedQuantity(nvl(source.getReceivedQuantity()).add(delta).max(BigDecimal.ZERO));
+                purchaseOrderItemMapper.updateById(source);
+                purchaseOrderService.updateTurnedQuantity(source.getOrderId(), source.getOrderItemId(), delta, "input");
             }
         }
 
@@ -915,8 +889,8 @@ public class PurchaseInboundServiceImpl extends AbstractBillService<PurchaseInbo
         ri.setSourceBillNo(inbound.getReceiptNo());
         ri.setSourceDocId(inbound.getReceiptId());
         ri.setSourceRowNo(item.getLineNo());
-        ri.setSourceId(item.getSourceId());
-        ri.setSourceItemId(item.getSourceItemId());
+        ri.setSourceId(inbound.getReceiptId());
+        ri.setSourceItemId(item.getReceiptItemId());
         ri.setRemark("质检不合格自动退货");
         return ri;
     }
@@ -985,31 +959,6 @@ public class PurchaseInboundServiceImpl extends AbstractBillService<PurchaseInbo
                 .set("updated_by", operator);
         update(uw);
         log.info("采购入库单重置草稿: {} 操作人: {}", inbound.getReceiptNo(), operator);
-    }
-
-    /** 来源单号：表头优先，缺失时取明细行来源单号（手动选来源单只写明细的场景） */
-    private static String sourceNo(String headNo, String itemNo) {
-        return (headNo != null && !headNo.isBlank()) ? headNo : itemNo;
-    }
-
-    /** 回写采购订单已入库数量 (increase=true 增加, false 减少) */
-    private void writebackOrderReceivedQty(String orderNo, Integer orderLineNo, BigDecimal qty, boolean increase) {
-        if (orderNo == null || orderNo.isBlank() || orderLineNo == null) return;
-        PurchaseOrder order = purchaseOrderMapper.selectOne(
-                new QueryWrapper<PurchaseOrder>().eq("order_no", orderNo).last("LIMIT 1"));
-        if (order == null) return;
-        PurchaseOrderItem orderItem = purchaseOrderItemMapper.selectOne(
-                new QueryWrapper<PurchaseOrderItem>()
-                        .eq("order_id", order.getOrderId())
-                        .eq("line_no", orderLineNo)
-                        .last("LIMIT 1"));
-        if (orderItem == null) return;
-        BigDecimal current = orderItem.getReceivedQuantity() != null ? orderItem.getReceivedQuantity() : BigDecimal.ZERO;
-        BigDecimal newReceived = increase ? current.add(qty) : current.subtract(qty);
-        if (newReceived.compareTo(BigDecimal.ZERO) < 0) newReceived = BigDecimal.ZERO;
-        orderItem.setReceivedQuantity(newReceived);
-        purchaseOrderItemMapper.updateById(orderItem);
-        log.info("回写采购订单已入库数量: 订单={} 行={} {}后累计={}", orderNo, orderLineNo, increase ? "增加" : "减少", newReceived);
     }
 
     /** 取消: 草稿 → 已取消 */

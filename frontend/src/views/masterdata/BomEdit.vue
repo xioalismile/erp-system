@@ -424,6 +424,7 @@ import {
   loadCustomFieldDefinitions,
   loadCustomFieldValues,
   saveCustomFieldValues,
+  saveDetailCustomFields,
   batchLoadCustomFieldValues,
   injectMaterialCustomFields,
   customFieldsToTableColumns,
@@ -758,19 +759,12 @@ async function persistBom(opts = {}) {
   form.items = (form.items || []).filter(r => r && r.materialId)
 
   try {
-    let res
-    if (isEdit.value) {
-      res = await api.put(`/masterdata/bom/${route.params.id}`, form)
-      ElMessage.success(tt('保存成功'))
-    } else {
-      res = await api.post('/masterdata/bom', form)
-      if (res && res.bomId) form.bomId = res.bomId
-      ElMessage.success(tt('创建成功'))
-    
-      if (!opts.skipRouteSync && !route.params.id && form.bomId) {
-        try { await router.replace({ name: 'BomEdit', params: { id: String(form.bomId) } }) } catch (_) {}
-      }
-    }
+    const existingId = form.bomId || route.params.id
+    const res = existingId
+      ? await api.put(`/masterdata/bom/${existingId}`, form)
+      : await api.post('/masterdata/bom', form)
+    form.bomId = existingId || res?.bomId
+    if (!form.bomId) throw new Error(tt('未取得保存后的 BOM 编号，请先核对列表'))
     if (headerCustomFieldMap.size > 0 && form.bomId) {
       const headerValues = {}
       for (const key of headerCustomFieldMap.keys()) {
@@ -778,21 +772,16 @@ async function persistBom(opts = {}) {
       }
       await saveCustomFieldValues('bom', form.bomId, headerValues, headerFormulaFields.value)
     }
-    if (itemCustomFields.value.length > 0 && form.items && form.items.length > 0) {
-      const itemKeys = new Set(itemCustomFields.value.map(f => f.fieldKey))
-      for (let i = 0; i < form.items.length; i++) {
-        const row = form.items[i]
-        if (!row.bomItemId) continue
-        const values = {}
-        for (const key of itemKeys) {
-          if (key in row) values[key] = row[key]
-        }
-        await saveCustomFieldValues('bom_item', row.bomItemId, values)
-      }
+    await saveDetailCustomFields(() => api.get(`/masterdata/bom/${form.bomId}`),
+      { rows: form.items, fields: itemCustomFields.value, entity: 'bom_item', idField: 'bomItemId' }
+    )
+    if (!opts.skipRouteSync && !route.params.id) {
+      try { await router.replace({ name: 'BomEdit', params: { id: String(form.bomId) } }) } catch (_) {}
     }
-    return res
+    if (!opts.skipRouteSync) ElMessage.success(tt(existingId ? '保存成功' : '创建成功'))
+    return res || { bomId: form.bomId }
   } catch (e) {
-    console.warn('保存失败', e)
+    ElMessage.error(e.message || tt('保存失败'))
     return null
   }
 }
@@ -811,7 +800,6 @@ async function saveDraft() {
 async function saveAndBack() {
   const res = await persistBom()
   if (res) {
-    ElMessage.success(tt('保存成功'))
     router.push('/masterdata/bom')
   }
 }

@@ -114,7 +114,7 @@ const batchActions = [
     label: tt('批量提交'),
     type: 'primary',
     perm: 'sale:exchanges:submit',
-    exec: (row) => submitExchange(row.exchangeId),
+    exec: (row) => submitExchange(row._docId ?? row.exchangeId),
     skipReason: (row) => (row.status && row.status !== '草稿'
       ? tt('当前状态：') + row.status + tt('，不是草稿，无需提交') : '')
   },
@@ -122,7 +122,7 @@ const batchActions = [
     key: 'approve',
     label: tt('批量审批'),
     perm: 'sale:exchanges:audit',
-    exec: (row) => approveExchange(row.exchangeId),
+    exec: (row) => approveExchange(row._docId ?? row.exchangeId),
     skipReason: (row) => (row.status !== '待审核'
       ? tt('当前状态：') + (row.status || '-') + tt('，不是待审核，无需审批') : '')
   },
@@ -130,14 +130,14 @@ const batchActions = [
     key: 'reverse',
     label: tt('批量重置草稿'),
     perm: 'sale:exchanges:reverseApprove',
-    exec: (row) => reverseApproveExchange(row.exchangeId)
+    exec: (row) => reverseApproveExchange(row._docId ?? row.exchangeId)
   },
   {
     key: 'delete',
     label: tt('批量删除'),
     type: 'danger',
     perm: 'sale:exchanges:delete',
-    exec: (row) => deleteExchange(row.exchangeId),
+    exec: (row) => deleteExchange(row._docId ?? row.exchangeId),
     disabledReason: (rows) => (rows.some(r => r.status && r.status !== '草稿' && r.status !== '已驳回' && r.status !== '已取消')
       ? tt('非草稿不能删除，请先重置草稿') : '')
   },
@@ -146,7 +146,8 @@ const batchActions = [
     label: tt('批量导出'),
     perm: 'sale:exchanges:export',
     entity: 'saleExchange',
-    idOf: (row) => row.exchangeId
+    columns: () => visibleSortedColumns.value,
+    idOf: (row) => row._docId ?? row.exchangeId
   }
 ]
 
@@ -217,7 +218,7 @@ const STD_BY_KEY = { status: 'status', exchangeDate: 'date', customerName: 'cust
 const detailFilterDefs = computed(() => detailFilterDefsOf(detailFiltersMeta.value, STD_BY_KEY))
 
 function handlePrint(row) {
-  printBillId.value = row.exchangeId
+  printBillId.value = row._docId ?? row.exchangeId
   printVisible.value = true
 }
 

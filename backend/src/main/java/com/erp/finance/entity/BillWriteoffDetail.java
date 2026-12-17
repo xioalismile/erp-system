@@ -68,6 +68,11 @@ public class BillWriteoffDetail {
     @TableField("settled_at")
     private LocalDateTime settledAt;
 
+    /** 服务端记录本笔实际分配的订单 ID、订单行 ID 和金额，旧记录允许为空。 */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @TableField("order_item_allocations")
+    private String orderItemAllocations;
+
     /** 余数不收：1=本行来源单剩余金额不再收/付款（结案） */
     @TableField("waive_remainder")
     private Integer waiveRemainder;

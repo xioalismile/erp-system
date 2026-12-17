@@ -9,6 +9,8 @@ import com.erp.common.bill.BillStatusEnum;
 import com.erp.common.bill.BillStatusUtils;
 import com.erp.config.BusinessException;
 import com.erp.finance.entity.PaymentVoucher;
+import com.erp.finance.service.FinanceService;
+import com.erp.finance.service.StatementSourceAmounts;
 import com.erp.finance.mapper.PaymentVoucherMapper;
 import com.erp.finance.purchasebill.entity.PurchaseStatement;
 import com.erp.finance.purchasebill.entity.PurchaseStatementItem;
@@ -135,6 +137,7 @@ public class PurchaseStatementServiceImpl extends ServiceImpl<PurchaseStatementM
         inboundWrapper.between("receipt_date", startDate, endDate);
         inboundWrapper.eq("status", "已生效");
         List<PurchaseInbound> inbounds = purchaseInboundMapper.selectList(inboundWrapper);
+        StatementSourceAmounts sources = new StatementSourceAmounts("采购入库单");
         String supplierName = null;
         for (PurchaseInbound inbound : inbounds) {
             if (supplierName == null && inbound.getSupplierName() != null) {
@@ -152,6 +155,7 @@ public class PurchaseStatementServiceImpl extends ServiceImpl<PurchaseStatementM
             item.setAmount(inboundAmount);
             item.setPaidAmount(BigDecimal.ZERO);
             item.setUnpaidAmount(item.getAmount());
+            sources.addMovement(inbound.getReceiptNo(), inbound.getCurrencyId(), inboundAmount);
             items.add(item);
             totalAmount = totalAmount.add(item.getAmount());
         }
@@ -161,6 +165,7 @@ public class PurchaseStatementServiceImpl extends ServiceImpl<PurchaseStatementM
         invoiceWrapper.between("invoice_date", startDate, endDate);
         invoiceWrapper.eq("status", "已生效");
         List<PurchaseInvoice> invoices = purchaseInvoiceMapper.selectList(invoiceWrapper);
+        invoices.forEach(inv -> sources.addInvoice(inv.getSourceType(), inv.getSourceBillNo()));
         for (PurchaseInvoice invoice : invoices) {
             if (supplierName == null && invoice.getSupplierName() != null) {
                 supplierName = invoice.getSupplierName();
@@ -172,6 +177,11 @@ public class PurchaseStatementServiceImpl extends ServiceImpl<PurchaseStatementM
             item.setSourceDate(invoice.getInvoiceDate());
             BigDecimal amount = invoice.getTaxTotalAmount() != null ? invoice.getTaxTotalAmount() :
                     (invoice.getAmount() != null ? invoice.getAmount() : BigDecimal.ZERO);
+            if (sources.alreadyCounted(invoice.getSourceType(), invoice.getSourceBillNo(),
+                    invoice.getCurrencyId(), amount, invoice.getIsRedInvoice())) {
+                item.setRemark(sources.reference(invoice.getSourceBillNo(), amount));
+                amount = BigDecimal.ZERO;
+            }
             item.setAmount(amount);
             item.setPaidAmount(BigDecimal.ZERO);
             item.setUnpaidAmount(item.getAmount());
@@ -182,7 +192,7 @@ public class PurchaseStatementServiceImpl extends ServiceImpl<PurchaseStatementM
         QueryWrapper<PaymentVoucher> paymentWrapper = new QueryWrapper<>();
         paymentWrapper.eq("supplier_id", supplierId);
         paymentWrapper.between("payment_date", startDate, endDate);
-        paymentWrapper.eq("status", "已生效");
+        paymentWrapper.in("status", FinanceService.CONFIRMED_PAYMENT_STATUSES);
         List<PaymentVoucher> payments = paymentVoucherMapper.selectList(paymentWrapper);
         for (PaymentVoucher payment : payments) {
             if (supplierName == null && payment.getSupplierName() != null) {

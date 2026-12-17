@@ -477,7 +477,7 @@
 
 <script setup>
 import { withFallbackOption } from '@/utils/labelFallback'
-import { calcTaxAmount } from '@/utils/billTax'
+import { orderLineAmounts, convertOrderAmount } from '@/utils/billTax'
 import { ref, onMounted, watch, reactive, computed, h} from 'vue'
 import { applyPushSource } from '@/utils/pushSourceApplier'
 import { useBaseDataRefresh } from '@/composables/useBaseDataRefresh'
@@ -511,7 +511,7 @@ import {
   customFieldsToTableColumns,
   injectMaterialCustomFields,
   copyCustomFieldValues,
-  remapItemIdsAfterSave,
+  saveDetailCustomFields,
 } from '@/composables/useCustomField'
 // 明细通用组件（卡片折叠/列设置/动态列/自定义字段列/汇总 全站共用一套）
 import BillItemsTable from '@/components/bill/BillItemsTable.vue'
@@ -963,10 +963,8 @@ const onProductionDateChange = (row, date) => {
 }
 
 const calcRow = (row) => {
-  const qty = Number(row.quantity || 0)
   const price = Number(row.unitPrice || 0)
   const taxRate = Number(row.taxRate || 0)
-  const discountRate = Number(row.discountRate || 0)
   // 行级「计税方式」（taxType：1=价内税/含税价、3=不计税、其它=价外税/不含税价）决定「单价」口径；
   // 含税业务关闭时一律按不计税
   const raw = row.taxType
@@ -986,12 +984,7 @@ const calcRow = (row) => {
     row.priceWithTax = Number((price * factor).toFixed(6))
   }
   // 折前金额一律按「不含税」口径参与折扣与税额计算
-  const originalAmount = inclusive ? (price * qty) / factor : price * qty
-  row.discountAmount = (originalAmount * discountRate / 100).toFixed(2)
-  row.amount = (originalAmount - Number(row.discountAmount)).toFixed(2)
-  // 税额：不计税恒 0；含税价按「折后含税合计 − 折后不含税金额」倒算（统一口径，见 utils/billTax）
-  row.taxAmount = calcTaxAmount({ amount: row.amount, unitPrice: price, quantity: qty, taxRate, discountRate, inclusive, noTax }).toFixed(2)
-  row.netAmount = (Number(row.amount) + Number(row.taxAmount)).toFixed(2)
+  Object.assign(row, orderLineAmounts(row, { inclusive, noTax }))
   // 兼容本页历史列名：行「价税合计」列绑定的是 totalAmount
   row.totalAmount = row.netAmount
   calcTotal()
@@ -1047,9 +1040,9 @@ const calcTotal = () => {
   form.value.netAmount = (totalAmount - discountAmount + taxAmount).toFixed(2)
   // 本位币金额换算：原币金额 × 汇率
   const rate = Number(form.value.exchangeRate || 1)
-  form.value.baseTotalAmount = (totalAmount * rate).toFixed(2)
-  form.value.baseTaxAmount = (taxAmount * rate).toFixed(2)
-  form.value.baseNetAmount = (Number(form.value.netAmount) * rate).toFixed(2)
+  form.value.baseTotalAmount = convertOrderAmount(form.value.totalAmount, rate)
+  form.value.baseTaxAmount = convertOrderAmount(form.value.taxAmount, rate)
+  form.value.baseNetAmount = convertOrderAmount(form.value.netAmount, rate)
 }
 
 const addItem = () => { form.value.items.push({ quantity:1, unitPrice:0, priceWithTax:0, priceWithoutTax:0, taxRate:13, taxType: (form.value.taxCalcMethod === '含税价' ? 1 : (form.value.taxCalcMethod === '不计税' ? 3 : 2)), stockId:null, discountRate:0, discountAmount:0, _isLotControl:false, _isExpiryControl:false, _expiryDays:0, productionDate:'', expiryDate:'', batchNo:'' }) }
@@ -1509,29 +1502,9 @@ const { isFieldVisible } = useFieldPermission('purchase_order')
         }
         await saveCustomFieldValues('purchase_order', savedId, headerValues, headerFormulaFields.value)
       }
-      if (itemCustomFields.value.length > 0 && form.value.items && form.value.items.length > 0) {
-        // 关键修复（2026-09-22，同销售订单 bug）：保存主表时后端"明细先删后插"，明细主键会变 →
-        // 必须先按保存后的新主键重新对齐，否则明细级自定义字段会写到已删除的旧行上（报表永远空白）。
-        try {
-          // 注意：本页**没有** import getPurchaseOrder（它走通用 api 客户端），
-          // 必须用与本页 load() 完全一致的取详情方式，否则会抛 ReferenceError 被 catch 吞掉、重映射静默失效。
-          const fresh = await api.get(`/purchase/orders/${savedId}`)
-          remapItemIdsAfterSave(form.value.items, (fresh && fresh.items) || [], 'orderItemId')
-        } catch (e) {
-          console.warn('[purchaseOrder] 保存后刷新明细主键失败，明细级自定义字段可能挂到旧行', e)
-        }
-        const itemKeys = new Set(itemCustomFields.value.map(f => f.fieldKey))
-        for (let i = 0; i < form.value.items.length; i++) {
-          const row = form.value.items[i]
-          if (!row.itemId && !row.orderItemId) continue
-          const itemId = row.itemId || row.orderItemId
-          const values = {}
-          for (const key of itemKeys) {
-            if (key in row) values[key] = row[key]
-          }
-          await saveCustomFieldValues('purchase_order_item', itemId, values)
-        }
-      }
+      await saveDetailCustomFields(() => api.get(`/purchase/orders/${savedId}`),
+        { rows: form.value.items, fields: itemCustomFields.value, entity: 'purchase_order_item', idField: 'orderItemId' }
+      )
       triggerListRefresh('/purchase/orders')
     if (!silent) ElMessage.success(tt('保存成功'))
       await load()

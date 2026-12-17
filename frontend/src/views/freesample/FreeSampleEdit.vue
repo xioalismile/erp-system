@@ -309,7 +309,7 @@ import {
   customFieldsToTableColumns,
   injectMaterialCustomFields,
   validateItemCustomRequired,
-  remapItemIdsAfterSave,
+  saveDetailCustomFields,
 } from '@/composables/useCustomField'
 import ChangeRecordDialog from '@/components/ChangeRecordDialog.vue'
 // 明细通用组件（卡片折叠/列设置/动态列/自定义字段列/汇总 全站共用一套）
@@ -619,28 +619,9 @@ async function onSave(silent, opts = {}) {
       }
       await saveCustomFieldValues('free_sample_order', form.sampleId, headerValues, headerFormulaFields.value)
     }
-    if (itemCustomFields.value.length > 0 && form.items && form.items.length > 0) {
-      // 保存主表时后端走"明细先删后插"，明细主键每次保存都会变（实测首保存无主键、再保存主键换新）。
-      // 必须先按保存后的**新主键**回填行主键，再用新主键写明细级自定义字段值，否则值会写到
-      // 已删除的旧行上 → 编辑页再打开读不到、报表里那一列永远空白（与打样单同源问题）。
-      try {
-        const fresh = await getFreeSample(form.sampleId)
-        remapItemIdsAfterSave(form.items, (fresh && fresh.items) || [], 'itemId')
-      } catch (e) {
-        console.warn('[freeSample] 保存后刷新明细主键失败，明细级自定义字段可能挂到旧行', e)
-      }
-      const itemKeys = new Set(itemCustomFields.value.map(f => f.fieldKey))
-      for (let i = 0; i < form.items.length; i++) {
-        const row = form.items[i]
-        const itemId = row.itemId || row.id
-        if (!itemId) continue
-        const values = {}
-        for (const key of itemKeys) {
-          if (key in row) values[key] = row[key]
-        }
-        await saveCustomFieldValues('free_sample_order_item', itemId, values)
-      }
-    }
+    await saveDetailCustomFields(() => getFreeSample(form.sampleId),
+      { rows: form.items, fields: itemCustomFields.value, entity: 'free_sample_order_item', idField: 'itemId' }
+    )
     triggerListRefresh('/freesample/samples')
     if (!silent) ElMessage.success(tt('保存成功'))
 

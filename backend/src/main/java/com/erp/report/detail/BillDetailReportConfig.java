@@ -189,6 +189,16 @@ public class BillDetailReportConfig {
     public final List<String> reportHiddenKeys = new ArrayList<>();
 
     // ==================== 静态下拉选项 ====================
+    /** 主状态按单据业务取值。保留 optionSource=status，列表和明细页才能共用筛选键。 */
+    List<String> filterOptions(String source) {
+        if (!"status".equals(source) || mainTable == null) return staticOptions(source);
+        return switch (mainTable) {
+            case "purchase_request", "purchase_order", "sale_quote" -> List.of("草稿", "待审核", "已生效", "已关闭", "已取消", "已作废");
+            case "sale_repair" -> List.of("草稿", "待审核", "已受理", "维修中", "维修完成", "已返还", "已驳回", "已作废");
+            default -> staticOptions(source);
+        };
+    }
+
     /**
      * 返回 null 表示该来源是"主档动态下拉"（客户/销售员/部门/币种/仓库/结算方式），
      * 由前端拉主档选项；返回列表表示静态枚举。

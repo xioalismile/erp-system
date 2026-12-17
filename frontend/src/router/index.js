@@ -354,7 +354,7 @@ const routes = [
       // 旧账户维护入口已迁移到基础资料 /basedata/bank-account，保留3条兼容跳转（旧收藏夹/历史单据跳转不失效）
       { path: 'finance/account', redirect: '/basedata/bank-account' },
       { path: 'finance/account/new', redirect: '/basedata/bank-account/new' },
-      { path: 'finance/account/edit/:id', redirect: '/basedata/bank-account/edit/:id' },
+      { path: 'finance/account/edit/:id', redirect: { name: 'BasedataBankAccountEdit' } },
       { path: 'finance/receipt', name: 'FinanceReceipt', component: () => import('../views/finance/PaymentReceiptList.vue'), meta: { title: '收款单' } },
       { path: 'finance/receipt/new', name: 'FinanceReceiptNew', component: () => import('../views/finance/PaymentReceiptEdit.vue'), meta: { title: '新增收款单' } },
       { path: 'finance/receipt/edit/:id', name: 'FinanceReceiptEdit', component: () => import('../views/finance/PaymentReceiptEdit.vue'), meta: { title: '编辑收款单' } },

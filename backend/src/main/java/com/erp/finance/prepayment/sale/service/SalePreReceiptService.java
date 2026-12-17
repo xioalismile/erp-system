@@ -58,6 +58,9 @@ public interface SalePreReceiptService extends IService<SalePreReceipt> {
     /** 反核销：回减已用金额（重置草稿/作废收款单时对称回减） */
     void reverseWriteOff(Long id, BigDecimal amount);
 
+    /** 仅冲回这张收款单建立的抵扣，不改变账户入账行和其他单据的抵扣。 */
+    void reverseReceiptOffset(Long id, Long receiptId, BigDecimal amount);
+
     boolean delete(Long id);
 
     /** 驳回: 待审核 → 草稿 */

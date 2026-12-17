@@ -281,6 +281,7 @@ const batchActions = [
     label: tt('批量导出'),
     perm: 'purchase:orders:export',
     entity: 'purchaseOrder',
+    columns: () => visibleSortedColumns.value,
     idOf: (row) => row.orderId
   }
 ]
@@ -311,14 +312,15 @@ const search = reactive({ keyword: '', status: '', startDate: '', endDate: '', s
 // 自定义字段「可搜索」搜索项：设置中心勾了「可搜索」的字段才渲染，未勾选时搜索栏与改造前一致
 const cf = useCustomFieldSearch('purchase_order')
 const page = ref({ current: 1, size: 20, total: 0 })
-// 通用搜索栏「单据状态」下拉选项：取值沿用单据状态机（草稿/待审核/已生效/已关闭/已取消）。
+// 通用搜索栏「单据状态」下拉选项：取值沿用单据状态机（草稿/待审核/已生效/已关闭/已取消/已作废）。
 // 原状态页签里的「已确认/已入库/已完成」在本单据状态机中不存在（点了永远 0 条）
 const statusOptions = [
   { label: '草稿', value: '草稿' },
   { label: '待审核', value: '待审核' },
   { label: '已生效', value: '已生效' },
   { label: '已关闭', value: '已关闭' },
-  { label: '已取消', value: '已取消' }
+  { label: '已取消', value: '已取消' },
+  { label: '已作废', value: '已作废' }
 ]
 
 // ============ 筛选条件自定义（2026-10-14 全面推广 · 销售订单试点标准） ============

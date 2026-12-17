@@ -14,6 +14,9 @@ import java.util.Map;
 
 public interface FinanceService extends IService<AccountsReceivable> {
 
+    /** 收付款单的确认态。兼容旧状态，反确认与往来对账按同一组状态取数。 */
+    List<String> CONFIRMED_PAYMENT_STATUSES = List.of("已确认", "CONFIRMED", "已生效");
+
     // ========== 应收账款 ==========
 
     /**

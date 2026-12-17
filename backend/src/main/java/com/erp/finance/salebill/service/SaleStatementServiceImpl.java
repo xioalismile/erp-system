@@ -9,6 +9,8 @@ import com.erp.common.bill.BillStatusEnum;
 import com.erp.common.bill.BillStatusUtils;
 import com.erp.config.BusinessException;
 import com.erp.finance.entity.PaymentReceipt;
+import com.erp.finance.service.FinanceService;
+import com.erp.finance.service.StatementSourceAmounts;
 import com.erp.finance.mapper.PaymentReceiptMapper;
 import com.erp.finance.salebill.entity.SaleStatement;
 import com.erp.finance.salebill.entity.SaleStatementItem;
@@ -135,6 +137,7 @@ public class SaleStatementServiceImpl extends ServiceImpl<SaleStatementMapper, S
         deliveryWrapper.between("delivery_date", startDate, endDate);
         deliveryWrapper.eq("status", "已生效");
         List<SaleDelivery> deliveries = saleDeliveryMapper.selectList(deliveryWrapper);
+        StatementSourceAmounts sources = new StatementSourceAmounts("销售出库单");
         String customerName = null;
         for (SaleDelivery delivery : deliveries) {
             if (customerName == null && delivery.getCustomerName() != null) {
@@ -148,6 +151,7 @@ public class SaleStatementServiceImpl extends ServiceImpl<SaleStatementMapper, S
             item.setAmount(delivery.getNetAmount() != null ? delivery.getNetAmount() : BigDecimal.ZERO);
             item.setReceivedAmount(BigDecimal.ZERO);
             item.setUnpaidAmount(item.getAmount());
+            sources.addMovement(delivery.getDeliveryNo(), delivery.getCurrencyId(), item.getAmount());
             items.add(item);
             totalAmount = totalAmount.add(item.getAmount());
         }
@@ -157,6 +161,7 @@ public class SaleStatementServiceImpl extends ServiceImpl<SaleStatementMapper, S
         invoiceWrapper.between("invoice_date", startDate, endDate);
         invoiceWrapper.eq("status", "已生效");
         List<SaleInvoice> invoices = saleInvoiceMapper.selectList(invoiceWrapper);
+        invoices.forEach(inv -> sources.addInvoice(inv.getSourceBillType(), inv.getSourceBillNo()));
         for (SaleInvoice invoice : invoices) {
             if (customerName == null && invoice.getCustomerName() != null) {
                 customerName = invoice.getCustomerName();
@@ -166,7 +171,13 @@ public class SaleStatementServiceImpl extends ServiceImpl<SaleStatementMapper, S
             item.setSourceNo(invoice.getInvoiceNo());
             item.setSourceType("SALE_INVOICE");
             item.setSourceDate(invoice.getInvoiceDate());
-            item.setAmount(invoice.getNetAmount() != null ? invoice.getNetAmount() : BigDecimal.ZERO);
+            BigDecimal amount = invoice.getNetAmount() != null ? invoice.getNetAmount() : BigDecimal.ZERO;
+            if (sources.alreadyCounted(invoice.getSourceBillType(), invoice.getSourceBillNo(),
+                    invoice.getCurrencyId(), amount, invoice.getIsRedInvoice())) {
+                item.setRemark(sources.reference(invoice.getSourceBillNo(), amount));
+                amount = BigDecimal.ZERO;
+            }
+            item.setAmount(amount);
             item.setReceivedAmount(BigDecimal.ZERO);
             item.setUnpaidAmount(item.getAmount());
             items.add(item);
@@ -176,7 +187,7 @@ public class SaleStatementServiceImpl extends ServiceImpl<SaleStatementMapper, S
         QueryWrapper<PaymentReceipt> receiptWrapper = new QueryWrapper<>();
         receiptWrapper.eq("customer_id", customerId);
         receiptWrapper.between("receipt_date", startDate, endDate);
-        receiptWrapper.eq("status", "已生效");
+        receiptWrapper.in("status", FinanceService.CONFIRMED_PAYMENT_STATUSES);
         List<PaymentReceipt> receipts = paymentReceiptMapper.selectList(receiptWrapper);
         for (PaymentReceipt receipt : receipts) {
             if (customerName == null && receipt.getCustomerName() != null) {

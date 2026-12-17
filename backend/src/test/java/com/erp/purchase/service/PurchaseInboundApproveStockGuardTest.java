@@ -113,7 +113,6 @@ class PurchaseInboundApproveStockGuardTest {
         @Test
         @DisplayName("明细行未选择仓库：必须报错，且不加库存、不回写订单已入库量")
         void approve_noWarehouse_shouldThrowAndSkipWriteback() {
-            doReturn(inbound("PI-TEST-0001", null)).when(service).getById(1L);
             when(itemMapper.selectList(any())).thenReturn(List.of(item(5L, "10", "2")));
 
             BusinessException ex = assertThrows(BusinessException.class, () -> service.approve(1L, "tester"));
@@ -127,7 +126,6 @@ class PurchaseInboundApproveStockGuardTest {
         @Test
         @DisplayName("明细缺物料：必须报错，且不加库存")
         void approve_noMaterial_shouldThrow() {
-            doReturn(inbound("PI-TEST-0002", 3L)).when(service).getById(1L);
             when(itemMapper.selectList(any())).thenReturn(List.of(item(null, "10", "2")));
 
             BusinessException ex = assertThrows(BusinessException.class, () -> service.approve(1L, "tester"));
@@ -160,11 +158,23 @@ class PurchaseInboundApproveStockGuardTest {
         }
 
         @Test
+        @DisplayName("没有明细时拒绝入库，不修改库存")
+        void approve_empty_shouldThrow() {
+            when(itemMapper.selectList(any())).thenReturn(List.of());
+            BusinessException ex = assertThrows(BusinessException.class, () -> service.approve(1L, "tester"));
+            assertTrue(ex.getMessage().contains("没有明细"));
+            verifyNoInteractions(inventoryService);
+        }
+
+        @Test
         @DisplayName("已生效状态：不允许重复审核")
         void approve_approved_shouldThrow() {
             PurchaseInbound in = inbound("PI-TEST-0004", 3L);
             in.setStatus("已生效");
             doReturn(in).when(service).getById(1L);
+            PurchaseInboundItem valid = item(5L, "10", "2");
+            valid.setStockId(3L);
+            when(itemMapper.selectList(any())).thenReturn(List.of(valid));
 
             BusinessException ex = assertThrows(BusinessException.class, () -> service.approve(1L, "tester"));
 

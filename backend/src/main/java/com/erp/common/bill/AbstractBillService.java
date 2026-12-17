@@ -566,21 +566,19 @@ public abstract class AbstractBillService<M extends BaseMapper<B>, B>
         if (bill == null) return; // 幂等
         validateBeforeDelete(bill);
         int statusNum = BillStatusUtils.toNumber(getStatus(bill));
-        if (BillStatusEnum.isDraftClass(statusNum)) {
-            // 草稿族（草稿/已驳回/已取消）：未过账或冲回已完成，无库存影响，直接删
-        } else if (statusNum == BillStatusEnum.PENDING.getCode()) {
+        if (statusNum == BillStatusEnum.PENDING.getCode()) {
             throw new BusinessException("待审核单据不能删除（当前状态：" + BillStatusUtils.toString(statusNum) + "），请先驳回");
         } else if (statusNum == BillStatusEnum.VOIDED.getCode()) {
             throw new BusinessException("已作废单据不能删除（当前状态：" + BillStatusUtils.toString(statusNum) + "）");
-        } else {
-            // 已生效族（含历史已关闭/已取消子态 3~6）：删除前必须对冲库存 —— 走与重置草稿完全相同的冲回钩子；
-            // 红冲产生的流水行随后由级联服务「按单据编号清库存流水」一并清掉，整单删除不留任何库存与流水痕迹
-            onReverseApproved(bill);
-            log.info("{}删除前库存对冲完成: {}  id={}", getBillTypeLabel(), getBillNo(bill), id);
         }
         List<String> downstream = listApprovedDownstreamBills(bill);
         if (!downstream.isEmpty()) {
             throw new BusinessException(getBillTypeLabel() + "[" + getBillNo(bill) + "]已被下游引用，不能删除");
+        }
+        if (!BillStatusEnum.isDraftClass(statusNum)) {
+            // 下游和状态校验均通过后，生效族才可冲回，草稿族无过账影响。
+            onReverseApproved(bill);
+            log.info("{}删除前库存对冲完成: {}  id={}", getBillTypeLabel(), getBillNo(bill), id);
         }
         // 【2026-09-19 用户要求：删除必须整单】同事务内先清理明细/从表，再删主表，不留孤儿明细
         int childRows = billCascadeDeleteService.deleteChildrenByEntity(getEntityClass(), id);

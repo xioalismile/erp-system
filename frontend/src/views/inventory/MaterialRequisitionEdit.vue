@@ -439,7 +439,7 @@ import {
   batchLoadCustomFieldValues,
   customFieldsToTableColumns,
   injectMaterialCustomFields,
-  remapItemIdsAfterSave,
+  saveDetailCustomFields,
 } from '@/composables/useCustomField'
 import * as BillStatus from '@/utils/bill-status'
 import { confirmSubmit, submitSuccessMessage } from '@/utils/submit-confirm'
@@ -962,27 +962,9 @@ async function onSave(silent, opts = {}) {
       }
       await saveCustomFieldValues('material_requisition', form.requisitionId, headerValues, headerFormulaFields.value)
     }
-    if (itemCustomFields.value.length > 0 && form.items && form.items.length > 0) {
-      // 关键修复（2026-09-22，同销售订单 bug）：保存主表时后端"明细先删后插"，明细主键会变 →
-      // 必须先按保存后的新主键重新对齐，否则明细级自定义字段会写到已删除的旧行上（报表永远空白）。
-      try {
-        const fresh = await getMaterialRequisition(form.requisitionId)
-        remapItemIdsAfterSave(form.items, (fresh && fresh.items) || [], 'requisitionItemId')
-      } catch (e) {
-        console.warn('[materialRequisition] 保存后刷新明细主键失败，明细级自定义字段可能挂到旧行', e)
-      }
-      const itemKeys = new Set(itemCustomFields.value.map(f => f.fieldKey))
-      for (let i = 0; i < form.items.length; i++) {
-        const row = form.items[i]
-        if (!row.itemId && !row.requisitionItemId) continue
-        const itemId = row.itemId || row.requisitionItemId
-        const values = {}
-        for (const key of itemKeys) {
-          if (key in row) values[key] = row[key]
-        }
-        await saveCustomFieldValues('material_requisition_item', itemId, values)
-      }
-    }
+    await saveDetailCustomFields(() => getMaterialRequisition(form.requisitionId),
+      { rows: form.items, fields: itemCustomFields.value, entity: 'material_requisition_item', idField: 'requisitionItemId' }
+    )
     triggerListRefresh('/inventory/requisitions')
     if (!silent) ElMessage.success(tt('保存成功'))
 

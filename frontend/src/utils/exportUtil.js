@@ -284,6 +284,17 @@ export async function exportListAsSeen({ entityName, columns, fetchPage, params,
 }
 
 /**
+ * 勾选导出沿用汇总页的列序、审计列和显示值。明细视图的行只代表部分明细，
+ * 不能当成整个单据导出，改用去重后的单据主键查询。
+ */
+export function exportSelectedAsSeen(entityName, columns, rows, ids) {
+  const cols = [...(columns || []), ...AUDIT_COLUMNS]
+  const fields = columnsToExportFields(cols)
+  if (!rows) return exportAsSeen(entityName, fields, ids)
+  return exportAsSeen(entityName, fields, applyColumnExportValues(cols, rows), undefined, true)
+}
+
+/**
  * 按页面显示口径补算导出值。
  *
  * 部分列不是列表接口返回的字段：例如销售订单的「发货情况 / 收款情况 / 开票情况 / 生产情况」

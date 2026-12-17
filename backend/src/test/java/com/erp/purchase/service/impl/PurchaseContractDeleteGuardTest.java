@@ -30,13 +30,14 @@ import static org.mockito.Mockito.*;
  * Bug 来源：
  *   ①Controller DELETE 直接 removeById（绕过状态守卫，已生效合同也能被删）；
  *   ②deleteBill 只删主表，purchase_contract_item 残留孤儿明细。
- * 守卫口径与前端 canDelete 一致（草稿族：草稿/已驳回/已取消），其余状态走作废/重置草稿。
+ * 删除按通用状态机处理，无下游生效族先冲回，草稿族直接级联清理。
  */
 @ExtendWith(MockitoExtension.class)
 @DisplayName("采购合同 - 删除守卫与明细级联删除")
 class PurchaseContractDeleteGuardTest {
 
     @Mock private PurchaseContractItemMapper itemMapper;
+    @Mock private com.erp.common.bill.BillRelationService relations;
     @Mock private SupplierService supplierService;
     @Mock private EmployeeService employeeService;
     @Mock private CurrencyService currencyService;
@@ -59,7 +60,10 @@ class PurchaseContractDeleteGuardTest {
                 warehouseService, materialService, unitOfMeasureService, sysSerialNoConfigService, sysParamValidator);
         // 级联清理依赖已上移到统一状态机基类（@Autowired 非构造参数）：按父类反射注入，再 spy
         org.springframework.test.util.ReflectionTestUtils.setField(real, "billCascadeDeleteService", billCascadeDeleteService);
+        org.springframework.test.util.ReflectionTestUtils.setField(real, "billRelationService",
+                relations);
         service = spy(real);
+        lenient().doReturn(PurchaseContract.class).when(service).getEntityClass();
         // 继承自 ServiceImpl 的删除在单测中不落库（异常分支用不到，故 lenient）
         // 注意 removeById 在 IService(T) 与 ServiceImpl(Serializable) 之间有重载，需显式转型
         lenient().doReturn(true).when(service).removeById((java.io.Serializable) any());
@@ -78,15 +82,30 @@ class PurchaseContractDeleteGuardTest {
     class StatusGuardTests {
 
         @Test
-        @DisplayName("已生效：必须拒绝删除（原实现可直接删除，数据永久丢失）")
-        void delete_approved_shouldThrow() {
-            doReturn(contract(1L, "已生效")).when(service).getById(1L);
+        @DisplayName("已生效无下游，先冲回再级联删除")
+        void delete_approved_shouldReverseBeforeCascade() {
+            var bill = contract(1L, "已生效");
+            doReturn(bill).when(service).getById(1L);
+            service.deleteBill(1L);
+            var order = inOrder(relations, service, billCascadeDeleteService);
+            order.verify(relations).listApprovedDownstream(any(), eq(bill.getContractNo()));
+            order.verify(service).onReverseApproved(bill);
+            order.verify(billCascadeDeleteService).deleteChildrenByEntity(PurchaseContract.class, 1L);
+            order.verify(service).removeById(1L);
+        }
 
-            BusinessException ex = assertThrows(BusinessException.class, () -> service.deleteBill(1L));
-
-            assertTrue(ex.getMessage().contains("非草稿不能删除"), "错误信息应要求草稿态，实际: " + ex.getMessage());
-            verify(service, never()).removeById((java.io.Serializable) any());
-            verifyNoInteractions(itemMapper);
+        @Test
+        @DisplayName("已生效有下游，不得冲回或清理数据")
+        void delete_approved_inUse_shouldThrow() {
+            var bill = contract(1L, "已生效");
+            doReturn(bill).when(service).getById(1L);
+            when(relations.listApprovedDownstream(any(), eq(bill.getContractNo())))
+                    .thenReturn(java.util.List.of("采购订单 QA-3"));
+            var ex = assertThrows(BusinessException.class, () -> service.deleteBill(1L));
+            assertTrue(ex.getMessage().contains("已被下游引用"));
+            verify(service, never()).onReverseApproved(any());
+            verifyNoInteractions(billCascadeDeleteService);
+            verify(service, never()).removeById(anyLong());
         }
 
         @Test
@@ -120,7 +139,7 @@ class PurchaseContractDeleteGuardTest {
 
             assertDoesNotThrow(() -> service.deleteBill(10L));
 
-            verify(itemMapper, times(1)).delete(any());
+            verify(billCascadeDeleteService, times(1)).deleteChildrenByEntity(PurchaseContract.class, 10L);
             verify(service, times(1)).removeById(10L);
         }
 
@@ -131,7 +150,7 @@ class PurchaseContractDeleteGuardTest {
 
             assertDoesNotThrow(() -> service.deleteBill(11L));
 
-            verify(itemMapper, times(1)).delete(any());
+            verify(billCascadeDeleteService, times(1)).deleteChildrenByEntity(PurchaseContract.class, 11L);
             verify(service, times(1)).removeById(11L);
         }
 
@@ -142,7 +161,7 @@ class PurchaseContractDeleteGuardTest {
 
             assertDoesNotThrow(() -> service.deleteBill(12L));
 
-            verify(itemMapper, times(1)).delete(any());
+            verify(billCascadeDeleteService, times(1)).deleteChildrenByEntity(PurchaseContract.class, 12L);
             verify(service, times(1)).removeById(12L);
         }
 

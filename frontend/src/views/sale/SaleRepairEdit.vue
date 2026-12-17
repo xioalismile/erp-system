@@ -475,7 +475,7 @@ import {
   saveCustomFieldValues,
   batchLoadCustomFieldValues,
   customFieldsToTableColumns,
-  remapItemIdsAfterSave
+  saveDetailCustomFields
 } from '@/composables/useCustomField'
 import FileUploader from '@/components/FileUploader.vue'
 import ApprovalFlowTimeline from '@/components/bill/ApprovalFlowTimeline.vue'
@@ -930,39 +930,10 @@ async function onSave(silent, opts = {}) {
       }
       await saveCustomFieldValues('sale_repair', form.repairId, headerValues, headerFormulaFields.value)
     }
-    if ((itemCustomFields.value.length > 0 || partCustomFields.value.length > 0) && form.repairId) {
-      // 保存主表时后端走「明细先删后插」，明细主键已变，必须先按新主键对齐再写明细自定义字段
-      let fresh = null
-      try {
-        fresh = await getRepairDetail(form.repairId)
-      } catch (e) {
-        console.warn('[saleRepair] 保存后刷新明细主键失败，明细级自定义字段可能挂到旧行', e)
-      }
-      if (itemCustomFields.value.length > 0 && payload.items.length > 0) {
-        remapItemIdsAfterSave(payload.items, (fresh && fresh.items) || [], 'repairItemId')
-        const itemKeys = new Set(itemCustomFields.value.map(f => f.fieldKey))
-        for (const row of payload.items) {
-          if (!row.repairItemId) continue
-          const values = {}
-          for (const key of itemKeys) {
-            if (key in row) values[key] = row[key]
-          }
-          await saveCustomFieldValues('sale_repair_item', row.repairItemId, values)
-        }
-      }
-      if (partCustomFields.value.length > 0 && payload.parts.length > 0) {
-        remapItemIdsAfterSave(payload.parts, (fresh && fresh.parts) || [], 'partId')
-        const partKeys = new Set(partCustomFields.value.map(f => f.fieldKey))
-        for (const row of payload.parts) {
-          if (!row.partId) continue
-          const values = {}
-          for (const key of partKeys) {
-            if (key in row) values[key] = row[key]
-          }
-          await saveCustomFieldValues('sale_repair_part', row.partId, values)
-        }
-      }
-    }
+    await saveDetailCustomFields(() => getRepairDetail(form.repairId),
+      { rows: payload.items, fields: itemCustomFields.value, entity: 'sale_repair_item', idField: 'repairItemId' },
+      { rows: payload.parts, fields: partCustomFields.value, entity: 'sale_repair_part', idField: 'partId', collection: 'parts' }
+    )
     triggerListRefresh('/sale/repairs')
     if (!silent) ElMessage.success(tt('保存成功'))
     await load()

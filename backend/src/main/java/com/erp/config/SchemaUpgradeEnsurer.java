@@ -69,6 +69,7 @@ public class SchemaUpgradeEnsurer {
         new String[]{"account_receivable", "source_order_no", "VARCHAR(50)"},
         new String[]{"bill_writeoff_detail", "source_item_id", "BIGINT"},
         new String[]{"bill_writeoff_detail", "source_item_name", "VARCHAR(200)"},
+        new String[]{"bill_writeoff_detail", "order_item_allocations", "TEXT"},
         // 收款单销售提成（2026-10-16）：表头提成四列 + 核销明细销售员/行提成四列。
         // 等价脚本：deploy/sql/162_receipt_commission.sql；参数兜底见 ensureReceiptCommissionSettings。
         new String[]{"cash_receipt", "commission_rate", "NUMERIC(9,4)"},
@@ -4015,11 +4016,11 @@ public class SchemaUpgradeEnsurer {
      * <p>背景：收款方式（汇总/明细）是全局设置，10-14 之前确认的汇总收款只累加订单表头已收，
      * 明细行"已收金额"为 0——切换到明细方式后行级不自动长出来（金蝶/用友口径：核销记录落库后不重算历史）。
      *
-     * <p>口径（与 FinanceServiceImpl.allocateOrderItemReceived 兜底分支同一把尺子）：
+     * <p>口径（仅限历史上只累计表头的汇总收款）：
      * 纯汇总已确认收款（核销明细不指向行、无应收核销回写）按「行号顺序 FIFO」分摊回填行级已收，
      * 每行封顶本行价税合计；混合场景（既有按行收又有汇总收）不自动覆盖，留给人工核对。
      * 回填后按当前「销售订单状态设置」重算完结（与 SaleOrderServiceImpl.recalcOrderCloseStatus 同口径，两处必须同步）。
-     * 幂等：行级合计 == 应摊总额的订单跳过。
+     * 已有分摊记录、任一行有余额、表头与汇总金额不符或行净额不足时均保留现状，避免覆盖已有账。
      */
     private void ensureReceiptSummaryFifoAllocated(JdbcTemplate target, String dbName) {
         try {
@@ -4028,16 +4029,18 @@ public class SchemaUpgradeEnsurer {
                 "SELECT w.source_id AS oid, SUM(w.writeoff_amount) AS total"
                 + " FROM bill_writeoff_detail w"
                 + " JOIN cash_receipt r ON r.receipt_id = w.bill_id"
+                + " JOIN sale_order hdr ON hdr.order_id = w.source_id"
                 + " WHERE w.bill_type = '收款单' AND w.source_type = '销售订单'"
                 + "   AND w.source_item_id IS NULL AND w.settled_qty = '已冲销'"
                 + "   AND r.status = '已确认'"
                 + "   AND NOT EXISTS (SELECT 1 FROM bill_writeoff_detail d2"
                 + "       WHERE d2.bill_type='收款单' AND d2.source_type='销售订单' AND d2.source_id = w.source_id"
-                + "         AND d2.source_item_id IS NOT NULL AND d2.settled_qty='已冲销')"
+                + "         AND (d2.source_item_id IS NOT NULL OR d2.order_item_allocations IS NOT NULL) AND d2.settled_qty='已冲销')"
                 + "   AND NOT EXISTS (SELECT 1 FROM account_receivable ar"
                 + "       JOIN sale_order so ON so.order_id = w.source_id"
                 + "       WHERE ar.source_order_no = so.order_no AND COALESCE(ar.paid_amount,0) > 0)"
-                + " GROUP BY w.source_id");
+                + " GROUP BY w.source_id, hdr.received_amount"
+                + " HAVING SUM(w.writeoff_amount) = hdr.received_amount AND SUM(w.writeoff_amount) > 0");
             if (orders.isEmpty()) return;
             String mode = "销售发货单";
             try {
@@ -4057,10 +4060,8 @@ public class SchemaUpgradeEnsurer {
                     + " COALESCE(quantity,0) AS qty, COALESCE(turned_output_quantity,0) AS outq,"
                     + " COALESCE(turned_return_quantity,0) AS retq, COALESCE(turned_invoice_amount,0) AS invamt,"
                     + " COALESCE(detail_close_status,0) AS dcs"
-                    + " FROM sale_order_item WHERE order_id = ? ORDER BY line_no", oid);
-                java.math.BigDecimal recSum = items.stream()
-                    .map(it -> toDec(it.get("rec"))).reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
-                if (recSum.compareTo(total) == 0) continue; // 已回填过（幂等）
+                    + " FROM sale_order_item WHERE order_id = ? ORDER BY line_no, order_item_id", oid);
+                if (items.stream().anyMatch(it -> toDec(it.get("rec")).signum() != 0)) continue;
                 // FIFO 分摊：行号顺序先收满、封顶本行净额
                 java.util.Map<Long, java.math.BigDecimal> alloc = new java.util.LinkedHashMap<>();
                 java.math.BigDecimal cursor = total;
@@ -4074,8 +4075,9 @@ public class SchemaUpgradeEnsurer {
                     cursor = cursor.subtract(take);
                 }
                 if (cursor.compareTo(java.math.BigDecimal.ZERO) > 0) {
-                    log.warn("[SchemaUpgradeEnsurer] 汇总收款回填 {} 订单 {} 行净额合计不足以容纳核销总额 {}，按可容纳部分回填",
+                    log.warn("[SchemaUpgradeEnsurer] 汇总收款回填 {} 订单 {} 行净额合计不足以容纳核销总额 {}，已跳过整单回填",
                         dbName, oid, cursor);
+                    continue;
                 }
                 // 2) 回填行级 + 按模式重算明细结案标志
                 boolean allClosed = !items.isEmpty();

@@ -480,7 +480,7 @@ import {
   customFieldsToTableColumns,
   injectMaterialCustomFields,
   copyCustomFieldValues,
-  remapItemIdsAfterSave,
+  saveDetailCustomFields,
 } from '@/composables/useCustomField'
 // 明细通用组件（卡片折叠/列设置/动态列/自定义字段列/汇总 全站共用一套）
 import BillItemsTable from '@/components/bill/BillItemsTable.vue'
@@ -1127,27 +1127,9 @@ async function onSave(silent, opts = {}) {
       }
       await saveCustomFieldValues('purchase_return', form.returnId, headerValues, headerFormulaFields.value)
     }
-    if (itemCustomFields.value.length > 0 && form.items && form.items.length > 0) {
-      // 关键修复（2026-09-22，同销售订单 bug）：保存主表时后端"明细先删后插"，明细主键会变 →
-      // 必须先按保存后的新主键重新对齐，否则明细级自定义字段会写到已删除的旧行上（报表永远空白）。
-      try {
-        const fresh = await getPurchaseReturn(form.returnId)
-        remapItemIdsAfterSave(form.items, (fresh && fresh.items) || [], 'returnItemId')
-      } catch (e) {
-        console.warn('[purchaseReturn] 保存后刷新明细主键失败，明细级自定义字段可能挂到旧行', e)
-      }
-      const itemKeys = new Set(itemCustomFields.value.map(f => f.fieldKey))
-      for (let i = 0; i < form.items.length; i++) {
-        const row = form.items[i]
-        if (!row.returnItemId && !row.itemId) continue
-        const itemId = row.returnItemId || row.itemId
-        const values = {}
-        for (const key of itemKeys) {
-          if (key in row) values[key] = row[key]
-        }
-        await saveCustomFieldValues('purchase_return_item', itemId, values)
-      }
-    }
+    await saveDetailCustomFields(() => getPurchaseReturn(form.returnId),
+      { rows: form.items, fields: itemCustomFields.value, entity: 'purchase_return_item', idField: 'returnItemId' }
+    )
     triggerListRefresh('/purchase/returns')
     if (!silent) ElMessage.success(tt('保存成功'))
 

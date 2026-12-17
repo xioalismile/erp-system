@@ -565,7 +565,7 @@
 
 <script setup>
 import { withFallbackOption } from '@/utils/labelFallback'
-import { calcTaxAmount } from '@/utils/billTax'
+import { orderLineAmounts, convertOrderAmount } from '@/utils/billTax'
 import { isBillHidden } from '@/config/hiddenBills'
 import { ref, reactive, computed, onMounted, onBeforeUnmount, watch, h} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -623,7 +623,7 @@ import {
   customFieldsToTableColumns,
   injectMaterialCustomFields,
   copyCustomFieldValues,
-  remapItemIdsAfterSave,
+  saveDetailCustomFields,
 } from '@/composables/useCustomField'
 // 物料库选择弹窗（通用件）：内置自定义字段搜索、全字段/自定义字段列、列设置全局共享 MaterialPicker
 import MaterialPickerDialog from '@/components/MaterialPickerDialog.vue'
@@ -1353,10 +1353,8 @@ async function onMaterialChange(row, id) {
 }
 
 function calcRow(row, { displayOnly = false } = {}) {
-  const qty = Number(row.quantity || 0)
   const price = Number(row.unitPrice || 0)
   const taxRate = Number(row.taxRate || 0)
-  const discountRate = Number(row.discountRate || 0)
   // 表头「计税方式」决定「单价」是含税价还是不含税价 → 换算另一列（含税价 / 不含税价）
   const method = form.taxCalcMethod || '不含税价'
   const factor = 1 + taxRate / 100
@@ -1389,12 +1387,7 @@ function calcRow(row, { displayOnly = false } = {}) {
     row.priceWithTax = Number((price * factor).toFixed(6))
   }
   // 折前金额一律按「不含税」口径参与折扣与税额计算
-  const originalAmount = inclusive ? (price * qty) / factor : price * qty
-  row.discountAmount = (originalAmount * discountRate / 100).toFixed(2)
-  row.amount = (originalAmount - Number(row.discountAmount)).toFixed(2)
-  // 税额：不计税恒 0；含税价按「折后含税合计 − 折后不含税金额」倒算（统一口径，见 utils/billTax）
-  row.taxAmount = calcTaxAmount({ amount: row.amount, unitPrice: price, quantity: qty, taxRate, discountRate, inclusive, noTax }).toFixed(2)
-  row.netAmount = (Number(row.amount) + Number(row.taxAmount)).toFixed(2)
+  Object.assign(row, orderLineAmounts(row, { inclusive, noTax }))
   calcTotal()
 }
 
@@ -1429,9 +1422,9 @@ function calcTotal() {
   form.netAmount = (totalAmount - discountAmount + taxAmount).toFixed(2)
   // 本位币折算（按表头汇率，实时显示）
   const rate = Number(form.exchangeRate || 1)
-  form.baseTotalAmount = (totalAmount * rate).toFixed(2)
-  form.baseTaxAmount = (taxAmount * rate).toFixed(2)
-  form.baseNetAmount = (Number(form.netAmount) * rate).toFixed(2)
+  form.baseTotalAmount = convertOrderAmount(form.totalAmount, rate)
+  form.baseTaxAmount = convertOrderAmount(form.taxAmount, rate)
+  form.baseNetAmount = convertOrderAmount(form.netAmount, rate)
 }
 
 function addItem() {
@@ -1606,28 +1599,9 @@ async function onSave(silent, opts = {}) {
       }
       await saveCustomFieldValues('sale_order', form.orderId, headerValues, headerFormulaFields.value)
     }
-    if (itemCustomFields.value.length > 0 && form.items && form.items.length > 0) {
-      // 关键修复（2026-09-22）：保存主表时后端走"明细先删后插"，明细主键已变（实测 506→507）。
-      // 必须先按保存后的**新主键**重新对齐，否则明细级自定义字段会写到已删除的旧行上 ——
-      // 表现为编辑页再打开读不到、报表里那一列永远空白（历史孤儿值 447/453 即由此产生）。
-      try {
-        const fresh = await getSaleOrder(form.orderId)
-        remapItemIdsAfterSave(form.items, (fresh && fresh.items) || [], 'orderItemId')
-      } catch (e) {
-        console.warn('[saleOrder] 保存后刷新明细主键失败，明细级自定义字段可能挂到旧行', e)
-      }
-      const itemKeys = new Set(itemCustomFields.value.map(f => f.fieldKey))
-      for (let i = 0; i < form.items.length; i++) {
-        const row = form.items[i]
-        if (!row.itemId && !row.orderItemId) continue
-        const itemId = row.itemId || row.orderItemId
-        const values = {}
-        for (const key of itemKeys) {
-          if (key in row) values[key] = row[key]
-        }
-        await saveCustomFieldValues('sale_order_item', itemId, values)
-      }
-    }
+    await saveDetailCustomFields(() => getSaleOrder(form.orderId),
+      { rows: form.items, fields: itemCustomFields.value, entity: 'sale_order_item', idField: 'orderItemId' }
+    )
     triggerListRefresh('/sale/orders')
     if (!silent) ElMessage.success(tt('保存成功'))
 

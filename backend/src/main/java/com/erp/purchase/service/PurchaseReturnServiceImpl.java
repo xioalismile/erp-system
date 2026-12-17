@@ -30,7 +30,6 @@ import com.erp.basedata.service.WarehouseService;
 import com.erp.purchase.entity.PurchaseInbound;
 import com.erp.purchase.entity.PurchaseInboundItem;
 import com.erp.purchase.entity.PurchaseInvoice;
-import com.erp.purchase.entity.PurchaseOrder;
 import com.erp.purchase.entity.PurchaseOrderItem;
 import com.erp.purchase.entity.PurchaseReturn;
 import com.erp.purchase.entity.PurchaseReturnItem;
@@ -325,12 +324,7 @@ public class PurchaseReturnServiceImpl extends AbstractBillService<PurchaseRetur
         if (returnBill.getReturnReason() == null || returnBill.getReturnReason().isBlank()) {
             throw new BusinessException("退货原因必须填写");
         }
-        // 查找源采购入库单
-        PurchaseInbound sourceInbound = null;
-        if (returnBill.getSourceBillNo() != null && !returnBill.getSourceBillNo().isBlank()) {
-            sourceInbound = purchaseInboundMapper.selectOne(
-                    new QueryWrapper<PurchaseInbound>().eq("receipt_no", returnBill.getSourceBillNo()).last("LIMIT 1"));
-        }
+        Map<Long, BigDecimal> submitted = new java.util.HashMap<>();
         for (int i = 0; i < items.size(); i++) {
             PurchaseReturnItem item = items.get(i);
             // 退货数量必须大于0
@@ -343,26 +337,24 @@ public class PurchaseReturnServiceImpl extends AbstractBillService<PurchaseRetur
                     throw new BusinessException("第" + (i + 1) + "行批次管理物料必须填写批次号");
                 }
             }
-            // 校验可退数量并带出源单单价
-            if (sourceInbound != null && item.getSourceRowNo() != null) {
-                PurchaseInboundItem receiptItem = purchaseInboundItemMapper.selectOne(
-                        new QueryWrapper<PurchaseInboundItem>()
-                                .eq("receipt_id", sourceInbound.getReceiptId())
-                                .eq("line_no", item.getSourceRowNo())
-                                .last("LIMIT 1"));
-                if (receiptItem != null) {
-                    BigDecimal receiptQty = receiptItem.getQuantity() != null ? receiptItem.getQuantity() : BigDecimal.ZERO;
-                    BigDecimal returned = receiptItem.getReturnedQuantity() != null ? receiptItem.getReturnedQuantity() : BigDecimal.ZERO;
-                    BigDecimal canReturn = receiptQty.subtract(returned);
-                    if (item.getQuantity().compareTo(canReturn) > 0) {
-                        throw new BusinessException("第" + (i + 1) + "行退货数量超过可退数量，最大可退: " + canReturn);
-                    }
-                    // 退货单价取源单(采购入库单)单价
-                    if (item.getUnitPrice() == null) {
-                        item.setUnitPrice(receiptItem.getUnitPrice());
-                    }
-                }
+            var source = PurchaseSourceLines.receipt(returnBill, item, purchaseInboundMapper,
+                    purchaseInboundItemMapper, false);
+            if (source != null) {
+                PurchaseInboundItem receiptItem = source.line();
+                BigDecimal total = submitted.merge(receiptItem.getReceiptItemId(), item.getQuantity(), BigDecimal::add);
+                checkReturnQuantity(returnBill, receiptItem, total, i + 1);
+                if (item.getUnitPrice() == null) item.setUnitPrice(receiptItem.getUnitPrice());
             }
+        }
+    }
+
+    private static void checkReturnQuantity(PurchaseReturn bill, PurchaseInboundItem line, BigDecimal qty, Integer lineNo) {
+        BigDecimal remaining = nvl(line.getQuantity()).subtract(nvl(line.getReturnedQuantity()));
+        if (Integer.valueOf(0).equals(bill.getStockEffect()) && "质检退货".equals(bill.getReturnType())) {
+            remaining = remaining.min(nvl(line.getRejectedQuantity()));
+        }
+        if (qty.compareTo(remaining) > 0) {
+            throw new BusinessException("第" + lineNo + "行退货数量超过可退数量，最大可退: " + remaining);
         }
     }
 
@@ -580,8 +572,9 @@ public class PurchaseReturnServiceImpl extends AbstractBillService<PurchaseRetur
             // 设置中心：允许单价为0校验（purchase.return.allow.zero.price）
             sysParamValidator.validateAllowZeroPrice("purchase.return.allow.zero.price", "采购退货单", item.getUnitPrice(), lineNo);
 
-            boolean negativeAllowed = sysConfigService.getBooleanValue("inventory.negative.allowed", false);
-            if (!negativeAllowed) {
+            // 质检拒收从未入库，不能用现有库存拦截自动退货。
+            if (!Integer.valueOf(0).equals(returnBill.getStockEffect())
+                    && !sysConfigService.getBooleanValue("inventory.negative.allowed", false)) {
                 List<com.erp.inventory.entity.Inventory> invList = inventoryService.getByMaterialAndStock(mat.getMaterialId(), returnBill.getStockId());
                 BigDecimal available = BigDecimal.ZERO;
                 for (com.erp.inventory.entity.Inventory inv : invList) {
@@ -656,6 +649,13 @@ public class PurchaseReturnServiceImpl extends AbstractBillService<PurchaseRetur
                 new QueryWrapper<PurchaseReturnItem>().eq("return_id", returnBill.getReturnId()).orderByAsc("line_no"));
         if (items == null) return;
         for (PurchaseReturnItem item : items) {
+            var source = PurchaseSourceLines.receipt(returnBill, item, purchaseInboundMapper,
+                    purchaseInboundItemMapper, true);
+            // 质检拒收已从入库数量中剔除，仅登记入库行退货，不能再次释放订单可入库数量。
+            PurchaseOrderItem orderLine = stockEffect && source != null
+                    ? PurchaseSourceLines.order(source.bill(), source.line(), purchaseOrderMapper,
+                            purchaseOrderItemMapper, true) : null;
+            if (source != null && increase) checkReturnQuantity(returnBill, source.line(), nvl(item.getQuantity()), item.getLineNo());
             Long stockId = returnBill.getStockId();
             Long materialId = item.getMaterialId();
             BigDecimal qty = item.getQuantity() != null ? item.getQuantity() : BigDecimal.ZERO;
@@ -673,9 +673,6 @@ public class PurchaseReturnServiceImpl extends AbstractBillService<PurchaseRetur
                             returnBill.getReturnNo(), "PURCHASE_RETURN",
                             "PurchaseReturn", returnBill.getReturnNo(), operator);
                 }
-                writebackReceiptReturnedQty(sourceNo(returnBill.getSourceBillNo(), item.getSourceBillNo()),
-                        item.getSourceRowNo(), qty, true);
-                writebackOrderReturnedQty(item, qty, true);
             } else {
                 if (stockEffect && stockId != null && materialId != null) {
                     // 回冲按审核时冻结的实际出库成本加回，避免用单据单价改写库存金额
@@ -688,9 +685,16 @@ public class PurchaseReturnServiceImpl extends AbstractBillService<PurchaseRetur
                             returnBill.getReturnNo(), "PURCHASE_RETURN_REVERSE",
                             "PurchaseReturn", returnBill.getReturnNo(), operator);
                 }
-                writebackReceiptReturnedQty(sourceNo(returnBill.getSourceBillNo(), item.getSourceBillNo()),
-                        item.getSourceRowNo(), qty, false);
-                writebackOrderReturnedQty(item, qty, false);
+            }
+            BigDecimal delta = increase ? qty : qty.negate();
+            if (source != null) {
+                PurchaseInboundItem line = source.line();
+                line.setReturnedQuantity(nvl(line.getReturnedQuantity()).add(delta).max(BigDecimal.ZERO));
+                purchaseInboundItemMapper.updateById(line);
+            }
+            if (orderLine != null) {
+                purchaseOrderService.updateTurnedQuantity(orderLine.getOrderId(), orderLine.getOrderItemId(),
+                        delta, "return");
             }
         }
         log.info("采购退货单{}影响: {} 操作人: {}", increase ? "生效" : "冲回", returnBill.getReturnNo(), operator);
@@ -730,71 +734,6 @@ public class PurchaseReturnServiceImpl extends AbstractBillService<PurchaseRetur
                 .set("updated_by", operator);
         update(uw);
         log.info("采购退货单重置草稿: {} 操作人: {}", returnBill.getReturnNo(), operator);
-    }
-
-    /** 来源单号：表头优先，缺失时取明细行来源单号（手动选来源单只写明细的场景） */
-    private static String sourceNo(String headNo, String itemNo) {
-        return (headNo != null && !headNo.isBlank()) ? headNo : itemNo;
-    }
-
-    /**
-     * 回写采购订单行「已退货数量」（2026-12-04）：
-     * 退货来源是入库明细 → 经入库单明细的 source_row_no 找源订单行；净入库与订单结案都依赖这个字段。
-     */
-    private void writebackOrderReturnedQty(PurchaseReturnItem item, BigDecimal qty, boolean increase) {
-        if (qty == null || qty.signum() <= 0) return;
-        try {
-            PurchaseInbound receipt = null;
-            if (item.getSourceId() != null) {
-                receipt = purchaseInboundMapper.selectById(item.getSourceId());
-            }
-            if (receipt == null && item.getSourceBillNo() != null && !item.getSourceBillNo().isBlank()) {
-                receipt = purchaseInboundMapper.selectOne(new QueryWrapper<PurchaseInbound>()
-                        .eq("receipt_no", item.getSourceBillNo()).last("LIMIT 1"));
-            }
-            if (receipt == null || receipt.getSourceBillNo() == null || receipt.getSourceBillNo().isBlank()) return;
-            PurchaseInboundItem receiptItem = null;
-            if (item.getSourceItemId() != null) {
-                receiptItem = purchaseInboundItemMapper.selectById(item.getSourceItemId());
-            }
-            if (receiptItem == null && item.getSourceRowNo() != null) {
-                receiptItem = purchaseInboundItemMapper.selectOne(new QueryWrapper<PurchaseInboundItem>()
-                        .eq("receipt_id", receipt.getReceiptId())
-                        .eq("line_no", item.getSourceRowNo()).last("LIMIT 1"));
-            }
-            if (receiptItem == null || receiptItem.getSourceRowNo() == null) return;
-            PurchaseOrder order = purchaseOrderMapper.selectOne(new QueryWrapper<PurchaseOrder>()
-                    .eq("order_no", receipt.getSourceBillNo()).last("LIMIT 1"));
-            if (order == null) return;
-            PurchaseOrderItem orderItem = purchaseOrderItemMapper.selectOne(new QueryWrapper<PurchaseOrderItem>()
-                    .eq("order_id", order.getOrderId())
-                    .eq("line_no", receiptItem.getSourceRowNo()).last("LIMIT 1"));
-            if (orderItem == null) return;
-            purchaseOrderService.updateTurnedQuantity(order.getOrderId(), orderItem.getOrderItemId(),
-                    increase ? qty : qty.negate(), "return");
-        } catch (Exception e) {
-            log.warn("回写采购订单已退货数量失败: 退货行={} 数量={} err={}", item.getReturnItemId(), qty, e.getMessage());
-        }
-    }
-
-    /** 回写采购入库单已退货数量 (increase=true 增加, false 减少) */
-    private void writebackReceiptReturnedQty(String receiptNo, Integer receiptLineNo, BigDecimal qty, boolean increase) {
-        if (receiptNo == null || receiptNo.isBlank() || receiptLineNo == null) return;
-        PurchaseInbound receipt = purchaseInboundMapper.selectOne(
-                new QueryWrapper<PurchaseInbound>().eq("receipt_no", receiptNo).last("LIMIT 1"));
-        if (receipt == null) return;
-        PurchaseInboundItem receiptItem = purchaseInboundItemMapper.selectOne(
-                new QueryWrapper<PurchaseInboundItem>()
-                        .eq("receipt_id", receipt.getReceiptId())
-                        .eq("line_no", receiptLineNo)
-                        .last("LIMIT 1"));
-        if (receiptItem == null) return;
-        BigDecimal current = receiptItem.getReturnedQuantity() != null ? receiptItem.getReturnedQuantity() : BigDecimal.ZERO;
-        BigDecimal newReturned = increase ? current.add(qty) : current.subtract(qty);
-        if (newReturned.compareTo(BigDecimal.ZERO) < 0) newReturned = BigDecimal.ZERO;
-        receiptItem.setReturnedQuantity(newReturned);
-        purchaseInboundItemMapper.updateById(receiptItem);
-        log.info("回写采购入库单已退货数量: 入库单={} 行={} {}后累计={}", receiptNo, receiptLineNo, increase ? "增加" : "减少", newReturned);
     }
 
     /** 取消: 草稿 → 已取消 */

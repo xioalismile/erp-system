@@ -381,10 +381,7 @@ public class SalePreReceiptServiceImpl extends com.erp.common.bill.AbstractBillS
     @Override
     @Transactional
     public void writeOff(Long id, List<SalePreReceiptItem> items) {
-        SalePreReceipt preReceipt = super.getById(id);
-        if (preReceipt == null) {
-            throw new BusinessException("预收款单不存在");
-        }
+        SalePreReceipt preReceipt = lockPreReceipt(id);
         if (preReceipt.getStatus() == null || preReceipt.getStatus() != 2) {
             throw new BusinessException("只有已生效状态可核销，当前状态: " + preReceipt.getStatus());
         }
@@ -408,7 +405,7 @@ public class SalePreReceiptServiceImpl extends com.erp.common.bill.AbstractBillS
         for (SalePreReceiptItem item : items) {
             item.setPreReceiptId(id);
             item.setCreateTime(LocalDateTime.now());
-            salePreReceiptItemMapper.insert(item);
+            if (salePreReceiptItemMapper.insert(item) != 1) throw new BusinessException("预收核销明细写入失败");
         }
         BigDecimal newUsedAmount = preReceipt.getUsedAmount() != null ? preReceipt.getUsedAmount() : BigDecimal.ZERO;
         newUsedAmount = newUsedAmount.add(totalWriteOffAmount);
@@ -419,7 +416,7 @@ public class SalePreReceiptServiceImpl extends com.erp.common.bill.AbstractBillS
             preReceipt.setStatus(3);
         }
         preReceipt.setUpdateTime(LocalDateTime.now());
-        baseMapper.updateById(preReceipt);
+        if (baseMapper.updateById(preReceipt) != 1) throw new BusinessException("预收款单已变化");
         log.info("核销预收款单: {} 核销金额: {}", preReceipt.getReceiptNo(), totalWriteOffAmount);
     }
 
@@ -531,30 +528,47 @@ public class SalePreReceiptServiceImpl extends com.erp.common.bill.AbstractBillS
         return "system";
     }
 
+    private SalePreReceipt lockPreReceipt(Long id) {
+        SalePreReceipt record = baseMapper.selectOne(new QueryWrapper<SalePreReceipt>()
+                .eq("id", id).last("FOR UPDATE"));
+        if (record == null) throw new BusinessException("预收款单不存在");
+        return record;
+    }
+
+    @Override
+    @Transactional
+    public void reverseReceiptOffset(Long id, Long receiptId, BigDecimal amount) {
+        SalePreReceipt preReceipt = lockPreReceipt(id);
+        // 原入账行 source_type 为空。同金额的多笔抵扣按收款单主键区分，每次只撤回一条。
+        SalePreReceiptItem offset = salePreReceiptItemMapper.selectOne(new QueryWrapper<SalePreReceiptItem>()
+                .eq("pre_receipt_id", id).eq("source_type", "payment_receipt")
+                .eq("source_id", receiptId).eq("amount", amount)
+                .orderByAsc("id").last("LIMIT 1 FOR UPDATE"));
+        if (offset == null || salePreReceiptItemMapper.deleteById(offset.getId()) != 1) {
+            throw new BusinessException("找不到该收款单对应的预收抵扣，请先对账");
+        }
+        reverseAmount(preReceipt, amount);
+    }
+
     @Override
     @Transactional
     public void reverseWriteOff(Long id, BigDecimal amount) {
-        SalePreReceipt preReceipt = super.getById(id);
-        if (preReceipt == null) {
-            throw new BusinessException("预收款单不存在");
+        if (amount == null || amount.signum() <= 0) return;
+        reverseAmount(lockPreReceipt(id), amount);
+    }
+
+    private void reverseAmount(SalePreReceipt preReceipt, BigDecimal amount) {
+        BigDecimal used = preReceipt.getUsedAmount();
+        if (amount == null || amount.signum() <= 0 || used == null || used.compareTo(amount) < 0) {
+            throw new BusinessException("预收款已核销金额不足，不能冲回");
         }
-        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
-            return;
-        }
-        BigDecimal used = preReceipt.getUsedAmount() == null ? BigDecimal.ZERO : preReceipt.getUsedAmount();
         BigDecimal newUsed = used.subtract(amount);
-        if (newUsed.compareTo(BigDecimal.ZERO) < 0) {
-            newUsed = BigDecimal.ZERO;
-        }
         preReceipt.setUsedAmount(newUsed);
         preReceipt.setRemainAmount(preReceipt.getAmount().subtract(newUsed));
-        // 核销完(3)回退到已生效(2)，恢复可继续核销
-        if (Integer.valueOf(3).equals(preReceipt.getStatus()) && newUsed.compareTo(BigDecimal.ZERO) > 0) {
-            preReceipt.setStatus(2);
-        }
+        // 包括恰好全部退回、已用金额归零的情况。
+        if (Integer.valueOf(3).equals(preReceipt.getStatus())) preReceipt.setStatus(2);
         preReceipt.setUpdateTime(LocalDateTime.now());
-        baseMapper.updateById(preReceipt);
-        log.info("反核销预收款单: {} 回减金额: {}", preReceipt.getReceiptNo(), amount);
+        if (baseMapper.updateById(preReceipt) != 1) throw new BusinessException("预收款单已变化");
     }
 
     @Override

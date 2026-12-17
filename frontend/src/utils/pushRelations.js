@@ -836,6 +836,7 @@ export const PUSH_RELATIONS = [
       sourceItemId: it.orderItemId,
       sourceBillType: '采购订单',
       sourceBillNo: srcDoc.orderNo,
+      sourceRowNo: it.lineNo,
       sourceLineNo: it.lineNo,
       sourceDocId: srcDoc.orderId,
       sourceType: 'buy'
@@ -925,6 +926,7 @@ export const PUSH_RELATIONS = [
       sourceItemId: it.receiptItemId,
       sourceBillType: '采购入库单',
       sourceBillNo: srcDoc.receiptNo,
+      sourceRowNo: it.lineNo,
       sourceLineNo: it.lineNo,
       sourceDocId: srcDoc.receiptId,
       sourceType: 'buy'

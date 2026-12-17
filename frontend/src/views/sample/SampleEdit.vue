@@ -426,7 +426,7 @@ import {
   saveCustomFieldValues,
   batchLoadCustomFieldValues,
   customFieldsToTableColumns,
-  remapItemIdsAfterSave,
+  saveDetailCustomFields,
 } from '@/composables/useCustomField'
 // 物料下拉的输入过滤 + 背景提示文字（通用件）
 import { filterMaterials, buildMaterialPlaceholder } from '@/utils/materialFilter'
@@ -888,24 +888,9 @@ async function onSave(silent, opts = {}) {
       }
       await saveCustomFieldValues('sample_order', form.sampleId, headerValues, headerFormulaFields.value)
     }
-    if (itemCustomFields.value.length > 0 && form.items && form.items.length > 0) {
-      try {
-        const fresh = await getSample(form.sampleId)
-        remapItemIdsAfterSave(form.items, (fresh && fresh.items) || [], 'itemId')
-      } catch (e) {
-        console.warn('[sample] 保存后刷新明细主键失败，明细级自定义字段可能挂到旧行', e)
-      }
-      const itemKeys = new Set(itemCustomFields.value.map(f => f.fieldKey))
-      for (let i = 0; i < form.items.length; i++) {
-        const row = form.items[i]
-        if (!row.itemId) continue
-        const values = {}
-        for (const key of itemKeys) {
-          if (key in row) values[key] = row[key]
-        }
-        await saveCustomFieldValues('sample_order_item', row.itemId, values)
-      }
-    }
+    await saveDetailCustomFields(() => getSample(form.sampleId),
+      { rows: form.items, fields: itemCustomFields.value, entity: 'sample_order_item', idField: 'itemId' }
+    )
     triggerListRefresh('/sample/samples')
     if (!silent) ElMessage.success(tt('保存成功'))
 

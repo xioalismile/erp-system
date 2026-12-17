@@ -29,3 +29,64 @@ export function calcTaxAmountByGross ({ amount, gross, taxRate = 0, inclusive = 
   if (!inclusive) return Number((amt * Number(taxRate || 0) / 100).toFixed(2))
   return Number((Number(gross || 0) - amt).toFixed(2))
 }
+
+// 销售、采购订单服务都先对行金额按 HALF_UP 取分，再折扣、计税和汇总。
+// 输入可能是小数或科学计数法。把十进制拆成整数比值，避免二进制浮点在 1.005 等边界向下偏移。
+function decimalRatio(value) {
+  // 字符串单价可能有 18 位有效数字，先转 Number 会在取分之前丢掉尾数。
+  const text = String(value ?? 0).trim()
+  const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i.exec(text)
+  if (!match || (!match[2] && !match[3]) || !Number.isFinite(Number(text))) return [BigInt(0), BigInt(1)]
+  const [, sign, whole, fraction = '', exponent = '0'] = match
+  const scale = fraction.length - Number(exponent)
+  if (Math.abs(scale) > 1000 || whole.length + fraction.length > 1000) return [BigInt(0), BigInt(1)]
+  const digits = BigInt(sign + whole + fraction)
+  const factor = BigInt(10) ** BigInt(Math.abs(scale))
+  return scale >= 0 ? [digits, factor] : [digits * factor, BigInt(1)]
+}
+
+function halfUp(numerator, denominator) {
+  if (denominator <= 0) return BigInt(0)
+  if (numerator < 0) return -halfUp(-numerator, denominator)
+  return (numerator + denominator / BigInt(2)) / denominator
+}
+
+function formatCents(cents) {
+  const digits = String(cents < 0 ? -cents : cents).padStart(3, '0')
+  return (cents < 0 ? '-' : '') + digits.slice(0, -2) + '.' + digits.slice(-2)
+}
+
+export function orderLineAmounts({ unitPrice, quantity, taxRate, discountRate }, { inclusive, noTax }) {
+  const [price, priceScale] = decimalRatio(unitPrice)
+  const [qty, qtyScale] = decimalRatio(quantity)
+  const [tax, taxScale] = decimalRatio(taxRate)
+  const [discount, discountScale] = decimalRatio(discountRate)
+  const hundred = BigInt(100)
+  const million = BigInt(1000000)
+  const gross = price * qty * hundred
+  const scale = priceScale * qtyScale
+  const taxFactor = million + halfUp(tax * million, taxScale * hundred)
+  const original = inclusive && !noTax
+    ? halfUp(gross * million, scale * taxFactor)
+    : halfUp(gross, scale)
+  const discountAmount = halfUp(original * discount, hundred * discountScale)
+  const amount = original - discountAmount
+  let taxAmount = BigInt(0)
+  if (!noTax) {
+    taxAmount = inclusive
+      ? halfUp(halfUp(gross, scale) * (hundred * discountScale - discount), hundred * discountScale) - amount
+      : halfUp(amount * tax, hundred * taxScale)
+  }
+  return {
+    discountAmount: formatCents(discountAmount),
+    amount: formatCents(amount),
+    taxAmount: formatCents(taxAmount),
+    netAmount: formatCents(amount + taxAmount)
+  }
+}
+
+export function convertOrderAmount(amount, exchangeRate) {
+  const [money, scale] = decimalRatio(amount)
+  const [rate, rateScale] = decimalRatio(exchangeRate)
+  return formatCents(halfUp(money * rate * BigInt(100), scale * rateScale))
+}

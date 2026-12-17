@@ -472,6 +472,16 @@ public class SaleOrderServiceImpl
                 }
             }
             BigDecimal qty = item.getQuantity() != null ? item.getQuantity() : BigDecimal.ZERO;
+            // 草稿允许暂存未完成的输入。提交前必须拒绝会使 calculateItemAmount 跳过重算的值。
+            if (nvl(item.getUnitPrice()).signum() < 0) {
+                throw new BusinessException("第" + lineNo + "行单价不能为负数");
+            }
+            if (nvl(item.getDiscountRate()).signum() < 0 || nvl(item.getDiscountRate()).compareTo(HUNDRED) > 0) {
+                throw new BusinessException("第" + lineNo + "行折扣率必须在 0 到 100 之间");
+            }
+            if (nvl(item.getTaxRate()).signum() < 0 || nvl(item.getTaxRate()).compareTo(HUNDRED) > 0) {
+                throw new BusinessException("第" + lineNo + "行税率必须在 0 到 100 之间");
+            }
             if (qty.compareTo(BigDecimal.ZERO) <= 0) {
                 String matCode = mat != null ? mat.getMaterialCode() : "物料";
                 throw new BusinessException("第" + lineNo + "行[" + matCode + "]数量必须大于 0");
@@ -526,6 +536,9 @@ public class SaleOrderServiceImpl
                     throw new BusinessException(getBillTypeLabel() + "[" + existing.getOrderNo() + "]已完结，不能修改");
                 }
                 int num = BillStatusUtils.toNumber(existing.getStatus());
+                if (num == BillStatusEnum.PENDING.getCode()) {
+                    throw new BusinessException("待审核的销售订单不可直接修改，请先处理审批");
+                }
                 if (num == BillStatusEnum.APPROVED.getCode()) {
                     throw new BusinessException("已生效的" + getBillTypeLabel() + "不可直接修改，请先重置草稿");
                 }
@@ -630,13 +643,7 @@ public class SaleOrderServiceImpl
         // 自动下推生成的订单与人工建单走同一套状态机：重置草稿不做额外拦截，
         // 下游引用校验（已生效的销售出库/发票/工单等）由基类统一执行。
         super.reverseApprove(id, operator);
-        // 显式置空 approved_by/approved_at：MyBatis-Plus 默认忽略 null，基类 setApprovedBy(null)+updateById 不会清旧值。
-        // 否则「人工审核通过 → 重置草稿 → 免审批再提交」后仍显示上一次的真人审核人（与采购订单等其余单据同一口径）。
-        UpdateWrapper<SaleOrder> uw = new UpdateWrapper<>();
-        uw.eq("order_id", id)
-                .set("approved_by", null)
-                .set("approved_at", null);
-        update(uw);
+        // 审核字段由基类 clearColumns 统一显式置空。
     }
 
     /** 兼容旧 close：status→"已关闭"的旧语义不再用，改为内部走 close→close_status=1 结案 */
@@ -983,11 +990,18 @@ public class SaleOrderServiceImpl
         if (item.getUnitId() != null) { UnitOfMeasure u = unitOfMeasureService.getById(item.getUnitId()); if (u != null) item.setUnit(u.getUnitName()); }
     }
 
+    private void requireOrderItem(Long orderId, Long orderItemId) {
+        SaleOrderItem item = itemMapper.selectById(orderItemId);
+        if (item == null) throw new BusinessException("订单明细不存在");
+        if (orderId == null || !orderId.equals(item.getOrderId())) {
+            throw new BusinessException("销售订单明细不属于指定订单");
+        }
+    }
+
     @Override
     @Transactional
     public void updateTurnedQuantity(Long orderId, Long orderItemId, BigDecimal quantity, String turnType) {
-        SaleOrderItem item = itemMapper.selectById(orderItemId);
-        if (item == null) throw new BusinessException("订单明细不存在");
+        requireOrderItem(orderId, orderItemId);
         BigDecimal currentQty = quantity != null ? quantity : BigDecimal.ZERO;
         String column;
         switch (turnType) {
@@ -1000,7 +1014,7 @@ public class SaleOrderServiceImpl
         }
         // 原子累加：避免并发审核时读-改-写丢更新（2026-12-03）
         itemMapper.update(null, new UpdateWrapper<SaleOrderItem>()
-                .eq("order_item_id", orderItemId)
+                .eq("order_id", orderId).eq("order_item_id", orderItemId)
                 .setSql(column + " = COALESCE(" + column + ", 0) + (" + currentQty.toPlainString() + ")"));
         // 【2026-10-14 完结口径可配置】明细结案判定不再写死"只看发货"，统一走
         // recalcOrderCloseStatus 按「销售订单状态设置」三模式整单重算（设置中心 → 销售参数）：
@@ -1014,13 +1028,12 @@ public class SaleOrderServiceImpl
     @Override
     @Transactional
     public void updateTurnedInvoiceAmount(Long orderId, Long orderItemId, BigDecimal amountDelta) {
-        SaleOrderItem item = itemMapper.selectById(orderItemId);
-        if (item == null) throw new BusinessException("订单明细不存在");
+        requireOrderItem(orderId, orderItemId);
         BigDecimal delta = amountDelta != null ? amountDelta : BigDecimal.ZERO;
         if (delta.signum() == 0) return;
         // 原子累加并封底 0，避免并发发票审核丢金额（2026-12-03）
         itemMapper.update(null, new UpdateWrapper<SaleOrderItem>()
-                .eq("order_item_id", orderItemId)
+                .eq("order_id", orderId).eq("order_item_id", orderItemId)
                 .setSql("turned_invoice_amount = GREATEST(COALESCE(turned_invoice_amount, 0) + ("
                         + delta.toPlainString() + "), 0)"));
         recalcOrderCloseStatus(orderId);
@@ -1353,7 +1366,7 @@ public class SaleOrderServiceImpl
         if (order == null) {
             throw new BusinessException("销售订单不存在");
         }
-        if (!"已生效".equals(order.getApprovalStatus())) {
+        if (!BillStatusUtils.isApprovedClass(order.getStatus()) || !"已生效".equals(order.getApprovalStatus())) {
             throw new BusinessException("只有已生效的销售订单才能下推");
         }
         // 【2026-10-14 下推联动】已完结（已结案）订单不允许再下推：前端按钮隐藏，此处兜底拦截
@@ -1553,7 +1566,7 @@ public class SaleOrderServiceImpl
         if (order == null) {
             throw new BusinessException("销售订单不存在");
         }
-        if (!"已生效".equals(order.getApprovalStatus())) {
+        if (!BillStatusUtils.isApprovedClass(order.getStatus()) || !"已生效".equals(order.getApprovalStatus())) {
             throw new BusinessException("只有已生效的销售订单才能下推");
         }
         // 【2026-10-14 下推联动】已完结（已结案）订单不允许再下推：前端按钮隐藏，此处兜底拦截
@@ -1565,17 +1578,8 @@ public class SaleOrderServiceImpl
             throw new BusinessException("销售订单无明细，无法下推");
         }
 
-        // 物料主数据暂无默认供应商字段，统一使用默认供应商（ID=1）
-        // 后续可在物料档案新增"默认供应商"字段后改为按供应商分组生成多张采购订单
-        Long supplierId = 1L;
-        String supplierName = "默认供应商";
-        List<SaleOrderItem> groupedItems = orderItems;
-
         PurchaseOrder po = new PurchaseOrder();
-        po.setOrderNo(purchaseOrderService.generateOrderNo());
         po.setOrderDate(LocalDate.now());
-        po.setSupplierId(supplierId);
-        po.setSupplierName(supplierName);
         po.setBuyerId(order.getSalerId());
         po.setCurrencyId(order.getCurrencyId() != null ? order.getCurrencyId() : 1L);
         po.setExchangeRate(order.getExchangeRate() != null ? order.getExchangeRate() : BigDecimal.ONE);
@@ -1597,7 +1601,7 @@ public class SaleOrderServiceImpl
 
         List<PurchaseOrderItem> poItems = new ArrayList<>();
         int lineNo = 1;
-        for (SaleOrderItem oi : groupedItems) {
+        for (SaleOrderItem oi : orderItems) {
             if (oi.getMaterialId() == null) continue;
             BigDecimal orderedQty = nvl(oi.getQuantity());
             // 已下推采购数量（未作废/未取消的采购订单行），按剩余量下推，防止改小采购单后重复全量下推（2026-12-03）
@@ -1649,6 +1653,20 @@ public class SaleOrderServiceImpl
             throw new BusinessException("销售订单明细没有有效物料，无法下推");
         }
 
+        // 此接口只返回一张采购订单。已足量下推的行不参与本次供应商判定。
+        Map<Long, Material> materials = new java.util.HashMap<>();
+        for (PurchaseOrderItem item : poItems) {
+            Material material = materials.computeIfAbsent(item.getMaterialId(), materialService::getById);
+            if (material == null || material.getDefaultSupplierId() == null) {
+                throw new BusinessException("销售订单第" + item.getSourceLineNo() + "行物料未设置默认供应商，请先核对物料档案");
+            }
+            if (po.getSupplierId() != null && !po.getSupplierId().equals(material.getDefaultSupplierId())) {
+                throw new BusinessException("待采购物料的默认供应商不同，不能合为一张采购订单，请按供应商分别采购");
+            }
+            po.setSupplierId(material.getDefaultSupplierId());
+            po.setSupplierName(material.getDefaultSupplierName());
+        }
+        po.setOrderNo(purchaseOrderService.generateOrderNo());
         po.setTotalAmount(totalAmount);
         po.setTaxAmount(taxAmount);
         po.setNetAmount(netAmount);

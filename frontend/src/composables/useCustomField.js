@@ -3,6 +3,8 @@
  * 用于业务表单（BaseEdit）加载自定义字段定义和值，并把字段定义转换为 BaseEdit 的 sections 格式
  */
 import { ref } from 'vue'
+import { persistDetailFields } from '@/utils/savedItemIds'
+export { remapItemIdsAfterSave } from '@/utils/savedItemIds'
 import {
   listEnabledDefinition,
   getFieldValues,
@@ -162,40 +164,9 @@ export async function saveCustomFieldValues(entityType, entityId, values, formul
   }
 }
 
-/**
- * 单据保存后，把明细行的主键重新对齐到"保存后的新主键"。
- *
- * 【为什么必须有这个函数 / 2026-09-22 实锤 bug】
- * 单据的更新接口走的是"明细先删后插"（见《防复发坑记录》1.1：主表与明细一起落库、
- * 更新时先删旧明细再插新明细），所以**每次保存明细行的主键都会变**（实测 506 → 507）。
- * 而编辑页在保存完主表后，才去写"明细级自定义字段"，此时若仍用保存前抓到的旧主键，
- * 值就会挂到一个**已被删除的明细行**上 →
- *   - 编辑页再次打开读不到（按当前主键批量查值）
- *   - 各类报表（一行 = 一条明细）也永远读不到该值，表现为"自定义字段那一列空白"
- * 历史库里大量孤儿值（如 sale_order_item 的 entity_id=447/453/21）就是这么攒出来的。
- *
- * 对齐口径：优先按行号 lineNo 匹配（后端按 line_no 排序返回），行号缺失时退化为按下标匹配
- * —— 因为提交时已按"有物料的行"过滤，前后顺序一致，下标匹配是安全的。
- *
- * @param {Array} rows      页面上的明细行（会被就地改主键）
- * @param {Array} freshItems 保存后从详情接口重新取回的明细行
- * @param {string} idField  该单据明细主键的字段名（如 orderItemId / receiptItemId）
- */
-export function remapItemIdsAfterSave(rows, freshItems, idField) {
-  if (!Array.isArray(rows) || !Array.isArray(freshItems) || !idField) return
-  const byLine = new Map()
-  freshItems.forEach((it, i) => byLine.set(String(it.lineNo !== undefined && it.lineNo !== null ? it.lineNo : i + 1), it))
-  rows.forEach((row, i) => {
-    const key = String(row.lineNo !== undefined && row.lineNo !== null ? row.lineNo : i + 1)
-    const hit = byLine.get(key) || freshItems[i]
-    if (!hit) return
-    const newId = hit[idField] !== undefined && hit[idField] !== null ? hit[idField] : hit.id
-    if (newId === undefined || newId === null) return
-    row[idField] = newId
-    // 清掉历史遗留的错误键：各页普遍写成 `row.itemId || row.<idField>`，
-    // 只要 itemId 还在，它就会继续盖住正确的新主键 → 必须删掉
-    if (idField !== 'itemId') delete row.itemId
-  })
+/** 明细 ID 和自定义字段写入必须全部成功，外层保存流程才能继续提交。 */
+export async function saveDetailCustomFields(load, ...groups) {
+  await persistDetailFields(load, groups, saveCustomFieldValues)
 }
 
 /**

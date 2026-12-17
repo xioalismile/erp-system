@@ -379,6 +379,9 @@ public class PurchaseOrderServiceImpl
                     throw new BusinessException(getBillTypeLabel() + "[" + existing.getOrderNo() + "]已完结，不能修改");
                 }
                 int num = BillStatusUtils.toNumber(existing.getStatus());
+                if (num == BillStatusEnum.PENDING.getCode()) {
+                    throw new BusinessException("待审核的采购订单不可直接修改，请先处理审批");
+                }
                 if (num == BillStatusEnum.APPROVED.getCode()) {
                     throw new BusinessException("已生效的采购订单不可直接修改，请先重置草稿");
                 }
@@ -765,6 +768,9 @@ public class PurchaseOrderServiceImpl
     public void updateTurnedQuantity(Long orderId, Long orderItemId, BigDecimal quantity, String turnType) {
         PurchaseOrderItem item = itemMapper.selectById(orderItemId);
         if (item == null) throw new BusinessException("采购订单明细不存在");
+        if (orderId == null || !orderId.equals(item.getOrderId())) {
+            throw new BusinessException("采购订单明细不属于指定订单");
+        }
         BigDecimal currentQty = quantity != null ? quantity : BigDecimal.ZERO;
         switch (turnType) {
             case "input":

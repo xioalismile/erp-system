@@ -1,6 +1,7 @@
 package com.erp.finance.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -17,6 +18,7 @@ import com.erp.serialno.service.SysSerialNoConfigService;
 import com.erp.finance.entity.AccountsPayable;
 import com.erp.finance.entity.AccountsReceivable;
 import com.erp.finance.entity.BillWriteoffDetail;
+import com.erp.finance.service.SaleOrderReceiptPosting.Part;
 import com.erp.finance.entity.PaymentReceipt;
 import com.erp.finance.entity.PaymentReceiptItem;
 import com.erp.finance.entity.PaymentVoucher;
@@ -785,14 +787,19 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
 
     // ========== 收款记录 ==========
 
+    private PaymentReceipt lockReceipt(Long id) {
+        if (id == null) throw new BusinessException("收款记录 ID 不能为空");
+        return receiptMapper.selectOne(new QueryWrapper<PaymentReceipt>().eq("receipt_id", id).last("FOR UPDATE"));
+    }
+
     @Override
     @Transactional
     public PaymentReceipt createReceipt(PaymentReceipt receipt) {
         // 提成兜底计算（2026-10-16）：行提成/表头不含税/表头提成统一重算（前端实时算+后端兜底，两处同口径）
         applyReceiptCommissionCalc(receipt);
-        // 编辑已存在的单据 → 更新；否则新增
-        if (receipt.getReceiptId() != null && receiptMapper.selectById(receipt.getReceiptId()) != null) {
-            PaymentReceipt existing = receiptMapper.selectById(receipt.getReceiptId());
+        if (receipt.getReceiptId() != null) {
+            PaymentReceipt existing = lockReceipt(receipt.getReceiptId());
+            if (existing == null) throw new BusinessException("收款单已不存在，请刷新后重试");
             String est = existing.getStatus();
             if (!"草稿".equals(est) && !"DRAFT".equals(est)) {
                 throw new BusinessException("只有草稿状态可修改，当前状态: " + est);
@@ -800,6 +807,9 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
             if (existing.getCloseStatus() != null && existing.getCloseStatus() == 1) {
                 throw new BusinessException("收款单[" + existing.getReceiptNo() + "]已结案，不能修改");
             }
+            receipt.setStatus(existing.getStatus());
+            receipt.setApprovalStatus(existing.getApprovalStatus());
+            receipt.setCloseStatus(existing.getCloseStatus());
             receiptMapper.updateById(receipt);
             saveReceiptItems(receipt.getReceiptId(), receipt.getItems());
             saveWriteoffDetails("收款单", receipt.getReceiptId(), receipt.getReceiptNo(), receipt.getWriteOffItems());
@@ -809,12 +819,12 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
             receipt.setReceiptNo(generateReceiptNo());
         }
         // 保存即草稿；是否需要审批由「提交」时校验（submitReceipt）
-        if (receipt.getStatus() == null || receipt.getStatus().isBlank()) receipt.setStatus("草稿");
-        // 草稿态单据的审批状态只能是"草稿"（前端表单会送空串，"待审核"只在提交后出现）
-        if (receipt.getApprovalStatus() == null || receipt.getApprovalStatus().isBlank()
-                || ("草稿".equals(receipt.getStatus()) && "待审核".equals(receipt.getApprovalStatus()))) {
-            receipt.setApprovalStatus("草稿");
-        }
+        // 确认只能经过审核入口，不能由草稿表单带入已确认状态。
+        receipt.setStatus("草稿");
+        receipt.setApprovalStatus("草稿");
+        receipt.setCloseStatus(0);
+        receipt.setApprovedAt(null);
+        receipt.setApprovedBy(null);
         if (receipt.getReceiptDate() == null) receipt.setReceiptDate(LocalDate.now());
         if (receipt.getExchangeRate() == null) receipt.setExchangeRate(BigDecimal.ONE);
         if (receipt.getDiscountAmount() == null) receipt.setDiscountAmount(BigDecimal.ZERO);
@@ -1035,18 +1045,35 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
     }
 
     /** 某来源单/来源明细行已生效的核销金额（销售出库单、销售发票没有已收列，只能按核销明细反算） */
+    private List<BillWriteoffDetail> settledSourceDetails(String sourceType, Long sourceId) {
+        return billWriteoffDetailMapper.selectList(new QueryWrapper<BillWriteoffDetail>()
+                .eq("bill_type", "收款单").eq("source_type", sourceType).eq("source_id", sourceId)
+                .eq("settled_qty", "已冲销").gt("writeoff_amount", 0));
+    }
+
+    /** 展开出库/发票的整单分摊供选单、下推与再次收款共用。按行求和就是单头金额，不能再叠加单头。 */
+    private Map<Long, BigDecimal> sourceShares(BillWriteoffDetail d) {
+        if (d.getSourceItemId() != null || d.getOrderItemAllocations() == null
+                || !("销售发票".equals(d.getSourceType()) || "销售出库单".equals(d.getSourceType()))) {
+            return Collections.singletonMap(d.getSourceItemId(), money(d.getWriteoffAmount()));
+        }
+        Map<Long, BigDecimal> shares = new LinkedHashMap<>();
+        for (var part : SaleOrderReceiptPosting.readParts(d.getOrderItemAllocations())) {
+            if (shares.putIfAbsent(part.sourceItemId(), part.amount()) != null) {
+                throw new BusinessException("核销分摊包含重复的来源行");
+            }
+        }
+        if (shares.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add).compareTo(d.getWriteoffAmount()) != 0) {
+            throw new BusinessException("核销分摊与原金额不符，请先对账");
+        }
+        return shares;
+    }
+
     private BigDecimal writtenOffAmount(String sourceType, Long sourceId, Long sourceItemId) {
-        QueryWrapper<BillWriteoffDetail> q = new QueryWrapper<BillWriteoffDetail>()
-                .eq("bill_type", "收款单")
-                .eq("source_type", sourceType)
-                .eq("source_id", sourceId)
-                .eq("settled_qty", "已冲销")
-                .gt("writeoff_amount", 0);
-        if (sourceItemId == null) q.isNull("source_item_id");
-        else q.eq("source_item_id", sourceItemId);
-        List<BillWriteoffDetail> list = billWriteoffDetailMapper.selectList(q);
         BigDecimal sum = BigDecimal.ZERO;
-        if (list != null) for (BillWriteoffDetail d : list) sum = sum.add(money(d.getWriteoffAmount()));
+        for (var d : settledSourceDetails(sourceType, sourceId)) {
+            sum = sum.add(sourceItemId == null ? money(d.getWriteoffAmount()) : money(sourceShares(d).get(sourceItemId)));
+        }
         return sum;
     }
 
@@ -1067,12 +1094,14 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
         List<Map<String, Object>> out = new ArrayList<>();
         if (list == null) return out;
         for (BillWriteoffDetail d : list) {
-            Map<String, Object> m = new HashMap<>();
-            m.put("sourceType", d.getSourceType());
-            m.put("sourceId", d.getSourceId());
-            m.put("sourceItemId", d.getSourceItemId());
-            m.put("amount", money(d.getWriteoffAmount()));
-            out.add(m);
+            sourceShares(d).forEach((itemId, amount) -> {
+                Map<String, Object> m = new HashMap<>();
+                m.put("sourceType", d.getSourceType());
+                m.put("sourceId", d.getSourceId());
+                m.put("sourceItemId", itemId);
+                m.put("amount", amount);
+                out.add(m);
+            });
         }
         return out;
     }
@@ -1183,7 +1212,7 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
     @Override
     @Transactional
     public void submitReceipt(Long id, String submittedBy) {
-        PaymentReceipt receipt = receiptMapper.selectById(id);
+        PaymentReceipt receipt = lockReceipt(id);
         if (receipt == null) throw new BusinessException("收款单不存在");
         String st = receipt.getStatus();
         if (!"草稿".equals(st) && !"DRAFT".equals(st) && !"待确认".equals(st)) {
@@ -1298,7 +1327,7 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
     @Override
     @Transactional
     public void confirmReceipt(Long id, String confirmedBy) {
-        PaymentReceipt receipt = receiptMapper.selectById(id);
+        PaymentReceipt receipt = lockReceipt(id);
         if (receipt == null) throw new BusinessException("收款记录不存在");
         // 审批引擎防护：已有进行中的审批任务时禁止绕过引擎直审
         // （由引擎回调 onApprovalApproved 触发的审核不受影响：引擎会先把任务置为已通过再回写单据）
@@ -1366,8 +1395,13 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
     /** 收款金额校验：核销需求 ≤ 实收现金 + 预收款冲抵 */
     private void validateReceiptAmount(PaymentReceipt receipt) {
         BigDecimal[] a = receiptAmounts(receipt);
+        if (receipt.getWriteOffItems() != null && receipt.getWriteOffItems().stream()
+                .anyMatch(d -> money(d.getWriteoffAmount()).signum() < 0)) {
+            throw new BusinessException("核销金额不能为负数，请通过原单冲回");
+        }
+        if (a[1].compareTo(a[2]) > 0) throw new BusinessException("预收抵扣不能超过本次应核销金额");
         BigDecimal available = a[0].add(a[1]);
-        if (a[2].compareTo(available.add(new BigDecimal("0.01"))) > 0) {
+        if (a[2].compareTo(available) > 0) {
             throw new BusinessException(String.format(
                     "核销金额超过收款可用金额：可用(实收%.2f + 预收冲抵%.2f)=%.2f，需核销%.2f",
                     a[0], a[1], available, a[2]));
@@ -1434,12 +1468,11 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
             d.setBillId(billId);
             d.setBillNo(billNo);
             if (d.getWriteoffDate() == null) d.setWriteoffDate(LocalDate.now());
-            if (d.getSettledQty() == null || d.getSettledQty().isBlank()) d.setSettledQty("未冲销");
+            // 此入口只重建草稿明细，核销标志、时间和原分配必须由确认事务写入。
+            d.setSettledQty("未冲销");
+            d.setSettledAt(null);
+            d.setOrderItemAllocations(null);
             if (d.getWaiveRemainder() == null) d.setWaiveRemainder(0);
-            // 已冲销的行保留冲销时间（避免重存后丢失）
-            if ("已冲销".equals(d.getSettledQty()) && d.getSettledAt() == null) {
-                d.setSettledAt(java.time.LocalDateTime.now());
-            }
             billWriteoffDetailMapper.insert(d);
         }
     }
@@ -1489,7 +1522,7 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
                 new QueryWrapper<BillWriteoffDetail>().eq("bill_type", "收款单").eq("bill_id", receipt.getReceiptId()));
         if (details == null || details.isEmpty()) return;
         for (BillWriteoffDetail d : details) {
-            applyWriteoffDetail(d, operator);
+            applyWriteoffDetail(d, operator, receipt);
         }
     }
 
@@ -1497,13 +1530,15 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
      * 执行单行核销（收款单/付款单通用）：已冲销的行跳过（幂等，避免重复核销）；
      * waive_remainder=1 时对来源单做"余数不收"结案（不再纳入后续收/付款候选）。
      */
-    private void applyWriteoffDetail(BillWriteoffDetail d, String operator) {
+    private void applyWriteoffDetail(BillWriteoffDetail d, String operator, PaymentReceipt receipt) {
         BigDecimal amount = d.getWriteoffAmount() == null ? BigDecimal.ZERO : d.getWriteoffAmount();
         boolean isReceipt = !"付款单".equals(d.getBillType());
         if (amount.compareTo(BigDecimal.ZERO) > 0 && !"已冲销".equals(d.getSettledQty())) {
-            // 按来源单当前可核销余额封顶：防止重复核销/超核销把单据卡在草稿（如来源单已被其它单据核销完）
-            // 明细收款行（带来源明细行）按「行级未收余额」封顶（2026-10-12）
-            BigDecimal cap = sourceRemainingCapacity(d);
+            // 销售来源在各自单据锁内核对余额，不能静默截短核销金额。
+            boolean saleSource = isReceipt && ("销售订单".equals(d.getSourceType())
+                    || "销售出库单".equals(d.getSourceType()) || "销售发票".equals(d.getSourceType()));
+            boolean offset = isReceipt && "预收款单".equals(d.getSourceType());
+            BigDecimal cap = saleSource || offset ? amount : sourceRemainingCapacity(d.getSourceType(), d.getSourceId());
             BigDecimal apply = amount.min(cap);
             if (apply.compareTo(amount) < 0) {
                 log.warn("核销金额超出来源单可核销余额，按余额封顶: {}#{}(billId={}) 申请={} 可用={}",
@@ -1513,6 +1548,13 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
                 if (isReceipt) {
                     switch (d.getSourceType()) {
                         case "预收款单":
+                            SalePreReceipt pre = salePreReceiptService.getOne(new QueryWrapper<SalePreReceipt>()
+                                    .eq("id", d.getSourceId()).last("FOR UPDATE"));
+                            if (pre == null || receipt.getCustomerId() == null
+                                    || !receipt.getCustomerId().equals(pre.getCustomerId())) {
+                                throw new BusinessException("预收款单不存在或与收款客户不匹配");
+                            }
+                            // writeOff 在同一事务按锁住的余额全额抵扣，余额不足时整笔回滚。
                             SalePreReceiptItem item = new SalePreReceiptItem();
                             item.setSourceId(d.getBillId());
                             item.setSourceNo(d.getBillNo());
@@ -1520,30 +1562,13 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
                             item.setAmount(apply);
                             salePreReceiptService.writeOff(d.getSourceId(), Collections.singletonList(item));
                             break;
-                        case "销售订单":
-                            // 明细收款（2026-10-12）：带来源明细行 → 行级已收 + 表头已收同步累加；否则整单汇总收款
-                            if (d.getSourceItemId() != null) {
-                                applySaleOrderItemWriteoff(d.getSourceItemId(), apply);
-                            } else {
-                                applySaleOrderWriteoff(d.getSourceId(), apply);
-                                // 【2026-10-14 完结口径可配置】汇总收款按订单行净额占比分摊到行级已收
-                                // （「销售发货+销售发票+收款单」完结模式按行级"已收金额 ≥ 行价税合计"判定）
-                                SaleOrder so4alloc = saleOrderService.getById(d.getSourceId());
-                                if (so4alloc != null) allocateOrderItemReceived(so4alloc, null, apply, true);
-                            }
-                            break;
                         case "应收单":
                             applyArWriteoff(d.getSourceId(), apply);
                             break;
+                        case "销售订单":
                         case "销售出库单":
                         case "销售发票":
-                            // 2026-11-28：出库单/发票本身没有「已收金额」列，但订单列表的“收款情况”需要看到。
-                            // 沿「发票→出库明细→订单明细」两跳回写订单已收，订单列表/完结口径即可同步。
-                            for (Map.Entry<Long, BigDecimal> e : splitReceiptToOrderItems(d, apply).entrySet()) {
-                                applySaleOrderItemWriteoff(e.getKey(), e.getValue());
-                            }
-                            log.info("收款核销{}: 来源单#{} 明细行={} 本次={}",
-                                    d.getSourceType(), d.getSourceId(), d.getSourceItemId(), apply);
+                            postReceiptOrders(receipt, d, apply, false);
                             break;
                         case "售后维修单":
                             // 维修单无已收列：核销事实以 bill_writeoff_detail 为准，不回写来源单
@@ -1580,193 +1605,165 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
         if (d.getWaiveRemainder() != null && d.getWaiveRemainder() == 1) {
             waiveSourceRemainder(d.getSourceType(), d.getSourceId(), operator);
         }
-        if (d.getWriteoffId() != null) billWriteoffDetailMapper.updateById(d);
+        if (d.getWriteoffId() != null && billWriteoffDetailMapper.updateById(d) != 1) {
+            throw new BusinessException("核销明细已变化，请刷新后重试");
+        }
     }
 
-    /**
-     * 来源单当前可核销余额（确认/冲销前校验用）：
-     * 预收款单/预付款单取 remain_amount 且状态必须为已生效(2)；销售订单取 未收金额；应收/应付单取 balance_amount。
-     * 返回 0 表示该来源单已无可核销额度（已被其它单据核销完/已作废），本次核销应跳过而非报错。
-     */
-    /** 单行核销的来源单可核销余额（2026-10-12）：明细收款行按「行级未收余额」封顶，其余按来源单余额 */
-    private BigDecimal sourceRemainingCapacity(BillWriteoffDetail d) {
-        if (d == null) return BigDecimal.ZERO;
-        if ("销售订单".equals(d.getSourceType()) && d.getSourceItemId() != null) {
-            try {
-                SaleOrderItem item = saleOrderItemMapper.selectById(d.getSourceItemId());
-                if (item == null) return BigDecimal.ZERO;
-                BigDecimal lineNet = item.getNetAmount() == null ? BigDecimal.ZERO : item.getNetAmount();
-                BigDecimal lineRec = item.getReceivedAmount() == null ? BigDecimal.ZERO : item.getReceivedAmount();
-                return lineNet.subtract(lineRec).max(BigDecimal.ZERO);
-            } catch (Exception ex) {
-                log.warn("取订单明细行可核销余额失败: 行ID={} err={}", d.getSourceItemId(), ex.getMessage());
-                return BigDecimal.ZERO;
-            }
-        }
-        // 销售出库单 / 销售发票：明细行可收余额 = 行价税合计 − 该行已生效核销金额
-        if (("销售出库单".equals(d.getSourceType()) || "销售发票".equals(d.getSourceType()))
-                && d.getSourceItemId() != null) {
-            try {
-                BigDecimal lineNet;
-                if ("销售出库单".equals(d.getSourceType())) {
-                    SaleDeliveryItem item = saleDeliveryItemMapper.selectById(d.getSourceItemId());
-                    if (item == null) return BigDecimal.ZERO;
-                    lineNet = item.getNetAmount() == null ? BigDecimal.ZERO : item.getNetAmount();
-                } else {
-                    SaleInvoiceItem item = saleInvoiceItemMapper.selectById(d.getSourceItemId());
-                    if (item == null) return BigDecimal.ZERO;
-                    lineNet = item.getNetAmount() == null ? BigDecimal.ZERO : item.getNetAmount();
-                }
-                BigDecimal written = writtenOffAmount(d.getSourceType(), d.getSourceId(), d.getSourceItemId());
-                return lineNet.subtract(written).max(BigDecimal.ZERO);
-            } catch (Exception ex) {
-                log.warn("取来源明细行可核销余额失败: {} 行ID={} err={}",
-                        d.getSourceType(), d.getSourceItemId(), ex.getMessage());
-                return BigDecimal.ZERO;
-            }
-        }
-        return sourceRemainingCapacity(d.getSourceType(), d.getSourceId());
-    }
+    /** 出库/发票按自己的行核销。订单只是其中一些行的上游，不能把手工行占比也摊进订单。 */
+    private record CashLine(Long id, BigDecimal net, String type, Long sourceId, Long sourceItemId) {}
 
-    /**
-     * 收款核销来源为出库单/发票时，把核销金额拆分到销售订单明细（2026-11-28 补）。
-     * 正常链路是「订单→出库→发票」，发票/出库明细的 source_item_id 指向出库明细，必须两跳回溯到订单明细。
-     * 无订单来源（手工出库/发票）返回空，保持原有只记核销明细的行为。
-     */
-    private Map<Long, BigDecimal> splitReceiptToOrderItems(BillWriteoffDetail d, BigDecimal amount) {
-        Map<Long, BigDecimal> shares = new LinkedHashMap<>();
-        if (d == null || amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) return shares;
+    private BigDecimal lockCashSource(PaymentReceipt receipt, BillWriteoffDetail d) {
+        if (d.getSourceId() == null) throw new BusinessException("收款来源缺失");
+        Long customer;
+        String status;
+        BigDecimal net;
         if ("销售出库单".equals(d.getSourceType())) {
-            if (d.getSourceItemId() != null) {
-                Long orderItemId = orderItemIdOfDeliveryItem(saleDeliveryItemMapper.selectById(d.getSourceItemId()));
-                if (orderItemId != null) shares.put(orderItemId, amount);
-                return shares;
+            SaleDelivery source = saleDeliveryService.getOne(new QueryWrapper<SaleDelivery>()
+                    .eq("delivery_id", d.getSourceId()).last("FOR UPDATE"));
+            if (source == null) throw new BusinessException("收款来源出库单不存在");
+            customer = source.getCustomerId();
+            status = source.getStatus();
+            net = source.getNetAmount();
+        } else {
+            SaleInvoice source = saleInvoiceService.getOne(new QueryWrapper<SaleInvoice>()
+                    .eq("invoice_id", d.getSourceId()).last("FOR UPDATE"));
+            if (source == null || (source.getIsRedInvoice() != null && source.getIsRedInvoice() == 1)) {
+                throw new BusinessException("收款来源发票不存在或为红字发票");
             }
-            List<SaleDeliveryItem> items = saleDeliveryItemMapper.selectList(
-                    new QueryWrapper<SaleDeliveryItem>().eq("delivery_id", d.getSourceId()));
-            List<Long> ids = new ArrayList<>();
-            List<BigDecimal> nets = new ArrayList<>();
-            if (items != null) {
-                for (SaleDeliveryItem it : items) {
-                    Long orderItemId = orderItemIdOfDeliveryItem(it);
-                    if (orderItemId != null) {
-                        ids.add(orderItemId);
-                        nets.add(it.getNetAmount() == null ? BigDecimal.ZERO : it.getNetAmount());
-                    }
+            customer = source.getCustomerId();
+            status = source.getStatus();
+            net = source.getNetAmount();
+        }
+        if (customer == null || !customer.equals(receipt.getCustomerId()) || !BillStatusUtils.isApprovedClass(status)) {
+            throw new BusinessException("收款来源未生效、已作废或与收款客户不匹配");
+        }
+        return money(net);
+    }
+
+    private List<CashLine> cashLines(BillWriteoffDetail d) {
+        if ("销售出库单".equals(d.getSourceType())) {
+            return saleDeliveryItemMapper.selectList(new QueryWrapper<SaleDeliveryItem>()
+                    .eq("delivery_id", d.getSourceId()).orderByAsc("line_no", "delivery_item_id").last("FOR UPDATE"))
+                    .stream().map(it -> new CashLine(it.getDeliveryItemId(), money(it.getNetAmount()),
+                            it.getSourceBillType(), it.getSourceId(), it.getSourceItemId())).toList();
+        }
+        return saleInvoiceItemMapper.selectList(new QueryWrapper<SaleInvoiceItem>()
+                .eq("invoice_id", d.getSourceId()).orderByAsc("line_no", "invoice_item_id").last("FOR UPDATE"))
+                .stream().map(it -> new CashLine(it.getInvoiceItemId(), money(it.getNetAmount()),
+                        it.getSourceBillType(), it.getSourceId(), it.getSourceItemId())).toList();
+    }
+
+    private Part toOrderPart(CashLine line, BigDecimal amount) {
+        String type = line.type();
+        Long bill = line.sourceId();
+        Long item = line.sourceItemId();
+        if (type != null && type.contains("销售出库")) {
+            SaleDeliveryItem delivery = item == null ? null : saleDeliveryItemMapper.selectById(item);
+            if (delivery == null || (bill != null && !bill.equals(delivery.getDeliveryId()))) {
+                throw new BusinessException("发票关联的出库明细不存在或不属于原出库单");
+            }
+            type = delivery.getSourceBillType();
+            bill = delivery.getSourceId();
+            item = delivery.getSourceItemId();
+        }
+        if (type == null || !type.contains("销售订单")) return new Part(null, null, amount, line.id());
+        SaleOrderItem row = item == null ? null : saleOrderItemMapper.selectById(item);
+        if (row == null || row.getOrderId() == null || (bill != null && !bill.equals(row.getOrderId()))) {
+            throw new BusinessException("来源订单行缺失或与来源订单不匹配");
+        }
+        return new Part(row.getOrderId(), item, amount, line.id());
+    }
+
+    private List<Part> linkedReceiptParts(PaymentReceipt receipt, BillWriteoffDetail d, BigDecimal amount, boolean reverse) {
+        List<Part> original = d.getOrderItemAllocations() == null ? null
+                : SaleOrderReceiptPosting.readParts(d.getOrderItemAllocations());
+        // 撤销只读当时核销的来源与分摊。原单后来改价、调序或作废，均不应挪走其他收款。
+        if (reverse && original != null) return original;
+
+        Map<Long, BigDecimal> paid = new HashMap<>();
+        if (!reverse) {
+            BigDecimal available = lockCashSource(receipt, d);
+            for (var row : settledSourceDetails(d.getSourceType(), d.getSourceId())) {
+                available = available.subtract(row.getWriteoffAmount());
+                sourceShares(row).forEach((key, value) -> paid.merge(key, value, BigDecimal::add));
+            }
+            if (available.compareTo(amount) < 0) throw new BusinessException("来源单余额不足，请核对整单及明细已收");
+        }
+        List<CashLine> rows = cashLines(d);
+        if (rows.isEmpty() && d.getSourceItemId() == null) {
+            if (original != null && original.stream().anyMatch(p -> p.sourceItemId() != null)) {
+                throw new BusinessException("原收款来源行已不存在");
+            }
+            if (reverse) throw new BusinessException("历史核销缺少原始来源行，请先对账");
+            return List.of(new Part(null, null, amount, null));
+        }
+        if (paid.containsKey(null)) throw new BusinessException("历史整单收款无法定位到来源行，请先对账");
+        if (reverse && d.getSourceItemId() == null && rows.size() > 1) {
+            throw new BusinessException("历史出库或发票收款缺少原分摊，无法确定冲回行，请先对账");
+        }
+
+        Map<Long, CashLine> byId = new LinkedHashMap<>();
+        Map<Long, BigDecimal> capacity = new LinkedHashMap<>();
+        for (CashLine row : rows) {
+            if (d.getSourceItemId() != null && !d.getSourceItemId().equals(row.id())) continue;
+            byId.put(row.id(), row);
+            capacity.put(row.id(), row.net().subtract(money(paid.get(row.id()))).max(BigDecimal.ZERO));
+        }
+        if (byId.isEmpty()) throw new BusinessException("来源明细不存在或与原单不匹配");
+        if (original != null) {
+            for (var part : original) {
+                if (money(capacity.get(part.sourceItemId())).compareTo(part.amount()) < 0) {
+                    throw new BusinessException("原出库或发票行余额不足，不能将该笔收款转到其他行");
                 }
             }
-            return allocateReceiptByNet(ids, nets, amount);
+            return original;
         }
-        if ("销售发票".equals(d.getSourceType())) {
-            if (d.getSourceItemId() != null) {
-                Long orderItemId = orderItemIdOfInvoiceItem(saleInvoiceItemMapper.selectById(d.getSourceItemId()));
-                if (orderItemId != null) shares.put(orderItemId, amount);
-                return shares;
-            }
-            List<SaleInvoiceItem> items = saleInvoiceItemMapper.selectList(
-                    new QueryWrapper<SaleInvoiceItem>().eq("invoice_id", d.getSourceId()));
-            List<Long> ids = new ArrayList<>();
-            List<BigDecimal> nets = new ArrayList<>();
-            if (items != null) {
-                for (SaleInvoiceItem it : items) {
-                    Long orderItemId = orderItemIdOfInvoiceItem(it);
-                    if (orderItemId != null) {
-                        ids.add(orderItemId);
-                        nets.add(it.getNetAmount() == null ? BigDecimal.ZERO : it.getNetAmount());
-                    }
-                }
-            }
-            return allocateReceiptByNet(ids, nets, amount);
+        if (reverse) return List.of(toOrderPart(byId.values().iterator().next(), amount));
+        if (capacity.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add).compareTo(amount) < 0) {
+            throw new BusinessException("来源行余额不足，请核对已收款明细");
         }
-        return shares;
+        var shares = allocateReceiptByNet(new ArrayList<>(capacity.keySet()), new ArrayList<>(capacity.values()), amount);
+        var parts = new ArrayList<Part>();
+        shares.forEach((id, value) -> parts.add(toOrderPart(byId.get(id), value)));
+        return parts;
     }
 
-    /** 出库明细 → 订单明细（仅当来源确为销售订单） */
-    private Long orderItemIdOfDeliveryItem(SaleDeliveryItem di) {
-        if (di == null || di.getSourceItemId() == null) return null;
-        String type = di.getSourceBillType();
-        if (type != null && type.contains("销售订单")) return di.getSourceItemId();
-        return null;
-    }
-
-    /** 发票明细 → 订单明细：直接订单来源，或经出库明细两跳回溯 */
-    private Long orderItemIdOfInvoiceItem(SaleInvoiceItem ii) {
-        if (ii == null || ii.getSourceItemId() == null) return null;
-        String type = ii.getSourceBillType();
-        if (type == null) return null;
-        if (type.contains("销售订单")) return ii.getSourceItemId();
-        if (type.contains("销售出库")) {
-            return orderItemIdOfDeliveryItem(saleDeliveryItemMapper.selectById(ii.getSourceItemId()));
-        }
-        return null;
-    }
-
-    /** 按明细行价税合计占比拆分收款金额（末行吃尾差） */
+    /** 逐行按价税合计分摊。前面各行的舍入合计不能超过实收，尾差留给最后一个正金额行。 */
     private Map<Long, BigDecimal> allocateReceiptByNet(List<Long> orderItemIds, List<BigDecimal> nets, BigDecimal amount) {
         Map<Long, BigDecimal> shares = new LinkedHashMap<>();
-        if (orderItemIds == null || orderItemIds.isEmpty()) return shares;
+        if (orderItemIds == null || orderItemIds.isEmpty() || amount == null || amount.signum() <= 0) return shares;
         BigDecimal total = BigDecimal.ZERO;
-        for (BigDecimal net : nets) {
-            if (net != null && net.compareTo(BigDecimal.ZERO) > 0) total = total.add(net);
-        }
-        if (total.compareTo(BigDecimal.ZERO) <= 0) return shares;
-        BigDecimal allocated = BigDecimal.ZERO;
+        int lastPositive = -1;
         for (int i = 0; i < orderItemIds.size(); i++) {
-            BigDecimal net = nets.get(i) == null ? BigDecimal.ZERO : nets.get(i);
-            BigDecimal share = (i == orderItemIds.size() - 1)
-                    ? amount.subtract(allocated)
-                    : amount.multiply(net).divide(total, 2, java.math.RoundingMode.HALF_UP);
-            if (share.compareTo(BigDecimal.ZERO) > 0) {
+            BigDecimal net = nets.get(i);
+            if (net == null || net.signum() <= 0) continue;
+            total = total.add(net);
+            lastPositive = i;
+        }
+        BigDecimal remaining = amount;
+        BigDecimal laterCapacity = total;
+        for (int i = 0; i <= lastPositive && remaining.signum() > 0; i++) {
+            BigDecimal net = nets.get(i);
+            if (net == null || net.signum() <= 0) continue;
+            laterCapacity = laterCapacity.subtract(net);
+            // 尾差也不能挤爆最后一行。给后续行最多留下其可收总额。
+            BigDecimal share = i == lastPositive ? remaining
+                    : amount.multiply(net).divide(total, 2, java.math.RoundingMode.HALF_UP)
+                            .min(remaining).min(net).max(remaining.subtract(laterCapacity));
+            if (share.signum() > 0) {
                 shares.merge(orderItemIds.get(i), share, BigDecimal::add);
-                allocated = allocated.add(share);
+                remaining = remaining.subtract(share);
             }
         }
         return shares;
     }
 
-    /** 收款回退：按订单明细回减已收（行封底 0，表头同步回减并重算完结） */
-    private void reverseReceiptWritebackToOrder(BillWriteoffDetail d, BigDecimal amount, String action) {
-        Map<Long, BigDecimal> shares = splitReceiptToOrderItems(d, amount);
-        if (shares.isEmpty()) return;
-        BigDecimal total = BigDecimal.ZERO;
-        Long orderId = null;
-        for (Map.Entry<Long, BigDecimal> e : shares.entrySet()) {
-            SaleOrderItem item = saleOrderItemMapper.selectById(e.getKey());
-            if (item == null) continue;
-            if (orderId == null) orderId = item.getOrderId();
-            BigDecimal lineRec = item.getReceivedAmount() == null ? BigDecimal.ZERO : item.getReceivedAmount();
-            item.setReceivedAmount(lineRec.subtract(e.getValue()).max(BigDecimal.ZERO));
-            saleOrderItemMapper.updateById(item);
-            total = total.add(e.getValue());
-            log.info("收款{}回减订单行: 行ID={}, 货品={}, 回减后行已收={}",
-                    action, item.getOrderItemId(), item.getMaterialName(), item.getReceivedAmount());
-        }
-        if (orderId == null || total.compareTo(BigDecimal.ZERO) <= 0) return;
-        SaleOrder order = saleOrderService.getById(orderId);
-        if (order == null) return;
-        BigDecimal currentReceived = order.getReceivedAmount() == null ? BigDecimal.ZERO : order.getReceivedAmount();
-        order.setReceivedAmount(currentReceived.subtract(total).max(BigDecimal.ZERO));
-        saleOrderService.updateById(order);
-        try {
-            saleOrderService.recalcOrderCloseStatus(orderId);
-        } catch (Exception ex) {
-            log.warn("收款回减后完结重算失败: 订单={} err={}", order.getOrderNo(), ex.getMessage());
-        }
-    }
-
-    /**
-     * 明细收款回写（2026-10-12）：累加订单明细行已收金额 + 表头已收同步累加（沿用防超收校验）。     * 行级封顶已由 {@link #sourceRemainingCapacity(BillWriteoffDetail)} 完成。
-     */
-    private void applySaleOrderItemWriteoff(Long orderItemId, BigDecimal amount) {
-        SaleOrderItem item = saleOrderItemMapper.selectById(orderItemId);
-        if (item == null) throw new BusinessException("销售订单明细行不存在: " + orderItemId);
-        BigDecimal lineRec = item.getReceivedAmount() == null ? BigDecimal.ZERO : item.getReceivedAmount();
-        item.setReceivedAmount(lineRec.add(amount));
-        saleOrderItemMapper.updateById(item);
-        // 表头同步累加（防超收：超过订单金额会抛错，两条路径共享同一上限）
-        applySaleOrderWriteoff(item.getOrderId(), amount);
-        log.info("明细收款回写订单行: 行ID={}, 货品={}, 本次={}, 行累计已收={}",
-                orderItemId, item.getMaterialName(), amount, item.getReceivedAmount());
+    private void postReceiptOrders(PaymentReceipt receipt, BillWriteoffDetail detail,
+                                   BigDecimal amount, boolean reverse) {
+        List<Part> parts = "销售订单".equals(detail.getSourceType()) ? List.of()
+                : linkedReceiptParts(receipt, detail, amount, reverse);
+        new SaleOrderReceiptPosting(saleOrderService, saleOrderItemMapper).apply(receipt, detail, amount, reverse, parts);
     }
 
     /**
@@ -1950,36 +1947,10 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
         if (sourceType == null || sourceId == null) return BigDecimal.ZERO;
         try {
             switch (sourceType) {
-                case "预收款单": {
-                    SalePreReceipt p = salePreReceiptService.getById(sourceId);
-                    if (p == null || p.getStatus() == null || p.getStatus() != 2) return BigDecimal.ZERO;
-                    return p.getRemainAmount() == null ? BigDecimal.ZERO : p.getRemainAmount();
-                }
                 case "预付款单": {
                     PurchasePrePayment p = purchasePrePaymentService.getById(sourceId);
                     if (p == null || p.getStatus() == null || p.getStatus() != 2) return BigDecimal.ZERO;
                     return p.getRemainAmount() == null ? BigDecimal.ZERO : p.getRemainAmount();
-                }
-                case "销售订单": {
-                    SaleOrder o = saleOrderService.getById(sourceId);
-                    if (o == null) return BigDecimal.ZERO;
-                    BigDecimal net = o.getNetAmount() == null ? BigDecimal.ZERO : o.getNetAmount();
-                    BigDecimal rec = o.getReceivedAmount() == null ? BigDecimal.ZERO : o.getReceivedAmount();
-                    return net.subtract(rec).max(BigDecimal.ZERO);
-                }
-                case "销售出库单": {
-                    SaleDelivery d = saleDeliveryService.getById(sourceId);
-                    if (d == null) return BigDecimal.ZERO;
-                    BigDecimal net = d.getNetAmount() == null ? BigDecimal.ZERO : d.getNetAmount();
-                    return net.subtract(writtenOffAmount("销售出库单", sourceId, null)).max(BigDecimal.ZERO);
-                }
-                case "销售发票": {
-                    SaleInvoice inv = saleInvoiceService.getById(sourceId);
-                    if (inv == null) return BigDecimal.ZERO;
-                    // 红字发票只做冲减，不产生可收余额
-                    if (inv.getIsRedInvoice() != null && inv.getIsRedInvoice() == 1) return BigDecimal.ZERO;
-                    BigDecimal net = inv.getNetAmount() == null ? BigDecimal.ZERO : inv.getNetAmount();
-                    return net.subtract(writtenOffAmount("销售发票", sourceId, null)).max(BigDecimal.ZERO);
                 }
                 case "售后维修单": {
                     // 维修单可收余额 = 合计费用 − 已生效核销金额（整单一条核销行，明细行为空）
@@ -2052,32 +2023,6 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
         }
     }
 
-    /** 销售订单收款回写：累计 received_amount + 防超收校验 */
-    private void applySaleOrderWriteoff(Long orderId, BigDecimal amount) {
-        SaleOrder order = saleOrderService.getById(orderId);
-        if (order == null) throw new BusinessException("销售订单不存在: " + orderId);
-        // 【2026-10-19 设计图 v3】系统不生成应收单，删除「已生成应收单禁止订单直收」的通道互斥守卫：
-        // 收款单只有一条核销主线（来源=销售订单/销售出库单/销售发票），不再有第二条应收核销通道。
-        BigDecimal currentReceived = order.getReceivedAmount() == null ? BigDecimal.ZERO : order.getReceivedAmount();
-        BigDecimal newReceived = currentReceived.add(amount);
-        BigDecimal orderAmount = order.getNetAmount() == null ? BigDecimal.ZERO : order.getNetAmount();
-        BigDecimal tolerance = new BigDecimal("0.01");
-        if (newReceived.compareTo(orderAmount.add(tolerance)) > 0) {
-            throw new BusinessException(String.format(
-                    "收款金额超过订单未收余额。订单金额: %.2f，已收款: %.2f，本次收款: %.2f",
-                    orderAmount, currentReceived, amount));
-        }
-        order.setReceivedAmount(newReceived);
-        saleOrderService.updateById(order);
-        log.info("收款回写订单: 订单={}, 本次收款={}, 累计已收={}", order.getOrderNo(), amount, newReceived);
-        // 【2026-10-14 完结口径可配置】收款回写后按「销售订单状态设置」重算完结状态
-        try {
-            saleOrderService.recalcOrderCloseStatus(order.getOrderId());
-        } catch (Exception ex) {
-            log.warn("收款回写后完结重算失败: 订单={} err={}", order.getOrderNo(), ex.getMessage());
-        }
-    }
-
     /** 应收单核销收款：仅更新应收单已收/余额/状态，不重复生成收款单 */
     private void applyArWriteoff(Long arId, BigDecimal amount) {
         AccountsReceivable ar = arMapper.selectById(arId);
@@ -2119,10 +2064,10 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
     @Override
     @Transactional
     public void reverseReceipt(Long id, String operator) {
-        PaymentReceipt receipt = receiptMapper.selectById(id);
+        PaymentReceipt receipt = lockReceipt(id);
         if (receipt == null) throw new BusinessException("收款记录不存在");
         String st = receipt.getStatus();
-        if (!"已确认".equals(st) && !"CONFIRMED".equals(st) && !"已生效".equals(st)) {
+        if (st == null || !CONFIRMED_PAYMENT_STATUSES.contains(st)) {
             throw new BusinessException("只有已确认状态可重置草稿，当前状态: " + st);
         }
         if (receipt.getCloseStatus() != null && receipt.getCloseStatus() == 1) {
@@ -2148,7 +2093,7 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
     @Override
     @Transactional
     public void voidReceipt(Long id, String operator, String reason) {
-        PaymentReceipt receipt = receiptMapper.selectById(id);
+        PaymentReceipt receipt = lockReceipt(id);
         if (receipt == null) throw new BusinessException("收款记录不存在");
         String st = receipt.getStatus();
         if ("已作废".equals(st) || "VOID".equals(st)) {
@@ -2183,7 +2128,7 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
     @Override
     @Transactional
     public void unvoidReceipt(Long id, String operator) {
-        PaymentReceipt receipt = receiptMapper.selectById(id);
+        PaymentReceipt receipt = lockReceipt(id);
         if (receipt == null) throw new BusinessException("收款记录不存在");
         String st = receipt.getStatus();
         if (!"已作废".equals(st) && !"VOID".equals(st)) {
@@ -2207,7 +2152,10 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
 
         // 作废前是已确认态 → 重新回写业务影响（与作废时的回减对称）
         if (target == 2) {
+            loadReceiptDetails(receipt);
+            validateReceiptAmount(receipt);
             applyReceiptWriteback(receipt, operator);
+            createOveragePreReceipt(receipt, operator);
         }
         log.info("收款反作废: {}, 恢复状态: {}, 操作人: {}", receipt.getReceiptNo(), targetLabel, operator);
     }
@@ -2218,7 +2166,7 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
     @Override
     @Transactional
     public void rejectReceipt(Long id, String rejector, String reason) {
-        PaymentReceipt receipt = receiptMapper.selectById(id);
+        PaymentReceipt receipt = lockReceipt(id);
         if (receipt == null) throw new BusinessException("收款单不存在");
         String st = receipt.getStatus();
         if (!"待审核".equals(st) && !"PENDING".equals(st) && !"待审批".equals(st) && !"审批中".equals(st)) {
@@ -2238,7 +2186,7 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
     @Override
     @Transactional
     public void closeReceipt(Long id, String operator, String reason) {
-        PaymentReceipt receipt = receiptMapper.selectById(id);
+        PaymentReceipt receipt = lockReceipt(id);
         if (receipt == null) throw new BusinessException("收款单不存在");
         String st = receipt.getStatus();
         if (BillStatusUtils.toNumber(st) != 2) {
@@ -2261,7 +2209,7 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
     @Override
     @Transactional
     public void reopenReceipt(Long id, String operator) {
-        PaymentReceipt receipt = receiptMapper.selectById(id);
+        PaymentReceipt receipt = lockReceipt(id);
         if (receipt == null) throw new BusinessException("收款单不存在");
         if (receipt.getCloseStatus() == null || receipt.getCloseStatus() != 1) {
             throw new BusinessException("只有已结案状态可反结案");
@@ -2279,7 +2227,7 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
     @Override
     @Transactional
     public void deleteReceipt(Long id) {
-        PaymentReceipt receipt = receiptMapper.selectById(id);
+        PaymentReceipt receipt = lockReceipt(id);
         if (receipt == null) throw new BusinessException("收款记录不存在");
         String st = receipt.getStatus();
         if (!BillStatusEnum.isDraftClass(BillStatusUtils.toNumber(st))) {
@@ -2316,41 +2264,12 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
             if (amount.compareTo(BigDecimal.ZERO) > 0) {
                 switch (d.getSourceType()) {
                     case "预收款单":
-                        salePreReceiptService.reverseWriteOff(d.getSourceId(), amount);
+                        salePreReceiptService.reverseReceiptOffset(d.getSourceId(), receipt.getReceiptId(), amount);
                         break;
                     case "销售订单":
-                        SaleOrder order = saleOrderService.getById(d.getSourceId());
-                        // 明细收款行（2026-10-12）：先回减行级已收（封底0），再走表头回减
-                        if (d.getSourceItemId() != null) {
-                            SaleOrderItem item = saleOrderItemMapper.selectById(d.getSourceItemId());
-                            if (item != null) {
-                                BigDecimal lineRec = item.getReceivedAmount() == null ? BigDecimal.ZERO : item.getReceivedAmount();
-                                item.setReceivedAmount(lineRec.subtract(amount).max(BigDecimal.ZERO));
-                                saleOrderItemMapper.updateById(item);
-                                log.info("收款{}回减订单行: 行ID={}, 货品={}, 回减后行已收={}",
-                                        action, item.getOrderItemId(), item.getMaterialName(), item.getReceivedAmount());
-                            }
-                        }
-                        if (order != null) {
-                            BigDecimal currentReceived = order.getReceivedAmount() == null ? BigDecimal.ZERO : order.getReceivedAmount();
-                            BigDecimal newReceived = currentReceived.subtract(amount);
-                            if (newReceived.compareTo(BigDecimal.ZERO) < 0) newReceived = BigDecimal.ZERO;
-                            order.setReceivedAmount(newReceived);
-                            saleOrderService.updateById(order);
-                            log.info("收款{}回减订单: 订单={}, 本次回减={}, 回减后已收={}", action, order.getOrderNo(), amount, newReceived);
-                            // 【2026-10-14 完结口径可配置】收款回减后重算完结状态（可能自动解结案）
-                            try {
-                                saleOrderService.recalcOrderCloseStatus(order.getOrderId());
-                            } catch (Exception ex) {
-                                log.warn("收款回减后完结重算失败: 订单={} err={}", order.getOrderNo(), ex.getMessage());
-                            }
-                        }
-                        break;
                     case "销售出库单":
                     case "销售发票":
-                        // 与确认时两跳回写对称：按订单明细回减已收（行封底 0，表头同步回减）
-                        reverseReceiptWritebackToOrder(d, amount, action);
-                        log.info("收款{}回退核销{}: 来源单#{} 本次={}", action, d.getSourceType(), d.getSourceId(), amount);
+                        postReceiptOrders(receipt, d, amount, true);
                         break;
                     case "售后维修单":
                         // 售后维修单：不改维修单金额与状态，仅记录日志
@@ -2381,9 +2300,21 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
             if (d.getWaiveRemainder() != null && d.getWaiveRemainder() == 1) {
                 unwaiveSourceRemainder(d.getSourceType(), d.getSourceId(), action);
             }
-            d.setSettledQty("未冲销");
-            d.setSettledAt(null);
-            billWriteoffDetailMapper.updateById(d);
+            resetSettlement(d);
+        }
+    }
+
+    private void resetSettlement(BillWriteoffDetail detail) {
+        // 反作废仍需按原行分配。旧单能唯一还原时一并保存，避免下次恢复时换行。
+        var update = new UpdateWrapper<BillWriteoffDetail>()
+                .eq("writeoff_id", detail.getWriteoffId())
+                .set("settled_qty", "未冲销")
+                .set("settled_at", null);
+        if (detail.getOrderItemAllocations() != null) {
+            update.set("order_item_allocations", detail.getOrderItemAllocations());
+        }
+        if (billWriteoffDetailMapper.update(null, update) != 1) {
+            throw new BusinessException("核销记录已变化，无法冲回");
         }
     }
 
@@ -2727,7 +2658,7 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
                 new QueryWrapper<BillWriteoffDetail>().eq("bill_type", "付款单").eq("bill_id", voucher.getPaymentId()));
         if (details == null || details.isEmpty()) return;
         for (BillWriteoffDetail d : details) {
-            applyWriteoffDetail(d, operator);
+            applyWriteoffDetail(d, operator, null);
         }
     }
 
@@ -2772,9 +2703,7 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
             if (d.getWaiveRemainder() != null && d.getWaiveRemainder() == 1) {
                 unwaiveSourceRemainder(d.getSourceType(), d.getSourceId(), action);
             }
-            d.setSettledQty("未冲销");
-            d.setSettledAt(null);
-            billWriteoffDetailMapper.updateById(d);
+            resetSettlement(d);
         }
     }
 
@@ -2846,7 +2775,7 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
         PaymentVoucher voucher = voucherMapper.selectById(id);
         if (voucher == null) throw new BusinessException("付款记录不存在");
         String st = voucher.getStatus();
-        if (!"已确认".equals(st) && !"CONFIRMED".equals(st) && !"已生效".equals(st)) {
+        if (st == null || !CONFIRMED_PAYMENT_STATUSES.contains(st)) {
             throw new BusinessException("只有已确认状态可重置草稿，当前状态: " + st);
         }
         if (voucher.getCloseStatus() != null && voucher.getCloseStatus() == 1) {

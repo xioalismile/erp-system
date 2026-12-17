@@ -345,7 +345,7 @@ import {
   saveCustomFieldValues,
   batchLoadCustomFieldValues,
   customFieldsToTableColumns,
-  remapItemIdsAfterSave
+  saveDetailCustomFields
 } from '@/composables/useCustomField'
 
 const perm = usePagePerm('subcontract:picks')
@@ -607,7 +607,7 @@ async function onSave(silent, opts = {}) {
         remark: it.remark
       }))
     }
-    if (isEdit.value) {
+    if (form.id) {
       payload.id = form.id
       await updateSubcontractPick(form.id, payload)
     } else {
@@ -625,24 +625,9 @@ async function onSave(silent, opts = {}) {
       }
       await saveCustomFieldValues('subcontract_pick', form.id, headerValues, headerFormulaFields.value)
     }
-    if (itemCustomFields.value.length > 0 && form.items.length > 0) {
-      // 保存主表时后端走「明细先删后插」，明细主键已变，必须先按新主键对齐再写明细自定义字段
-      try {
-        const fresh = await getSubcontractPick(form.id)
-        remapItemIdsAfterSave(form.items, (fresh && fresh.items) || [], 'id')
-      } catch (e) {
-        console.warn('[subcontractPick] 保存后刷新明细主键失败，明细级自定义字段可能挂到旧行', e)
-      }
-      const itemKeys = new Set(itemCustomFields.value.map(f => f.fieldKey))
-      for (const row of form.items) {
-        if (!row.id) continue
-        const values = {}
-        for (const key of itemKeys) {
-          if (key in row) values[key] = row[key]
-        }
-        await saveCustomFieldValues('subcontract_pick_item', row.id, values)
-      }
-    }
+    await saveDetailCustomFields(() => getSubcontractPick(form.id),
+      { rows: form.items, fields: itemCustomFields.value, entity: 'subcontract_pick_item', idField: 'id' }
+    )
     triggerListRefresh('/subcontract/picks')
     if (!silent) ElMessage.success(tt('保存成功'))
 

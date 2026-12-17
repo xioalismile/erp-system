@@ -500,7 +500,7 @@ import {
   customFieldsToTableColumns,
   injectMaterialCustomFields,
   copyCustomFieldValues,
-  remapItemIdsAfterSave,
+  saveDetailCustomFields,
 } from '@/composables/useCustomField'
 // 明细通用组件（卡片折叠/列设置/动态列/自定义字段列/汇总 全站共用一套）
 import BillItemsTable from '@/components/bill/BillItemsTable.vue'
@@ -1009,7 +1009,7 @@ function onRowPriceChange(row, prop) {
 const _repriceTimers = new Map()
 function scheduleRowReprice(row) {
   if (!row || !row.materialId) return
-  const key = row.itemId || row.inboundItemId || row.invoiceItemId || row.contractItemId || row.returnItemId || row.materialId
+  const key = row.receiptItemId || row.itemId || row.materialId
   if (_repriceTimers.has(key)) clearTimeout(_repriceTimers.get(key))
   _repriceTimers.set(key, setTimeout(async () => {
     _repriceTimers.delete(key)
@@ -1213,27 +1213,9 @@ async function onSave(silent, opts = {}) {
       }
       await saveCustomFieldValues('purchase_inbound', form.receiptId, headerValues, headerFormulaFields.value)
     }
-    if (itemCustomFields.value.length > 0 && form.items && form.items.length > 0) {
-      // 关键修复（2026-09-22，同销售订单 bug）：保存主表时后端"明细先删后插"，明细主键会变 →
-      // 必须先按保存后的新主键重新对齐，否则明细级自定义字段会写到已删除的旧行上（报表永远空白）。
-      try {
-        const fresh = await getPurchaseInbound(form.receiptId)
-        remapItemIdsAfterSave(form.items, (fresh && fresh.items) || [], 'receiptItemId')
-      } catch (e) {
-        console.warn('[purchaseInbound] 保存后刷新明细主键失败，明细级自定义字段可能挂到旧行', e)
-      }
-      const itemKeys = new Set(itemCustomFields.value.map(f => f.fieldKey))
-      for (let i = 0; i < form.items.length; i++) {
-        const row = form.items[i]
-        if (!row.receiptItemId && !row.itemId) continue
-        const itemId = row.receiptItemId || row.itemId
-        const values = {}
-        for (const key of itemKeys) {
-          if (key in row) values[key] = row[key]
-        }
-        await saveCustomFieldValues('purchase_inbound_item', itemId, values)
-      }
-    }
+    await saveDetailCustomFields(() => getPurchaseInbound(form.receiptId),
+      { rows: form.items, fields: itemCustomFields.value, entity: 'purchase_inbound_item', idField: 'receiptItemId' }
+    )
     triggerListRefresh('/purchase/inbounds')
     if (!silent) ElMessage.success(tt('保存成功'))
 
@@ -1358,17 +1340,6 @@ async function load() {
         Object.assign(form, headerValues)
       }
       if (!form.items) form.items = []
-      if (itemCustomFields.value.length > 0 && res.items && res.items.length > 0) {
-        const itemIds = res.items.map(it => it.itemId || it.inboundItemId).filter(Boolean)
-        if (itemIds.length > 0) {
-          const itemValuesMap = await batchLoadCustomFieldValues('purchase_inbound_item', itemIds)
-          form.items.forEach(row => {
-            const itemId = row.itemId || row.inboundItemId
-            const values = itemValuesMap[itemId]
-            if (values) Object.assign(row, values)
-          })
-        }
-      }
       // 回填物料图片（加载已有单据时后端不返回图片字段，从物料列表回填）
       if (form.items && materials.value && materials.value.length > 0) {
         form.items.forEach(row => {

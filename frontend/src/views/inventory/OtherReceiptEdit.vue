@@ -392,6 +392,7 @@ import {
   loadCustomFieldDefinitions,
   loadCustomFieldValues,
   saveCustomFieldValues,
+  saveDetailCustomFields,
   batchLoadCustomFieldValues,
   customFieldsToTableColumns,
   injectMaterialCustomFields,
@@ -920,35 +921,12 @@ async function onSave(silent, opts = {}) {
       }
       await saveCustomFieldValues('other_receipt', form.receiptId, headerValues, headerFormulaFields.value)
     }
-    // 明细自定义字段值：先按行号暂存，等 loadDetail() 拿到「本次保存后」的明细ID 再落库。
-    // 原因：后端保存明细是"先删后插"（OtherReceiptServiceImpl 把 receiptItemId 置空后整批重插），
-    // 明细ID 每次保存都会变 —— 若沿用保存前的旧ID写值，值会挂到已删除的行上，重开单据永远读不到。
-    let pendingItemCfValues = []
-    if (itemCustomFields.value.length > 0 && form.items && form.items.length > 0) {
-      const itemKeys = new Set(itemCustomFields.value.map(f => f.fieldKey))
-      pendingItemCfValues = form.items.map(row => {
-        const values = {}
-        for (const key of itemKeys) {
-          if (key in row) values[key] = row[key]
-        }
-        return values
-      })
-    }
+    await saveDetailCustomFields(() => getOtherReceipt(form.receiptId),
+      { rows: form.items, fields: itemCustomFields.value, entity: 'other_receipt_item', idField: 'receiptItemId' }
+    )
     triggerListRefresh('/inventory/other-receipts')
     if (!silent) ElMessage.success(tt('保存成功'))
-
     await loadDetail()
-    // 用重新加载后的明细ID落库自定义字段值，并回填到当前行（避免"刚保存完列就空了"）
-    if (pendingItemCfValues.length > 0 && form.items && form.items.length === pendingItemCfValues.length) {
-      for (let i = 0; i < form.items.length; i++) {
-        const row = form.items[i]
-        const itemId = row.itemId || row.receiptItemId
-        const values = pendingItemCfValues[i]
-        if (!itemId || !values || Object.keys(values).length === 0) continue
-        await saveCustomFieldValues('other_receipt_item', itemId, values)
-        Object.assign(row, values)
-      }
-    }
     return true
   } catch (e) {
     ElMessage.error(e.message || tt('保存失败'))

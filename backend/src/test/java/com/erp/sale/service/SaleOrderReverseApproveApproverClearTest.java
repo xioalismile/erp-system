@@ -63,6 +63,8 @@ class SaleOrderReverseApproveApproverClearTest {
     @Mock private SysSerialNoConfigService sysSerialNoConfigService;
     @Mock private BillRelationService billRelationService;
     @Mock private PurchaseOrderService purchaseOrderService;
+    @Mock private com.erp.purchase.mapper.PurchaseOrderItemMapper purchaseOrderItemMapper;
+    @Mock private SaleOrderSubstitutePlanService substitutePlanService;
     @Mock private WarehouseService warehouseService;
 
     private SaleOrderServiceImpl service;
@@ -72,7 +74,13 @@ class SaleOrderReverseApproveApproverClearTest {
         service = spy(new SaleOrderServiceImpl(itemMapper, saleQuoteItemMapper, saleQuoteMapper,
                 customerService, employeeService, currencyService, paymentTermService, materialService,
                 materialCategoryMapper, unitOfMeasureService, materialCostService, kgwRules, sysParamValidator,
-                saleOverQtyGuardService, sysSerialNoConfigService, billRelationService, purchaseOrderService, warehouseService));
+                saleOverQtyGuardService, sysSerialNoConfigService, billRelationService, purchaseOrderService, purchaseOrderItemMapper, warehouseService));
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "saleOrderSubstitutePlanService", substitutePlanService);
+        // 基类清空审核字段使用实体表元数据，离线测试显式注册。
+        var helper = new org.apache.ibatis.builder.MapperBuilderAssistant(new com.baomidou.mybatisplus.core.MybatisConfiguration(), "offline");
+        helper.setCurrentNamespace("offline.SaleOrderMapper");
+        com.baomidou.mybatisplus.core.metadata.TableInfoHelper.initTableInfo(helper, SaleOrder.class);
+        doReturn(SaleOrder.class).when(service).getEntityClass();
         // 继承自 ServiceImpl 的写库方法在单测中不落库
         lenient().doReturn(true).when(service).updateById(any(SaleOrder.class));
         lenient().doReturn(true).when(service).update(any(Wrapper.class));

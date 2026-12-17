@@ -361,7 +361,7 @@ import {
   saveCustomFieldValues,
   batchLoadCustomFieldValues,
   customFieldsToTableColumns,
-  remapItemIdsAfterSave
+  saveDetailCustomFields
 } from '@/composables/useCustomField'
 import FileUploader from '@/components/FileUploader.vue'
 import ApprovalFlowTimeline from '@/components/bill/ApprovalFlowTimeline.vue'
@@ -746,24 +746,9 @@ async function onSave(silent, opts = {}) {
       }
       await saveCustomFieldValues('sale_exchange', form.exchangeId, headerValues, headerFormulaFields.value)
     }
-    if (itemCustomFields.value.length > 0 && form.items.length > 0) {
-      // 保存主表时后端走「明细先删后插」，明细主键已变，必须先按新主键对齐再写明细自定义字段
-      try {
-        const fresh = await getExchangeDetail(form.exchangeId)
-        remapItemIdsAfterSave(form.items, (fresh && fresh.items) || [], 'exchangeItemId')
-      } catch (e) {
-        console.warn('[saleExchange] 保存后刷新明细主键失败，明细级自定义字段可能挂到旧行', e)
-      }
-      const itemKeys = new Set(itemCustomFields.value.map(f => f.fieldKey))
-      for (const row of form.items) {
-        if (!row.exchangeItemId) continue
-        const values = {}
-        for (const key of itemKeys) {
-          if (key in row) values[key] = row[key]
-        }
-        await saveCustomFieldValues('sale_exchange_item', row.exchangeItemId, values)
-      }
-    }
+    await saveDetailCustomFields(() => getExchangeDetail(form.exchangeId),
+      { rows: form.items, fields: itemCustomFields.value, entity: 'sale_exchange_item', idField: 'exchangeItemId' }
+    )
     triggerListRefresh('/sale/exchanges')
     if (!silent) ElMessage.success(tt('保存成功'))
     return true
