@@ -20,6 +20,16 @@
 -- ============================================================
 BEGIN;
 
+-- 0) 旧库 sys_menu.version 可能仍是 VARCHAR(20)，多选值 STANDARD,CRM,ULTIMATE 长 22，先按需放宽
+DO $$ BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = current_schema() AND table_name = 'sys_menu'
+                 AND column_name = 'version' AND character_maximum_length IS NOT NULL
+                 AND character_maximum_length < 50) THEN
+        ALTER TABLE sys_menu ALTER COLUMN version TYPE VARCHAR(50);
+    END IF;
+END $$;
+
 -- 1) 先清零：不在清单里的菜单一律不划给租户版本（仅开发版可见）
 UPDATE sys_menu SET version = NULL WHERE route_path IS NOT NULL AND route_path <> '';
 

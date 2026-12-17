@@ -637,6 +637,8 @@ public class SchemaUpgradeEnsurer {
             for (String[] spec : BUSINESS_COLUMN_SPECS) ensureColumnIfMissing(spec[0], spec[1], spec[2]);
             // 回库/发货成本精度收敛（2026-11-29）：已有 avg_cost 列若是旧结构自检建的 NUMERIC(18,2)，放宽到 NUMERIC(18,6)
             ensureAvgCostPrecision(jdbcTemplate);
+            // 菜单版本多选标记（2026-12-18）：旧库 sys_menu.version 若仍是 VARCHAR(20)，放宽到 VARCHAR(50) 以容纳 STANDARD,CRM,ULTIMATE
+            ensureMenuVersionWidth(jdbcTemplate);
 
             // 多计量单位（2026-11-09）：物料辅计量字段 + 换算关系表 + 单据明细折算列 + 库存双数量
             ensureMultiUnitSupportOn(jdbcTemplate);
@@ -3137,6 +3139,7 @@ public class SchemaUpgradeEnsurer {
                     if (ensureColumnIfMissing(tenant, spec[0], spec[1], spec[2])) addedTotal++;
                 }
                 ensureAvgCostPrecision(tenant);
+                ensureMenuVersionWidth(tenant);
                 // 建表类（非补列）也要覆盖租户库：质检模块表在 2026-10-07 新增两张关联表，
                 // 早于本次创建/克隆的租户库不会有 → 这里逐库幂等补齐（含旧物料单值迁移）
                 ensureQcTablesOn(tenant);
@@ -4284,6 +4287,29 @@ public class SchemaUpgradeEnsurer {
             } catch (Exception e) {
                 log.debug("[SchemaUpgradeEnsurer] {}.avg_cost precision skip: {}", table, e.getMessage());
             }
+        }
+    }
+
+    /**
+     * 菜单版本列宽收敛（2026-12-18）：旧库 sys_menu.version 多为 VARCHAR(20)，
+     * 多选版本集合 STANDARD,CRM,ULTIMATE 长度 22 会超长。仅在现有列是有限长且小于 50 时放宽，幂等。
+     */
+    private void ensureMenuVersionWidth(JdbcTemplate target) {
+        try {
+            java.util.List<java.util.Map<String, Object>> rows = target.queryForList(
+                    "SELECT character_maximum_length AS len FROM information_schema.columns"
+                            + " WHERE table_schema = current_schema() AND table_name = 'sys_menu'"
+                            + " AND column_name = 'version'");
+            if (rows == null || rows.isEmpty()) return;
+            Object lenObj = rows.get(0).get("len");
+            if (lenObj == null) return;
+            int len = Integer.parseInt(String.valueOf(lenObj));
+            if (len < 50) {
+                target.execute("ALTER TABLE sys_menu ALTER COLUMN version TYPE VARCHAR(50)");
+                log.info("[SchemaUpgradeEnsurer] sys_menu.version widened to VARCHAR(50) from {}.", len);
+            }
+        } catch (Exception e) {
+            log.debug("[SchemaUpgradeEnsurer] sys_menu.version width skip: {}", e.getMessage());
         }
     }
 
