@@ -14,7 +14,7 @@
           <el-input v-model="form['system.name']" :placeholder="$tt('请输入系统名称，如：XX贸易ERP')" maxlength="50" show-word-limit />
         </el-form-item>
 
-        <el-form-item :label="$tf('系统Logo')" required>
+        <el-form-item :label="$tf('系统Logo')">
           <div class="logo-upload-row">
             <el-upload
               class="logo-uploader"
@@ -38,7 +38,7 @@
             <div class="logo-tip">
               <div>{{ $tt("建议图片：正方形，透明底PNG效果最佳") }}</div>
               <el-button v-permission="perm('resetDefault')" v-if="logoPreviewUrl" type="danger" size="small" plain link @click="onClearLogo">
-                <el-icon><Delete /></el-icon>{{ $tt('移除Logo，恢复内置图标') }} </el-button>
+                <el-icon><Delete /></el-icon>{{ $tt('移除Logo') }} </el-button>
             </div>
           </div>
         </el-form-item>
@@ -181,7 +181,7 @@ async function doUploadUpload(options) {
 const doUploadLogo = doUploadUpload
 
 function onClearLogo() {
-  ElMessageBox.confirm(tt('确定移除自定义Logo？系统将自动使用内置图标显示。'), tt('提示'), {
+  ElMessageBox.confirm(tt('确定移除自定义Logo？移除后只显示系统名称。'), tt('提示'), {
     type: 'warning', confirmButtonText: tt('确定移除'), cancelButtonText: tt('取消')
   }).then(() => {
     form['system.logo'] = ''

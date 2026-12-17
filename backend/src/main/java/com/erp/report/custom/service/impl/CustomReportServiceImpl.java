@@ -266,6 +266,43 @@ public class CustomReportServiceImpl implements CustomReportService {
     }
 
     @Override
+    public CustomReport ownedForAi(String username, Long id) {
+        CustomReport existing = id == null ? null : customReportMapper.selectById(id);
+        if (username == null || username.isBlank() || existing == null || !username.equals(existing.getCreatedBy())) {
+            throw new IllegalArgumentException("找不到本人可修改的原报表，请重新指定报表");
+        }
+        return existing;
+    }
+
+    @Override
+    public void validateForAi(CustomReport report) {
+        validateForSave(report, null);
+    }
+
+    @Override
+    public Map<String, Object> updateForAi(String username, Long id, String expectedConfig, CustomReport report) {
+        CustomReport existing = ownedForAi(username, id);
+        if (!existing.getConfigJson().equals(expectedConfig)
+                || !existing.getDataSource().equals(report.getDataSource())
+                || !existing.getReportName().equals(report.getReportName())) {
+            throw new IllegalArgumentException("原报表已变更，请重新发起修改");
+        }
+        validateForSave(report, null);
+        // 单条条件更新，仅修改配置，不覆盖编号、共享范围、备注或其他人刚保存的版本。
+        int changed = customReportMapper.update(null,
+                new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<CustomReport>()
+                        .eq(CustomReport::getReportId, id)
+                        .eq(CustomReport::getCreatedBy, username)
+                        .eq(CustomReport::getDataSource, report.getDataSource())
+                        .eq(CustomReport::getReportName, report.getReportName())
+                        .eq(CustomReport::getConfigJson, expectedConfig)
+                        .set(CustomReport::getConfigJson, report.getConfigJson())
+                        .set(CustomReport::getUpdatedAt, LocalDateTime.now()));
+        if (changed != 1) throw new IllegalArgumentException("报表已变更，请重新发起修改");
+        return toDetail(ownedForAi(username, id));
+    }
+
+    @Override
     public Map<String, Object> update(HttpServletRequest req, Long id, CustomReport report) {
         CustomReport exist = customReportMapper.selectById(id);
         if (exist == null) throw new IllegalArgumentException("报表不存在");

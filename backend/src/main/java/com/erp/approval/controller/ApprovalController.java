@@ -136,6 +136,7 @@ public class ApprovalController {
                 {"SALE_PRE_RECEIPT", "销售预收款单"}, {"WAGE_SETTLEMENT", "工序工资核算"},
                 // 其他单据 (2种)
                 {"BOM", "BOM"},
+                {"CUSTOMER_ARCHIVE", "客户档案"},
                 {"CUSTOMER_CREDIT", "客户授信（月结一次性审批）"}
         };
         for (String[] t : billTypes) {
@@ -156,7 +157,8 @@ public class ApprovalController {
      */
     @GetMapping("/bill-types/{billType}/condition-fields")
     public Result<List<Map<String, Object>>> getConditionFields(@PathVariable String billType) {
-        String dsKey = billType.toLowerCase();
+        // 客户档案审批类型编码与元数据/自定义字段实体键不同（CUSTOMER_ARCHIVE → customer 表）
+        String dsKey = "CUSTOMER_ARCHIVE".equals(billType) ? "customer" : billType.toLowerCase();
         List<Map<String, Object>> fields = new ArrayList<>();
         // 1) 表头字段（来自自定义报表元数据注册表，含中文名与类型）
         EntityMetadataRegistry.DataSourceMeta meta = entityMetadataRegistry.getDataSource(dsKey);

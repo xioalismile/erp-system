@@ -56,6 +56,7 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.erp.common.util.BatchFillSupport;
 import com.erp.common.util.CustomFieldSearchHelper;
 import com.erp.common.util.SortHelper;
 import com.erp.common.util.TaxAmountUtils;
@@ -1043,9 +1044,7 @@ public class SaleDeliveryServiceImpl extends AbstractBillService<SaleDeliveryMap
         CustomFieldSearchHelper.apply(wrapper, "sale_delivery", customSearch, CustomFieldSearchHelper.idColumnOf("sale_delivery"));
         Page<SaleDelivery> page = new Page<>(current, size);
         Page<SaleDelivery> result = page(page, wrapper);
-        for (SaleDelivery d : result.getRecords()) {
-            fillDisplayFields(d);
-        }
+        fillDisplayFieldsBatch(result.getRecords());
         return PageResult.of(result.getRecords(), result.getTotal(), current, size);
     }
 
@@ -1079,9 +1078,7 @@ public class SaleDeliveryServiceImpl extends AbstractBillService<SaleDeliveryMap
         CustomFieldSearchHelper.apply(wrapper, "sale_delivery", customSearch, CustomFieldSearchHelper.idColumnOf("sale_delivery"));
         Page<SaleDelivery> page = new Page<>(current, size);
         Page<SaleDelivery> result = page(page, wrapper);
-        for (SaleDelivery d : result.getRecords()) {
-            fillDisplayFields(d);
-        }
+        fillDisplayFieldsBatch(result.getRecords());
         return PageResult.of(result.getRecords(), result.getTotal(), current, size);
     }
 
@@ -1091,11 +1088,9 @@ public class SaleDeliveryServiceImpl extends AbstractBillService<SaleDeliveryMap
         if (delivery == null) throw new BusinessException("出库单不存在");
         List<SaleDeliveryItem> items = itemMapper.selectList(
                 new QueryWrapper<SaleDeliveryItem>().eq("delivery_id", id).orderByAsc("line_no"));
-        fillDisplayFields(delivery);
+        fillDisplayFieldsBatch(java.util.Collections.singletonList(delivery));
         if (items != null) {
-            for (SaleDeliveryItem item : items) {
-                fillItemDisplayFields(item);
-            }
+            fillItemDisplayFieldsBatch(items);
             // 该订单行是否有待执行的销售替换指示（前端据此隐藏仓库替代按钮）
             java.util.Set<Long> srcIds = new java.util.HashSet<>();
             for (SaleDeliveryItem item : items) {
@@ -1111,41 +1106,80 @@ public class SaleDeliveryServiceImpl extends AbstractBillService<SaleDeliveryMap
         return delivery;
     }
 
+    @Override
+    public List<SaleDeliveryItem> listItemsByDeliveryIds(List<Long> deliveryIds, com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx) {
+        if (deliveryIds == null || deliveryIds.isEmpty()) return java.util.Collections.emptyList();
+        List<Long> distinct = new ArrayList<>(new java.util.LinkedHashSet<>(deliveryIds));
+        distinct.removeIf(java.util.Objects::isNull);
+        if (distinct.isEmpty()) return java.util.Collections.emptyList();
+        QueryWrapper<SaleDelivery> dw = new QueryWrapper<SaleDelivery>().select("delivery_id").in("delivery_id", distinct);
+        if (scopeCtx != null) scopeCtx.applyTo(dw, "saler_id");
+        List<Long> allowed = new ArrayList<>();
+        for (SaleDelivery d : list(dw)) {
+            if (d != null && d.getDeliveryId() != null) allowed.add(d.getDeliveryId());
+        }
+        if (allowed.isEmpty()) return java.util.Collections.emptyList();
+        List<SaleDeliveryItem> items = itemMapper.selectList(new QueryWrapper<SaleDeliveryItem>()
+                .in("delivery_id", allowed).orderByAsc("delivery_id").orderByAsc("line_no"));
+        fillItemDisplayFieldsBatch(items);
+        return items == null ? java.util.Collections.emptyList() : items;
+    }
+
     private void fillDisplayFields(SaleDelivery d) {
-        if (d.getCustomerId() != null) {
-            Customer c = customerService.getById(d.getCustomerId());
+        if (d == null) return;
+        fillDisplayFieldsBatch(java.util.Collections.singletonList(d));
+    }
+
+    /** 批量回填表头显示字段，避免列表/详情逐行 getById */
+    private void fillDisplayFieldsBatch(List<SaleDelivery> deliveries) {
+        if (deliveries == null || deliveries.isEmpty()) return;
+        Map<Long, Customer> customers = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(deliveries, SaleDelivery::getCustomerId), customerService::listByIds, Customer::getCustomerId);
+        Map<Long, Employee> employees = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(deliveries, SaleDelivery::getSalerId), employeeService::listByIds, Employee::getEmployeeId);
+        Map<Long, Currency> currencies = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(deliveries, SaleDelivery::getCurrencyId), currencyService::listByIds, Currency::getCurrencyId);
+        Map<Long, Warehouse> warehouses = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(deliveries, SaleDelivery::getWarehouseId), warehouseService::listByIds, Warehouse::getStockId);
+        for (SaleDelivery d : deliveries) {
+            if (d == null) continue;
+            Customer c = BatchFillSupport.get(customers, d.getCustomerId());
             if (c != null) d.setCustomerName(c.getCustomerName());
-        }
-        if (d.getSalerId() != null) {
-            Employee e = employeeService.getById(d.getSalerId());
+            Employee e = BatchFillSupport.get(employees, d.getSalerId());
             if (e != null) d.setSalerName(e.getEmployeeName());
-        }
-        if (d.getCurrencyId() != null) {
-            Currency cur = currencyService.getById(d.getCurrencyId());
+            Currency cur = BatchFillSupport.get(currencies, d.getCurrencyId());
             if (cur != null) d.setCurrencyCode(cur.getCurrencyCode());
-        }
-        if (d.getWarehouseId() != null) {
-            Warehouse w = warehouseService.getById(d.getWarehouseId());
+            Warehouse w = BatchFillSupport.get(warehouses, d.getWarehouseId());
             if (w != null) d.setWarehouseName(w.getStockName());
         }
     }
 
     private void fillItemDisplayFields(SaleDeliveryItem item) {
-        if (item.getMaterialId() != null) {
-            Material m = materialService.getById(item.getMaterialId());
+        if (item == null) return;
+        fillItemDisplayFieldsBatch(java.util.Collections.singletonList(item));
+    }
+
+    /** 批量回填明细显示字段（物料/单位/来源订单行原货品），避免逐行 getById */
+    private void fillItemDisplayFieldsBatch(List<SaleDeliveryItem> items) {
+        if (items == null || items.isEmpty()) return;
+        Map<Long, Material> materials = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(items, SaleDeliveryItem::getMaterialId), materialService::listByIds, Material::getMaterialId);
+        Map<Long, UnitOfMeasure> units = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(items, SaleDeliveryItem::getUnitId), unitOfMeasureService::listByIds, UnitOfMeasure::getUnitId);
+        Map<Long, SaleOrderItem> sourceItems = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(items, SaleDeliveryItem::getSourceItemId), saleOrderItemMapper::selectBatchIds, SaleOrderItem::getOrderItemId);
+        for (SaleDeliveryItem item : items) {
+            if (item == null) continue;
+            Material m = BatchFillSupport.get(materials, item.getMaterialId());
             if (m != null) {
                 item.setMaterialCode(m.getMaterialCode());
                 item.setMaterialName(m.getMaterialName());
                 item.setSpecification(m.getModel());
             }
-        }
-        if (item.getUnitId() != null) {
-            UnitOfMeasure u = unitOfMeasureService.getById(item.getUnitId());
+            UnitOfMeasure u = BatchFillSupport.get(units, item.getUnitId());
             if (u != null) item.setUnit(u.getUnitName());
-        }
-        // 来源订单行原货品（替换弹窗判断"替换自"用）
-        if (item.getSourceItemId() != null) {
-            SaleOrderItem oi = saleOrderItemMapper.selectById(item.getSourceItemId());
+            // 来源订单行原货品（替换弹窗判断"替换自"用）
+            SaleOrderItem oi = BatchFillSupport.get(sourceItems, item.getSourceItemId());
             if (oi != null) {
                 item.setSourceMaterialId(oi.getMaterialId());
                 item.setSourceMaterialCode(oi.getMaterialCode());

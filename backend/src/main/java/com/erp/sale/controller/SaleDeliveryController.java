@@ -81,6 +81,13 @@ public class SaleDeliveryController {
         return Result.success(saleDeliveryService.getDetail(id));
     }
 
+    /** 收款选单：按出库单 ID 批量取明细行（一次请求替代逐单详情，带数据权限过滤） */
+    @GetMapping("/items-batch")
+    public Result<java.util.List<SaleDeliveryItem>> itemsBatch(@RequestParam("ids") java.util.List<Long> ids, HttpServletRequest request) {
+        com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx = dataScopeResolver.resolve(request);
+        return Result.success(saleDeliveryService.listItemsByDeliveryIds(ids, scopeCtx));
+    }
+
     /**
      * 仓库直接替代（replace_plan_id 为空、replaced_from 非空）需要独立权限；
      * 销售指示执行行（replace_plan_id 非空）随出库单编辑权限。

@@ -8,6 +8,12 @@ export function getSaleOrderDashboard() { return request.get('/sale/dashboard') 
 
 export function listSaleOrder(params) { return request.get(BASE, { params }) }
 export function getSaleOrder(id) { return request.get(`${BASE}/${id}`) }
+// 收款选单：按订单 ID 批量取明细行（一次请求替代逐单详情）
+export function getSaleOrderItemsBatch(ids) {
+  const list = (ids || []).filter(id => id != null)
+  if (!list.length) return Promise.resolve([])
+  return request.get(`${BASE}/items-batch`, { params: { ids: list.join(',') } })
+}
 export function saveSaleOrder(data) { return request.post(BASE, data) }
 export function updateSaleOrder(id, data) { return request.put(`${BASE}/${id}`, data) }
 export function submitSaleOrder(id) { return request.post(`${BASE}/${id}/submit`) }

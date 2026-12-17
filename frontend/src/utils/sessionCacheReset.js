@@ -25,12 +25,15 @@ import { clearApprovalGateCache } from '@/utils/approval-gate'
 import { clearUnitConvertCache } from '@/composables/useUnitConvert'
 import { reloadLangForScope, reloadFieldLabelsForScope, clearFieldLabelOverrides } from '@/i18n'
 import { reloadAiDisplayPrefsForScope } from '@/composables/useAiDisplayPrefs'
+import { clearReferenceCache } from '@/utils/referenceCache'
 
 /**
  * 清掉"跨用户会串"的进程内缓存，并按当前身份重装用户级偏好。
  * 登出时身份已清空 → 各偏好回到默认值；换用户/换公司 → 装载对方自己的那一份。
  */
 export function resetUserScopedCaches() {
+  // 引用数据短缓存（物料/单位/客户/自定义字段定义等）：换用户/登出/换公司必须清，防止跨租户串数据
+  try { clearReferenceCache() } catch (e) { /* ignore */ }
   // 页签 + keep-alive 组件实例 + 未保存草稿标记（只保留 affix 固定页签）
   try { useTagsViewStore().resetAll() } catch (e) { /* ignore */ }
   // 字段权限 / 必填星号（按角色+字段配置派生，跨用户必串）
@@ -51,6 +54,8 @@ export function resetUserScopedCaches() {
  * 只在有有效登录态时调用（登录成功后 / 切公司后）。
  */
 export function refreshTenantScopedCaches() {
+  // 引用数据短缓存按租户隔离：切公司后必须清空重拉
+  try { clearReferenceCache() } catch (e) { /* ignore */ }
   // 主题 / 界面尺寸：先按当前公司作用域重装本地缓存并立即套用，再向后端要这家公司的值
   try {
     const theme = useThemeStore()

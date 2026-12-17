@@ -582,9 +582,9 @@ import { listAllSettle } from '@/api/basedata/settle'
 import { listAllDepartment } from '@/api/basedata/department'
 import { listAllBankAccount } from '@/api/basedata/bankAccount'
 import { listSalePreReceipt } from '@/api/finance/salePreReceipt'
-import { listSaleOrder, getSaleOrder } from '@/api/sale/saleOrder'
-import { listSaleDelivery, getSaleDelivery } from '@/api/sale/saleDelivery'
-import { listSaleInvoice, getSaleInvoice } from '@/api/sale/saleInvoice'
+import { listSaleOrder, getSaleOrder, getSaleOrderItemsBatch } from '@/api/sale/saleOrder'
+import { listSaleDelivery, getSaleDelivery, getSaleDeliveryItemsBatch } from '@/api/sale/saleDelivery'
+import { listSaleInvoice, getSaleInvoice, getSaleInvoiceItemsBatch } from '@/api/sale/saleInvoice'
 // 售后维修单来源（只读列表接口，维修单本身归销售模块维护）
 import { listRepairs } from '@/api/sale/saleRepair'
 import { listAllMaterial } from '@/api/basedata/material'
@@ -1177,6 +1177,40 @@ async function fetchRepairSourceRows(receivedMap) {
 }
 
 /**
+ * 收款选单明细行批量取数：优先走批量接口（一个请求覆盖全部来源单）；
+ * 批量接口失败时回退原逐单详情接口，保持与改造前一致的降级行为。
+ * @returns {Promise<Map<number, Array>>} 来源单ID → 明细行数组（保持接口返回的原有顺序）
+ */
+async function fetchSourceItems (rows, batchApi, parentKey, detailApi, detailItemKeys) {
+  const map = new Map()
+  if (!rows || !rows.length) return map
+  try {
+    const list = await batchApi(rows.map(r => r.sourceId))
+    if (Array.isArray(list)) {
+      list.forEach(it => {
+        if (!it) return
+        const pid = it[parentKey]
+        if (!map.has(pid)) map.set(pid, [])
+        map.get(pid).push(it)
+      })
+      return map
+    }
+  } catch (e) { /* 批量接口不可用/失败 → 回退逐单详情 */ }
+  const details = await Promise.all(rows.map(r => detailApi(r.sourceId).catch(() => null)))
+  rows.forEach((r, i) => {
+    const res = details[i]
+    if (!res) return
+    const detail = (res && (res.data || res)) || {}
+    let items = []
+    for (const k of detailItemKeys) {
+      if (Array.isArray(detail[k])) { items = detail[k]; break }
+    }
+    map.set(r.sourceId, items)
+  })
+  return map
+}
+
+/**
  * 明细收款：拉三类来源的明细行，拍平成一张列表（弹窗打开即明细列表）
  * 已收口径：销售订单取行级 received_amount；销售出库单/销售发票取已生效收款单的核销明细合计。
  */
@@ -1196,13 +1230,15 @@ async function loadDetailLineRows() {
       return
     }
     const rows = []
+    // 来源明细行：按来源类型一次批量取（替代逐单请求详情）；批量失败时回退原逐单详情方式
+    const [orderItemsBySource, deliveryItemsBySource, invoiceItemsBySource] = await Promise.all([
+      fetchSourceItems(orderRows, getSaleOrderItemsBatch, 'orderId', getSaleOrder, ['items', 'orderItems']),
+      fetchSourceItems(deliveryRows, getSaleDeliveryItemsBatch, 'deliveryId', getSaleDelivery, ['items']),
+      fetchSourceItems(invoiceRows, getSaleInvoiceItemsBatch, 'invoiceId', getSaleInvoice, ['items'])
+    ])
     // 1) 销售订单明细行
-    const orderDetails = await Promise.all(orderRows.map(r => getSaleOrder(r.sourceId).catch(() => null)))
-    orderDetails.forEach((res, i) => {
-      if (!res) return
-      const detail = (res && (res.data || res)) || {}
-      const items = detail.items || detail.orderItems || []
-      const head = orderRows[i]
+    orderRows.forEach(head => {
+      const items = orderItemsBySource.get(head.sourceId) || []
       items.forEach(it => {
         const netAmount = Number(it.netAmount || 0)
         const received = Number(it.receivedAmount || 0)
@@ -1235,12 +1271,8 @@ async function loadDetailLineRows() {
       })
     })
     // 2) 销售出库单明细行
-    const deliveryDetails = await Promise.all(deliveryRows.map(r => getSaleDelivery(r.sourceId).catch(() => null)))
-    deliveryDetails.forEach((res, i) => {
-      if (!res) return
-      const detail = (res && (res.data || res)) || {}
-      const items = detail.items || []
-      const head = deliveryRows[i]
+    deliveryRows.forEach(head => {
+      const items = deliveryItemsBySource.get(head.sourceId) || []
       items.forEach(it => {
         const netAmount = Number(it.netAmount || 0)
         const received = Number(receivedMap.byItem[`销售出库单_${it.deliveryItemId}`] || 0)
@@ -1273,12 +1305,8 @@ async function loadDetailLineRows() {
       })
     })
     // 3) 销售发票明细行
-    const invoiceDetails = await Promise.all(invoiceRows.map(r => getSaleInvoice(r.sourceId).catch(() => null)))
-    invoiceDetails.forEach((res, i) => {
-      if (!res) return
-      const detail = (res && (res.data || res)) || {}
-      const items = detail.items || []
-      const head = invoiceRows[i]
+    invoiceRows.forEach(head => {
+      const items = invoiceItemsBySource.get(head.sourceId) || []
       items.forEach(it => {
         const netAmount = Number(it.netAmount || 0)
         const received = Number(receivedMap.byItem[`销售发票_${it.invoiceItemId}`] || 0)
@@ -1859,16 +1887,20 @@ const { isFieldRequired } = useFieldPermission('cash_receipt')
 useFieldRequiredMark('cash_receipt', '.payment-receipt-edit')
 
 onMounted(async () => {
-  // 全站商业口径总开关（设置中心：启用外币业务）——最先装载，失败不阻断页面
-  await ensureCommercialSwitches()
-  // 物料自定义字段定义（选单弹窗明细行列用；内部已容错，失败不阻断页面）
-  await mcf.init()
   // 该单据类型是否登记了「来源单据/去向单据」配置（未登记则不显示这两个页签）
   isBillLinkRegistered('PAYMENT_RECEIPT')
     .then(v => { billLinkRegistered.value = !!v })
     .catch(() => { billLinkRegistered.value = false })
   loadCollapsed()
-  await loadSysConfigFn()
+  // 以下初始化互不依赖，并行加载（原串行等待多段网络往返）
+  await Promise.all([
+    // 全站商业口径总开关（设置中心：启用外币业务），失败不阻断页面
+    ensureCommercialSwitches(),
+    // 物料自定义字段定义（选单弹窗明细行列用；内部已容错，失败不阻断页面）
+    mcf.init(),
+    // 设置中心参数
+    loadSysConfigFn()
+  ])
   await loadBaseData()
   // 销售提成默认比例（2026-10-16）：新建单据从设置中心带出（单内可改）；已加载的单据用单上保存的值
   if (!route.params.id && !form.receiptId && (form.commissionRate === null || form.commissionRate === undefined)) {

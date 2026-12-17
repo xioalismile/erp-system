@@ -2,7 +2,17 @@
   <div class="ai-assistant-wrapper">
     <div class="ai-fab" :class="{ 'ai-fab-listening': wakeupListening }" @click="openAssistant" v-show="!visible">
       <img :src="fabCurrentImg" class="ai-fab-img" :class="'ai-fab-img-' + fabState" />
-      <span v-if="wakeupListening" class="ai-fab-listening-text">{{ $tt("聆听中…") }}</span>
+      <div v-if="voiceSilent && caption.phase" class="voice-caption" role="status" aria-live="polite"
+           :class="{ 'voice-warning': caption.warning }" @click.stop>
+        <strong>{{ caption.label }}</strong>
+        <div v-if="caption.text" class="voice-words">{{ caption.text }}</div>
+        <div v-if="caption.phase === 'preview' && !voiceConfirmAsk" class="voice-options">
+          <button v-if="caption.suggestion" type="button" @click="editVoice(caption.suggestion)">{{ $tt('建议') }} · {{ caption.suggestion }}</button>
+          <button type="button" @click="editVoice(caption.text)">{{ $tt('编辑') }}</button>
+          <button type="button" @click="editVoice('')">{{ $tt('放弃') }}</button>
+        </div>
+      </div>
+      <span v-else-if="wakeupListening" class="ai-fab-listening-text">{{ $tt("聆听中…") }}</span>
       <span v-if="pendingApproval > 0" class="ai-fab-badge">{{ pendingApproval > 99 ? '99+' : pendingApproval }}</span>
     </div>
 
@@ -79,7 +89,7 @@
                2026-11-22 改版（结论进结果表）：答复里出现表格时，表格渲染成真正的结果表，
                文字只保留结论与口径说明；旧版界面与无表格答复仍按原样整段文字显示。 -->
           <template v-if="AI_UI_V2 && answerParts(msg)">
-            <div v-for="(line, li) in answerParts(msg).before" :key="'atb' + li" class="msg-text-line">{{ line }}</div>
+            <div v-for="(line, li) in answerParts(msg).before" :key="'atb' + li" class="msg-text-line"><BillText :msg="msg" :value="line" /></div>
             <div class="msg-answer-table">
               <el-table :data="answerParts(msg).rows" size="mini" max-height="320" border stripe>
                 <el-table-column
@@ -88,12 +98,14 @@
                   :prop="col"
                   :label="col"
                   min-width="72"
-                  show-overflow-tooltip />
+                  show-overflow-tooltip>
+                  <template #default="{ row }"><BillText :msg="msg" :value="row[col]" :column="col" /></template>
+                </el-table-column>
               </el-table>
             </div>
-            <div v-for="(line, li) in answerParts(msg).after" :key="'ata' + li" class="msg-text-line">{{ line }}</div>
+            <div v-for="(line, li) in answerParts(msg).after" :key="'ata' + li" class="msg-text-line"><BillText :msg="msg" :value="line" /></div>
           </template>
-          <div v-else-if="msg.text" class="msg-text">{{ msg.text }}</div>
+          <div v-else-if="msg.text" class="msg-text"><BillText :msg="msg" :value="msg.text" /></div>
           
           <div v-if="msg.imageSearchResult && msg.imageSearchResult.success && msg.imageSearchResult.matched" class="image-search-result">
             <div class="image-search-header">
@@ -185,7 +197,7 @@
                       style="font-weight:500;">
                       {{ row[col] }}
                     </el-link>
-                    <span v-else>{{ row[col] }}</span>
+                    <BillText v-else :msg="msg" :value="row[col]" :column="col" />
                   </template>
                 </el-table-column>
               </el-table>
@@ -228,10 +240,10 @@
 
           <div v-if="msg.actionResult && msg.actionResult.success && msg.actionResult.id" class="msg-action">
             <div class="success-card">
-              <div class="success-title">{{ $tt('✅ 已创建') }}{{ createdEntityLabel(msg.actionResult) }}</div>
+              <div class="success-title">{{ msg.actionResult.updated ? $tt('✅ 已修改') : $tt('✅ 已创建') }}{{ createdEntityLabel(msg.actionResult) }}</div>
               <div class="success-info">
-                <span v-if="msg.actionResult.name" class="success-name">{{ msg.actionResult.name }}</span>
-                <span v-if="msg.actionResult.code && msg.actionResult.code !== msg.actionResult.name" class="success-code">{{ msg.actionResult.code }}</span>
+                <span v-if="msg.actionResult.name" class="success-name"><BillText :msg="msg" :value="msg.actionResult.name" column="编号" /></span>
+                <span v-if="msg.actionResult.code && msg.actionResult.code !== msg.actionResult.name" class="success-code"><BillText :msg="msg" :value="msg.actionResult.code" column="编号" /></span>
               </div>
               <el-button v-if="hasCreatedRoute(msg.actionResult)" v-permission="perm('view')" type="primary" size="small" text bg @click="openCreatedEntity(msg.actionResult)"> {{ $tt('查看') }}{{ createdEntityLabel(msg.actionResult) }} →
               </el-button>
@@ -259,10 +271,17 @@
                无共同键只显示主查询结果，其余留在执行过程），明细模式始终可见 -->
           <div v-if="answerMode === 'detail' && mergedResult(msg)" class="msg-result">
             <div class="result-header">
-              <span class="result-title">{{ $tt('📊 结果表 (') }}{{ mergedResult(msg).rows.length }} {{ $tt('条)') }}</span>
+              <span class="result-title">{{ $tt('结果表') }} · {{ $tt('共') }} {{ mergedResult(msg).total }} {{ $tt('条') }}</span>
+              <span v-if="mergedResult(msg).total > mergedResult(msg).rows.length" class="result-merge-hint">
+                {{ $tt('当前显示') }} {{ mergedResult(msg).rows.length }} {{ $tt('条') }}
+              </span>
+              <button v-if="AI_UI_V2 && mergedResult(msg).rows.length > 10" class="toggle-result" type="button"
+                      :aria-expanded="!!msg.showRows" @click="msg.showRows = !msg.showRows">
+                {{ msg.showRows ? $tt('收起明细') : $tt('展开明细') }}
+              </button>
               <span v-if="mergedResult(msg).mergeHint" class="result-merge-hint">{{ mergedResult(msg).mergeHint }}</span>
             </div>
-            <div class="result-table-wrap">
+            <div v-if="!AI_UI_V2 || mergedResult(msg).rows.length <= 10 || msg.showRows" class="result-table-wrap">
               <el-table :data="mergedResult(msg).rows" size="mini" max-height="320" border stripe>
                 <el-table-column
                   v-for="(col, idx) in mergedResult(msg).columns"
@@ -276,11 +295,11 @@
                       v-if="col.clickable"
                       type="primary"
                       :underline="false"
-                      @click="openEntityDetail(row, msg.resultSets[0] && msg.resultSets[0].toolResult)"
+                      @click="openEntityDetail(row, mergedResult(msg).source || msg.resultSets[0]?.toolResult)"
                       style="font-weight:500;">
                       {{ row[col.prop] }}
                     </el-link>
-                    <span v-else>{{ row[col.prop] }}</span>
+                    <BillText v-else :msg="msg" :value="row[col.prop]" :column="col.srcCol" />
                   </template>
                 </el-table-column>
               </el-table>
@@ -336,7 +355,7 @@
                 <span class="tl-title-ico">{{ isMsgRunning(msg) ? '' : '💭' }}</span>
                 <span v-if="isMsgRunning(msg)" class="step-thinking-dots"><i></i><i></i><i></i></span>
                 {{ isMsgRunning(msg) ? $tt("思考中") : $tt("思考链路") }}
-                <span class="tl-count">{{ timelineItems(msg).length }} {{ $tt('步') }}</span>
+                <span class="tl-count">{{ actionCount(msg) }} {{ $tt('次工具调用') }}</span>
               </span>
               <span class="steps-toggle tl-arrow">{{ msg.stepsExpanded ? '∨' : '›' }}</span>
             </div>
@@ -364,7 +383,8 @@
                     <span class="tl-sub" :class="tlSubClass(item)">{{ toolResultBrief(item) }}</span>
                     <span class="tl-arrow-sm">{{ tlIsOpen(item) ? '∨' : '›' }}</span>
                   </div>
-                  <div v-show="tlIsOpen(item)" class="tl-detail">
+                  <div v-if="tlIsOpen(item)" class="tl-detail">
+                    <div v-if="item.obs?.toolResult?.data?.length" class="result-title">{{ toolResultBrief(item) }}</div>
                     <div v-if="item.action && item.action.toolParams && Object.keys(item.action.toolParams).length" class="tool-params">
                       <span class="params-label">{{ $tt("参数:") }}</span>
                       <pre class="params-json">{{ JSON.stringify(item.action.toolParams, null, 2) }}</pre>
@@ -377,12 +397,14 @@
                           :prop="col"
                           :label="formatLabel(col, item.obs.toolResult)"
                           min-width="80"
-                          show-overflow-tooltip />
+                          show-overflow-tooltip>
+                          <template #default="{ row }"><BillText :msg="msg" :value="row[col]" :column="col" /></template>
+                        </el-table-column>
                       </el-table>
                       <div v-if="item.obs.toolResult.data.length > 10" class="obs-more">
                         <el-pagination
                           size="small"
-                          layout="prev, pager, next, total"
+                          layout="prev, pager, next"
                           :total="item.obs.toolResult.data.length"
                           :page-size="10"
                           :current-page="item.obs.resultPage || 1"
@@ -459,7 +481,9 @@
                         :prop="col"
                         :label="formatLabel(col, step.toolResult)"
                         min-width="80"
-                        show-overflow-tooltip />
+                        show-overflow-tooltip>
+                        <template #default="{ row }"><BillText :msg="msg" :value="row[col]" :column="col" /></template>
+                      </el-table-column>
                     </el-table>
                     <div v-if="step.toolResult.data.length > 10" class="obs-more">
                       <el-pagination
@@ -660,7 +684,9 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, nextTick, onMounted, onUnmounted, watch } from 'vue'
+import { canJumpBill } from '../utils/billRoute.js'
+import { billIndex, billParts, billPath, billTypeOf } from '../utils/xiaokaiBill.js'
+import { h, ref, reactive, computed, nextTick, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../api'
@@ -693,8 +719,9 @@ import {
 import { encodeWav } from '@/utils/wavEncode'
 // 服务器端唤醒（本地语音）：浏览器只做能量门限+上传短片段，唤醒词匹配与识别都在自建 ASR
 import {
-  startServerWakeup, stopServerWakeup, isServerWakeupRunning, armVoiceCommand, setCmdWaitTimeoutMs
+  discardVoiceCommand, startServerWakeup, stopServerWakeup, isServerWakeupRunning, armVoiceCommand, setCmdWaitTimeoutMs
 } from '@/utils/serverWakeup'
+import { voiceSuggestion } from '@/utils/voiceSuggestion'
 // 界面导航：页面清单的单一来源 = menuConfig.js（含设置中心子项）；自定义菜单名来自 sys_config 的 menu_name_*
 import { MENU_GROUPS, getMenuConfigKey } from '@/config/menuConfig'
 import { useUserStore } from '@/stores/user'
@@ -855,6 +882,40 @@ const wakeupListening = ref(false)
 const voiceConfirm = ref(false)
 // 「纯语音（不打开界面）」：语音指令执行完不弹抽屉，直接语音播报结果（用户本地偏好，默认关闭）
 const voiceSilent = ref(false)
+const caption = ref({})
+let captionTimer
+function clearCaption () {
+  clearTimeout(captionTimer)
+  caption.value = {}
+}
+function showCaption ({ phase, text = '' }, duration = 0) {
+  if (!voiceSilent.value || !disclaimerAccepted.value) return
+  const labels = {
+    listening: voiceConfirmAsk ? '请说确认或取消' : '我在听，请说指令', hearing: '正在听你说…', recognizing: '正在识别…',
+    preview: '识别结果 · 可继续说', sent: '已听到', empty: '没听清，请完整重说',
+    'asr-error': '语音识别失败，请重试', 'no-command': '没听到指令，请重新唤醒',
+    'not-wake': '请说「你好，小楷」', 'wake-with-command': '请等我应答后再说指令',
+    busy: '上一条还在处理，本条未发送'
+  }
+  clearCaption()
+  caption.value = { phase, text, label: tt(labels[phase] || '请重新唤醒'),
+    warning: !['listening', 'hearing', 'recognizing', 'preview', 'sent'].includes(phase),
+    suggestion: phase === 'preview' && !voiceConfirmAsk ? voiceSuggestion(text) : '' }
+  if (duration) captionTimer = setTimeout(clearCaption, duration)
+}
+function editVoice (text) {
+  if (caption.value.phase !== 'preview' || voiceConfirmAsk) return
+  discardVoiceCommand()
+  clearCaption()
+  wakeupListening.value = false
+  voiceRound = false
+  if (text) {
+    input.value = text
+    visible.value = true
+  }
+}
+watch(voiceSilent, clearCaption)
+onUnmounted(clearCaption)
 // 本轮是否由语音发起（用户 2026-09-17 要求：只播报语音指令的结果，打字发的对话不发声）
 let voiceRound = false
 // 语音指令触发了写操作确认：等用户拍板后再播报真正的执行结果（成功/失败都播）
@@ -1029,6 +1090,8 @@ async function onToggleVoiceSilent() {
   const on = toggleVoiceSilent()
   voiceSilent.value = on
   if (!on) {
+    discardVoiceCommand()
+    wakeupListening.value = false
     // 关掉纯语音：若当时正在"口头问确认"，一并结束，避免麦克风关掉后还在等一个永远接不上的回答
     resetVoiceConfirmState()
     ElMessage.info(tt('已关闭「纯语音」：语音指令执行前会打开界面'))
@@ -1066,6 +1129,7 @@ function onWakeupEvent(e) {
     return
   }
   if (d.cancel) {
+    showCaption({ phase: d.reason, text: d.heard || caption.value.text }, 5000)
     wakeupListening.value = false
     // 语音问询超时：**先再问一次**（最多 2 次），仍没接上才显示确认卡交给用户点（不丢单、不静默）
     if (voiceConfirmAsk) {
@@ -1100,14 +1164,16 @@ function onWakeupEvent(e) {
   if (d.wakeOnly) {
     if (voiceConfirmAsk) return     // 正在等"确认/取消"的回答，不打断问询
     wakeupListening.value = true
+    showCaption({ phase: 'listening' })
     // 语音应答（预置音频，命中即响；用户换了语言/系统音色时自动退回普通播报）
     // 2026-10-25 用户实测"命中后答复等太久"：固定文案不再现场等服务器合成
     playWakeAck(tt('我在，请说。'))
     return
   }
   if (!d.text) return
+  showCaption({ phase: 'sent', text: d.text }, 4500)
   // 用户对小助手"要不要执行"的语音回答（纯语音模式，全程不打开界面）
-  if (voiceConfirmAsk) { voiceMissCount = 0; onVoiceConfirmAnswer(d.text); return }
+  if (voiceConfirmAsk) { wakeupListening.value = false; voiceMissCount = 0; onVoiceConfirmAnswer(d.text); return }
   // ==== 语音会话控制（《小楷语音交互设计》v1.0）：结束语 / 取消语一律本地判定，不进模型 ====
   // ① 有待确认的操作时说「不用了/取消」→ 撤掉这次操作，播报"没有做任何改动"；
   // ② 说「没事了/算了/知道了」→ 回「好的。」并结束本次语音对话。
@@ -1136,6 +1202,11 @@ function onWakeupEvent(e) {
   wakeupListening.value = false
   voiceRound = true
   if (voiceSilent.value) {
+    if (loading.value) {
+      voiceRound = false
+      showCaption({ phase: 'busy', text: d.text }, 5000)
+      return
+    }
     // 纯语音：不打开界面，直接在后台走同一条发送链路（对话仍记进消息列表，用户之后打开能看到）
     input.value = d.text
     if (input.value) send()
@@ -1156,7 +1227,6 @@ function onWakeupEvent(e) {
 /** 口头确认的回答：说"确认/提交他/可以"直接执行、说"取消/不要"直接放弃（纯语音模式，不打开界面） */
 // 词表口径（2026-09-18 用户实测后放宽）：用户在等确认时说「提交他」「可以」也应算同意 ——
 // 原来只认"确认/确定/执行"，导致「提交他」被判成"没听清"，来回问，用户以为没反应。
-const VOICE_YES_RE = /(确认|确定|执行|提交|通过|可以|好的|好|是的|是|对|行|ok|yes|就这么办|没问题)/i
 const VOICE_NO_RE = /(取消|不用|不要|别|算了|否|不是|不对|不行|不可以|no)/i
 
 function onVoiceConfirmAnswer(text) {
@@ -1171,7 +1241,7 @@ function onVoiceConfirmAnswer(text) {
     cancelWriteTool(step)
     return
   }
-  if (VOICE_YES_RE.test(t)) {
+  if (isBareConfirm(t) || /^(就这么办|没问题)$/.test(normalizeText(t))) {
     voiceConfirmAsk = false
     voiceConfirmStep = null
     clearConfirmWindow()
@@ -1412,6 +1482,7 @@ const wakeupTagTip = computed(() => wakeupPending.value
 
 async function toggleServerWakeup () {
   if (swOn.value) {
+    clearCaption()
     await stopServerWakeup()
     swOn.value = false
     ElMessage.info(tt('语音采音已关闭（喊唤醒词不会再响应）'))
@@ -1429,6 +1500,7 @@ async function startVoiceCapture () {
   const r = await startServerWakeup({
     upload: (blob) => recognizeSpeech(blob),   // 复用既有上传：后端 provider=local 时走自建识别（不需要 Key）
     isSpeaking,                               // 播报期丢弃采集（带估算兜底，见 voiceNotify.isSpeaking）
+    onProgress: showCaption,
     onResult: (res) => {
       if (res.hit) ElMessage.success(tt('唤醒命中：') + (res.text || ''))
     }
@@ -1890,7 +1962,9 @@ const getResultColumns = (data, result, maxCols = 6) => {
   const codeField = result && result.codeField
   const cols = Object.keys(data[0])
   if (pkField && codeField && codeField !== pkField) {
-    return cols.filter(c => c !== pkField).slice(0, maxCols)
+    const visible = cols.filter(c => c !== pkField)
+    if (visible.indexOf(codeField) >= maxCols) return [codeField, ...visible.slice(0, maxCols - 1)]
+    return visible.slice(0, maxCols)
   }
   return cols.slice(0, maxCols)
 }
@@ -1921,12 +1995,17 @@ const MERGE_KEY_CANDIDATES = ['materialCode', 'orderNo', 'deliveryNo', 'contract
  *   （2026-11-13：不再纵向拼接 —— 查采购订单时把订单行和明细行拼成一张表，用户看到的就是"答非所问"）
  */
 const mergedResult = (msg) => {
+  // 工具观察仍可在执行过程分页查看。确认卡和最终答案表已有主内容。
+  if (AI_UI_V2 && (isMsgRunning(msg) || answerParts(msg) || confirmSteps(msg).length
+    || msg.agentSteps?.some(s => s.toolName === 'report_create_custom'))) return null
   const sets = Array.isArray(msg?.resultSets)
     ? msg.resultSets.filter(s => s && s.toolResult && Array.isArray(s.toolResult.data) && s.toolResult.data.length)
     : []
   if (!sets.length) return null
   if (msg._mergedFor === sets.length && msg._merged) return msg._merged
-  const out = buildMergedTable(sets)
+  const ranked = sets.filter(s => s.toolName === 'report_aggregate_query')
+  const out = buildMergedTable(AI_UI_V2 && ranked.length ? ranked.slice(-1) : sets)
+  out.total = Math.max(out.rows.length, Number(out.source?.total) || 0)
   msg._mergedFor = sets.length
   msg._merged = out
   return out
@@ -1937,7 +2016,7 @@ const buildMergedTable = (sets) => {
     const r = sets[0].toolResult
     return {
       columns: getResultColumns(r.data, r).map(c => ({ prop: c, srcCol: c, setIndex: 0, label: formatLabel(c, r), clickable: isClickableColumn(c, r) })),
-      rows: r.data,
+      rows: r.data, source: r,
       mergeHint: ''
     }
   }
@@ -1985,7 +2064,7 @@ const buildMergedTable = (sets) => {
     columns: getResultColumns(last.data, last).map(c => ({
       prop: c, srcCol: c, setIndex: 0, label: formatLabel(c, last), clickable: isClickableColumn(c, last)
     })),
-    rows: last.data,
+    rows: last.data, source: last,
     mergeHint: `${tt('其余')} ${sets.length - 1} ${tt('个查询结果见执行过程')}`
   }
 }
@@ -2051,11 +2130,13 @@ const timelineItems = (msg) => {
 
 /** 工具节点结果小字：执行中 / 找到 N 条 / 一句话结果 / 失败 */
 const toolResultBrief = (item) => {
-  if (!item.obs) return tt('执行中…')
+  if (!item.obs) return item.action?.toolName === 'report_create_custom' ? tt('报表方案') : tt('执行中…')
   const r = item.obs.toolResult
   if (!r) return tt('无结果')
+  if (r.reused) return tt('已复用本轮查询')
   if (r.success === false) return tt('失败') + (r.message ? '：' + r.message : '')
   const n = Array.isArray(r.data) ? r.data.length : 0
+  if (n > 0 && Number(r.total) > n) return tt('共') + ' ' + r.total + ' ' + tt('条，当前显示') + ' ' + n + ' ' + tt('条')
   if (n > 0) return `${tt('找到')} ${n} ${tt('条')}`
   return r.message || obsSummary(item.obs)
 }
@@ -2100,6 +2181,10 @@ const TOOL_ENTITIES = {
 const toolLabel = (name) => {
   const n = String(name || '').trim()
   if (!n) return tt('调用工具')
+  if (n === 'report_create_custom') return tt('配置报表')
+  if (n === 'report_list_datasources') return tt('读取报表字段')
+  if (n === 'report_aggregate_query') return tt('汇总排行')
+  if (n === 'report_query') return tt('查询报表')
   if (n === 'open_page') return tt('打开页面')
   if (n === 'ext_result_query') return tt('查看已存结果')
   if (n === 'ext_result_aggregate') return tt('汇总统计')
@@ -2121,7 +2206,7 @@ const toolLabel = (name) => {
 const answerParts = (msg) => {
   const text = String(msg?.text || '')
   if (!text.includes('|')) return null
-  if (msg._apFor === text.length) return msg._ap
+  if (msg._apFor === text) return msg._ap
   const lines = text.split('\n')
   let start = -1
   for (let i = 0; i < lines.length - 1; i++) {
@@ -2157,7 +2242,7 @@ const answerParts = (msg) => {
       }
     }
   }
-  msg._apFor = text.length
+  msg._apFor = text
   msg._ap = out
   return out
 }
@@ -2220,6 +2305,23 @@ const usageSummaryText = (msg) => {
 const confirmSteps = (msg) => (Array.isArray(msg?.agentSteps) ? msg.agentSteps : []).filter(s => s.type === 'CONFIRM_NEEDED')
 const processSteps = (msg) => (Array.isArray(msg?.agentSteps) ? msg.agentSteps : []).filter(s => s.type !== 'CONFIRM_NEEDED' && s.type !== 'USAGE')
 
+// 同一条回答的正文和所有表格共用索引，流式新增观察结果时重新计算。
+const billIndexes = new WeakMap()
+const openBill = async path => {
+  const target = router.resolve(path)
+  if (!target.matched.length || target.matched.some(r => r.redirect)) return
+  const failure = await router.push(path)
+  if (!failure && router.currentRoute.value.path === path) visible.value = false
+}
+const BillText = ({ msg, value, column }) => {
+  if (msg.role === 'user') return String(value ?? '')
+  if (!billIndexes.has(msg)) billIndexes.set(msg, computed(() => billIndex(msg)))
+  return billParts(value, billIndexes.get(msg).value, column).map(part =>
+    typeof part === 'string' ? part : h('button', {
+      type: 'button', class: 'xiaokai-bill-link', onClick: () => openBill(part.path)
+    }, part.text))
+}
+
 // 实体名到路由的映射表（AI助手查询结果点击跳转）
 const entityRouteMap = {
   // 基础数据
@@ -2272,7 +2374,9 @@ const entityRouteMap = {
 
 // 判断某列是否可点击（编码/单号列）
 const isClickableColumn = (col, actionResult) => {
-  if (!actionResult || !actionResult.entityName) return false
+  if (!actionResult?.entityName || !entityRouteMap[actionResult.entityName]) return false
+  // 单据用全站统一路由，保留基础资料的旧跳转。
+  if (actionResult.entityName === 'MaterialRequisition' || canJumpBill(billTypeOf(actionResult))) return false
   const codeField = actionResult.codeField
   const pkField = actionResult.primaryKeyField
   // 主键列或编码列可点击
@@ -2312,10 +2416,12 @@ const createdEntityLabel = (r) => {
 }
 
 const hasCreatedRoute = (r) => {
-  return !!(r && r.entityName && entityRouteMap[r.entityName] && r.id)
+  return !!(billPath(r, r?.id) || (r?.entityName && entityRouteMap[r.entityName] && r.id && r.entityName !== 'MaterialRequisition'))
 }
 
 const openCreatedEntity = (r) => {
+  const path = billPath(r, r.id)
+  if (path) return openBill(path)
   const config = r.entityName ? entityRouteMap[r.entityName] : null
   if (!config || !r.id) {
     ElMessage.warning(tt('未找到记录ID，无法跳转'))
@@ -3539,6 +3645,8 @@ const recognizeSpeech = (blob) => {
     
     const xhr = new XMLHttpRequest()
     xhr.open('POST', '/api/ai/speech/recognize')
+    xhr.timeout = 15000
+    xhr.ontimeout = () => reject(new Error('语音识别超时'))
     const token = localStorage.getItem('token') || localStorage.getItem('accessToken')
     if (token) {
       xhr.setRequestHeader('Authorization', 'Bearer ' + token)
@@ -3713,6 +3821,24 @@ onUnmounted(() => {
   0% { transform: scale(1.05); opacity: 1; }
   100% { transform: scale(1); opacity: 1; }
 }
+
+.voice-caption {
+  position: absolute; bottom: calc(100% + 10px); right: 0;
+  width: max-content; max-width: min(310px, calc(100vw - 64px));
+  box-sizing: border-box; padding: 11px 15px; border-radius: 16px 16px 4px 16px;
+  background: #fff; border: 1px solid #cfdaf4; color: #172d4d;
+  box-shadow: 0 6px 22px #1b355421; cursor: default; line-height: 1.5;
+  text-align: left; font-size: 15px; overflow-wrap: anywhere;
+}
+.voice-caption strong { font-size: 12px; color: #3658ac; }
+.voice-caption.voice-warning strong { color: #9b4400; }
+.voice-words { margin-top: 4px; max-height: 24vh; overflow: auto; }
+.voice-options { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.voice-options button {
+  background: #edf3ff; border: 0; border-radius: 8px; color: #294f9a;
+  padding: 6px 10px; cursor: pointer; white-space: normal; overflow-wrap: anywhere;
+}
+.voice-options button:hover { background: #d9e6ff; }
 
 /* 聆听中文字提示 */
 .ai-fab-listening-text {
@@ -4043,6 +4169,11 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
+}
+.toggle-result {
+  border: none; color: #166534; background: transparent; cursor: pointer;
+  padding: 3px; margin-left: auto; font-size: 13px; text-decoration: underline;
 }
 .result-merge-hint {
   font-size: 12px;
@@ -4184,14 +4315,14 @@ onUnmounted(() => {
    .msg 本身已是 flex column，只靠 order 调整块顺序，**不复制模板**。
    新版（默认，8cloud / 本地）：按 Trae 的答复顺序 ——
         ① 执行过程（思考/调用工具/工具结果，默认折叠，压在最上）
-        ② 工具结果（查询结果表 / 以图识图结果）
+        ② 以图识图结果
         ③ 写操作结果卡 / 失败与提示明细
-        ④ 答复文字   ⑤ 待确认卡（最底，等用户拍板；后端"请在下方确认卡片"措辞据此保持正确）
+        ④ 答复文字及主结果表   ⑤ 待确认卡（最底，等用户拍板；后端"请在下方确认卡片"措辞据此保持正确）
    旧版（.legacy-ui，121 客户包 VITE_ASSISTANT_UI_V2=false）：保持 2026-09-18 版式不变 ——
         执行过程折叠条 → 待确认卡 → 查询结果表 → 答复置底。
    ⚠️ 只影响视觉顺序：键盘 Tab 顺序仍按 DOM，与视觉顺序不一致（新旧版同）。 */
 .msg.bot:not(.legacy-ui) .msg-steps-process { order: 1; }
-.msg.bot:not(.legacy-ui) .msg-result { order: 2; }
+.msg.bot:not(.legacy-ui) .msg-result { order: 4; }
 .msg.bot:not(.legacy-ui) .image-search-result { order: 2; }
 .msg.bot:not(.legacy-ui) .msg-action { order: 3; }
 .msg.bot:not(.legacy-ui) .msg-text { order: 4; }
@@ -4910,6 +5041,7 @@ onUnmounted(() => {
 </style>
 
 <style>
+.xiaokai-bill-link { padding: 0; border: 0; background: none; color: var(--el-color-primary, #2563eb); cursor: pointer; font: inherit; text-decoration: underline; text-underline-offset: 2px; }
 /* 抽屉主体纵向铺满：消息区自适应压缩、输入区常驻可见。
    必须用非 scoped 样式：抽屉 DOM 由 element-plus 渲染并挂到 body，scoped 的 :deep 匹配不到 .el-drawer__body。
    用自定义类 .ai-assistant-drawer 限定范围，不影响其它 el-drawer。 */

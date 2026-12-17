@@ -46,6 +46,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.erp.common.util.BatchFillSupport;
 import com.erp.common.util.CustomFieldSearchHelper;
 import com.erp.common.util.SortHelper;
 import com.erp.common.util.TaxAmountUtils;
@@ -437,9 +438,7 @@ public class SaleReturnServiceImpl extends AbstractBillService<SaleReturnMapper,
         CustomFieldSearchHelper.apply(wrapper, "sale_return", customSearch, CustomFieldSearchHelper.idColumnOf("sale_return"));
         Page<SaleReturn> page = new Page<>(current, size);
         Page<SaleReturn> result = page(page, wrapper);
-        for (SaleReturn r : result.getRecords()) {
-            fillDisplayFields(r);
-        }
+        fillDisplayFieldsBatch(result.getRecords());
         return PageResult.of(result.getRecords(), result.getTotal(), current, size);
     }
 
@@ -473,9 +472,7 @@ public class SaleReturnServiceImpl extends AbstractBillService<SaleReturnMapper,
         CustomFieldSearchHelper.apply(wrapper, "sale_return", customSearch, CustomFieldSearchHelper.idColumnOf("sale_return"));
         Page<SaleReturn> page = new Page<>(current, size);
         Page<SaleReturn> result = page(page, wrapper);
-        for (SaleReturn r : result.getRecords()) {
-            fillDisplayFields(r);
-        }
+        fillDisplayFieldsBatch(result.getRecords());
         return PageResult.of(result.getRecords(), result.getTotal(), current, size);
     }
 
@@ -485,46 +482,64 @@ public class SaleReturnServiceImpl extends AbstractBillService<SaleReturnMapper,
         if (saleReturn == null) throw new BusinessException("退货单不存在");
         List<SaleReturnItem> items = itemMapper.selectList(
                 new QueryWrapper<SaleReturnItem>().eq("return_id", id).orderByAsc("line_no"));
-        fillDisplayFields(saleReturn);
+        fillDisplayFieldsBatch(java.util.Collections.singletonList(saleReturn));
         if (items != null) {
-            for (SaleReturnItem item : items) {
-                fillItemDisplayFields(item);
-            }
+            fillItemDisplayFieldsBatch(items);
         }
         saleReturn.setItems(items);
         return saleReturn;
     }
 
     private void fillDisplayFields(SaleReturn r) {
-        if (r.getCustomerId() != null) {
-            Customer c = customerService.getById(r.getCustomerId());
+        if (r == null) return;
+        fillDisplayFieldsBatch(java.util.Collections.singletonList(r));
+    }
+
+    /** 批量回填表头显示字段，避免列表/详情逐行 getById */
+    private void fillDisplayFieldsBatch(List<SaleReturn> returns) {
+        if (returns == null || returns.isEmpty()) return;
+        Map<Long, Customer> customers = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(returns, SaleReturn::getCustomerId), customerService::listByIds, Customer::getCustomerId);
+        Map<Long, Employee> employees = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(returns, SaleReturn::getSalerId), employeeService::listByIds, Employee::getEmployeeId);
+        Map<Long, Currency> currencies = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(returns, SaleReturn::getCurrencyId), currencyService::listByIds, Currency::getCurrencyId);
+        Map<Long, Warehouse> warehouses = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(returns, SaleReturn::getWarehouseId), warehouseService::listByIds, Warehouse::getStockId);
+        for (SaleReturn r : returns) {
+            if (r == null) continue;
+            Customer c = BatchFillSupport.get(customers, r.getCustomerId());
             if (c != null) r.setCustomerName(c.getCustomerName());
-        }
-        if (r.getSalerId() != null) {
-            Employee e = employeeService.getById(r.getSalerId());
+            Employee e = BatchFillSupport.get(employees, r.getSalerId());
             if (e != null) r.setSalerName(e.getEmployeeName());
-        }
-        if (r.getCurrencyId() != null) {
-            Currency cur = currencyService.getById(r.getCurrencyId());
+            Currency cur = BatchFillSupport.get(currencies, r.getCurrencyId());
             if (cur != null) r.setCurrencyCode(cur.getCurrencyCode());
-        }
-        if (r.getWarehouseId() != null) {
-            Warehouse w = warehouseService.getById(r.getWarehouseId());
+            Warehouse w = BatchFillSupport.get(warehouses, r.getWarehouseId());
             if (w != null) r.setWarehouseName(w.getStockName());
         }
     }
 
     private void fillItemDisplayFields(SaleReturnItem item) {
-        if (item.getMaterialId() != null) {
-            Material m = materialService.getById(item.getMaterialId());
+        if (item == null) return;
+        fillItemDisplayFieldsBatch(java.util.Collections.singletonList(item));
+    }
+
+    /** 批量回填明细显示字段，避免逐行 getById */
+    private void fillItemDisplayFieldsBatch(List<SaleReturnItem> items) {
+        if (items == null || items.isEmpty()) return;
+        Map<Long, Material> materials = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(items, SaleReturnItem::getMaterialId), materialService::listByIds, Material::getMaterialId);
+        Map<Long, UnitOfMeasure> units = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(items, SaleReturnItem::getUnitId), unitOfMeasureService::listByIds, UnitOfMeasure::getUnitId);
+        for (SaleReturnItem item : items) {
+            if (item == null) continue;
+            Material m = BatchFillSupport.get(materials, item.getMaterialId());
             if (m != null) {
                 item.setMaterialCode(m.getMaterialCode());
                 item.setMaterialName(m.getMaterialName());
                 item.setSpecification(m.getModel());
             }
-        }
-        if (item.getUnitId() != null) {
-            UnitOfMeasure u = unitOfMeasureService.getById(item.getUnitId());
+            UnitOfMeasure u = BatchFillSupport.get(units, item.getUnitId());
             if (u != null) item.setUnit(u.getUnitName());
         }
     }

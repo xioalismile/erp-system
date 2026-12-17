@@ -1776,12 +1776,15 @@ const topTab = ref('doc')
 const billLinkRegistered = ref(false)
 
 onMounted(async () => {
-  // 全站商业口径总开关（启用含税业务 / 启用外币业务）——先装载，后续明细计算与币种默认值依赖它
-  await ensureCommercialSwitches()
-  // 批次功能总开关与默认规则（2026-11-06）
-  await loadBatchSetting()
-  // 物料自定义字段：定制开关 + 字段定义（失败静默降级）
-  await mcf.init()
+  // 以下初始化互不依赖，并行加载（原串行等待多段网络往返）
+  await Promise.all([
+    // 全站商业口径总开关（启用含税业务 / 启用外币业务）：后续明细计算与币种默认值依赖它
+    ensureCommercialSwitches(),
+    // 批次功能总开关与默认规则（2026-11-06）
+    loadBatchSetting(),
+    // 物料自定义字段：定制开关 + 字段定义（失败静默降级）
+    mcf.init()
+  ])
   loadCollapsed()
 
   // 该单据类型是否登记了「来源单据/去向单据」配置（未登记则不显示这两个页签）
@@ -1789,8 +1792,7 @@ onMounted(async () => {
     .then(v => { billLinkRegistered.value = !!v })
     .catch(() => { billLinkRegistered.value = false })
 
-  await loadCustomFields()
-  await loadBaseData()
+  await Promise.all([loadCustomFields(), loadBaseData()])
   const copied = await applyCopy()
   if (!copied) {
     await load()

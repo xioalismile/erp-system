@@ -30,9 +30,20 @@ public class MaterialSubstituteController {
     public Result<List<Map<String, Object>>> list(@RequestParam Long materialId) {
         List<MaterialSubstitute> rows = mapper.selectList(new QueryWrapper<MaterialSubstitute>()
                 .eq("material_id", materialId).orderByAsc("sort_order").orderByAsc("id"));
+        // 一次批量取替代货品档案，避免逐行 getById
+        Set<Long> subIds = new LinkedHashSet<>();
+        for (MaterialSubstitute r : rows) {
+            if (r != null && r.getSubstituteMaterialId() != null) subIds.add(r.getSubstituteMaterialId());
+        }
+        Map<Long, Material> matMap = new HashMap<>();
+        if (!subIds.isEmpty()) {
+            for (Material m : materialService.listByIds(subIds)) {
+                if (m != null && m.getMaterialId() != null) matMap.put(m.getMaterialId(), m);
+            }
+        }
         List<Map<String, Object>> out = new ArrayList<>();
         for (MaterialSubstitute r : rows) {
-            Material m = materialService.getById(r.getSubstituteMaterialId());
+            Material m = matMap.get(r.getSubstituteMaterialId());
             if (m == null) continue;
             Map<String, Object> c = new LinkedHashMap<>();
             c.put("id", r.getId());

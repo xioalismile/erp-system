@@ -27,7 +27,7 @@ public class ReportListDataSourcesTool implements AiTool {
     @Override
     public String getDescription() {
         return "列出系统自定义报表可用的全部数据源（含每个数据源的字段清单、字段类型和标签）。"
-                + "用户想通过AI创建报表时，必须先调用本工具了解可用的数据源和字段，"
+                + "仅在缺少字段信息时调用，已知数据源直接传key，不必先列出全部，"
                 + "再根据字段设计报表列/筛选/排序。可用 dataSourceKey 调用 describe 参数进一步查看字段详情。";
     }
 

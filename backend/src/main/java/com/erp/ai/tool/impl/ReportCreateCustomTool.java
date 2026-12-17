@@ -9,6 +9,13 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import com.erp.config.CacheService;
+import com.erp.tenant.TenantContextHolder;
+import com.fasterxml.jackson.core.type.TypeReference;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -22,6 +29,8 @@ import java.util.Map;
 public class ReportCreateCustomTool implements AiTool {
 
     private final CustomReportService customReportService;
+    private final CacheService cache;
+    private final ReportBoardLink boardLink;
     private final ObjectMapper mapper = new ObjectMapper();
 
     @Override
@@ -31,7 +40,10 @@ public class ReportCreateCustomTool implements AiTool {
 
     @Override
     public String getDescription() {
-        return "创建一张自定义报表（支持明细模式和汇总模式）。config的字段引用必须来自 report_list_datasources 返回的字段清单"
+        return "创建或原地修改本会话已成功保存的报表。修改传operation=update，config只传变化部分。"
+                + "新增字段只传groupBy或columns中的新增项，自动保留原指标和数据源，修改图表只传chart。"
+                + "销售出库的客户名称使用source=customer,field=customerName。createdBy本身是用户名，禁止关联员工数字ID。"
+                + "创建一张自定义报表（支持明细模式和汇总模式）。config的字段引用必须来自 report_list_datasources 返回的字段清单"
                 + "（后端有白名单校验，不在清单内的字段会被拒绝）。"
                 + "字段引用中的source：主表字段用\"main\"（也可用数据源key本身，两者等同），"
                 + "关联表字段用report_list_datasources返回的joins里对应join的key，"
@@ -284,8 +296,9 @@ public class ReportCreateCustomTool implements AiTool {
         configProps.put("drill", Map.of("type", "array",
                 "description", "行下钻目标（0~4 个）：label/route/keyField/param 必填"));
         Map<String, Object> props = Map.of(
-                "reportName", Map.of("type", "string", "description", "报表名称，必填"),
-                "dataSource", Map.of("type", "string", "description", "数据源key（来自report_list_datasources），必填"),
+                "operation", Map.of("type", "string", "enum", List.of("create", "update")),
+                "reportName", Map.of("type", "string", "description", "报表名称，创建必填"),
+                "dataSource", Map.of("type", "string", "description", "数据源key（来自report_list_datasources），创建必填"),
                 "config", Map.of("type", "object", "properties", configProps,
                         "description", "报表配置对象：明细模式必填columns；汇总模式必填groupBy+aggregates"),
                 "shareScope", Map.of("type", "string", "description", "私有(默认)/共享"),
@@ -293,7 +306,149 @@ public class ReportCreateCustomTool implements AiTool {
         return Map.of(
                 "type", "object",
                 "properties", props,
-                "required", java.util.List.of("reportName", "dataSource", "config"));
+                "required", java.util.List.of("config"));
+    }
+
+    private static final TypeReference<Map<String, Object>> CONFIG = new TypeReference<>() {};
+
+    private String key(AiDataScope scope, String session) {
+        return "ai:active-report:" + TenantContextHolder.getTenantId() + ":" + scope.getUserId() + ":" + session;
+    }
+
+    private CustomReport active(AiDataScope scope, String session) {
+        if (session == null || session.isBlank() || scope.getUserId() == null) return null;
+        String id = cache.get(key(scope, session));
+        return id == null || id.isBlank() ? null : customReportService.ownedForAi(scope.getUsername(), Long.valueOf(id));
+    }
+
+    public String context(AiDataScope scope, String session) {
+        try {
+            CustomReport last = active(scope, session);
+            if (last == null) return "";
+            Map<String, Object> cfg = mapper.readValue(last.getConfigJson(), CONFIG);
+            // 仅提供结构，不回传筛选值、原始行或用户列表。
+            return "本会话最近保存的报表编号 " + last.getReportCode() + "，数据源 " + last.getDataSource()
+                    + "，模式 " + cfg.getOrDefault("mode", "detail") + "，字段 "
+                    + fields(cfg) + "。追问修改时只传 operation=update 和增量 config。";
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    private static List<String> fields(Map<String, Object> cfg) {
+        List<String> result = new ArrayList<>();
+        for (String k : List.of("columns", "groupBy", "aggregates")) {
+            if (cfg.get(k) instanceof List<?> items) for (Object item : items) {
+                if (item instanceof Map<?, ?> ref && ref.get("field") instanceof String field
+                        && field.matches("[a-zA-Z0-9_]+")) result.add(field);
+            }
+        }
+        return result;
+    }
+
+    public static boolean isEdit(String input) {
+        if (input == null || input.matches("(?s).*(另建|新建|另存|新做|新增一张|创建一张|再做一张|新生成一张).*")) return false;
+        return input.matches("(?s).*(刚才|刚刚|这张|上张|上一张|原报表|修改|调整|改成|换成|改为|加上|再加|加一列|加个客户|看到客户信息|增加一列|不要是|显示为|创建人.*用户名).*");
+    }
+
+    /** 从服务端会话绑定目标；模型不得指定内部标识。 */
+    public void prepare(Map<String, Object> params, AiDataScope scope, String session, String input) {
+        params.keySet().removeIf(k -> k.startsWith("_"));
+        if (scope == null || scope.getUserId() == null || scope.getUsername() == null || scope.getUsername().isBlank())
+            throw new IllegalArgumentException("缺少报表操作人");
+        if (session != null && !session.isBlank()) params.put("_session", session);
+        if (input == null) input = "";
+        if ("update".equals(params.get("operation")) && input.matches("(?s).*(新建|另建|另存|新增一张|创建一张).*"))
+            throw new IllegalArgumentException("请重新发起新建报表，原报表保持不变");
+        if ("update".equals(params.get("operation")) || isEdit(input)) {
+            CustomReport last = active(scope, session);
+            if (last == null) throw new IllegalArgumentException("本会话没有可修改的原报表，请在报表设计器中打开原表，未新建副本");
+            var namedCode = java.util.regex.Pattern.compile("(?i)CR[0-9]+-[0-9]+").matcher(input);
+            if (namedCode.find() && !namedCode.group().equalsIgnoreCase(last.getReportCode()))
+                throw new IllegalArgumentException("指定编号与当前报表不一致，未修改");
+            Map<String, Object> cfg;
+            try { cfg = mapper.readValue(last.getConfigJson(), CONFIG); }
+            catch (Exception ex) { throw new IllegalArgumentException("原报表配置无法读取"); }
+            if (!(params.get("config") instanceof Map<?, ?> delta)) throw new IllegalArgumentException("请说明要修改的字段");
+            String before = json(cfg);
+            if (input.contains("创建人") && input.contains("用户名") && fields(cfg).contains("createdBy"))
+                throw new IllegalArgumentException("原报表的创建人字段已直接使用用户名。若历史记录显示数字，请核对录入值，不能直接关联员工编号。");
+            merge(cfg, delta, input, last.getDataSource());
+            if (before.equals(json(cfg))) throw new IllegalArgumentException("原报表已有此配置，无需重复修改");
+            params.clear();
+            params.put("_session", session);
+            params.put("_id", last.getReportId());
+            params.put("_code", last.getReportCode());
+            params.put("_version", version(last));
+            params.put("operation", "update");
+            params.put("reportName", last.getReportName());
+            params.put("dataSource", last.getDataSource());
+            params.put("config", cfg);
+        } else if (input.matches("(?s).*(在|到|放入|放上)销售看板.*")
+                && !input.matches("(?s).*(不要|别|不需要|不用).*销售看板.*")) {
+            boardLink.check(scope);
+            params.put("_salesBoard", true);
+        }
+        if (params.get("reportName") == null || params.get("dataSource") == null
+                || !(params.get("config") instanceof Map<?, ?>)) throw new IllegalArgumentException("缺少报表名称、数据源或配置");
+        CustomReport check = new CustomReport();
+        check.setReportName(params.get("reportName").toString().trim());
+        check.setDataSource(params.get("dataSource").toString().trim());
+        check.setConfigJson(json(params.get("config")));
+        customReportService.validateForAi(check);
+    }
+
+    private String json(Object config) {
+        try { return mapper.writeValueAsString(config); }
+        catch (Exception e) { throw new IllegalArgumentException("报表配置格式错误"); }
+    }
+
+    private static String version(CustomReport report) {
+        return org.springframework.util.DigestUtils.md5DigestAsHex(
+                report.getConfigJson().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    static void merge(Map<String, Object> cfg, Map<?, ?> delta, String input, String source) {
+        String section = "summary".equals(cfg.get("mode")) ? "groupBy" : "columns";
+        if (!(cfg.get(section) instanceof List<?> old)) throw new IllegalArgumentException("原报表缺少字段配置");
+        List<Object> merged = new ArrayList<>(old);
+        boolean customer = source.startsWith("sale_delivery") && input.contains("客户")
+                && !input.matches("(?s).*(不|别|去掉|取消|删除|移除|隐藏).*客户.*")
+                && input.matches("(?s).*(看到|显示|加|展示|查看|增加|补充).*客户(信息|名称|名字)?[。！!，,？?\\s]*$");
+        if (input.matches("(?s).*(不要|去掉|取消|删除|移除|隐藏).*"))
+            throw new IllegalArgumentException("当前可追加字段或调整图表，移除字段请先在设计器中核对");
+        if (customer) {
+            // 与原销售单关联，不能为了显示客户改成按明细计数。
+            if (!fields(cfg).contains("customerName")) merged.add(Map.of("source", "customer", "field", "customerName"));
+        } else {
+            for (Object k : delta.keySet()) {
+                if (!Set.of(section, "chart", "mode", "aggregates", "filters", "orderBy", "extraJoins").contains(k))
+                    throw new IllegalArgumentException("请单独说明要修改的字段或图表");
+            }
+            if (delta.containsKey("mode") && !java.util.Objects.equals(delta.get("mode"), cfg.getOrDefault("mode", "detail")))
+                throw new IllegalArgumentException("修改报表模式会改变统计口径，请在设计器中确认");
+            if (delta.get(section) instanceof List<?> additions) {
+                for (Object item : additions) {
+                    if (!(item instanceof Map<?, ?> field) || field.get("field") == null)
+                        throw new IllegalArgumentException("请指定字段");
+                    if (merged.stream().noneMatch(o -> o instanceof Map<?, ?> m
+                            && java.util.Objects.equals(m.get("field"), field.get("field"))
+                            && java.util.Objects.equals(m.get("source"), field.get("source")))) merged.add(field);
+                }
+            }
+            for (String k : List.of("chart", "filters", "orderBy", "aggregates", "extraJoins")) {
+                if (!delta.containsKey(k) || java.util.Objects.equals(delta.get(k), cfg.get(k))) continue;
+                if ("chart".equals(k) && delta.get(k) instanceof Map<?, ?> patch) {
+                    Map<Object, Object> chart = new LinkedHashMap<>();
+                    if (cfg.get(k) instanceof Map<?, ?> prior) chart.putAll(prior);
+                    chart.putAll(patch);
+                    if (!chart.equals(cfg.get(k))) { cfg.put(k, chart); }
+                } else throw new IllegalArgumentException("这次修改会替换原有指标、筛选或关联，请只传新增字段或图表设置");
+            }
+        }
+        if (merged.equals(old) && !delta.containsKey("chart"))
+            throw new IllegalArgumentException("原报表已有这些字段。如需改动现有分组，请说明目标字段");
+        cfg.put(section, merged);
     }
 
     @Override
@@ -322,9 +477,28 @@ public class ReportCreateCustomTool implements AiTool {
                 report.setRemark(params.get("remark").toString());
             }
             String username = scope != null ? scope.getUsername() : null;
-            Map<String, Object> created = customReportService.createForAi(username, report);
-            log.info("[AI报表] 用户{}创建报表: {} ({})", username, reportName, created.get("reportCode"));
-            return Map.of("success", true, "message", "报表创建成功",
+            boolean updating = "update".equals(params.get("operation"));
+            String session = (String) params.get("_session");
+            Map<String, Object> created;
+            if (updating) {
+                CustomReport last = active(scope, session);
+                if (last == null || !last.getReportId().toString().equals(String.valueOf(params.get("_id")))
+                        || !version(last).equals(params.get("_version")))
+                    throw new IllegalArgumentException("原报表已更改，请重新发起修改");
+                created = customReportService.updateForAi(username, last.getReportId(), last.getConfigJson(), report);
+            } else {
+                created = Boolean.TRUE.equals(params.get("_salesBoard"))
+                        ? boardLink.createOnSalesBoard(scope, report)
+                        : customReportService.createForAi(username, report);
+            }
+            if (session != null && !session.isBlank() && created.get("reportId") != null) {
+                try {
+                    cache.set(key(scope, session), created.get("reportId").toString(), 24, TimeUnit.HOURS);
+                } catch (RuntimeException ex) { log.warn("[AI报表] 会话关联未能保存"); }
+            }
+            return Map.of("success", true, "message", updating ? "报表修改成功"
+                    : Boolean.TRUE.equals(params.get("_salesBoard")) ? "报表已创建并添加到我的销售看板" : "报表创建成功",
+                    "updated", updating,
                     "id", created.getOrDefault("reportId", ""),
                     "code", created.getOrDefault("reportCode", ""),
                     "name", created.getOrDefault("reportName", ""),
@@ -334,8 +508,8 @@ public class ReportCreateCustomTool implements AiTool {
             // 白名单校验失败：返回明确原因供AI引导用户修正
             return Map.of("success", false, "message", "报表配置校验失败: " + e.getMessage());
         } catch (Exception e) {
-            log.error("[AI报表] 创建报表失败", e);
-            return Map.of("success", false, "message", "创建报表失败: " + e.getMessage());
+            log.error("[AI报表] 保存报表失败", e);
+            return Map.of("success", false, "message", "报表保存失败，请稍后重试");
         }
     }
 }

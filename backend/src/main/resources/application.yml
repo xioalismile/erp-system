@@ -3,6 +3,11 @@ server:
   tomcat:
     max-threads: 200
     accept-count: 50
+  # 响应压缩：列表/详情/基础资料 JSON 体积较大，开启后前端传输量显著下降（浏览器自动解压，前端无感）
+  compression:
+    enabled: true
+    mime-types: application/json,application/javascript,text/css,text/html,text/plain,text/xml,text/javascript
+    min-response-size: 1024
 
 spring:
   application:
@@ -10,11 +15,12 @@ spring:
   datasource:
     url: ${ERP_DB_URL:jdbc:postgresql://localhost:5432/erp_db}
     username: ${ERP_DB_USERNAME:erp_user}
-    password: ${ERP_DB_PASSWORD:***REMOVED***}
+    password: "${ERP_DB_PASSWORD:***REMOVED***}"
     driver-class-name: org.postgresql.Driver
     hikari:
-      maximum-pool-size: 10
-      minimum-idle: 2
+      # 注意：多租户数据源由 TenantDataSourceConfig 程序化创建，实际池大小以其 erp.datasource.pool.* 配置为准
+      maximum-pool-size: ${ERP_DB_POOL_MAX:30}
+      minimum-idle: ${ERP_DB_POOL_MIN:5}
       connection-timeout: 30000
   redis:
     host: ${ERP_REDIS_HOST:localhost}
@@ -52,7 +58,7 @@ erp:
     platform:
       url: ${ERP_PLATFORM_DB_URL:jdbc:postgresql://localhost:5432/erp_platform}
       username: ${ERP_PLATFORM_DB_USERNAME:erp_user}
-      password: ${ERP_PLATFORM_DB_PASSWORD:***REMOVED***}
+      password: "${ERP_PLATFORM_DB_PASSWORD:***REMOVED***}"
   # License 授权配置
   # 公钥通过环境变量 ERP_LICENSE_PUBLIC_KEY 注入（不硬编码在配置文件中）
   # license.lic 文件路径默认放在 jar 同级目录
@@ -72,7 +78,7 @@ erp:
   # JWT 密钥安全闸门（见 JwtSecretProvider）
   security:
     # 密钥文件路径（仅当未注入 ERP_JWT_SECRET 时使用；相对路径 = 进程工作目录）
-    jwt-secret-file: ${ERP_JWT_SECRET_FILE:***REMOVED***}
+    jwt-secret-file: "${ERP_JWT_SECRET_FILE:***REMOVED***}"
     # true=检测到历史公开默认密钥即拒绝启动（防回归成公开密钥）
     strict-secret: ${ERP_SECURITY_STRICT_SECRET:true}
     # 本地开发放行开关：允许使用历史公开默认密钥（仅限本机开发，服务器必须保持 false）
@@ -140,7 +146,8 @@ erp:
 
 logging:
   level:
-    com.erp: debug
+    # 生产默认 info（原 debug 每条请求写大量调试日志）；排查需临时开启时用环境变量 ERP_LOG_LEVEL=debug
+    com.erp: ${ERP_LOG_LEVEL:info}
     org.springframework: info
   file:
     name: ./logs/erp.log

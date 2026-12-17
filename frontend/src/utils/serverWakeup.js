@@ -26,8 +26,8 @@ import { encodeWav } from '@/utils/wavEncode'
  * 首轮问题：固定门限 0.02 + 固定切 1.5 秒 → 一次说话被切成多段（触发上传 49 次，虚高），
  *           且环境噪声也会触发。改为：**自适应门限 + 说完（静音）才上传**。 */
 const FRAME = 2048            // 每帧采样数（2048/16000 ≈ 128ms）
-const FRAME_MS = 128
-const LEAD_FRAMES = 3         // 触发时向前回补的帧数（避免吃掉字头）
+let frameMs = 128
+let leadFrames = 3         // 触发时向前回补的帧数（避免吃掉字头）
 const NOISE_ALPHA = 0.99      // 噪声基线平滑系数（静默时更新）
 const MIN_RMS_FLOOR = 0.008   // 门限下限：极安静环境也不要低于此值
 const RMS_MULTIPLIER = 2.0    // 进入"说话"的阈值 = max(下限, 噪声基线 × 倍数)
@@ -47,7 +47,7 @@ const SILENCE_MS = 180        // 连续静音达到这么久 → 判定"这段�
 const COOLDOWN_MS = 800       // 上传后的冷却
 const HIT_MUTE_MS = 2500      // 命中唤醒后静默：避免一次喊话连发多次唤醒（且覆盖应答播报时间，防自激）
 /* 命中唤醒后进入「等指令」态的采集参数（与喊唤醒词时不同：指令更长、允许句内停顿） */
-const CMD_MIN_VOICED_MS = 300 // 指令最短有效语音：太短的当噪声（如咳嗽）
+const CMD_MIN_VOICED_MS = 240 // 指令最短有效语音：太短的当噪声（如咳嗽）
 const CMD_MAX_MS = 8000       // 指令最长 8 秒：到点强制切断上传（切断后仍会进"续话窗口"，不会立刻发送）
 const CMD_SILENCE_MS = 900    // 指令尾部静音 0.9 秒即认为"这一段说完了"（《小楷语音交互设计》v1.0 定稿）
                               // 2026-09-17 曾因"指令还没说完就自动发送"从 700 提到 1200；
@@ -57,11 +57,7 @@ const CMD_MERGE_WAIT_MS = 2000 // **续话窗口**：识别出一段后先不发
                                // 2026-10-21 用户指定：识别到指令后 2 秒内没有后续语音 = 这段指令完结，直接发送处理
 const CMD_TAIL_EXTEND_MS = 600 // 句尾是「的/了/和/帮/给」这类未完成词时，续话窗口再补 600 毫秒
                                // 依据《小楷语音交互设计》v1.0：句尾没说完时不要急着发出去
-const CMD_FORCE_SEND_MS = 9000 // **硬上限（必须有）**：从"第一次识别出文字"起最多等 9 秒，到点无论如何都发出去。
-                               // 2026-09-18 实测踩坑：派发条件是"窗口到点 且 当前没在收集人声段"，如果用户说完一句
-                               // 停顿不足 1.5 秒就接着说（或环境持续有声），`speaking` 会长期为 true → 派发被无限推迟、
-                               // 文本不断合并，而"等指令超时取消"对"已有待发送文本"的情况不生效 → **指令永远发不出去**
-                               // （表现为"喊了一次之后，后面说的话助手完全不理/收不到"）。硬上限保证一定有出库。
+const CMD_FORCE_SEND_MS = 9000 // 超过续话上限，在当前段识别完成后发送
 const DEFAULT_CMD_WAIT_MS = 5000 // 命中唤醒后最多等 5 秒（设计定稿默认值）：还没听到指令 →
                                          // 明确答复「我先待命，需要直接喊我。」并结束本次语音对话（不许静默）。
                                          // 2026-10-21 原为 10 秒；2026-10-25 按《小楷语音交互设计》v1.0 改为 5 秒。
@@ -101,7 +97,27 @@ let cmdDeadline = 0           // 「等指令」的截止时间（超时取消�
 let pendingCmdText = ''       // 已识别但**还没发送**的指令（续话窗口内若用户接着说，就合并成一条）
 let cmdFlushAt = 0            // 续话窗口的截止时间：到点才把 pendingCmdText 派发出去（= 自动发送）
 let cmdFirstAt = 0            // 本轮"第一次识别出文字"的时刻（合并时不刷新）→ 用于 CMD_FORCE_SEND_MS 硬上限
-let uploading = false         // 是否有上传正在飞行中（有的话不要派发，否则会把"接着说"的那段分开发送）
+let epoch = 0
+let inFlight = 0
+let uploads = Promise.resolve()
+let progressFn = null
+let failure = ''
+function progress (phase, text = pendingCmdText) {
+  progressFn?.({ phase, text })
+}
+
+// 换轮、停止或主动编辑后，旧识别结果不能再发进当前对话。
+export function discardVoiceCommand () {
+  epoch++
+  uploads = Promise.resolve()
+  inFlight = 0
+  awaitCmd = speaking = false
+  recent = []
+  segFrames = []
+  pendingCmdText = failure = ''
+  cmdFlushAt = cmdFirstAt = cmdDeadline = 0
+}
+
 let uploadFn = null
 let resultCb = null
 let speakingFn = null         // 调用方注入的"小助手是否正在语音播报"判断（带估算兜底，见 voiceNotify.isSpeaking）
@@ -137,6 +153,7 @@ export function isServerWakeupRunning () {
  */
 export function armVoiceCommand (timeoutMs) {
   if (!running) return false
+  discardVoiceCommand()
   awaitCmd = true
   cmdDeadline = Date.now() + (timeoutMs > 0 ? timeoutMs : cmdWaitTimeoutMs)
   pendingCmdText = ''
@@ -149,6 +166,7 @@ export function armVoiceCommand (timeoutMs) {
   segMs = 0
   voicedMs = 0
   silenceMs = 0
+  progress('listening')
   return true
 }
 
@@ -168,6 +186,7 @@ export async function startServerWakeup (opt = {}) {
   if (!Ctx) return { ok: false, error: '当前浏览器不支持音频采集（Web Audio）' }
   uploadFn = opt.upload || null
   resultCb = opt.onResult || null
+  progressFn = opt.onProgress || null
   speakingFn = opt.isSpeaking || null
   if (!uploadFn) return { ok: false, error: '缺少上传实现（内部错误）' }
   try {
@@ -178,6 +197,8 @@ export async function startServerWakeup (opt = {}) {
     try { ctx = new Ctx({ sampleRate: 16000 }) } catch (e) { ctx = new Ctx() }
     if (ctx.state === 'suspended') { try { await ctx.resume() } catch (e) { /* 忽略 */ } }
     audioCtx = ctx
+    frameMs = 1000 * FRAME / (ctx.sampleRate || 16000)
+    leadFrames = Math.ceil(384 / frameMs)
     recent = []
     segFrames = []
     segMs = 0
@@ -213,6 +234,8 @@ export async function startServerWakeup (opt = {}) {
 
 export function stopServerWakeup () {
   running = false
+  discardVoiceCommand()
+  progressFn = null
   speaking = false
   speakingFn = null
   awaitCmd = false
@@ -241,7 +264,9 @@ export function stopServerWakeup () {
 function onFrame (data) {
   // 小助手正在**语音播报**时丢弃采集：否则它自己的应答（"小楷在，请说你的指令。"）会被麦克风听回来 →
   // 既浪费一次识别，又会把"听到自己说话"当成用户说的话（用户第四轮实测到过这条假数据）
+  if (!running) return
   if (speechBusy()) {
+    if (awaitCmd && !pendingCmdText) cmdDeadline += frameMs
     speaking = false
     segFrames = []
     segMs = 0
@@ -254,10 +279,9 @@ function onFrame (data) {
   // 续话窗口到点：把（可能已合并多段的）指令派发出去 —— 这是"自动发送"的**唯一出口**
   // 不要在以下情况发：① 用户正在说话（新段落收集中）② 有识别还在飞行中 ③ 窗口还没到点
   // —— 否则会出现"接着说"的那段被拆成第二条消息（等于没说完就发）
-  // 例外：超过 CMD_FORCE_SEND_MS 硬上限时**无条件发**（哪怕用户还在说）——
-  //       否则"说完立刻接着说"会让 `speaking` 长期为 true 而永远发不出去（2026-09-18 实测踩坑）
-  const hardDue = !!pendingCmdText && cmdFirstAt > 0 && Date.now() - cmdFirstAt >= CMD_FORCE_SEND_MS
-  if (pendingCmdText && !uploading && ((Date.now() >= cmdFlushAt && !speaking) || hardDue)) {
+  // 已经开口时，即使超过续话上限也等本段识别完成，避免把半句当成完整指令。
+  const hardDue = !!pendingCmdText && Date.now() - cmdFirstAt >= CMD_FORCE_SEND_MS
+  if (pendingCmdText && !inFlight && !speaking && (Date.now() >= cmdFlushAt || hardDue)) {
     const t = pendingCmdText
     pendingCmdText = ''
     cmdFirstAt = 0
@@ -266,10 +290,10 @@ function onFrame (data) {
   }
   // 「等指令」超时：唤醒后一直没人说话 → 结束本轮，但**不能静默**（用户 2026-10-21 要求：
   // 唤醒失败要明确答复"小楷没有听清楚"）。前端收到 missed=true 会语音告知并复原浮球。
-  if (awaitCmd && !pendingCmdText && Date.now() > cmdDeadline) {
+  if (awaitCmd && !speaking && !inFlight && !pendingCmdText && Date.now() > cmdDeadline) {
     awaitCmd = false
     window.dispatchEvent(new CustomEvent(EVENT_WAKEUP, {
-      detail: { cancel: true, missed: true, reason: 'no-command' }
+      detail: { cancel: true, missed: true, reason: failure || 'no-command' }
     }))
   }
   let sum = 0
@@ -283,14 +307,15 @@ function onFrame (data) {
     // 静默期：持续更新噪声基线（自适应环境），并保留最近几帧用于回补字头
     noise = noise * NOISE_ALPHA + rms * (1 - NOISE_ALPHA)
     recent.push(frame)
-    if (recent.length > LEAD_FRAMES) recent.shift()
+    if (recent.length > leadFrames) recent.shift()
     // 「等指令」态下只受冷却约束 —— 应答播报已由 speechSynthesis 守护，不必再多等静默期（否则会吃掉用户开口的字）
     const cooled = Date.now() >= cooldownUntil && (awaitCmd || Date.now() - lastHitAt >= HIT_MUTE_MS)
     if (rms > enterThreshold && cooled) {
       speaking = true
+      if (awaitCmd) progress('hearing')
       segFrames = recent.slice()          // 回补字头，避免"小楷"的"小"被切掉
-      segMs = segFrames.length * FRAME_MS
-      voicedMs = FRAME_MS                 // 触发这一帧本身就是语音
+      segMs = segFrames.length * frameMs
+      voicedMs = frameMs                 // 触发这一帧本身就是语音
       silenceMs = 0
       recent = []
     }
@@ -298,12 +323,12 @@ function onFrame (data) {
   }
 
   segFrames.push(frame)
-  segMs += FRAME_MS
+  segMs += frameMs
   if (rms > holdThreshold) {
     silenceMs = 0
-    voicedMs += FRAME_MS                  // 用"保持阈值"判：句中较弱的字也算语音（不再低估有效语音）
+    voicedMs += frameMs                  // 用"保持阈值"判：句中较弱的字也算语音（不再低估有效语音）
   } else {
-    silenceMs += FRAME_MS
+    silenceMs += frameMs
   }
 
   // 「等指令」时用更宽松的切句参数：指令更长、允许句内停顿
@@ -312,25 +337,49 @@ function onFrame (data) {
   const ended = silenceMs >= silenceLimit || segMs >= maxMs
   if (!ended) return
   speaking = false
-  cooldownUntil = Date.now() + COOLDOWN_MS
+  cooldownUntil = awaitCmd ? 0 : Date.now() + COOLDOWN_MS
   // 去掉尾部那段静音，再决定这段够不够长
-  const dropTail = Math.round(silenceMs / FRAME_MS)
+  const dropTail = Math.max(0, Math.round(silenceMs / frameMs) - 1) // 留一帧弱尾音
   const seg = dropTail > 0 ? segFrames.slice(0, Math.max(0, segFrames.length - dropTail)) : segFrames.slice()
-  const ms = seg.length * FRAME_MS
+  const ms = seg.length * frameMs
   const voiced = voicedMs
   const wasCmd = awaitCmd
   segFrames = []
   segMs = 0
   voicedMs = 0
   silenceMs = 0
-  // 判"够不够长"用**有效语音时长**（不含回补字头）：唤醒词 500ms、指令 300ms
+  // 判"够不够长"用**有效语音时长**（不含回补字头）：唤醒词 500ms、指令 240ms
   // 太短 => 多半是噪声碎片，不上传（省服务器、也不浪费一次识别）
-  if (voiced < (wasCmd ? CMD_MIN_VOICED_MS : MIN_SPEECH_MS)) return
-  void flush(seg, ms, wasCmd)
+  if (voiced < (wasCmd ? CMD_MIN_VOICED_MS : MIN_SPEECH_MS)) {
+    if (wasCmd) progress(pendingCmdText ? 'preview' : 'listening')
+    return
+  }
+  const round = epoch
+  inFlight++
+  if (wasCmd) progress('recognizing')
+  // 按采集顺序识别，避免网络抖动使后半句话排在前面。
+  uploads = uploads.then(async () => {
+    if (round !== epoch || wasCmd !== awaitCmd) return
+    await flush(seg, ms, wasCmd, round)
+  }).finally(() => {
+    if (round === epoch) inFlight--
+  }).catch(() => {})
+}
+
+function retryCommand (reason) {
+  // 任意一段失败都不自动发送残句。
+  progress(reason)
+  // 后续已排队的语音也可能只是一句的后半截，丢弃并重新等待完整一句。
+  discardVoiceCommand()
+  awaitCmd = true
+  pendingCmdText = ''
+  cmdFirstAt = cmdFlushAt = 0
+  failure = reason
+  cmdDeadline = Date.now() + cmdWaitTimeoutMs
 }
 
 /** 编码 WAV → 上传后端（复用自建 ASR）→ 匹配唤醒词 → 命中派发 EVENT_WAKEUP */
-async function flush (seg, ms, wasCmd) {
+async function flush (seg, ms, wasCmd, round) {
   const total = seg.reduce((n, f) => n + f.length, 0)
   if (total === 0) return
   const pcm = new Float32Array(total)
@@ -339,20 +388,21 @@ async function flush (seg, ms, wasCmd) {
   const blob = new Blob([encodeWav(pcm, (audioCtx && audioCtx.sampleRate) || 16000)], { type: 'audio/wav' })
   const hidden = !!document.hidden
   let text
-  uploading = true                  // 上传飞行中：此时不派发待发送指令（否则"接着说"的那段会被拆成第二条消息）
   try {
     text = await uploadFn(blob)
   } catch (err) {
-    uploading = false
+    if (epoch !== round) return
+    if (wasCmd) retryCommand('asr-error')
     const msg = String((err && err.message) || err)
     if (resultCb) resultCb({ text: '', hit: false, hidden, ms, error: msg })
     return
   }
-  uploading = false
+  if (epoch !== round) return
   // ===== 分支一：当前处于「等指令」态 → 这段识别结果就是用户说的指令 =====
   if (wasCmd) {
     const t = String(text || '').trim()
     if (!t) {
+      retryCommand('empty')
       // 没识别出内容：**保持等指令**（不取消），继续等用户说
       if (resultCb) resultCb({ text: '', hit: false, hidden, ms, cmd: true })
       return
@@ -378,13 +428,15 @@ async function flush (seg, ms, wasCmd) {
       cmdFirstAt = 0
       if (resultCb) resultCb({ text: t, hit: false, hidden, ms, cmd: true })
       window.dispatchEvent(new CustomEvent(EVENT_WAKEUP, {
-        detail: { cancel: true, missed: true, reason: 'wake-with-command' }
+        detail: { cancel: true, missed: true, reason: 'wake-with-command', heard: t }
       }))
       return
     }
     // 正常指令：**先不发送**，放进"续话窗口"（2 秒）—— 用户若接着说就合并成同一条，
     // 避免"话没说完就被提前发出去"；2 秒内没有后续语音就视为说完，直接发送处理
     pendingCmdText = pendingCmdText ? (pendingCmdText + ' ' + t) : t
+    failure = ''
+    progress('preview')
     if (!cmdFirstAt) cmdFirstAt = Date.now()   // 记录"第一次识别出文字"的时刻（合并时不刷新，硬上限才有意义）
     // 句尾像是没说完（"的/了/和/帮/给…"）→ 续话窗口补 600 毫秒，避免把半句话发出去
     const tailChar = t.slice(-1)
@@ -400,6 +452,8 @@ async function flush (seg, ms, wasCmd) {
   const hit = isWakeText(t)
   if (hit) {
     lastHitAt = Date.now()          // 命中后静默 2.5 秒，避免一次喊话连发多次唤醒
+    failure = ''
+    cooldownUntil = 0
     // 进入「等指令」态：接下来用户说的那句话就是指令（喊一句 → 应答 → 说指令 → 执行）
     awaitCmd = true
     cmdDeadline = Date.now() + cmdWaitTimeoutMs
@@ -415,6 +469,7 @@ async function flush (seg, ms, wasCmd) {
       detail: {
         cancel: true,
         missed: true,
+        heard: t,
         reason: containsWakePhrase(t) ? 'wake-with-command' : 'not-wake'
       }
     }))

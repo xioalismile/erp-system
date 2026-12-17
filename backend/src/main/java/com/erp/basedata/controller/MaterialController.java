@@ -356,6 +356,30 @@ public class MaterialController extends BaseCrudController<Material, Long> {
     }
 
     /**
+     * 按 ID 批量取物料档案（单据明细行补齐档案字段用：替代逐行 GET /{id} 的 N+1 请求）。
+     * 返回字段与单个详情接口一致的单表字段 + 分类名/基本单位名/最新核算成本回填。
+     */
+    @GetMapping("/batch")
+    public Result<List<Material>> batch(@RequestParam("ids") List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Result.success(java.util.Collections.emptyList());
+        }
+        QueryWrapper<Material> qw = new QueryWrapper<>();
+        qw.in("material_id", ids);
+        applyDataScopeFilter(qw);
+        List<Material> list = materialService.list(qw);
+        if (list == null) list = java.util.Collections.emptyList();
+        if (!list.isEmpty()) {
+            try {
+                fillDisplayNames(list);
+            } catch (Exception e) {
+                log.warn("批量物料档案回填分类名/单位名/成本失败: {}", e.getMessage());
+            }
+        }
+        return Result.success(list);
+    }
+
+    /**
      * 2026-11-03 单个物料也回填只读展示字段（分类名称/基本单位名称/最新核算成本）：
      * 单据明细行的"物料档案字段补齐"按行调本接口，此前只有 /list 与 /page 回填，
      * 导致勾出的 档案分类/基本单位/最新成本 列在行上取不到值。与 /list、/page 复用同一份实现。

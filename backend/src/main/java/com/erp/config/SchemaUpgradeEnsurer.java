@@ -715,6 +715,9 @@ public class SchemaUpgradeEnsurer {
             // 批次号规则生效 + 批次溯源（2026-11-06）：索引 + 批次唯一口径 + 两个参数（主库兜底）
             ensureBatchTraceSupportOn(jdbcTemplate);
 
+            // 加载性能索引（2026-12-17）：明细外键/高频查询列补索引，主库与租户库同口径
+            ensurePerformanceIndexesOn(jdbcTemplate);
+
             // 入库单质检闭环（2026-11-07）：质检模板/记录扩展 + 三张入库单质检与仓库列 + 默认报废仓
             ensureInboundQcSupportOn(jdbcTemplate);
 
@@ -2996,6 +2999,98 @@ public class SchemaUpgradeEnsurer {
         }
     }
 
+    /**
+     * 加载性能索引（2026-12-17）：幂等 CREATE INDEX IF NOT EXISTS。
+     * 范围：各单据明细表的主单外键列（详情/展开/下推按下单 ID 查明细）、BOM 物料列、
+     * 常用库存/审批/版本/操作日志查询列。表不存在（老租户库缺表）时跳过不阻断。
+     */
+    private static final String[][] PERFORMANCE_INDEX_SPECS = {
+            {"bom_item", "bom_id"},
+            {"bom_item", "material_id"},
+            {"bom", "material_id"},
+            {"bom", "material_code"},
+            {"budget_item", "budget_id"},
+            {"cash_payment_item", "payment_id"},
+            {"cash_receipt_item", "receipt_id"},
+            {"cost_calculation_item", "calc_id"},
+            {"ecom_platform_order_item", "order_id"},
+            {"free_sample_order_item", "order_id"},
+            {"fund_transfer_item", "transfer_id"},
+            {"material_requisition_item", "requisition_id"},
+            {"material_requisition_item", "material_id"},
+            {"mrp_plan_item", "plan_id"},
+            {"other_issue_item", "issue_id"},
+            {"other_receipt_item", "receipt_id"},
+            {"production_order_item", "order_id"},
+            {"production_order_item", "material_id"},
+            {"production_receipt_item", "receipt_id"},
+            {"purchase_contract_item", "contract_id"},
+            {"purchase_expense_item", "expense_id"},
+            {"purchase_invoice_item", "invoice_id"},
+            {"purchase_order_item", "order_id"},
+            {"purchase_order_item", "material_id"},
+            {"purchase_pre_payment_item", "pre_payment_id"},
+            {"purchase_price_strategy_item", "strategy_id"},
+            {"purchase_receipt_item", "receipt_id"},
+            {"purchase_receipt_item", "material_id"},
+            {"purchase_request_item", "request_id"},
+            {"purchase_return_item", "return_id"},
+            {"purchase_statement_item", "statement_id"},
+            {"qc_record_item", "record_id"},
+            {"qc_template_item", "template_id"},
+            {"sale_contract_item", "contract_id"},
+            {"sale_delivery_item", "delivery_id"},
+            {"sale_delivery_item", "material_id"},
+            {"sale_exchange_item", "exchange_id"},
+            {"sale_expense_item", "expense_id"},
+            {"sale_invoice_item", "invoice_id"},
+            {"sale_order_item", "order_id"},
+            {"sale_order_item", "material_id"},
+            {"sale_pre_receipt_item", "pre_receipt_id"},
+            {"sale_price_strategy_item", "strategy_id"},
+            {"sale_quote_item", "quote_id"},
+            {"sale_repair_item", "repair_id"},
+            {"sale_return_item", "return_id"},
+            {"sale_statement_item", "statement_id"},
+            {"sample_order_item", "sample_id"},
+            {"stock_check_item", "check_id"},
+            {"stock_transfer_item", "transfer_id"},
+            {"subcontract_inbound_item", "inbound_id"},
+            {"subcontract_order_item", "order_id"},
+            {"subcontract_pick_item", "pick_id"},
+            {"subcontract_return_item", "return_id"},
+            {"subcontract_supplement_item", "supplement_id"},
+            {"wage_settlement_item", "settlement_id"},
+            {"inventory_current", "stock_id, material_id"},
+            {"inventory_current", "material_id"},
+            {"inventory_ledger", "material_id"},
+            {"approval_task", "bill_type, bill_id"},
+            {"approval_task", "task_status"},
+            {"approval_log", "bill_type, bill_id"},
+            {"data_version_record", "table_name, record_id"},
+            {"sys_operate_log", "bill_type, bill_no"},
+            {"sys_operate_log", "operate_time"}
+    };
+
+    private void ensurePerformanceIndexesOn(JdbcTemplate target) {
+        int failed = 0;
+        for (String[] spec : PERFORMANCE_INDEX_SPECS) {
+            String table = spec[0];
+            String cols = spec[1];
+            String idxName = "idx_" + table + "_" + cols.replaceAll("[^a-zA-Z0-9]+", "_");
+            try {
+                target.execute("CREATE INDEX IF NOT EXISTS " + idxName + " ON " + table + " (" + cols + ")");
+            } catch (Exception e) {
+                failed++;
+                log.debug("[SchemaUpgradeEnsurer] 性能索引跳过 {}: {}", idxName, e.getMessage());
+            }
+        }
+        if (failed > 0) {
+            log.info("[SchemaUpgradeEnsurer] 性能索引巡检: 共 {} 项，跳过(表/列不存在) {} 项",
+                    PERFORMANCE_INDEX_SPECS.length, failed);
+        }
+    }
+
     private void ensureColumnsOnTenantDatabases() {
         java.util.List<java.util.Map<String, Object>> tenants;
         try {
@@ -3055,6 +3150,8 @@ public class SchemaUpgradeEnsurer {
                 ensureBatchRecordTablesOn(tenant);
                 // 批次号规则生效 + 批次溯源（2026-11-06）：逐租户库幂等补齐索引 + 唯一口径 + 参数
                 ensureBatchTraceSupportOn(tenant);
+                // 加载性能索引（2026-12-17）：逐租户库幂等补齐
+                ensurePerformanceIndexesOn(tenant);
                 // 入库单质检闭环（2026-11-07）：逐租户库幂等补齐质检模板/记录列 + 入库单质检列 + 默认报废仓
                 ensureInboundQcSupportOn(tenant);
                 // 基础资料联动（2026-11-08）：逐租户库存量单据简称/客户编号/供应商编号回填（只填空值）

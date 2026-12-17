@@ -3316,12 +3316,25 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
             }
         }
 
-        // 填充客户基础信息（编码/类型）并计算结余
+        // 填充客户基础信息（编码/类型）并计算结余（批量取客户，避免逐行 getById）
+        Map<Long, Customer> customerMap = new java.util.HashMap<>();
+        {
+            java.util.Set<Long> cids = new java.util.HashSet<>();
+            for (Map<String, Object> row : grouped.values()) {
+                Object cidObj = row.get("customerId");
+                if (cidObj instanceof Number) cids.add(((Number) cidObj).longValue());
+            }
+            if (!cids.isEmpty()) {
+                for (Customer c : customerService.listByIds(cids)) {
+                    if (c != null && c.getCustomerId() != null) customerMap.put(c.getCustomerId(), c);
+                }
+            }
+        }
         List<Map<String, Object>> records = new ArrayList<>();
         for (Map<String, Object> row : grouped.values()) {
             Long cid = (Long) row.get("customerId");
             if (cid != null && cid > 0) {
-                Customer c = customerService.getById(cid);
+                Customer c = customerMap.get(cid);
                 if (c != null) {
                     if (c.getCustomerCode() != null) row.put("customerCode", c.getCustomerCode());
                     if (c.getCustomerType() != null) row.put("customerType", c.getCustomerType());
@@ -3400,12 +3413,25 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
             paidAmount = paidAmount.add(paid);
         }
 
-        // 填充供应商基础信息并计算结余
+        // 填充供应商基础信息并计算结余（批量取供应商，避免逐行 getById）
+        Map<Long, Supplier> supplierMap = new java.util.HashMap<>();
+        {
+            java.util.Set<Long> sids = new java.util.HashSet<>();
+            for (Map<String, Object> row : grouped.values()) {
+                Object sidObj = row.get("supplierId");
+                if (sidObj instanceof Number) sids.add(((Number) sidObj).longValue());
+            }
+            if (!sids.isEmpty()) {
+                for (Supplier s : supplierService.listByIds(sids)) {
+                    if (s != null && s.getSupplierId() != null) supplierMap.put(s.getSupplierId(), s);
+                }
+            }
+        }
         List<Map<String, Object>> records = new ArrayList<>();
         for (Map<String, Object> row : grouped.values()) {
             Long sid = (Long) row.get("supplierId");
             if (sid != null && sid > 0) {
-                Supplier s = supplierService.getById(sid);
+                Supplier s = supplierMap.get(sid);
                 if (s != null) {
                     if (s.getSupplierCode() != null) row.put("supplierCode", s.getSupplierCode());
                     if (s.getSupplierType() != null) row.put("supplierType", s.getSupplierType());

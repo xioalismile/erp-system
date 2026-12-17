@@ -162,7 +162,8 @@
     <div class="login-shell">
       <section class="brand-panel">
         <div class="brand-head">
-          <img class="brand-logo" :src="loginLogo" alt="RHTAGS 品牌 logo" />
+          <img v-if="loginLogo" class="brand-logo" :src="loginLogo" alt="logo" />
+          <div v-else class="brand-name">{{ appConfigStore.systemName }}</div>
         </div>
       </section>
 
@@ -223,14 +224,13 @@ import { useUserStore } from '@/stores/user'
 import { useAppConfigStore } from '@/stores/appConfig'
 import { t } from '@/i18n'
 import LanguageSwitch from '@/components/LanguageSwitch.vue'
-import brandLogo from '@/assets/logo.png'
 
 const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()
 const appConfigStore = useAppConfigStore()
-// 登录页 logo：优先后台配置(system.logo)，未配置时回退内置图 —— 各环境可独立配置，互不影响
-const loginLogo = computed(() => appConfigStore.resolvedLogoUrl || brandLogo)
+// 登录页 logo：仅显示后台配置上传的 system.logo；未上传时为空，只显示系统名称（不再回退内置图）
+const loginLogo = computed(() => appConfigStore.resolvedLogoUrl)
 // 登录页改版（2026-09-13）：system.login_bg 非空 → 新布局；卡片标题 login_title 优先，空回退 system.name
 const useNewLayout = computed(() => !!appConfigStore.loginBg)
 const cardTitle = computed(() => appConfigStore.loginTitle || appConfigStore.systemName)
@@ -1030,6 +1030,17 @@ const handleLogin = async () => {
   animation: logoIn 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   user-select: none;
   -webkit-user-drag: none;
+}
+.brand-head .brand-name {
+  color: #ffffff;
+  font-size: 72px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: 2px;
+  filter: drop-shadow(0 6px 26px rgba(0,0,0,0.18));
+  animation: logoIn 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  user-select: none;
+  word-break: break-word;
 }
 @keyframes logoIn {
   from { opacity: 0; transform: translateY(-8px) scale(0.98); }

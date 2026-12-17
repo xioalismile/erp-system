@@ -92,6 +92,7 @@
               <el-radio-button value="PURCHASE">{{ $tt("采购") }}</el-radio-button>
               <el-radio-button value="INVENTORY">{{ $tt("库存") }}</el-radio-button>
               <el-radio-button value="PRODUCTION">{{ $tt("生产") }}</el-radio-button>
+              <el-radio-button value="BASIC">{{ $tt("基础资料") }}</el-radio-button>
             </el-radio-group>
             <el-button v-if="filteredPendingApprovals.length"
                        type="success" size="small" :icon="Check"
@@ -801,7 +802,8 @@ const filteredPendingApprovals = computed(() => {
     SALE: ['SALE_ORDER', 'SALE_DELIVERY', 'SALE_RETURN', 'SALE_INVOICE'],
     PURCHASE: ['PURCHASE_ORDER', 'PURCHASE_INBOUND', 'PURCHASE_RETURN', 'PURCHASE_INVOICE'],
     INVENTORY: ['STOCK_TRANSFER', 'STOCK_CHECK'],
-    PRODUCTION: ['WORK_ORDER', 'OPERATION_REPORT', 'PRODUCTION_RECEIPT']
+    PRODUCTION: ['WORK_ORDER', 'OPERATION_REPORT', 'PRODUCTION_RECEIPT'],
+    BASIC: ['CUSTOMER_ARCHIVE']
   }
   const types = map[pendingFilter.value] || []
   return pendingApprovals.value.filter(i => types.includes(i.type))

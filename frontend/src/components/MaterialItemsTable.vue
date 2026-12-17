@@ -124,7 +124,7 @@ import { Setting } from '@element-plus/icons-vue'
 import { useColumnSetting } from '@/composables/useColumnSetting'
 import { useMaterialCustomFields, MATERIAL_PICKER_BASE_COLUMNS } from '@/composables/useMaterialCustomFields'
 import { usePrecision } from '@/composables/usePrecision'
-import { getMaterial } from '@/api/basedata/material'
+import { getMaterialBatch } from '@/api/basedata/material'
 import MaterialPickerDialog from '@/components/MaterialPickerDialog.vue'
 import MaterialFieldCell from '@/components/MaterialFieldCell.vue'
 import ColumnSettingDrawer from '@/components/ColumnSettingDrawer.vue'
@@ -242,12 +242,18 @@ async function enrich(list) {
   await mcf.mergeIntoRows(rows).catch(() => {})
   const missing = rows.filter(r => !r.imageUrls && !r.mainImage)
   if (!missing.length) return
-  await Promise.all(missing.map(async (r) => {
+  const ids = [...new Set(missing.map(r => r.materialId))]
+  const byId = new Map()
+  for (let i = 0; i < ids.length; i += 300) {
     try {
-      const m = await getMaterial(r.materialId)
-      if (m) Object.keys(m).forEach(k => { if (r[k] === undefined || r[k] === null || r[k] === '') r[k] = m[k] })
+      const list = await getMaterialBatch(ids.slice(i, i + 300))
+      ;(list || []).forEach(m => byId.set(String(m.materialId), m))
     } catch (e) { /* 静默降级：取不到就显示已有内容 */ }
-  }))
+  }
+  missing.forEach(r => {
+    const m = byId.get(String(r.materialId))
+    if (m) Object.keys(m).forEach(k => { if (r[k] === undefined || r[k] === null || r[k] === '') r[k] = m[k] })
+  })
 }
 
 /** 多单位换算（2026-11-10）：物料实体 + 单位名 + 换算行整单一次预取 */

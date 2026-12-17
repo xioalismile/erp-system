@@ -12,6 +12,7 @@ import {
   batchGetFieldValues
 } from '@/api/system/customField'
 import { evaluateFormula, extractFormulaDeps } from '@/utils/formulaEvaluator'
+import { cachedRequest } from '@/utils/referenceCache'
 
 /**
  * 加载实体的自定义字段定义，并转换为 BaseEdit 的 sections 字段配置
@@ -20,7 +21,10 @@ import { evaluateFormula, extractFormulaDeps } from '@/utils/formulaEvaluator'
  */
 export async function loadCustomFieldDefinitions(entityType) {
   try {
-    const fields = await listEnabledDefinition(entityType) || []
+    // 定义按实体短缓存 + 并发去重（与基础资料同一套失效口径：写请求成功/切换身份公司即清）
+    const raw = await cachedRequest(`customfield:definition:${entityType}`, () => listEnabledDefinition(entityType))
+    // 浅拷贝字段对象，防止调用方就地改定义污染其他页面
+    const fields = (raw || []).map(f => ({ ...f }))
     if (fields.length === 0) {
       return { sections: [], fieldMap: new Map(), formulaFields: [] }
     }

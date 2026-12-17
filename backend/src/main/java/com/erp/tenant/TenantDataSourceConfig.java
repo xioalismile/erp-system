@@ -34,6 +34,18 @@ public class TenantDataSourceConfig {
     @Value("${spring.datasource.password:Erp@2026}")
     private String defaultDbPassword;
 
+    // 连接池大小（可经环境变量/外置配置调整）：
+    // 业务查询高峰时同时有数十个并发请求（详情页/看板/轮询），原 10 连接会让请求大量排队等待。
+    // 注意多租户同库部署时总连接数 = 活跃租户池之和，不得超过 PostgreSQL max_connections。
+    @Value("${erp.datasource.pool.tenant-max-size:30}")
+    private int tenantPoolMaxSize;
+
+    @Value("${erp.datasource.pool.tenant-min-idle:2}")
+    private int tenantPoolMinIdle;
+
+    @Value("${erp.datasource.pool.platform-max-size:10}")
+    private int platformPoolMaxSize;
+
     @Bean
     @Primary
     public DataSource dataSource() {
@@ -45,7 +57,7 @@ public class TenantDataSourceConfig {
         platformDs.setUsername(platformDbUsername);
         platformDs.setPassword(platformDbPassword);
         platformDs.setDriverClassName("org.postgresql.Driver");
-        platformDs.setMaximumPoolSize(5);
+        platformDs.setMaximumPoolSize(platformPoolMaxSize);
         platformDs.setMinimumIdle(1);
         platformDs.setPoolName("platform");
         log.info("平台数据源: {}", platformDbUrl);
@@ -56,14 +68,15 @@ public class TenantDataSourceConfig {
         defaultDs.setUsername(defaultDbUsername);
         defaultDs.setPassword(defaultDbPassword);
         defaultDs.setDriverClassName("org.postgresql.Driver");
-        defaultDs.setMaximumPoolSize(10);
-        defaultDs.setMinimumIdle(2);
+        defaultDs.setMaximumPoolSize(tenantPoolMaxSize);
+        defaultDs.setMinimumIdle(tenantPoolMinIdle);
         defaultDs.setPoolName("default-tenant");
         log.info("默认业务数据源: {}", defaultDbUrl);
 
         TenantRoutingDataSource routingDs = new TenantRoutingDataSource();
         routingDs.setDefaultDataSource(defaultDs);
         routingDs.setPlatformDataSource(platformDs);
+        routingDs.setTenantPoolConfig(tenantPoolMaxSize, tenantPoolMinIdle, 30000L);
         return routingDs;
     }
 

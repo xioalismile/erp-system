@@ -8,6 +8,12 @@ export function getSaleInvoiceDashboard() { return request.get(`${BASE}/dashboar
 
 export function listSaleInvoice(params) { return request.get(BASE, { params }) }
 export function getSaleInvoice(id) { return request.get(`${BASE}/${id}`) }
+// 收款选单：按发票 ID 批量取明细行（一次请求替代逐单详情）
+export function getSaleInvoiceItemsBatch(ids) {
+  const list = (ids || []).filter(id => id != null)
+  if (!list.length) return Promise.resolve([])
+  return request.get(`${BASE}/items-batch`, { params: { ids: list.join(',') } })
+}
 export function saveSaleInvoice(data) { return request.post(BASE, data) }
 export function updateSaleInvoice(id, data) { return request.put(`${BASE}/${id}`, data) }
 export function approveSaleInvoice(id) { return request.post(`${BASE}/${id}/approve`) }

@@ -22,7 +22,7 @@
  * 实时算出，单位或数量一变即跟着变，不会出现"算过一次就写死在行上"的陈旧值。
  */
 import { reactive, ref } from 'vue'
-import { getMaterial } from '@/api/basedata/material'
+import { getMaterialBatch } from '@/api/basedata/material'
 import { listAllUnit } from '@/api/basedata/unit'
 import { formatWith, precisionTrimZero, scaleFor } from '@/composables/usePrecision'
 import { loadConversions, subUnitOf, floatingRowsOf, fixedRowsOf, resolveUnitRate, syncConversions } from '@/composables/useUnitConvert'
@@ -205,7 +205,6 @@ export function useMultiUnitCells(options = {}) {
 
   /** 物料实体缓存（reactive：批量回填后单元格自动刷新） */
   const materials = reactive(new Map())
-  const materialLoading = new Map()
   /** 全部单位（单位名解析用；一次页面实例只拉一次） */
   const units = ref([])
   let unitsLoading = null
@@ -228,19 +227,21 @@ export function useMultiUnitCells(options = {}) {
     return materials.get(row[idProp]) || null
   }
 
-  /** 批量补物料实体（已缓存跳过；请求失败不落缓存，行数据再变时可重试） */
+  /** 批量补物料实体（已缓存跳过；一次批量接口取缺失物料，替代逐行 getMaterial；失败不落缓存可重试） */
   async function ensureMaterials(materialIds) {
     const ids = [...new Set((materialIds || []).filter(id => id != null && !materials.has(id)))]
     if (!ids.length) return materials
-    await Promise.all(ids.map(id => {
-      if (materialLoading.has(id)) return materialLoading.get(id)
-      const task = getMaterial(id)
-        .then(m => remember(id, m))
-        .catch(() => {})
-        .finally(() => materialLoading.delete(id))
-      materialLoading.set(id, task)
-      return task
-    }))
+    for (let i = 0; i < ids.length; i += 300) {
+      const chunk = ids.slice(i, i + 300)
+      try {
+        const list = await getMaterialBatch(chunk)
+        const byId = new Map((list || []).map(m => [String(m.materialId), m]))
+        chunk.forEach(id => {
+          const m = byId.get(String(id))
+          if (m) remember(id, m)
+        })
+      } catch (e) { /* 取不到就留空，行数据再变时会重试 */ }
+    }
     return materials
   }
 

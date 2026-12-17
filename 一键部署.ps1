@@ -1,4 +1,4 @@
-# =====================================================
+﻿# =====================================================
 #  Smart ERP - 一键部署到阿里云
 #  用法：右键 -> 使用 PowerShell 运行
 # =====================================================
@@ -23,9 +23,18 @@ Write-Host "  服务器: $Server"
 Write-Host "  账号: $User"
 Write-Host ""
 
-# 输入密码
-$Password = "***REMOVED***"
-$PlainPassword = "***REMOVED***"
+# 密码：优先读环境变量 ERP_DEPLOY_PASSWORD；未设置时交互输入（不回显、不落盘）。
+$PlainPassword = $env:ERP_DEPLOY_PASSWORD
+if ([string]::IsNullOrEmpty($PlainPassword)) {
+    Write-Host "  未设置 ERP_DEPLOY_PASSWORD，请输入服务器密码（输入不回显）" -ForegroundColor Yellow
+    $securePwd = Read-Host "  密码" -AsSecureString
+    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($securePwd)
+    try {
+        $PlainPassword = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+    } finally {
+        [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+    }
+}
 if ([string]::IsNullOrEmpty($PlainPassword)) {
     Write-Host "[错误] 密码不能为空" -ForegroundColor Red
     pause

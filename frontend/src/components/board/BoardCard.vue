@@ -3,6 +3,9 @@
     <div class="bc-head">
       <span class="bc-icon" :style="{ background: card.color || '#2563eb' }" v-html="iconSvg"></span>
       <span class="bc-title" :title="card.title">{{ card.title || $tt("未命名卡片") }}</span>
+      <router-link v-if="card.type === 'table' && card.reportId" :to="{ name: 'CustomReportRun', params: { id: card.reportId } }">
+        {{ $tt('按报表设置') }} · {{ rows.length }}/{{ data.total ?? '–' }} · {{ $tt('查看全部') }}
+      </router-link>
       <slot name="extra"></slot>
     </div>
 

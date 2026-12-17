@@ -28,6 +28,9 @@ public interface SaleInvoiceService extends IService<SaleInvoice> {
 
     SaleInvoice getDetail(Long id);
 
+    /** 收款选单：按发票ID批量取明细行（带数据权限过滤，替代前端逐单请求详情） */
+    List<SaleInvoiceItem> listItemsByInvoiceIds(List<Long> invoiceIds, com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx);
+
     /** 提交审核: 草稿 → 待审核 */
     void submitForApproval(Long id);
 

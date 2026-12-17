@@ -226,6 +226,7 @@ public class MyDashboardHelper {
             Map.entry("PAYMENT_VOUCHER", new String[]{"付款单", "/finance/payment/edit/"}),
             Map.entry("WAGE_SETTLEMENT", new String[]{"工序工资核算", "/finance/wage-settlement"}),
             Map.entry("OPERATION_EXPENSE", new String[]{"费用分摊", "/finance/operation-expense/"}),
+            Map.entry("CUSTOMER_ARCHIVE", new String[]{"客户档案", "/basedata/customer/edit/"}),
             Map.entry("CUSTOMER_CREDIT", new String[]{"客户授信", null}));
 
     /** 合并审批引擎的待办任务到工作台列表（审批人视角） */
@@ -566,8 +567,20 @@ public class MyDashboardHelper {
                     .le(WorkOrderOperation::getPlanEndDate, soonThreshold)
                     .and(w -> w.isNull(WorkOrderOperation::getOperationStatus)
                             .or(ne -> ne.notIn(WorkOrderOperation::getOperationStatus, "已完工", "已取消")));
-            for (WorkOrderOperation op : workOrderOperationMapper.selectList(wooWrapper)) {
-                WorkOrder wo = op.getOrderId() == null ? null : workOrderMapper.selectById(op.getOrderId());
+            List<WorkOrderOperation> dueOps = workOrderOperationMapper.selectList(wooWrapper);
+            // 批量取相关工单，替代逐道工序 selectById（到期工序多时 N+1 明显）
+            Set<Long> woIds = new HashSet<>();
+            for (WorkOrderOperation op : dueOps) {
+                if (op != null && op.getOrderId() != null) woIds.add(op.getOrderId());
+            }
+            Map<Long, WorkOrder> woMap = new HashMap<>();
+            if (!woIds.isEmpty()) {
+                for (WorkOrder w : workOrderMapper.selectBatchIds(woIds)) {
+                    if (w != null && w.getOrderId() != null) woMap.put(w.getOrderId(), w);
+                }
+            }
+            for (WorkOrderOperation op : dueOps) {
+                WorkOrder wo = op.getOrderId() == null ? null : woMap.get(op.getOrderId());
                 String receiver = resolveOperationReceiver(op, wo);
                 // 非管理员仍只看"与我有关"（同改造前口径，避免越权看到他人工序）
                 if (!isAdmin && !Objects.equals(username, receiver)) continue;

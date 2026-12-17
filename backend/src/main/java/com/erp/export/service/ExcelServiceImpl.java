@@ -41,6 +41,7 @@ import com.erp.export.annotation.ExportField;
 import com.erp.export.dto.ExportConfigDTO;
 import com.erp.export.dto.ImportResultDTO;
 import com.erp.export.dto.BomImportCheckDTO;
+import com.erp.export.dto.CategoryImportCheckDTO;
 import com.erp.export.dto.MaterialImportCheckDTO;
 import com.erp.export.dto.CategoryImportCheckDTO;
 import com.erp.finance.mapper.PaymentReceiptMapper;

@@ -20,9 +20,18 @@ Write-Host "  Server: $Server"
 Write-Host "  User: $User"
 Write-Host ""
 
-# Input password
-$Password = "***REMOVED***"
-$PlainPassword = "***REMOVED***"
+# Password: read from ERP_DEPLOY_PASSWORD, or prompted securely when unset.
+$PlainPassword = $env:ERP_DEPLOY_PASSWORD
+if ([string]::IsNullOrEmpty($PlainPassword)) {
+    Write-Host "  ERP_DEPLOY_PASSWORD is not set; enter the server password (input is hidden)" -ForegroundColor Yellow
+    $securePwd = Read-Host "  Password" -AsSecureString
+    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($securePwd)
+    try {
+        $PlainPassword = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+    } finally {
+        [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+    }
+}
 if ([string]::IsNullOrEmpty($PlainPassword)) {
     Write-Host "[ERROR] Password cannot be empty" -ForegroundColor Red
     pause

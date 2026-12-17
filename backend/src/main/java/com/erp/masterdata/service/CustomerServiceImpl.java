@@ -26,7 +26,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -210,6 +212,10 @@ public class CustomerServiceImpl extends ServiceImpl<CustomerMapper, Customer> i
     @Lazy
     private ApprovalRuntimeService approvalRuntimeService;
 
+    /** 审批任务 Mapper（客户档案列表回填审批状态用） */
+    @Autowired
+    private com.erp.approval.mapper.ApprovalTaskMapper approvalTaskMapper;
+
     /** 公海每日领取上限配置 key */
     private static final String CFG_DAILY_CLAIM_LIMIT = "crm.pool.daily.claim.limit";
 
@@ -276,6 +282,8 @@ public class CustomerServiceImpl extends ServiceImpl<CustomerMapper, Customer> i
         if (customerName == null || customerName.isBlank()) return false;
         QueryWrapper<Customer> wrapper = new QueryWrapper<>();
         wrapper.eq("customer_name", customerName).eq("deleted", 0);
+        // 客户档案审批被驳回的记录不算创建成功，允许同名重新新增；审批中仍占用名称防重复建档
+        wrapper.apply(EXCLUDE_REJECTED_ARCHIVE_SQL);
         return baseMapper.exists(wrapper);
     }
 
@@ -284,10 +292,56 @@ public class CustomerServiceImpl extends ServiceImpl<CustomerMapper, Customer> i
         if (customerName == null || customerName.isBlank()) return false;
         QueryWrapper<Customer> wrapper = new QueryWrapper<>();
         wrapper.eq("customer_name", customerName).eq("deleted", 0);
+        wrapper.apply(EXCLUDE_REJECTED_ARCHIVE_SQL);
         if (customerId != null) {
             wrapper.ne("customer_id", customerId);
         }
         return baseMapper.exists(wrapper);
+    }
+
+    /** 排除「客户档案审批最新任务为已驳回」的记录（驳回不算创建成功，允许同名重新建档） */
+    private static final String EXCLUDE_REJECTED_ARCHIVE_SQL =
+            "NOT EXISTS (SELECT 1 FROM approval_task apv "
+            + "WHERE apv.bill_type = 'CUSTOMER_ARCHIVE' AND apv.bill_id = customer.customer_id "
+            + "AND apv.task_status = 'rejected' "
+            + "AND apv.task_id = (SELECT MAX(apv2.task_id) FROM approval_task apv2 "
+            + "WHERE apv2.bill_type = 'CUSTOMER_ARCHIVE' AND apv2.bill_id = customer.customer_id))";
+
+    /** 客户档案审批任务类型编码（与 CustomerArchiveCallback.BILL_TYPE 一致） */
+    private static final String CUSTOMER_ARCHIVE_BILL_TYPE = "CUSTOMER_ARCHIVE";
+
+    @Override
+    public void fillArchiveApprovalStatus(List<Customer> customers) {
+        if (customers == null || customers.isEmpty()) return;
+        List<Long> ids = customers.stream()
+                .map(Customer::getCustomerId).filter(Objects::nonNull)
+                .collect(java.util.stream.Collectors.toList());
+        if (ids.isEmpty()) return;
+        try {
+            List<com.erp.approval.entity.ApprovalTask> tasks = approvalTaskMapper.selectList(
+                    new QueryWrapper<com.erp.approval.entity.ApprovalTask>()
+                            .eq("bill_type", CUSTOMER_ARCHIVE_BILL_TYPE)
+                            .in("bill_id", ids)
+                            .orderByAsc("task_id"));
+            Map<Long, String> latestStatus = new HashMap<>();
+            for (com.erp.approval.entity.ApprovalTask t : tasks) {
+                if (t.getBillId() != null && t.getTaskStatus() != null) {
+                    latestStatus.put(t.getBillId(), t.getTaskStatus());
+                }
+            }
+            for (Customer c : customers) {
+                c.setApprovalStatus(toArchiveApprovalLabel(latestStatus.get(c.getCustomerId())));
+            }
+        } catch (Exception e) {
+            log.warn("回填客户档案审批状态失败（不影响列表）: {}", e.getMessage());
+        }
+    }
+
+    private static String toArchiveApprovalLabel(String taskStatus) {
+        if ("pending".equals(taskStatus)) return "审批中";
+        if ("approved".equals(taskStatus)) return "已通过";
+        if ("rejected".equals(taskStatus)) return "已驳回";
+        return null;
     }
 
     @Override
@@ -301,6 +355,8 @@ public class CustomerServiceImpl extends ServiceImpl<CustomerMapper, Customer> i
         Page<Customer> pageRequest = new Page<>(page, size);
         QueryWrapper<Customer> wrapper = new QueryWrapper<>();
         wrapper.eq("deleted", 0);
+        // 客户档案审批未通过（待审批/已驳回）不算创建成功，与客户档案列表/单据选客户同一口径屏蔽
+        dataScopeResolver.applyCustomerArchiveApprovalVisible(wrapper);
 
         // 数据权限（2026-09-02 配置驱动，替代 is_admin 硬编码）：
         // ① 私海(poolType=0)：走 applyPrivatePoolScope —— 与私海卡片 crmDashboard 共用同一处条件，

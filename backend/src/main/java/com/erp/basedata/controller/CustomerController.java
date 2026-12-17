@@ -1,13 +1,17 @@
 package com.erp.basedata.controller;
 
+import com.erp.approval.service.CustomerArchiveCallback;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.erp.common.Result;
+import com.erp.common.bill.BillApprovalAdapter;
 import com.erp.common.scope.DataScopeResolver;
 import com.erp.config.SysParamValidator;
 import com.erp.masterdata.entity.Customer;
 import com.erp.masterdata.service.CustomerService;
 import com.erp.masterdata.service.ReferenceCheckService;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import java.util.Set;
 
@@ -25,14 +29,17 @@ public class CustomerController extends BaseCrudController<Customer, Long> {
     private final SysParamValidator sysParamValidator;
     private final ReferenceCheckService referenceCheckService;
     private final DataScopeResolver dataScopeResolver;
+    private final BillApprovalAdapter billApprovalAdapter;
 
     public CustomerController(CustomerService customerService, SysParamValidator sysParamValidator,
                               ReferenceCheckService referenceCheckService,
-                              DataScopeResolver dataScopeResolver) {
+                              DataScopeResolver dataScopeResolver,
+                              BillApprovalAdapter billApprovalAdapter) {
         this.customerService = customerService;
         this.sysParamValidator = sysParamValidator;
         this.referenceCheckService = referenceCheckService;
         this.dataScopeResolver = dataScopeResolver;
+        this.billApprovalAdapter = billApprovalAdapter;
     }
 
     /**
@@ -42,12 +49,23 @@ public class CustomerController extends BaseCrudController<Customer, Long> {
      */
     @Override
     @PostMapping
+    @Transactional(rollbackFor = Exception.class)
     public Result<Customer> save(@RequestBody Customer entity) {
         if (entity.getCustomerName() != null && !entity.getCustomerName().isBlank()) {
             sysParamValidator.validateCustomerNameDuplicate(entity.getCustomerName(),
                     customerService.existsByCustomerName(entity.getCustomerName()));
         }
-        return super.save(entity);
+        Result<Customer> result = super.save(entity);
+        if (result == null || result.getCode() != 200 || entity.getCustomerId() == null) {
+            return result;
+        }
+        // 客户档案审批接入（复用现有单据审批开关/流程管理/待办）：
+        // 开关开启 → 保存后立即发起审批；无可用流程或审批人无效时抛错，整个保存事务回滚不留半条档案；
+        // 开关关闭 → 直接返回，保持原有"保存即建档成功"。
+        // 自定义字段实体口径为 customer（审批条件路由可用客户自定义字段）。
+        billApprovalAdapter.submitToApproval(CustomerArchiveCallback.BILL_TYPE, entity.getCustomerId(),
+                entity.getCustomerCode(), BillApprovalAdapter.currentSubmitter(), entity, "customer");
+        return result;
     }
 
     /** 客户档案编辑：同口径校验，排除自身。 */
@@ -99,6 +117,30 @@ public class CustomerController extends BaseCrudController<Customer, Long> {
     protected String getCustomFieldEntityType() { return "customer"; }
 
     /**
+     * 客户档案列表页：展示全部档案（含审批中/已驳回，附审批状态列），
+     * 在通用分页结果上按最新审批任务回填 approvalStatus 派生字段。
+     */
+    @Override
+    @GetMapping("/page")
+    public Result<Page<Customer>> page(
+            @RequestParam(defaultValue = "1") int current,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String sortBy,
+            @RequestParam(required = false) String sortOrder,
+            @RequestParam(required = false) String customSearch,
+            @RequestParam(required = false) String createdFrom,
+            @RequestParam(required = false) String createdTo) {
+        Result<Page<Customer>> result = super.page(current, size, keyword, status, sortBy, sortOrder,
+                customSearch, createdFrom, createdTo);
+        if (result != null && result.getCode() == 200 && result.getData() != null) {
+            customerService.fillArchiveApprovalStatus(result.getData().getRecords());
+        }
+        return result;
+    }
+
+    /**
      * 客户可见口径（2026-10-09 收口）：数据范围 + 客户白名单 + 档案域准入（仅正式客户/存量档案客户）。
      * 统一调用 DataScopeResolver#applyVisibleCustomers —— 客户档案列表、列表页「客户」筛选下拉、
      * 单据选客户下拉共用这一份，禁止再各写一套（历史现象：下拉能翻出全公司客户）。
@@ -106,6 +148,12 @@ public class CustomerController extends BaseCrudController<Customer, Long> {
     @Override
     protected void applyDataScopeFilter(QueryWrapper<Customer> qw) {
         dataScopeResolver.applyVisibleCustomers(qw, currentRequest());
+    }
+
+    /** 客户档案列表页专用：展示全部档案（含审批中/已驳回，带审批状态列），不再按审批状态屏蔽 */
+    @Override
+    protected void applyPageDataScopeFilter(QueryWrapper<Customer> qw) {
+        dataScopeResolver.applyArchiveVisibleCustomers(qw, currentRequest());
     }
 
     /**

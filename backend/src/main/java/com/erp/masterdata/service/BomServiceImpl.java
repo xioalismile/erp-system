@@ -529,8 +529,9 @@ public class BomServiceImpl extends AbstractBillService<BomMapper, Bom> implemen
             visitedPath.add(materialCode);
             List<BomItem> bomItems = bomItemMapper.selectList(
                     new QueryWrapper<BomItem>().eq("bom_id", bom.getBomId()).orderByAsc("line_no"));
+            Map<Long, Material> childMaterials = loadMaterialsByIds(bomItems);
             for (BomItem bomItem : bomItems) {
-                Material child = materialMapper.selectById(bomItem.getMaterialId());
+                Material child = childMaterials.get(bomItem.getMaterialId());
                 if (child == null) {
                     continue;
                 }
@@ -566,6 +567,24 @@ public class BomServiceImpl extends AbstractBillService<BomMapper, Bom> implemen
 
         result.put("children", children);
         return result;
+    }
+
+    /** 一批 BOM 子件物料一次查齐（替代展开/扁平化时逐个 selectById） */
+    private Map<Long, Material> loadMaterialsByIds(List<BomItem> bomItems) {
+        if (bomItems == null || bomItems.isEmpty()) return java.util.Collections.emptyMap();
+        java.util.Set<Long> ids = new java.util.HashSet<>();
+        for (BomItem bi : bomItems) {
+            if (bi != null && bi.getMaterialId() != null) ids.add(bi.getMaterialId());
+        }
+        if (ids.isEmpty()) return java.util.Collections.emptyMap();
+        List<Material> list = materialMapper.selectBatchIds(ids);
+        Map<Long, Material> map = new HashMap<>();
+        if (list != null) {
+            for (Material m : list) {
+                if (m != null && m.getMaterialId() != null) map.put(m.getMaterialId(), m);
+            }
+        }
+        return map;
     }
 
     @Override
@@ -610,9 +629,10 @@ public class BomServiceImpl extends AbstractBillService<BomMapper, Bom> implemen
 
         List<BomItem> bomItems = bomItemMapper.selectList(
                 new QueryWrapper<BomItem>().eq("bom_id", bom.getBomId()));
+        Map<Long, Material> childMaterials = loadMaterialsByIds(bomItems);
 
         for (BomItem bomItem : bomItems) {
-            Material child = materialMapper.selectById(bomItem.getMaterialId());
+            Material child = childMaterials.get(bomItem.getMaterialId());
             if (child == null) {
                 continue;
             }

@@ -64,6 +64,15 @@ public abstract class BaseCrudController<T, ID extends Serializable> {
     }
 
     /**
+     * 分页查询（档案列表页）专用可见性过滤钩子：默认与列表/下拉共用 applyDataScopeFilter；
+     * 子类可覆写让「档案列表页」放宽口径（如客户档案列表需显示审批中/已驳回记录），
+     * 同时保持 /list、/listAll 等下拉数据源仍用严格口径。
+     */
+    protected void applyPageDataScopeFilter(QueryWrapper<T> qw) {
+        applyDataScopeFilter(qw);
+    }
+
+    /**
      * 业务准入过滤钩子（2026-09-06 客户档案域隔离）：
      * page/list/listAll 查询构建后统一调用；默认无过滤。
      * 子类覆写可附加业务可见性条件（如客户档案只显示正式客户与存量 NULL 客户，
@@ -148,7 +157,7 @@ public abstract class BaseCrudController<T, ID extends Serializable> {
         if (!SortHelper.applyToWrapper(qw, sortBy, sortOrder, getSortableColumns())) {
             qw.orderByDesc(getIdField());
         }
-        applyDataScopeFilter(qw);
+        applyPageDataScopeFilter(qw);
         applyCreatedRangeFilter(qw, createdFrom, createdTo);
         applyExtraFilter(qw);
         if (extraFilter != null) {

@@ -1355,18 +1355,20 @@ const { isFieldRequired } = useFieldPermission('purchase_contract')
 useFieldRequiredMark('purchase_contract', '.purchase-contract-edit')
 
 onMounted(async () => {
-  // 全站商业口径总开关：取设置中心「启用含税业务 / 启用外币业务」最新值
-  await ensureCommercialSwitches()
-  // 物料自定义字段：定制开关 + 字段定义（失败静默降级）
-  await mcf.init()
+  // 以下初始化互不依赖，并行加载（原串行等待多段网络往返）
+  await Promise.all([
+    // 全站商业口径总开关：取设置中心「启用含税业务 / 启用外币业务」最新值
+    ensureCommercialSwitches(),
+    // 物料自定义字段：定制开关 + 字段定义（失败静默降级）
+    mcf.init()
+  ])
   // 该单据类型是否登记了「来源单据/去向单据」配置（未登记则不显示这两个页签）
   isBillLinkRegistered('PURCHASE_CONTRACT')
     .then(v => { billLinkRegistered.value = !!v })
     .catch(() => { billLinkRegistered.value = false })
 
   loadCollapsed()
-  await loadCustomFields()
-  await loadBaseData()
+  await Promise.all([loadCustomFields(), loadBaseData()])
   const copied = await applyCopy()
   if (!copied) {
     await loadDetail()

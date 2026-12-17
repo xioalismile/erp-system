@@ -7,6 +7,7 @@ import com.erp.common.PageResult;
 import com.erp.common.bill.AbstractBillService;
 import com.erp.common.bill.BillStatusUtils;
 import com.erp.common.query.ListQuerySupport;
+import com.erp.common.util.BatchFillSupport;
 import com.erp.common.util.CustomFieldSearchHelper;
 import com.erp.common.util.SortHelper;
 import com.erp.config.BusinessException;
@@ -131,8 +132,8 @@ public class SaleExchangeServiceImpl extends AbstractBillService<SaleExchangeMap
         if (scopeCtx != null) scopeCtx.applyTo(wrapper, "saler_id");
         CustomFieldSearchHelper.apply(wrapper, "sale_exchange", customSearch, "exchange_id");
         Page<SaleExchange> page = page(new Page<>(current, size), wrapper);
-        // 2026-11-18：列表每列必须有值（客户/销售员/币种）——实体无对应列，逐行回填显示字段
-        for (SaleExchange r : page.getRecords()) fillDisplayFields(r);
+        // 2026-11-18：列表每列必须有值（客户/销售员/币种）——实体无对应列，批量回填显示字段
+        fillDisplayFieldsBatch(page.getRecords());
         return PageResult.of(page.getRecords(), page.getTotal(), current, size);
     }
 
@@ -140,7 +141,7 @@ public class SaleExchangeServiceImpl extends AbstractBillService<SaleExchangeMap
     public SaleExchange getDetail(Long id) {
         SaleExchange bill = getById(id);
         if (bill == null) throw new BusinessException("销售换货单不存在");
-        fillDisplayFields(bill);
+        fillDisplayFieldsBatch(java.util.Collections.singletonList(bill));
         bill.setItems(itemMapper.selectList(new QueryWrapper<SaleExchangeItem>()
                 .eq("exchange_id", id).orderByAsc("line_no")));
         fillCustomFieldValues(bill);
@@ -152,11 +153,15 @@ public class SaleExchangeServiceImpl extends AbstractBillService<SaleExchangeMap
         if (bill == null || bill.getExchangeId() == null) return;
         try {
             bill.setCustomFieldValues(customFieldService.getFieldValues("sale_exchange", bill.getExchangeId()));
-            if (bill.getItems() != null) {
+            if (bill.getItems() != null && !bill.getItems().isEmpty()) {
+                List<Long> itemIds = new ArrayList<>();
+                for (SaleExchangeItem it : bill.getItems()) {
+                    if (it != null && it.getExchangeItemId() != null) itemIds.add(it.getExchangeItemId());
+                }
+                Map<Long, Map<String, Object>> valuesMap = customFieldService.batchGetFieldValues("sale_exchange_item", itemIds);
                 for (SaleExchangeItem it : bill.getItems()) {
                     if (it != null && it.getExchangeItemId() != null) {
-                        it.setCustomFieldValues(customFieldService.getFieldValues(
-                                "sale_exchange_item", it.getExchangeItemId()));
+                        it.setCustomFieldValues(valuesMap.getOrDefault(it.getExchangeItemId(), new HashMap<>()));
                     }
                 }
             }
@@ -167,16 +172,26 @@ public class SaleExchangeServiceImpl extends AbstractBillService<SaleExchangeMap
 
     /** 回填显示字段：客户名称 / 销售员姓名 / 币种代码（非数据库列） */
     private void fillDisplayFields(SaleExchange bill) {
-        if (bill.getCustomerId() != null) {
-            Customer c = customerService.getById(bill.getCustomerId());
+        if (bill == null) return;
+        fillDisplayFieldsBatch(java.util.Collections.singletonList(bill));
+    }
+
+    /** 批量回填表头显示字段，避免列表/详情逐行 getById */
+    private void fillDisplayFieldsBatch(List<SaleExchange> bills) {
+        if (bills == null || bills.isEmpty()) return;
+        Map<Long, Customer> customers = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(bills, SaleExchange::getCustomerId), customerService::listByIds, Customer::getCustomerId);
+        Map<Long, Employee> employees = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(bills, SaleExchange::getSalerId), employeeService::listByIds, Employee::getEmployeeId);
+        Map<Long, Currency> currencies = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(bills, SaleExchange::getCurrencyId), currencyService::listByIds, Currency::getCurrencyId);
+        for (SaleExchange bill : bills) {
+            if (bill == null) continue;
+            Customer c = BatchFillSupport.get(customers, bill.getCustomerId());
             if (c != null) bill.setCustomerName(c.getCustomerName());
-        }
-        if (bill.getSalerId() != null) {
-            Employee e = employeeService.getById(bill.getSalerId());
+            Employee e = BatchFillSupport.get(employees, bill.getSalerId());
             if (e != null) bill.setSalerName(e.getEmployeeName());
-        }
-        if (bill.getCurrencyId() != null) {
-            Currency cur = currencyService.getById(bill.getCurrencyId());
+            Currency cur = BatchFillSupport.get(currencies, bill.getCurrencyId());
             if (cur != null) bill.setCurrencyCode(cur.getCurrencyCode());
         }
     }

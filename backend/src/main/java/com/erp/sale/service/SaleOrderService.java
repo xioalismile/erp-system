@@ -42,6 +42,9 @@ public interface SaleOrderService extends IService<SaleOrder> {
 
     SaleOrder getDetail(Long id);
 
+    /** 收款选单：按订单ID批量取明细行（带数据权限过滤，替代前端逐单请求详情） */
+    List<SaleOrderItem> listItemsByOrderIds(List<Long> orderIds, com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx);
+
     /** 提交审核（严格校验：若未保存则一步到位保存+提交）*/
     void submitForApproval(Long id);
 

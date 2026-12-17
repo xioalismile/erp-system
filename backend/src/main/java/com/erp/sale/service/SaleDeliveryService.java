@@ -29,6 +29,9 @@ public interface SaleDeliveryService extends IService<SaleDelivery> {
 
     SaleDelivery getDetail(Long id);
 
+    /** 收款选单：按出库单ID批量取明细行（带数据权限过滤，替代前端逐单请求详情） */
+    List<SaleDeliveryItem> listItemsByDeliveryIds(List<Long> deliveryIds, com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx);
+
     /** 提交审核: 草稿 → 待审核 */
     void submitForApproval(Long id);
 

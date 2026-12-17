@@ -369,6 +369,7 @@
 import { usePagePerm } from '@/utils/pagePerm'
 const perm = usePagePerm('system:approval')
 import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowRight, Switch, List, Bell, Plus, Delete, ArrowUp, ArrowDown } from '@element-plus/icons-vue'
 import request from '@/utils/request'
@@ -381,6 +382,15 @@ import ApprovalNotifications from '@/views/approval/ApprovalNotifications.vue'
 import { tt } from '@/i18n'
 
 const activeTab = ref('switch')
+const route = useRoute()
+
+/** 铃铛/通知跳转支持 ?sub=tasks（我的待办）/ ?sub=notify（审批通知）直达对应页签 */
+function syncSubTabFromQuery() {
+  const sub = route.query && route.query.sub
+  if (sub === 'tasks' || sub === 'notify' || sub === 'switch') {
+    activeTab.value = sub
+  }
+}
 const catKeyword = ref('')
 const currentBillType = ref('')
 const billSwitching = ref(false)
@@ -465,6 +475,7 @@ const billTree = reactive([
   {
     key: 'other', label: '其他单据', expanded: false, items: [
       { billType: 'BOM', billName: 'BOM', enabled: false, flowId: null, flowName: '', flowCode: '', nodeCount: 0, hasCondition: false },
+      { billType: 'CUSTOMER_ARCHIVE', billName: '客户档案', enabled: false, flowId: null, flowName: '', flowCode: '', nodeCount: 0, hasCondition: false },
       { billType: 'CUSTOMER_CREDIT', billName: '客户授信(月结一次性审批)', enabled: false, flowId: null, flowName: '', flowCode: '', nodeCount: 0, hasCondition: false }
     ]
   }
@@ -1236,6 +1247,7 @@ async function handleSaveFlow() {
 
 // 监听审批流程编辑器保存事件，自动刷新单据列表
 onMounted(async () => {
+  syncSubTabFromQuery()
   window.addEventListener('approval-flow-saved', () => {
     loadAllBillFlowInfo()
   })
@@ -1257,6 +1269,8 @@ async function refreshAll() {
   ])
   ElMessage.success(tt('刷新成功'))
 }
+
+watch(() => route.query.sub, () => syncSubTabFromQuery())
 
 async function loadAllBillFlowInfo() {
   for (const g of billTree) {

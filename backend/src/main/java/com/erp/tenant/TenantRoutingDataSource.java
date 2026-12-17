@@ -15,6 +15,9 @@ public class TenantRoutingDataSource extends AbstractRoutingDataSource {
     private static final String PLATFORM_DS_KEY = "platform";
 
     private final Map<Object, Object> dynamicDataSources = new ConcurrentHashMap<>();
+    private int tenantPoolMaxSize = 10;
+    private int tenantPoolMinIdle = 2;
+    private long tenantConnectionTimeout = 30000L;
     private String defaultDbUrl;
     private String defaultDbUsername;
     private String defaultDbPassword;
@@ -41,14 +44,21 @@ public class TenantRoutingDataSource extends AbstractRoutingDataSource {
         ds.setUsername(dbUsername);
         ds.setPassword(dbPassword);
         ds.setDriverClassName("org.postgresql.Driver");
-        ds.setMaximumPoolSize(10);
-        ds.setMinimumIdle(2);
-        ds.setConnectionTimeout(30000);
+        ds.setMaximumPoolSize(tenantPoolMaxSize);
+        ds.setMinimumIdle(tenantPoolMinIdle);
+        ds.setConnectionTimeout(tenantConnectionTimeout);
         ds.setPoolName("tenant-" + dbName);
         dynamicDataSources.put(dbName, ds);
         super.setTargetDataSources(dynamicDataSources);
         super.afterPropertiesSet();
         log.info("注册租户数据源: {} -> {}", dbName, url);
+    }
+
+    /** 动态注册租户库时使用的连接池参数（由 TenantDataSourceConfig 注入） */
+    public void setTenantPoolConfig(int maxSize, int minIdle, long connectionTimeoutMs) {
+        this.tenantPoolMaxSize = maxSize;
+        this.tenantPoolMinIdle = minIdle;
+        this.tenantConnectionTimeout = connectionTimeoutMs;
     }
 
     public void setDefaultDataSource(DataSource defaultDataSource) {

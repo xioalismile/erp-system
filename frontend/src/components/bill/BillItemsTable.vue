@@ -28,7 +28,7 @@
         <div class="table-wrap">
           <!-- 表头正下方、表格之前的扩展区（如「原料明细」里的 BOM 信息），仅传了插槽才渲染 -->
           <slot name="before-table" />
-          <el-table ref="tableRef" :data="items" :key="'detail-' + detailConfigVersion + '-' + batchColKey" class="compact-table" :data-onboarding="onboardingTable || undefined" size="small" border :row-class-name="rowClassName" @row-click="onRowClick" @selection-change="onSelectionChange" @header-dragend="onHeaderDragend">
+          <el-table ref="tableRef" :data="items" :key="'detail-' + detailConfigVersion + '-' + batchColKey" class="compact-table" :data-onboarding="onboardingTable || undefined" size="small" border :row-class-name="rowClassName" @row-click="onRowClick" @selection-change="onSelectionChange" @header-dragend="onHeaderDragend" @expand-change="onExpandChange">
             <!-- 展开行（可选）：BOM 子件等「行内还有下级结构」的明细页传 expandable + #expand 插槽；
                  默认 false = 不渲染该列，已接入本组件的所有单据页观感与行为完全不变 -->
             <el-table-column v-if="expandable" type="expand" width="44">
@@ -90,6 +90,9 @@
                       :disabled="readonly"
                       @change="onUnitPicked(row, $event)"
                     />
+                    <!-- 其余列（以及单位列尚未取到物料实体时的回退）：统一走下面分支链，
+                         必须与 UnitPickerCell 互斥，否则单位列会同时挂一个 el-select（重复控件 + 双份渲染） -->
+                    <template v-else>
                     <!-- 多单位换算 5 列（2026-11-10 自动注入）：前 3 列只读，取值随行数量/单位实时算出 -->
                     <!-- 无固定换算行时副单位不可选，按默认规则显示单位名称 -->
                     <span v-if="col.prop === 'subUnitName' && unitCells.subOptions(row).length === 0">{{ unitCells.subUnitName(row) }}</span>
@@ -98,6 +101,7 @@
                       v-else-if="col.prop === 'subUnitName'"
                       v-model="row.subUnitId"
                       :placeholder="$tt('副单位')"
+                      :persistent="false"
                       clearable
                       size="small"
                       style="width:100%"
@@ -112,6 +116,7 @@
                       v-else-if="col.prop === 'floatUnitId'"
                       v-model="row.floatUnitId"
                       :placeholder="$tt('浮动单位')"
+                      :persistent="false"
                       clearable
                       size="small"
                       style="width:100%"
@@ -135,23 +140,22 @@
                       v-else-if="col.editor === 'select'"
                       v-model="row[col.prop]"
                       filterable
+                      :persistent="false"
                       :clearable="col.clearable !== false"
                       :placeholder="$tt(col.placeholder || $tt('请选择'))"
                       size="small"
                       style="width:100%"
                       :disabled="readonly"
                       @change="onCellChange(row, col)"
+                      @visible-change="(v) => onCellSelectVisible(row, col, v)"
                     >
-                      <el-option v-for="o in optionsOf(col, row)" :key="o.value" :label="$tf(o.label)" :value="o.value" />
+                      <el-option v-for="o in optionsForCell(col, row)" :key="o.value" :label="$tf(o.label)" :value="o.value" />
                     </el-select>
-                    <el-date-picker
+                    <LazyDateCell
                       v-else-if="col.editor === 'date'"
-                      v-model="row[col.prop]"
-                      type="date"
-                      value-format="YYYY-MM-DD"
-                      size="small"
-                      style="width:100%"
+                      :model-value="row[col.prop]"
                       :disabled="readonly"
+                      @update:model-value="(v) => { row[col.prop] = v }"
                       @change="onCellChange(row, col)"
                     />
                     <!-- 浮动换算率：只读，由系统按「基本单位数量 ÷ 浮动数量」算出（2026-11-11，填单人不用自己算） -->
@@ -194,6 +198,7 @@
                     <!-- 其余带类型列（是-否/文本…，含物料档案列）：统一交给 MaterialFieldCell（全站唯一一份渲染） -->
                     <MaterialFieldCell v-else-if="col.type" :col="col" :row="row" />
                     <span v-else>{{ row[col.prop] }}</span>
+                    </template>
                   </slot>
                 </template>
               </el-table-column>
@@ -269,13 +274,14 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onActivated, ref, watch, nextTick } from 'vue'
+import { computed, onMounted, onActivated, ref, reactive, watch, nextTick } from 'vue'
 import { ArrowRight, Setting, Delete, Aim } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import ColumnSettingDrawer from '@/components/ColumnSettingDrawer.vue'
 import MaterialFieldCell from '@/components/MaterialFieldCell.vue'
 // 统一单位单元格（2026-11-11）：单位列默认渲染用它 —— 候选=该物料档案的换算单位，选完显示「1 单位 = X 基本单位」
 import UnitPickerCell from '@/components/bill/UnitPickerCell.vue'
+import LazyDateCell from '@/components/bill/LazyDateCell.vue'
 import { useColumnSetting } from '@/composables/useColumnSetting'
 import { useBatchField } from '@/composables/useBatchField'
 import { usePagePerm } from '@/utils/pagePerm'
@@ -286,7 +292,7 @@ import { tt } from '@/i18n'
 import { useCommercialSwitches, TAX_RELATED_COLUMN_PROPS } from '@/composables/useCommercialSwitches'
 import { usePrecision } from '@/composables/usePrecision'
 // 物料档案全字段并入列设置 + 行数据补齐（2026-11-03 全站统一口径：带物料明细的地方，物料档案字段全都有）
-import { getMaterial } from '@/api/basedata/material'
+import { getMaterialBatch } from '@/api/basedata/material'
 import { mergeMaterialArchiveColumns, materialArchiveRowFields } from '@/composables/useMaterialCustomFields'
 // 多单位换算 5 列（2026-11-10）：明细列定义里有「单位」列就自动注入，页面零改动；取值逻辑只在本处一份
 import { useMultiUnitCells, multiUnitColumnsFor, mergeMultiUnitColumns } from '@/components/bill/multiUnitColumns'
@@ -341,7 +347,12 @@ const props = defineProps({
   /** 行高亮 class 计算函数（可选，原样透传给 el-table 的 row-class-name；默认不设 = 旧观感不变） */
   rowClassName: { type: [Function, String], default: undefined }
 })
-const emit = defineEmits(['update:collapsed', 'row-change', 'remove', 'selection-change', 'scan-material', 'row-click'])
+const emit = defineEmits(['update:collapsed', 'row-change', 'remove', 'selection-change', 'scan-material', 'row-click', 'expand-change'])
+
+/** 展开行变化（BOM 子件懒加载下级明细用）：仅页面监听时才收到，其余页面零影响 */
+function onExpandChange(row, expandedRows) {
+  emit('expand-change', row, expandedRows)
+}
 
 /** 行点击：只有页面显式开启 rowClickable 才向外抛，保证其余明细页点击行无任何副作用 */
 function onRowClick(row, column, event) {
@@ -470,6 +481,35 @@ function optionsOf(col, row) {
   return withFallbackOption(normalizeOptions(list), col.prop, col.nameProp, row)
 }
 
+// ===== 明细行大下拉选项懒渲染 =====
+// 问题：单位/仓库/供应商等候选超过 20 项时，每行 el-select 都把所有 el-option 建一遍，
+// 30 行明细就是数千个选项组件，打开整页渲染要好几秒（打开 BOM 实测的主要耗时点）。
+// 做法：候选 ≤ 20 项保持原样；超过 20 项的下拉在关闭时只渲染「当前选中项」保证回显名称，
+// 点开下拉时才挂载完整候选，收起即卸载。交互、筛选、选中回调与原先完全一致。
+const SELECT_LAZY_THRESHOLD = 20
+const cellRowIds = new WeakMap()
+let cellRowSeq = 0
+function cellRowKey(row) {
+  let id = cellRowIds.get(row)
+  if (!id) { id = ++cellRowSeq; cellRowIds.set(row, id) }
+  return id
+}
+const openSelectKeys = reactive(new Set())
+function onCellSelectVisible(row, col, visible) {
+  const key = cellRowKey(row) + '|' + col.prop
+  if (visible) openSelectKeys.add(key)
+  else openSelectKeys.delete(key)
+}
+function optionsForCell(col, row) {
+  const all = optionsOf(col, row) || []
+  if (all.length <= SELECT_LAZY_THRESHOLD) return all
+  const key = cellRowKey(row) + '|' + col.prop
+  if (openSelectKeys.has(key)) return all
+  const cur = row[col.prop]
+  const picked = all.find(o => String(o.value) === String(cur ?? ''))
+  return picked ? [picked] : []
+}
+
 function onSourceLinkClick(row) {
   if (typeof props.sourceLinkClick === 'function') props.sourceLinkClick(row)
 }
@@ -549,6 +589,24 @@ function onUnitPicked(row, e) {
 // （如行备注、行税率）一律不碰；换料后按 _archFor 标记自动重取刷新。
 const matArchiveCache = new Map()
 const matArchiving = ref(false)
+const MAT_ARCHIVE_BATCH_SIZE = 300
+
+// 批量补齐档案缓存：整单一次批量接口取缺失物料（替代逐行 getMaterial 的 N+1；按 300/批防 URL 过长）
+async function loadMaterialArchiveBatch(ids) {
+  const pending = [...new Set(ids)].filter(id => !matArchiveCache.has(id))
+  if (!pending.length) return
+  for (let i = 0; i < pending.length; i += MAT_ARCHIVE_BATCH_SIZE) {
+    const chunk = pending.slice(i, i + MAT_ARCHIVE_BATCH_SIZE)
+    try {
+      const list = await getMaterialBatch(chunk)
+      const byId = new Map((list || []).map(m => [String(m.materialId), m]))
+      chunk.forEach(id => matArchiveCache.set(id, byId.get(String(id)) || null))
+    } catch (e) {
+      // 批量取档案失败：本轮按缺省降级，不写缓存，下次触发时重试
+    }
+  }
+}
+
 async function enrichMaterialArchive() {
   const idProp = materialIdProp.value
   if (!idProp || matArchiving.value) return
@@ -557,13 +615,10 @@ async function enrichMaterialArchive() {
   matArchiving.value = true
   try {
     const fields = materialArchiveRowFields(props.columns)
-    await Promise.all(rows.map(async r => {
+    await loadMaterialArchiveBatch(rows.map(r => r[idProp]))
+    rows.forEach(r => {
       const id = r[idProp]
-      let m = matArchiveCache.get(id)
-      if (m === undefined) {
-        try { m = (await getMaterial(id)) || null } catch (e) { m = null }
-        matArchiveCache.set(id, m)
-      }
+      const m = matArchiveCache.get(id) || null
       // 同一份物料实体回填给多单位单元格（副单位/副单位数量/浮动单位要用基本单位与是否辅计量），避免二次请求
       unitCells.remember(id, m)
       r._archFor = String(id)
@@ -579,7 +634,7 @@ async function enrichMaterialArchive() {
         }
       })
       r._archKeys = taken
-    }))
+    })
   } finally {
     matArchiving.value = false
   }

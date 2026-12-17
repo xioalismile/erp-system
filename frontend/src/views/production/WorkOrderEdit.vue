@@ -3090,24 +3090,30 @@ const topTab = ref('doc')
 const billLinkRegistered = ref(false)
 
 onMounted(async () => {
-  // 物料自定义字段：定制开关 + 字段定义（失败静默降级）
-  await mcf.init()
   // 该单据类型是否登记了「来源单据/去向单据」配置（未登记则不显示这两个页签）
   isBillLinkRegistered('PRODUCTION_ORDER')
     .then(v => { billLinkRegistered.value = !!v })
     .catch(() => { billLinkRegistered.value = false })
 
   loadCollapsed()
-  await loadOptions()
-  // 单据自定义字段定义（失败静默降级，不阻塞页面）
-  await loadCustomFields()
-  // 生产工序自定义字段定义（同上，失败静默降级）
-  await loadOpCustomFields()
+  // 以下初始化互不依赖，并行加载（原串行等待多段网络往返）
+  await Promise.all([
+    // 物料自定义字段：定制开关 + 字段定义（失败静默降级）
+    mcf.init(),
+    // 下拉选项（物料/仓库/单位/BOM/工艺路线/工位/工作中心/员工/质检模板）
+    loadOptions(),
+    // 单据自定义字段定义（失败静默降级，不阻塞页面）
+    loadCustomFields(),
+    // 生产工序自定义字段定义（同上，失败静默降级）
+    loadOpCustomFields(),
+    // 新建/复制：表头「计税方式」取设置中心「默认计税方式」（编辑态由 loadProgress 内部归一）
+    initTaxSettings()
+  ])
+  // 行内下拉物料自定义字段：等字段定义与物料列表都就绪后补一次预取（内部有判重，不会重复请求）
+  mcf.preloadAll(materialOptions.value)
   if (!isEdit.value) {
     autoFillDocCodeOnCreate(workOrder, 'orderNo')
   }
-  // 新建/复制：表头「计税方式」取设置中心「默认计税方式」（编辑态由 loadProgress 内部归一）
-  await initTaxSettings()
   // 复制进入（地址带 ?copy=源单主键）：装入源单数据成新草稿；否则按编辑态加载进度
   const copied = await applyCopy()
   if (!copied && isEdit.value) {

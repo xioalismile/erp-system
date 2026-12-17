@@ -66,10 +66,20 @@ public class BillApprovalAdapter {
      * @throws com.erp.config.BusinessException 开关开但无可用流程 / 审批人无效 → 提交事务回滚
      */
     public boolean submitToApproval(String billType, Long billId, String billNo, String submitter, Object billEntity) {
+        return submitToApproval(billType, billId, billNo, submitter, billEntity, null);
+    }
+
+    /**
+     * 同上；customFieldEntityType 非空时按该实体类型读取自定义字段值
+     * （审批类型编码与自定义字段实体类型不一致时用，如 CUSTOMER_ARCHIVE ↔ customer）。
+     */
+    public boolean submitToApproval(String billType, Long billId, String billNo, String submitter,
+                                    Object billEntity, String customFieldEntityType) {
         if (!approvalGateHelper.needApproval(billType)) {
             return false;
         }
-        approvalRuntimeService.startApproval(billType, billId, billNo, submitter, buildBillData(billEntity, billType, billId));
+        approvalRuntimeService.startApproval(billType, billId, billNo, submitter,
+                buildBillData(billEntity, billType, billId, customFieldEntityType));
         return true;
     }
 
@@ -79,6 +89,11 @@ public class BillApprovalAdapter {
      *  - 自定义字段值（key = 自定义字段 fieldKey，entityType = billType 小写）
      */
     public Map<String, Object> buildBillData(Object billEntity, String billType, Long billId) {
+        return buildBillData(billEntity, billType, billId, null);
+    }
+
+    public Map<String, Object> buildBillData(Object billEntity, String billType, Long billId,
+                                             String customFieldEntityType) {
         Map<String, Object> billData = new HashMap<>();
         if (billEntity == null) return billData;
         // 1) 表头字段：沿类层次反射全部字段（含父类），跳过静态字段与集合类字段
@@ -100,7 +115,9 @@ public class BillApprovalAdapter {
         // 2) 自定义字段值：entityType = billType 小写（与自定义字段配置口径一致，如 STOCK_CHECK → stock_check）
         try {
             if (billType != null && !billType.isBlank() && billId != null) {
-                billData.putAll(customFieldService.getFieldValues(billType.toLowerCase(), billId));
+                String cfEntity = (customFieldEntityType != null && !customFieldEntityType.isBlank())
+                        ? customFieldEntityType : billType.toLowerCase();
+                billData.putAll(customFieldService.getFieldValues(cfEntity, billId));
             }
         } catch (Exception e) {
             log.warn("加载自定义字段值失败（不影响审批提交）: billType={}, id={}, err={}", billType, billId, e.getMessage());

@@ -22,6 +22,10 @@
       <template #statusSlot="{ row }">
         <el-tag :type="row.status === '正常' ? 'success' : 'info'" size="small">{{ $dt(row.status) }}</el-tag>
       </template>
+      <template #approvalStatusSlot="{ row }">
+        <el-tag v-if="row.approvalStatus" :type="approvalStatusTagType(row.approvalStatus)" size="small">{{ $dt(row.approvalStatus) }}</el-tag>
+        <span v-else class="approval-none">—</span>
+      </template>
     </CrudTable>
   </div>
 </template>
@@ -59,8 +63,13 @@ const columns = [
   { prop: 'contactPerson', label: '联系人', minWidth: 120 },
   { prop: 'contactPhone', label: '联系电话', minWidth: 130 },
   { prop: 'status', label: '状态', width: 100, slot: 'statusSlot' },
+  { prop: 'approvalStatus', label: '审批状态', width: 110, slot: 'approvalStatusSlot' },
   { prop: 'remark', label: '备注', minWidth: 150, showOverflowTooltip: true }
 ]
+
+function approvalStatusTagType(status) {
+  return { '审批中': 'warning', '已通过': 'success', '已驳回': 'danger' }[status] || 'info'
+}
 
 async function fetchData(params) {
   const res = await listCustomer(params)

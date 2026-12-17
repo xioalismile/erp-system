@@ -640,6 +640,9 @@ function enqueueSpeech(text, force, kind, interrupt) {
  * 故判据 = "有在念或待念的内容" + 按字数估算的截止时间兜底（超时即视为已说完）。
  */
 export function isSpeaking() {
+  // 预置应答不走合成队列，也要防止麦克风把“我在，请说”当作用户指令。
+  const playing = audio => audio && !audio.paused && !audio.ended && !audio.error && audio.readyState >= 2
+  if (playing(wakeAckAudio) || Object.values(cueAudios).some(playing)) return true
   if (!activeRun && !pendingQueue.length) return false
   return Date.now() < speakUntil
 }

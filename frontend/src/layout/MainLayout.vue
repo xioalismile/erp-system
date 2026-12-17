@@ -4,7 +4,6 @@
     <el-aside v-if="!isSettingsPage" :width="collapsed ? '64px' : '220px'" class="sidebar" style="flex-shrink:0; min-width: 64px; border-right: 1px solid rgba(255,255,255,0.06);">
       <div class="logo">
         <img v-if="appConfig.resolvedLogoUrl" :src="appConfig.resolvedLogoUrl" class="logo-img" alt="logo" />
-        <el-icon v-else :size="24" color="#fff"><Cpu /></el-icon>
         <span v-show="!collapsed" class="logo-text">{{ appConfig.systemName }}</span>
       </div>
       <el-menu

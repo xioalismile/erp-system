@@ -1,4 +1,5 @@
 import { onActivated } from 'vue'
+import { clearReferenceCache } from '@/utils/referenceCache'
 
 /**
  * 编辑页下拉基础数据自动刷新（切回标签页时生效）：
@@ -27,6 +28,8 @@ export function useBaseDataRefresh(loadFn) {
       return
     }
     try {
+      // 切回标签页 = 用户期望看到最新基础资料：先清引用数据短缓存再重拉（保持改造前行为）
+      clearReferenceCache()
       Promise.resolve(loadFn()).catch(() => {})
     } catch (_) {
       // 刷新失败不打断用户操作

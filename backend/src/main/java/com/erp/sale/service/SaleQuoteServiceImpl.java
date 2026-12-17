@@ -41,6 +41,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.erp.common.util.BatchFillSupport;
 import com.erp.common.util.CustomFieldSearchHelper;
 import com.erp.common.util.SortHelper;
 import com.erp.common.util.TaxAmountUtils;
@@ -398,9 +399,7 @@ public class SaleQuoteServiceImpl extends AbstractBillService<SaleQuoteMapper, S
         CustomFieldSearchHelper.apply(wrapper, "sale_quote", customSearch, CustomFieldSearchHelper.idColumnOf("sale_quote"));
         Page<SaleQuote> page = new Page<>(current, size);
         Page<SaleQuote> result = page(page, wrapper);
-        for (SaleQuote q : result.getRecords()) {
-            fillDisplayFields(q);
-        }
+        fillDisplayFieldsBatch(result.getRecords());
         return PageResult.of(result.getRecords(), result.getTotal(), current, size);
     }
 
@@ -434,9 +433,7 @@ public class SaleQuoteServiceImpl extends AbstractBillService<SaleQuoteMapper, S
         CustomFieldSearchHelper.apply(wrapper, "sale_quote", customSearch, CustomFieldSearchHelper.idColumnOf("sale_quote"));
         Page<SaleQuote> page = new Page<>(current, size);
         Page<SaleQuote> result = page(page, wrapper);
-        for (SaleQuote q : result.getRecords()) {
-            fillDisplayFields(q);
-        }
+        fillDisplayFieldsBatch(result.getRecords());
         return PageResult.of(result.getRecords(), result.getTotal(), current, size);
     }
 
@@ -446,46 +443,64 @@ public class SaleQuoteServiceImpl extends AbstractBillService<SaleQuoteMapper, S
         if (quote == null) throw new BusinessException("报价单不存在");
         List<SaleQuoteItem> items = itemMapper.selectList(
                 new QueryWrapper<SaleQuoteItem>().eq("quote_id", id).orderByAsc("line_no"));
-        fillDisplayFields(quote);
+        fillDisplayFieldsBatch(java.util.Collections.singletonList(quote));
         if (items != null) {
-            for (SaleQuoteItem item : items) {
-                fillItemDisplayFields(item);
-            }
+            fillItemDisplayFieldsBatch(items);
         }
         quote.setItems(items);
         return quote;
     }
 
     private void fillDisplayFields(SaleQuote q) {
-        if (q.getCustomerId() != null) {
-            Customer c = customerService.getById(q.getCustomerId());
+        if (q == null) return;
+        fillDisplayFieldsBatch(java.util.Collections.singletonList(q));
+    }
+
+    /** 批量回填表头显示字段，避免列表/详情逐行 getById */
+    private void fillDisplayFieldsBatch(List<SaleQuote> quotes) {
+        if (quotes == null || quotes.isEmpty()) return;
+        Map<Long, Customer> customers = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(quotes, SaleQuote::getCustomerId), customerService::listByIds, Customer::getCustomerId);
+        Map<Long, Employee> employees = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(quotes, SaleQuote::getSalerId), employeeService::listByIds, Employee::getEmployeeId);
+        Map<Long, Currency> currencies = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(quotes, SaleQuote::getCurrencyId), currencyService::listByIds, Currency::getCurrencyId);
+        Map<Long, PaymentTerm> paymentTerms = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(quotes, SaleQuote::getPaymentTermId), paymentTermService::listByIds, PaymentTerm::getPaymentTermId);
+        for (SaleQuote q : quotes) {
+            if (q == null) continue;
+            Customer c = BatchFillSupport.get(customers, q.getCustomerId());
             if (c != null) q.setCustomerName(c.getCustomerName());
-        }
-        if (q.getSalerId() != null) {
-            Employee e = employeeService.getById(q.getSalerId());
+            Employee e = BatchFillSupport.get(employees, q.getSalerId());
             if (e != null) q.setSalerName(e.getEmployeeName());
-        }
-        if (q.getCurrencyId() != null) {
-            Currency cur = currencyService.getById(q.getCurrencyId());
+            Currency cur = BatchFillSupport.get(currencies, q.getCurrencyId());
             if (cur != null) q.setCurrencyCode(cur.getCurrencyCode());
-        }
-        if (q.getPaymentTermId() != null) {
-            PaymentTerm pt = paymentTermService.getById(q.getPaymentTermId());
+            PaymentTerm pt = BatchFillSupport.get(paymentTerms, q.getPaymentTermId());
             if (pt != null) q.setPaymentTermName(pt.getPaymentTermName());
         }
     }
 
     private void fillItemDisplayFields(SaleQuoteItem item) {
-        if (item.getMaterialId() != null) {
-            Material m = materialService.getById(item.getMaterialId());
+        if (item == null) return;
+        fillItemDisplayFieldsBatch(java.util.Collections.singletonList(item));
+    }
+
+    /** 批量回填明细显示字段，避免逐行 getById */
+    private void fillItemDisplayFieldsBatch(List<SaleQuoteItem> items) {
+        if (items == null || items.isEmpty()) return;
+        Map<Long, Material> materials = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(items, SaleQuoteItem::getMaterialId), materialService::listByIds, Material::getMaterialId);
+        Map<Long, UnitOfMeasure> units = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(items, SaleQuoteItem::getUnitId), unitOfMeasureService::listByIds, UnitOfMeasure::getUnitId);
+        for (SaleQuoteItem item : items) {
+            if (item == null) continue;
+            Material m = BatchFillSupport.get(materials, item.getMaterialId());
             if (m != null) {
                 item.setMaterialCode(m.getMaterialCode());
                 item.setMaterialName(m.getMaterialName());
                 item.setSpecification(m.getModel());
             }
-        }
-        if (item.getUnitId() != null) {
-            UnitOfMeasure u = unitOfMeasureService.getById(item.getUnitId());
+            UnitOfMeasure u = BatchFillSupport.get(units, item.getUnitId());
             if (u != null) item.setUnit(u.getUnitName());
         }
     }

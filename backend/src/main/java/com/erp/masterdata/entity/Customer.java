@@ -144,6 +144,10 @@ public class Customer {
     @TableField("credit_approved_by")
     private String creditApprovedBy;
 
+    /** 客户档案审批状态（列表派生字段，不落库）：审批中/已通过/已驳回；无审批记录为 null */
+    @TableField(exist = false)
+    private String approvalStatus;
+
     @TableField("source_detail")
     @ExportField(label = "来源详情", order = 22)
     private String sourceDetail;

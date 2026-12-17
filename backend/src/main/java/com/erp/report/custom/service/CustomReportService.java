@@ -35,6 +35,11 @@ public interface CustomReportService {
     /** 新建（AI工具入口：由调用方传入操作人用户名，逻辑与create一致） */
     Map<String, Object> createForAi(String username, CustomReport report);
 
+    /** 小楷只允许读写当前登录人创建的报表，确认前只校验。 */
+    CustomReport ownedForAi(String username, Long id);
+    void validateForAi(CustomReport report);
+    Map<String, Object> updateForAi(String username, Long id, String expectedConfig, CustomReport report);
+
     /** 更新（仅创建人或管理员） */
     Map<String, Object> update(HttpServletRequest req, Long id, CustomReport report);
 

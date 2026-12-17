@@ -1,12 +1,22 @@
 // 物料 API
 import request from '@/utils/request'
+import { cachedRequest } from '@/utils/referenceCache'
 
 const BASE = '/basedata/material'
 
 export function listMaterial(params) { return request.get(`${BASE}/page`, { params }) }
 export function pageMaterial(params) { return request.get(`${BASE}/page`, { params }) }
-export function listAllMaterial(params) { return request.get(`${BASE}/list`, { params }) }
+// 全量下拉数据：短缓存 + 并发去重（失效口径见 utils/referenceCache.js）
+export function listAllMaterial(params) {
+  return cachedRequest(`ref:${BASE}/list:${JSON.stringify(params || {})}`, () => request.get(`${BASE}/list`, { params }))
+}
 export function getMaterial(id) { return request.get(`${BASE}/${id}`) }
+// 按 ID 批量取物料档案（明细行补齐档案字段用，替代逐行 getMaterial 的 N+1）
+export function getMaterialBatch(ids) {
+  const list = (ids || []).filter(id => id != null)
+  if (!list.length) return Promise.resolve([])
+  return request.get(`${BASE}/batch`, { params: { ids: list.join(',') } })
+}
 export function saveMaterial(data) { return request.post(BASE, data) }
 export function updateMaterial(data) { return request.put(BASE, data) }
 export function deleteMaterial(id) { return request.delete(`${BASE}/${id}`) }

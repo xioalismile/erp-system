@@ -59,6 +59,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.erp.common.util.BatchFillSupport;
 import com.erp.common.util.CustomFieldSearchHelper;
 import com.erp.common.query.BillHeaderFilterSupport;
 import com.erp.common.query.ListQuerySupport;
@@ -719,7 +720,7 @@ public class SaleOrderServiceImpl
         CustomFieldSearchHelper.apply(wrapper, "sale_order", customSearch, CustomFieldSearchHelper.idColumnOf("sale_order"));
         Page<SaleOrder> page = new Page<>(current, size);
         Page<SaleOrder> result = page(page, wrapper);
-        for (SaleOrder o : result.getRecords()) fillDisplayFields(o);
+        fillDisplayFieldsBatch(result.getRecords());
         return PageResult.of(result.getRecords(), result.getTotal(), current, size);
     }
 
@@ -741,7 +742,7 @@ public class SaleOrderServiceImpl
         CustomFieldSearchHelper.apply(wrapper, "sale_order", customSearch, CustomFieldSearchHelper.idColumnOf("sale_order"));
         Page<SaleOrder> page = new Page<>(current, size);
         Page<SaleOrder> result = page(page, wrapper);
-        for (SaleOrder o : result.getRecords()) fillDisplayFields(o);
+        fillDisplayFieldsBatch(result.getRecords());
         return PageResult.of(result.getRecords(), result.getTotal(), current, size);
     }
 
@@ -765,7 +766,7 @@ public class SaleOrderServiceImpl
         CustomFieldSearchHelper.apply(wrapper, "sale_order", customSearch, CustomFieldSearchHelper.idColumnOf("sale_order"));
         Page<SaleOrder> page = new Page<>(current, size);
         Page<SaleOrder> result = page(page, wrapper);
-        for (SaleOrder o : result.getRecords()) fillDisplayFields(o);
+        fillDisplayFieldsBatch(result.getRecords());
         return PageResult.of(result.getRecords(), result.getTotal(), current, size);
     }
 
@@ -870,8 +871,8 @@ public class SaleOrderServiceImpl
         if (order == null) throw new BusinessException("订单不存在");
         List<SaleOrderItem> items = itemMapper.selectList(
                 new QueryWrapper<SaleOrderItem>().eq("order_id", id).orderByAsc("line_no"));
-        fillDisplayFields(order);
-        if (items != null) for (SaleOrderItem item : items) fillItemDisplayFields(item);
+        fillDisplayFieldsBatch(java.util.Collections.singletonList(order));
+        if (items != null) fillItemDisplayFieldsBatch(items);
         order.setItems(items);
         // 【2026-11-17 替换货】按钮显隐依据 + 明细替换发货信息（失败不影响订单详情）
         try {
@@ -975,19 +976,74 @@ public class SaleOrderServiceImpl
         }
     }
 
+    @Override
+    public List<SaleOrderItem> listItemsByOrderIds(List<Long> orderIds, com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx) {
+        if (orderIds == null || orderIds.isEmpty()) return java.util.Collections.emptyList();
+        List<Long> distinct = new ArrayList<>(new java.util.LinkedHashSet<>(orderIds));
+        distinct.removeIf(java.util.Objects::isNull);
+        if (distinct.isEmpty()) return java.util.Collections.emptyList();
+        // 先按列表同口径的数据权限过滤出可见单据，再批量取明细（不绕过数据权限）
+        QueryWrapper<SaleOrder> ow = new QueryWrapper<SaleOrder>().select("order_id").in("order_id", distinct);
+        if (scopeCtx != null) scopeCtx.applyTo(ow, "saler_id");
+        List<Long> allowed = new ArrayList<>();
+        for (SaleOrder o : list(ow)) {
+            if (o != null && o.getOrderId() != null) allowed.add(o.getOrderId());
+        }
+        if (allowed.isEmpty()) return java.util.Collections.emptyList();
+        List<SaleOrderItem> items = itemMapper.selectList(new QueryWrapper<SaleOrderItem>()
+                .in("order_id", allowed).orderByAsc("order_id").orderByAsc("line_no"));
+        fillItemDisplayFieldsBatch(items);
+        return items == null ? java.util.Collections.emptyList() : items;
+    }
+
     private void fillDisplayFields(SaleOrder o) {
-        if (o.getCustomerId() != null) { Customer c = customerService.getById(o.getCustomerId()); if (c != null) o.setCustomerName(c.getCustomerName()); }
-        if (o.getSalerId() != null) { Employee e = employeeService.getById(o.getSalerId()); if (e != null) o.setSalerName(e.getEmployeeName()); }
-        if (o.getCurrencyId() != null) { Currency cur = currencyService.getById(o.getCurrencyId()); if (cur != null) o.setCurrencyCode(cur.getCurrencyCode()); }
-        if (o.getPaymentTermId() != null) { PaymentTerm pt = paymentTermService.getById(o.getPaymentTermId()); if (pt != null) o.setPaymentTermName(pt.getPaymentTermName()); }
+        if (o == null) return;
+        fillDisplayFieldsBatch(java.util.Collections.singletonList(o));
+    }
+
+    /** 批量回填表头显示字段（客户名/销售员/币种/付款条件），避免列表逐行 getById */
+    private void fillDisplayFieldsBatch(List<SaleOrder> orders) {
+        if (orders == null || orders.isEmpty()) return;
+        Map<Long, Customer> customers = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(orders, SaleOrder::getCustomerId), customerService::listByIds, Customer::getCustomerId);
+        Map<Long, Employee> employees = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(orders, SaleOrder::getSalerId), employeeService::listByIds, Employee::getEmployeeId);
+        Map<Long, Currency> currencies = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(orders, SaleOrder::getCurrencyId), currencyService::listByIds, Currency::getCurrencyId);
+        Map<Long, PaymentTerm> paymentTerms = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(orders, SaleOrder::getPaymentTermId), paymentTermService::listByIds, PaymentTerm::getPaymentTermId);
+        for (SaleOrder o : orders) {
+            if (o == null) continue;
+            Customer c = BatchFillSupport.get(customers, o.getCustomerId());
+            if (c != null) o.setCustomerName(c.getCustomerName());
+            Employee e = BatchFillSupport.get(employees, o.getSalerId());
+            if (e != null) o.setSalerName(e.getEmployeeName());
+            Currency cur = BatchFillSupport.get(currencies, o.getCurrencyId());
+            if (cur != null) o.setCurrencyCode(cur.getCurrencyCode());
+            PaymentTerm pt = BatchFillSupport.get(paymentTerms, o.getPaymentTermId());
+            if (pt != null) o.setPaymentTermName(pt.getPaymentTermName());
+        }
     }
 
     private void fillItemDisplayFields(SaleOrderItem item) {
-        if (item.getMaterialId() != null) {
-            Material m = materialService.getById(item.getMaterialId());
+        if (item == null) return;
+        fillItemDisplayFieldsBatch(java.util.Collections.singletonList(item));
+    }
+
+    /** 批量回填明细显示字段（物料编码/名称/规格、单位名），避免明细逐行 getById */
+    private void fillItemDisplayFieldsBatch(List<SaleOrderItem> items) {
+        if (items == null || items.isEmpty()) return;
+        Map<Long, Material> materials = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(items, SaleOrderItem::getMaterialId), materialService::listByIds, Material::getMaterialId);
+        Map<Long, UnitOfMeasure> units = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(items, SaleOrderItem::getUnitId), unitOfMeasureService::listByIds, UnitOfMeasure::getUnitId);
+        for (SaleOrderItem item : items) {
+            if (item == null) continue;
+            Material m = BatchFillSupport.get(materials, item.getMaterialId());
             if (m != null) { item.setMaterialCode(m.getMaterialCode()); item.setMaterialName(m.getMaterialName()); item.setSpecification(m.getModel()); }
+            UnitOfMeasure u = BatchFillSupport.get(units, item.getUnitId());
+            if (u != null) item.setUnit(u.getUnitName());
         }
-        if (item.getUnitId() != null) { UnitOfMeasure u = unitOfMeasureService.getById(item.getUnitId()); if (u != null) item.setUnit(u.getUnitName()); }
     }
 
     private void requireOrderItem(Long orderId, Long orderItemId) {

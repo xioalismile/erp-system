@@ -1,10 +1,13 @@
 // 客户 API
 import request from '@/utils/request'
+import { cachedRequest } from '@/utils/referenceCache'
 
 const BASE = '/basedata/customer'
 
 export function listCustomer(params) { return request.get(`${BASE}/page`, { params }) }
-export function listAllCustomer(params) { return request.get(`${BASE}/list`, { params }) }
+export function listAllCustomer(params) {
+  return cachedRequest(`ref:${BASE}/list:${JSON.stringify(params || {})}`, () => request.get(`${BASE}/list`, { params }))
+}
 // 客户下拉（通用搜索栏「客户」维度）：支持关键词模糊搜索（masterdata 轻量接口，最多 50 条）
 export function customerSelectOptions(keyword) {
   return request.get('/masterdata/customers', { params: { keyword: keyword || undefined, limit: 50 } })

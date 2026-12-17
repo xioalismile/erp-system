@@ -45,6 +45,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.erp.common.util.BatchFillSupport;
 import com.erp.common.util.CustomFieldSearchHelper;
 import com.erp.common.util.SortHelper;
 import com.erp.common.util.TaxAmountUtils;
@@ -678,9 +679,7 @@ public class SaleInvoiceServiceImpl extends AbstractBillService<SaleInvoiceMappe
         CustomFieldSearchHelper.apply(wrapper, "sale_invoice", customSearch, CustomFieldSearchHelper.idColumnOf("sale_invoice"));
         Page<SaleInvoice> page = new Page<>(current, size);
         Page<SaleInvoice> result = page(page, wrapper);
-        for (SaleInvoice i : result.getRecords()) {
-            fillDisplayFields(i);
-        }
+        fillDisplayFieldsBatch(result.getRecords());
         return PageResult.of(result.getRecords(), result.getTotal(), current, size);
     }
 
@@ -714,9 +713,7 @@ public class SaleInvoiceServiceImpl extends AbstractBillService<SaleInvoiceMappe
         CustomFieldSearchHelper.apply(wrapper, "sale_invoice", customSearch, CustomFieldSearchHelper.idColumnOf("sale_invoice"));
         Page<SaleInvoice> page = new Page<>(current, size);
         Page<SaleInvoice> result = page(page, wrapper);
-        for (SaleInvoice i : result.getRecords()) {
-            fillDisplayFields(i);
-        }
+        fillDisplayFieldsBatch(result.getRecords());
         return PageResult.of(result.getRecords(), result.getTotal(), current, size);
     }
 
@@ -726,42 +723,79 @@ public class SaleInvoiceServiceImpl extends AbstractBillService<SaleInvoiceMappe
         if (saleInvoice == null) throw new BusinessException("发票不存在");
         List<SaleInvoiceItem> items = itemMapper.selectList(
                 new QueryWrapper<SaleInvoiceItem>().eq("invoice_id", id).orderByAsc("line_no"));
-        fillDisplayFields(saleInvoice);
+        fillDisplayFieldsBatch(java.util.Collections.singletonList(saleInvoice));
         if (items != null) {
-            for (SaleInvoiceItem item : items) {
-                fillItemDisplayFields(item);
-            }
+            fillItemDisplayFieldsBatch(items);
         }
         saleInvoice.setItems(items);
         return saleInvoice;
     }
 
+    @Override
+    public List<SaleInvoiceItem> listItemsByInvoiceIds(List<Long> invoiceIds, com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx) {
+        if (invoiceIds == null || invoiceIds.isEmpty()) return java.util.Collections.emptyList();
+        List<Long> distinct = new ArrayList<>(new java.util.LinkedHashSet<>(invoiceIds));
+        distinct.removeIf(java.util.Objects::isNull);
+        if (distinct.isEmpty()) return java.util.Collections.emptyList();
+        QueryWrapper<SaleInvoice> iw = new QueryWrapper<SaleInvoice>().select("invoice_id").in("invoice_id", distinct);
+        if (scopeCtx != null) scopeCtx.applyTo(iw, "saler_id");
+        List<Long> allowed = new ArrayList<>();
+        for (SaleInvoice i : list(iw)) {
+            if (i != null && i.getInvoiceId() != null) allowed.add(i.getInvoiceId());
+        }
+        if (allowed.isEmpty()) return java.util.Collections.emptyList();
+        List<SaleInvoiceItem> items = itemMapper.selectList(new QueryWrapper<SaleInvoiceItem>()
+                .in("invoice_id", allowed).orderByAsc("invoice_id").orderByAsc("line_no"));
+        fillItemDisplayFieldsBatch(items);
+        return items == null ? java.util.Collections.emptyList() : items;
+    }
+
     private void fillDisplayFields(SaleInvoice i) {
-        if (i.getCustomerId() != null) {
-            Customer c = customerService.getById(i.getCustomerId());
+        if (i == null) return;
+        fillDisplayFieldsBatch(java.util.Collections.singletonList(i));
+    }
+
+    /** 批量回填表头显示字段，避免列表/详情逐行 getById */
+    private void fillDisplayFieldsBatch(List<SaleInvoice> invoices) {
+        if (invoices == null || invoices.isEmpty()) return;
+        Map<Long, Customer> customers = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(invoices, SaleInvoice::getCustomerId), customerService::listByIds, Customer::getCustomerId);
+        Map<Long, Employee> employees = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(invoices, SaleInvoice::getSalerId), employeeService::listByIds, Employee::getEmployeeId);
+        Map<Long, Currency> currencies = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(invoices, SaleInvoice::getCurrencyId), currencyService::listByIds, Currency::getCurrencyId);
+        for (SaleInvoice i : invoices) {
+            if (i == null) continue;
+            Customer c = BatchFillSupport.get(customers, i.getCustomerId());
             if (c != null) i.setCustomerName(c.getCustomerName());
-        }
-        if (i.getSalerId() != null) {
-            Employee e = employeeService.getById(i.getSalerId());
+            Employee e = BatchFillSupport.get(employees, i.getSalerId());
             if (e != null) i.setSalerName(e.getEmployeeName());
-        }
-        if (i.getCurrencyId() != null) {
-            Currency cur = currencyService.getById(i.getCurrencyId());
+            Currency cur = BatchFillSupport.get(currencies, i.getCurrencyId());
             if (cur != null) i.setCurrencyCode(cur.getCurrencyCode());
         }
     }
 
     private void fillItemDisplayFields(SaleInvoiceItem item) {
-        if (item.getMaterialId() != null) {
-            Material m = materialService.getById(item.getMaterialId());
+        if (item == null) return;
+        fillItemDisplayFieldsBatch(java.util.Collections.singletonList(item));
+    }
+
+    /** 批量回填明细显示字段，避免逐行 getById */
+    private void fillItemDisplayFieldsBatch(List<SaleInvoiceItem> items) {
+        if (items == null || items.isEmpty()) return;
+        Map<Long, Material> materials = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(items, SaleInvoiceItem::getMaterialId), materialService::listByIds, Material::getMaterialId);
+        Map<Long, UnitOfMeasure> units = BatchFillSupport.mapByIds(
+                BatchFillSupport.ids(items, SaleInvoiceItem::getUnitId), unitOfMeasureService::listByIds, UnitOfMeasure::getUnitId);
+        for (SaleInvoiceItem item : items) {
+            if (item == null) continue;
+            Material m = BatchFillSupport.get(materials, item.getMaterialId());
             if (m != null) {
                 item.setMaterialCode(m.getMaterialCode());
                 item.setMaterialName(m.getMaterialName());
                 item.setSpecification(m.getModel());
             }
-        }
-        if (item.getUnitId() != null) {
-            UnitOfMeasure u = unitOfMeasureService.getById(item.getUnitId());
+            UnitOfMeasure u = BatchFillSupport.get(units, item.getUnitId());
             if (u != null) item.setUnit(u.getUnitName());
         }
     }

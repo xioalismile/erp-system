@@ -1041,10 +1041,13 @@ async function rebuildExpanded () {
   expandLoading.value = true
   const out = []
   try {
-    for (const r of rows) {
-      const res = await expandBom({ materialId: r.materialId, bomId: r.bomId || null, quantity: Number(r.quantity) || 1 })
-      if (seq !== expandSeq) return // 期间又改了选择 → 丢弃过期结果
-      const d = res || {}
+    // 各需求行的 BOM 展开互不依赖：并发请求后按原顺序组装（原来逐个 await 串行，行多时等待翻倍）
+    const results = await Promise.all(rows.map(r =>
+      expandBom({ materialId: r.materialId, bomId: r.bomId || null, quantity: Number(r.quantity) || 1 })
+    ))
+    if (seq !== expandSeq) return // 期间又改了选择 → 丢弃过期结果
+    rows.forEach((r, i) => {
+      const d = results[i] || {}
       out.push({
         _root: r.materialCode,
         _level: 0,
@@ -1067,7 +1070,7 @@ async function rebuildExpanded () {
           pushedQty: 0
         }))
       })
-    }
+    })
     expandedRows.value = out
   } catch (e) {
     console.warn('展开BOM失败', e)

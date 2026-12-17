@@ -94,7 +94,7 @@
             />
           </el-form-item>
           <el-form-item :label="$tf('BOM分类')">
-            <el-select v-model="form.bomCategory" :placeholder="$tt('请选择')" style="width:100%" :disabled="!isDraft">
+            <el-select v-model="form.bomCategory" :placeholder="$tt('请选择')" :persistent="false" style="width:100%" :disabled="!isDraft">
               <el-option :label="$tf('标准BOM')" value="标准BOM" />
               <el-option :label="$tf('工程BOM')" value="工程BOM" />
               <el-option :label="$tf('生产BOM')" value="生产BOM" />
@@ -106,7 +106,7 @@
             <el-input v-model="form.bomVersion" :placeholder="$tt('如V1.0')" :disabled="!isDraft" />
           </el-form-item>
           <el-form-item :label="$tf('BOM类型')">
-            <el-select v-model="form.bomType" :placeholder="$tt('请选择')" style="width:100%" :disabled="!isDraft">
+            <el-select v-model="form.bomType" :placeholder="$tt('请选择')" :persistent="false" style="width:100%" :disabled="!isDraft">
               <el-option :label="$tf('标准BOM')" value="标准BOM" />
               <el-option :label="$tf('工程BOM')" value="工程BOM" />
               <el-option :label="$tf('生产BOM')" value="生产BOM" />
@@ -131,13 +131,15 @@
             <el-select
               v-model="form.materialId"
               filterable
+              :persistent="false"
               :placeholder="materialSelectPlaceholder"
               style="width:100%"
               :disabled="!isDraft"
               @change="onMaterialChange"
+              @visible-change="(v) => { parentMaterialOpen = v }"
               :filter-method="(val) => materialFilterMethod(val, parentMaterialFilterRow, parentMaterials)"
              popper-class="material-select-popper">
-              <el-option v-for="m in (parentMaterialFilterRow._filteredMaterials || parentMaterials)" :key="m.materialId" :label="`${m.materialName} (${m.materialCode}) [${m.materialType}]`" :value="m.materialId">
+              <el-option v-for="m in parentMaterialOptions" :key="m.materialId" :label="`${m.materialName} (${m.materialCode}) [${m.materialType}]`" :value="m.materialId">
                   <span class="opt-code">{{ m.materialCode }}</span>
                   <span class="opt-name">{{ m.materialName }}</span>
                   <span v-for="cf in mcf.dropText(m)" :key="cf.key" class="opt-cf">{{ cf.label }}：{{ cf.value }}</span>
@@ -167,7 +169,7 @@
             <el-input v-model="form.materialQuality" :disabled="!isDraft" />
           </el-form-item>
           <el-form-item :label="$tf('基本单位')" prop="unitId" required>
-            <el-select v-model="form.unitId" :placeholder="$tt('选择单位')" style="width:100%" :disabled="!isDraft">
+            <el-select v-model="form.unitId" :placeholder="$tt('选择单位')" :persistent="false" style="width:100%" :disabled="!isDraft">
               <el-option v-for="u in units" :key="u.unitId" :label="u.unitName" :value="u.unitId" />
             </el-select>
           </el-form-item>
@@ -183,12 +185,12 @@
         </div>
         <el-form :model="form" label-position="right" label-width="88px" class="form-grid">
           <el-form-item :label="$tf('负责人')">
-            <el-select v-model="form.managerId" filterable :placeholder="$tt('选择负责人')" style="width:100%" :disabled="!isDraft">
+            <el-select v-model="form.managerId" filterable :persistent="false" :placeholder="$tt('选择负责人')" style="width:100%" :disabled="!isDraft">
               <el-option v-for="e in employees" :key="e.employeeId" :label="e.employeeName" :value="e.employeeId" />
             </el-select>
           </el-form-item>
           <el-form-item :label="$tf('默认仓库')">
-            <el-select v-model="form.defaultWarehouseId" filterable :placeholder="$tt('选择仓库')" style="width:100%" :disabled="!isDraft">
+            <el-select v-model="form.defaultWarehouseId" filterable :persistent="false" :placeholder="$tt('选择仓库')" style="width:100%" :disabled="!isDraft">
               <el-option v-for="w in withFallbackOption(warehouses, 'defaultWarehouseId', 'warehouseName', form)" :key="w.stockId" :label="w.stockName" :value="w.stockId" />
             </el-select>
           </el-form-item>
@@ -217,6 +219,7 @@
         :scan-add="false"
         :show-summary="false"
         :operation-width="80"
+        @expand-change="onItemExpandChange"
       >
         <!-- 标题行右侧按钮：从物料库选择 / 添加子件（列设置齿轮由通用组件自带） -->
         <template #actions>
@@ -255,13 +258,15 @@
           <el-select
             v-model="row.materialId"
             filterable
+            :persistent="false"
             :placeholder="materialSelectPlaceholder"
             style="width:100%"
             :disabled="!isDraft"
             @change="(v) => onItemMaterialChange(row, v)"
+            @visible-change="(v) => onRowMaterialVisible(row, v)"
             :filter-method="(val) => materialFilterMethod(val, row, childMaterials)"
            popper-class="material-select-popper">
-            <el-option v-for="m in (row._filteredMaterials || childMaterials)" :key="m.materialId" :label="`${m.materialName} (${m.materialCode})`" :value="m.materialId">
+            <el-option v-for="m in rowMaterialOptions(row)" :key="m.materialId" :label="`${m.materialName} (${m.materialCode})`" :value="m.materialId">
               <span class="opt-code">{{ m.materialCode }}</span>
               <span class="opt-name">{{ m.materialName }}</span>
               <span v-for="cf in mcf.dropText(m)" :key="cf.key" class="opt-cf">{{ cf.label }}：{{ cf.value }}</span>
@@ -415,7 +420,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Collection, Plus, Refresh, List, Clock, CaretBottom, Loading, Connection } from '@element-plus/icons-vue'
 import { api } from '@/api'
-import { setDefaultBom } from '@/api/basedata/bom'
+import { setDefaultBom, listAllBom, getBom } from '@/api/basedata/bom'
 import { listAllMaterial } from '@/api/basedata/material'
 import { listAllUnit } from '@/api/basedata/unit'
 import { listAllEmployee } from '@/api/basedata/employee'
@@ -562,6 +567,35 @@ function materialFilterMethod(val, row, list) {
   if (!val) { row._filteredMaterials = null; return }
   // 用「已预取全量值」的 mcf.valueMap，不能只用已选中物料的值表，否则搜不到
   row._filteredMaterials = filterMaterials(list || materials.value, val, mcf.valueMap.value, materialSearchableFields.value)
+}
+
+// ===== 大下拉选项懒渲染（母件/子件物料候选多，30 行明细全量挂载 el-option 会拖慢整页渲染）=====
+// 关闭时只渲染当前选中项（保证回显名称），展开时才挂载完整候选；≤20 项的小列表保持原样。
+const SELECT_LAZY_THRESHOLD = 20
+const parentMaterialOpen = ref(false)
+const parentMaterialOptions = computed(() => {
+  const all = parentMaterialFilterRow._filteredMaterials || parentMaterials.value
+  if (parentMaterialOpen.value || all.length <= SELECT_LAZY_THRESHOLD) return all
+  const picked = all.find(m => m.materialId === form.materialId)
+  return picked ? [picked] : []
+})
+const openMaterialRows = reactive(new Set())
+const materialRowIds = new WeakMap()
+let materialRowSeq = 0
+function materialRowKey(row) {
+  let id = materialRowIds.get(row)
+  if (!id) { id = ++materialRowSeq; materialRowIds.set(row, id) }
+  return id
+}
+function onRowMaterialVisible(row, visible) {
+  if (visible) openMaterialRows.add(materialRowKey(row))
+  else openMaterialRows.delete(materialRowKey(row))
+}
+function rowMaterialOptions(row) {
+  const all = row._filteredMaterials || childMaterials.value
+  if (openMaterialRows.has(materialRowKey(row)) || all.length <= SELECT_LAZY_THRESHOLD) return all
+  const picked = all.find(m => m.materialId === row.materialId)
+  return picked ? [picked] : []
 }
 
 // ===== 物料档案字段补齐（2026-11-03 全站统一口径）=====
@@ -873,7 +907,11 @@ async function loadDetail() {
     return
   }
   try {
-    const res = await api.get(`/masterdata/bom/${route.params.id}`)
+    // 下级BOM判定所需的表头清单与详情并行加载（清单只拉一次，不再逐行请求）
+    const [res] = await Promise.all([
+      api.get(`/masterdata/bom/${route.params.id}`),
+      loadAllBomHeaders()
+    ])
     Object.assign(form, res)
     isDefaultChecked.value = res.isDefault === 1
     if (!form.items) form.items = []
@@ -1094,6 +1132,8 @@ async function loadBomFlatten() {
 const hasChildBomMap = reactive({})
 // 记录每个子件物料的下级BOM数据
 const childBomData = reactive({})
+// 记录每个子件物料的下级BOM主键（展开行懒加载明细时用）
+const childBomIdMap = reactive({})
 // 记录每个子件物料的加载状态
 const childBomLoading = reactive({})
 // 是否已检查过子件BOM
@@ -1106,7 +1146,30 @@ const hasAnyChildBom = computed(() => {
   return Object.values(hasChildBomMap).some(v => v)
 })
 
-// 检查并加载子件的下级BOM
+// 全量BOM表头：打开单据时只加载一次，内存里匹配每行是否有下级BOM
+// （替代原先「每行调一次 /masterdata/bom/page，命中再拉一次详情」的 N+1 请求）
+let allBomHeadersPromise = null
+function loadAllBomHeaders() {
+  if (!allBomHeadersPromise) {
+    allBomHeadersPromise = listAllBom()
+      .then(res => Array.isArray(res) ? res : (res?.records || []))
+      .catch(e => {
+        console.warn('加载BOM表头失败', e)
+        allBomHeadersPromise = null
+        return []
+      })
+  }
+  return allBomHeadersPromise
+}
+
+// 同一物料编码可能有多个 BOM：过滤未作废、按「已生效」优先排序（与改造前逐行查询的选取口径一致）
+function matchChildBoms(records, materialCode) {
+  return (records || [])
+    .filter(b => b && b.materialCode === materialCode && b.status !== '已作废')
+    .sort((a, b) => (a.status === '已生效' ? -1 : 0) - (b.status === '已生效' ? -1 : 0))
+}
+
+// 检查子件是否有下级BOM（只做内存匹配，不再发请求）
 async function checkChildBom(row) {
   if (!row.materialCode) return
   if (childBomChecked[row.materialCode]) return
@@ -1115,29 +1178,14 @@ async function checkChildBom(row) {
   childBomLoading[row.materialCode] = true
 
   try {
-    // 使用分页查询，按物料编码精确搜索
-    const res = await api.get('/masterdata/bom/page', {
-      params: {
-        current: 1,
-        size: 10,
-        keyword: row.materialCode
-      }
-    })
-    const records = res?.records || []
-    // 过滤出物料编码完全匹配且未作废的BOM，已生效优先
-    const bomList = records
-      .filter(b => b.materialCode === row.materialCode && b.status !== '已作废')
-      .sort((a, b) => (a.status === '已生效' ? -1 : 0) - (b.status === '已生效' ? -1 : 0))
+    const records = await loadAllBomHeaders()
+    const bomList = matchChildBoms(records, row.materialCode)
     hasChildBomMap[row.materialCode] = bomList.length > 0
 
-    // 如果有BOM，默认加载第一个BOM的明细
     if (bomList.length > 0) {
       const firstBom = bomList[0]
       childBomCodeMap[row.materialCode] = firstBom.bomCode
-      if (firstBom.bomId) {
-        const detailRes = await api.get(`/masterdata/bom/${firstBom.bomId}`)
-        childBomData[row.materialCode] = detailRes
-      }
+      if (firstBom.bomId) childBomIdMap[row.materialCode] = firstBom.bomId
     } else {
       childBomCodeMap[row.materialCode] = ''
     }
@@ -1147,6 +1195,28 @@ async function checkChildBom(row) {
   } finally {
     childBomLoading[row.materialCode] = false
   }
+}
+
+// 点开某行展开时才加载该子件的下级BOM明细（一次只查被点开的那一行）
+async function loadChildBomDetail(materialCode) {
+  if (!materialCode) return
+  if (childBomData[materialCode] || childBomLoading[materialCode]) return
+  const bomId = childBomIdMap[materialCode]
+  if (!bomId) return
+  childBomLoading[materialCode] = true
+  try {
+    childBomData[materialCode] = await getBom(bomId)
+  } catch (e) {
+    console.warn('加载下级BOM明细失败', e)
+  } finally {
+    childBomLoading[materialCode] = false
+  }
+}
+
+async function onItemExpandChange(row) {
+  if (!row || !row.materialCode) return
+  if (!childBomChecked[row.materialCode]) await checkChildBom(row)
+  await loadChildBomDetail(row.materialCode)
 }
 
 // 切换子件BOM展开/收起

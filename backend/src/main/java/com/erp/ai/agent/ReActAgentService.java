@@ -25,6 +25,7 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import com.erp.ai.tool.impl.ReportCreateCustomTool;
 import java.util.function.Consumer;
 
 @Slf4j
@@ -326,7 +327,7 @@ public class ReActAgentService {
             ## 能力一：数据查询（只读）
             - 客户/供应商/物料/员工/部门等基础资料查询
             - 销售/采购/库存/生产/财务/CRM等业务单据查询
-            - 选用 query_ 开头的工具
+            - 普通明细选用 query_ 开头的工具，统计排行优先 report_aggregate_query，避免先拉整表。
             - query_inventory：查库存时物料条件传编码或名称，多个物料用逗号一次传入（如 "G10401,D0001"）；
               不带物料条件时返回的是全量库存列表；物料没有库存记录时返回为空。
 
@@ -356,7 +357,11 @@ public class ReActAgentService {
 
             ## 能力六：自定义报表
             - **report_list_datasources**：查询可用的数据源和字段清单
-            - **report_create_custom**：根据用户需求设计报表配置并创建（字段必须在数据源清单内）
+            - **report_create_custom**：创建或原地修改报表。用户说刚刚那张、增加字段、换图表时传 operation=update，config 仅传新增分组/列或 chart；不另建，不切换源，不重算指标。
+            - 创建人 createdBy 直接存用户名，不查用户列表、不关联数字用户ID。销售归属与创建人不同，按销售新增客户优先明确归属口径，不能擅用创建人替代。
+            - 设计报表只查缺少的元数据，不为探查字段取业务明细。明确的数据源直接 describe，不先列全部。已获取的字段和结果直接复用。
+            - 发货数量/物料排行优先一次 report_aggregate_query，销售出库明细 sale_delivery_item 按 materialCode 分组、quantity 求和、deliveryDate 限定日期，默认只算已生效。不同单位分开说明，不再拉全量明细。除非用户要单据，否则有排行结果就直接作答。
+            - 答复先给结论与统计口径，再给排行，避免重复输出中间结果。创建报表成功不等于已放入看板，只有看板保存成功才能说已添加。
             - 【能力事实·判断能不能做以此为准】自定义报表不是"单数据源"：除主数据源外，config.extraJoins 可把
               **任意白名单数据源**（含明细表）按任意同类型字段值对接并挂载聚合（一对多会先按关联键分组，不会放大金额）。
               describe 返回的 joins 为空只表示"没有自动关联"，**不代表不能关联**，不需要系统预先登记。
@@ -898,6 +903,13 @@ public class ReActAgentService {
             Map<String, Object> currentUserMsg = new HashMap<>();
             currentUserMsg.put("role", "user");
             String modelInput = userInput;
+            if (userInput != null && (ReportCreateCustomTool.isEdit(userInput)
+                    || userInput.matches("(?s).*(报表|分组|图表|加一列|显示客户|创建人|用户名).*"))
+                    && toolRegistry.getTool("report_create_custom") instanceof ReportCreateCustomTool reports
+                    && toolRegistry.checkPermission("report_create_custom", scope) == null) {
+                String reportContext = reports.context(scope, sessionId);
+                if (!reportContext.isBlank()) modelInput = "【会话报表】" + reportContext + "\n【用户】" + userInput;
+            }
             currentUserMsg.put("content", modelInput);
             // 完整消息轨迹：保存本轮用户输入与附件元数据；下一轮原样回放给模型
             try {
@@ -909,6 +921,8 @@ public class ReActAgentService {
             } catch (Exception e) {
                 log.warn("[Agent] 记录用户消息轨迹失败: {}", e.getMessage());
             }
+            Map<List<Object>, Map<String, Object>> reportReads = new HashMap<>();
+
             int step = 0;
             String userDisplayInput = request.getUserInput();
 
@@ -1152,7 +1166,18 @@ public class ReActAgentService {
                                         log.warn("[Agent] 写工具参数含打码值，已拦截直执行 tool={} path={}", toolName, maskedPath);
                                     } else {
                                         AiTool tool = toolRegistry.getTool(toolName);
-                                        toolResult = tool.execute(toolParams, scope);
+                                        boolean reusable = Set.of("report_list_datasources", "report_aggregate_query", "report_query").contains(toolName);
+                                        List<Object> readKey = List.of(toolName, new LinkedHashMap<>(toolParams));
+                                        toolResult = reusable ? reportReads.get(readKey) : null;
+                                        if (toolResult != null) {
+                                            toolResult = new LinkedHashMap<>(toolResult);
+                                            toolResult.put("reused", true);
+                                        } else {
+                                            if (toolRegistry.isWriteTool(toolName)) reportReads.clear();
+                                            toolResult = tool.execute(toolParams, scope);
+                                            if (reusable && toolResult != null && Boolean.TRUE.equals(toolResult.get("success")))
+                                                reportReads.put(readKey, toolResult);
+                                        }
                                     }
                                 }
                             }
@@ -1167,7 +1192,9 @@ public class ReActAgentService {
                         Map<String, Object> toolMsg = new LinkedHashMap<>();
                         toolMsg.put("role", "tool");
                         toolMsg.put("tool_call_id", callId);
-                        String toolResultJson = mapper.writeValueAsString(toolResult);
+                        String toolResultJson = Boolean.TRUE.equals(toolResult.get("reused"))
+                                ? "本轮已取得相同查询结果，请直接使用前面结果作答，勿重复查询。"
+                                : mapper.writeValueAsString(toolResult);
                         toolMsg.put("content", toolResultJson);
                         conversationHistory.add(toolMsg);
                         try {
@@ -1425,7 +1452,7 @@ public class ReActAgentService {
             Map.entry("create_work_order_draft", "创建生产工单草稿"),
             Map.entry("create_routing_with_operations", "创建工艺路线（含工序）"),
             Map.entry("report_list_datasources", "读取报表数据源"),
-            Map.entry("report_create_custom", "创建自定义报表"),
+            Map.entry("report_create_custom", "配置自定义报表"),
             Map.entry("material_import_confirm", "确认物料导入"),
             Map.entry("system_assign_user_roles", "给员工分配角色"),
             Map.entry("system_assign_role_permissions", "给角色分配权限")
@@ -1559,6 +1586,27 @@ public class ReActAgentService {
             saveHistory(sessionId, scope.getUserId(), userInput, msg);
             return true;
         }
+        if ("report_create_custom".equals(toolName)) {
+            String reason = toolRegistry.checkPermission(toolName, scope);
+            if (reason == null) {
+                try {
+                    if (!(toolRegistry.getTool(toolName) instanceof ReportCreateCustomTool reports))
+                        throw new IllegalArgumentException("报表工具不可用");
+                    reports.prepare(toolParams, scope, sessionId, userInput);
+                } catch (IllegalArgumentException ex) {
+                    reason = ex.getMessage() == null ? "请检查报表配置" : ex.getMessage();
+                } catch (RuntimeException ex) {
+                    reason = "暂时无法校验原报表，请稍后重试";
+                }
+            }
+            if (reason != null) {
+                AgentStep reply = AgentStep.finalAnswer("未保存报表。" + reason);
+                steps.add(reply);
+                if (stepCallback != null) stepCallback.accept(reply);
+                saveHistory(sessionId, scope.getUserId(), userInput, "未保存报表。" + reason);
+                return true;
+            }
+        }
         // 关闭「AI写操作需人工确认」后：审批 / 提交 / 驳回 / 重置草稿 / 下推 等【可逆】动作直接执行；
         // 但「删除 / 作废」等【不可逆】动作仍强制弹确认卡片（安全底线，用户选定 B 方案）
         if (!aiConfirmService.isConfirmWriteEnabled()
@@ -1595,7 +1643,9 @@ public class ReActAgentService {
             }
             String token = aiConfirmService.createPending(toolName, toolParams, scope, summary, sessionId);
 
-            AgentStep confirmStep = AgentStep.confirmNeeded(toolName, toolParams, token, summary, confirmPreview);
+            AgentStep confirmStep = AgentStep.confirmNeeded(toolName, "report_create_custom".equals(toolName)
+                    ? Map.of("reportName", toolParams.get("reportName"), "operation", toolParams.getOrDefault("operation", "create"))
+                    : toolParams, token, summary, confirmPreview);
             steps.add(confirmStep);
             if (stepCallback != null) stepCallback.accept(confirmStep);
 
@@ -2216,8 +2266,11 @@ public class ReActAgentService {
     private String buildReportCreateSummary(Map<String, Object> params) {
         String name = strVal(params.get("reportName"));
         String ds = strVal(params.get("dataSource"));
-        StringBuilder sb = new StringBuilder("创建自定义报表「").append(name).append("」")
+        String action = "update".equals(params.get("operation"))
+                ? "修改原报表 " + params.get("_code") + "「" : "创建自定义报表「";
+        StringBuilder sb = new StringBuilder(action).append(name).append("」")
                 .append("（数据源: ").append(ds).append("）");
+        if (Boolean.TRUE.equals(params.get("_salesBoard"))) sb.append("\n· 同时添加到我的销售看板，按报表设置展示前 20 行");
         try {
             Object configObj = params.get("config");
             if (configObj instanceof Map<?, ?> config) {

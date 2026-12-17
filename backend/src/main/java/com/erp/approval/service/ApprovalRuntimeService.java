@@ -743,8 +743,10 @@ public class ApprovalRuntimeService extends ServiceImpl<ApprovalTaskMapper, Appr
                 () -> sysNotificationService.markApprovalNoticesRead(task.getBillType(), task.getBillId()));
         if (node == null || node.getApprovers() == null) return;
         for (ApprovalNodeApprover a : node.getApprovers()) {
+            // 审批人节点可能只配了姓名/员工（未带账号ID）：解析到绑定账号，保证待办通知两表一致
+            Long receiverId = resolveApproverUserId(a);
             ApprovalNotification n = new ApprovalNotification();
-            n.setReceiverId(a.getUserId());
+            n.setReceiverId(receiverId);
             n.setReceiverName(a.getApproverName());
             n.setBillType(task.getBillType());
             n.setBillId(task.getBillId());
@@ -765,10 +767,34 @@ public class ApprovalRuntimeService extends ServiceImpl<ApprovalTaskMapper, Appr
             // REQUIRES_NEW 独立事务：同步失败只告警，审批照样成功且主事务不被毒化。
             runNotificationInNewTx("[ApprovalNotify->SysNoti] 铃铛同步", () ->
                     sysNotificationService.notifyApprovalTask(
-                            a.getUserId(), a.getApproverName(),
+                            receiverId, a.getApproverName(),
                             task.getBillType(), task.getBillId(), task.getBillNo(),
                             node.getNodeName(), notifyType, task.getSubmitBy()));
         }
+    }
+
+    /** 审批人账号ID兜底解析（节点审批人只存姓名/员工时，与审批待办匹配口径一致） */
+    private Long resolveApproverUserId(ApprovalNodeApprover a) {
+        if (a == null) return null;
+        if (a.getUserId() != null) return a.getUserId();
+        String name = a.getApproverName();
+        if (name == null || name.isBlank()) return null;
+        try {
+            com.erp.system.entity.SysUser u = sysUserMapper.selectOne(
+                    new QueryWrapper<com.erp.system.entity.SysUser>()
+                            .and(w -> w.eq("username", name).or().eq("real_name", name))
+                            .eq("is_enabled", 1).last("LIMIT 1"));
+            if (u != null && u.getUserId() != null) return u.getUserId();
+            List<Employee> emps = employeeMapper.selectList(new QueryWrapper<Employee>().eq("employee_name", name));
+            for (Employee e : emps) {
+                if (e.getUserId() != null && isEnabledUser(sysUserMapper.selectById(e.getUserId()))) {
+                    return e.getUserId();
+                }
+            }
+        } catch (Exception e) {
+            log.warn("解析审批人账号失败 name={}: {}", name, e.getMessage());
+        }
+        return null;
     }
 
     /**

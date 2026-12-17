@@ -1,4 +1,5 @@
 import { tt } from '@/i18n'
+import { runCustomReport } from '@/api/report/customReport'
 import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getPageLayout, savePageLayout, previewCard } from '@/api/board/customBoard'
@@ -172,6 +173,12 @@ export function useBoardLayout(pageKey, builtins) {
     const map = { ...dataMap.value }
     await Promise.all(list.map(async it => {
       try {
+        if (it.card.type === 'table' && /^[1-9]\d*$/.test(String(it.card.reportId))) {
+          // 引用原报表，复用运行接口的行权限、列权限和默认筛选。
+          const result = await runCustomReport(it.card.reportId, { page: 1, size: 20 })
+          map[it.id] = { data: { columns: result.columns, rows: result.records, total: result.total }, error: '' }
+          return
+        }
         const res = await previewCard(it.card, period.value)
         map[it.id] = { data: res || {}, error: '' }
       } catch (e) {

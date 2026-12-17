@@ -54,13 +54,13 @@ export const useAppConfigStore = defineStore('appConfig', {
     loginLabelSize: (s) => (s['system.login_label_size'] || '').trim(),
     loginTitleSize: (s) => (s['system.login_title_size'] || '').trim(),
     loginTitleOffset: (s) => (s['system.login_title_offset'] || '').trim(),
-    // logo URL 补全（相对路径 /uploads/xxx.png 直接原样返回，因为前端路由 base 在 /，浏览器能直接请求到；空串返回空让外层 fallback 到内置图标）
+    // logo URL 补全（相对路径 /uploads/xxx.png 直接原样返回，因为前端路由 base 在 /，浏览器能直接请求到；空串返回空，界面只显示系统名称）
     resolvedLogoUrl: (s) => {
       const v = s['system.logo']
       if (!v) return ''
       const t = String(v).trim()
       if (!t) return ''
-      // 本地占位符 /logo.png 视为未配置（历史初始化SQL遗留值），统一返回空 → 走内置图标兜底
+      // 本地占位符 /logo.png 视为未配置（历史初始化SQL遗留值），统一返回空 → 只显示系统名称
       if (t === '/logo.png') return ''
       return t
     }

@@ -1,10 +1,13 @@
 // 员工 API
 import request from '@/utils/request'
+import { cachedRequest } from '@/utils/referenceCache'
 
 const BASE = '/basedata/employee'
 
 export function listEmployee(params) { return request.get(`${BASE}/page`, { params }) }
-export function listAllEmployee(params) { return request.get(`${BASE}/list`, { params }) }
+export function listAllEmployee(params) {
+  return cachedRequest(`ref:${BASE}/list:${JSON.stringify(params || {})}`, () => request.get(`${BASE}/list`, { params }))
+}
 // 员工下拉（通用搜索栏「员工」维度：销售员/采购员等）：支持关键词模糊搜索，默认只返回在职
 export function employeeSelectOptions(keyword) {
   return request.get(`${BASE}/select-options`, { params: { keyword: keyword || undefined, activeOnly: true } })

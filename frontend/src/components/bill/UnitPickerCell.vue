@@ -4,6 +4,7 @@
       :model-value="modelValue"
       :placeholder="$tt('单位')"
       filterable
+      :persistent="false"
       clearable
       size="small"
       style="width:100%"

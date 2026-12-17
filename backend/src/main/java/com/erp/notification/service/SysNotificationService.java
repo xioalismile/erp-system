@@ -93,6 +93,7 @@ public class SysNotificationService {
             Map.entry("PAYMENT_RECEIPT",       new String[]{"收款单",    "/finance/receipt/"}),
             Map.entry("PAYMENT_VOUCHER",       new String[]{"付款单",    "/finance/payment/"}),
             Map.entry("OPERATION_EXPENSE",     new String[]{"费用分摊",  "/finance/operation-expense/"}),
+            Map.entry("CUSTOMER_ARCHIVE",      new String[]{"客户档案",  "/basedata/customer/edit/"}),
             Map.entry("CUSTOMER_CREDIT",       new String[]{"客户授信", null}));
 
     /** 根据 billType 取中文显示名 */
@@ -346,15 +347,13 @@ public class SysNotificationService {
             // 1. 收集所有接收人userId → 用Set去重
             Set<Long> receiverIds = new LinkedHashSet<>();
 
-            // 1a) 发起人（submitterUsername -> userId；兼容登录名与姓名两种存法，
-            //     历史实测 approval_task.submit_by 存的是姓名"System Administrator"，按 username 查不到会整条静默跳过）
+            // 1a) 发起人（submitterUsername -> userId；兼容登录名、真实姓名、员工姓名三种存法，
+            //     历史实测 approval_task.submit_by 存的是显示名"System Administrator"/员工姓名，按 username 查不到会整条静默跳过）
             if (submitterUsername != null && !submitterUsername.isBlank()) {
                 try {
-                    SysUser submitter = sysUserService.getOne(
-                            new QueryWrapper<SysUser>().and(w -> w.eq("username", submitterUsername)
-                                    .or().eq("real_name", submitterUsername)).last("LIMIT 1"), false);
-                    if (submitter != null && submitter.getUserId() != null) {
-                        receiverIds.add(submitter.getUserId());
+                    Long submitterId = resolveApproverUserId(null, submitterUsername);
+                    if (submitterId != null) {
+                        receiverIds.add(submitterId);
                     }
                 } catch (Exception ex) {
                     log.warn("[SysNotification] 发起人解析失败 {}: {}", submitterUsername, ex.getMessage());
@@ -414,7 +413,10 @@ public class SysNotificationService {
     public void notifyApprovalTask(Long approverUserId, String approverName,
                                    String billType, Long billId, String billNo,
                                    String nodeName, String notifyType, String submitterName) {
-        if (approverUserId == null) return;
+        // 审批人可能只按姓名/员工配置（节点未带账号ID）：按与审批待办一致的匹配口径解析到绑定账号，
+        // 避免出现"待办列表里能看到任务、小铃铛却没有通知"。
+        Long receiverId = resolveApproverUserId(approverUserId, approverName);
+        if (receiverId == null) return;
         try {
             String typeName = billTypeName(billType);
             boolean isTask = !"result".equals(notifyType);
@@ -423,7 +425,7 @@ public class SysNotificationService {
                     ? "/system/settings?item=approval&sub=tasks"
                     : billTypeRoute(billType, billId);
             SysNotification n = new SysNotification();
-            n.setReceiverId(approverUserId);
+            n.setReceiverId(receiverId);
             n.setReceiverName(approverName);
             n.setType("approval");   // 铃铛type=approval（与现有待办分类tab一致，不是approval_finish）
             n.setTitle((isTask ? "待办审批: " : "审批结果: ") + typeName
@@ -442,12 +444,32 @@ public class SysNotificationService {
             insertOne(n);
             // 微信订阅消息提醒（新待办才推；未授权/未绑定微信时服务内部静默跳过）
             if (isTask) {
-                wxSubscribeService.pushApprovalTask(approverUserId, approverName,
+                wxSubscribeService.pushApprovalTask(receiverId, approverName,
                         typeName, billNo, nodeName, submitterName);
             }
         } catch (Exception e) {
             log.warn("[SysNotification] notifyApprovalTask 失败（不影响业务）: {}", e.getMessage());
         }
+    }
+
+    /** 解析审批人账号ID：优先节点配置的 userId；缺失时按用户名/真实姓名/员工姓名匹配启用账号 */
+    private Long resolveApproverUserId(Long approverUserId, String approverName) {
+        if (approverUserId != null) return approverUserId;
+        if (approverName == null || approverName.isBlank()) return null;
+        try {
+            SysUser u = sysUserService.getOne(new QueryWrapper<SysUser>()
+                    .and(w -> w.eq("username", approverName).or().eq("real_name", approverName))
+                    .eq("is_enabled", 1).last("LIMIT 1"), false);
+            if (u != null && u.getUserId() != null) return u.getUserId();
+            List<Long> ids = jdbcTemplate.queryForList(
+                    "SELECT e.user_id FROM employee e JOIN sys_user u ON u.user_id = e.user_id "
+                    + "WHERE e.employee_name = ? AND u.is_enabled = 1 LIMIT 1",
+                    Long.class, approverName);
+            if (!ids.isEmpty()) return ids.get(0);
+        } catch (Exception e) {
+            log.warn("[SysNotification] 解析审批人账号失败 name={}: {}", approverName, e.getMessage());
+        }
+        return null;
     }
 
     /**

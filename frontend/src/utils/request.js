@@ -7,6 +7,7 @@ import { ElMessage, ElNotification } from 'element-plus'
 import { tt, lang } from '@/i18n'
 import { useTagsViewStore } from '@/stores/tagsView'
 import { isAddPagePath } from '@/utils/addPage'
+import { clearReferenceCache } from '@/utils/referenceCache'
 
 /**
  * 写请求成功 → 新增页内容已落库，清除其"未保存内容"标记
@@ -115,6 +116,9 @@ request.interceptors.response.use(
       if (data.code === 200) {
         clearAddPageDirty(res)
         showResponseWarnings(res)
+        // 写请求成功 → 引用数据（物料/单位/客户/自定义字段定义等）短缓存全部失效，下次读取拿到最新数据
+        const reqMethod = (res.config?.method || '').toLowerCase()
+        if (reqMethod && reqMethod !== 'get') clearReferenceCache()
         // 2026-11-19 弹窗即时提醒：提交/审批类接口成功后立即广播铃铛刷新，
         // 弹窗 1~2 秒内出现（不再等 30 秒轮询），也杜绝"提交不弹、通过后才弹"的时序错乱
         const m = res.config?.method?.toLowerCase()

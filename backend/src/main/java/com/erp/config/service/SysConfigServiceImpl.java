@@ -23,6 +23,9 @@ public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig
 
     private Cache<String, SysConfig> configCache;
 
+    /** 匿名公开接口（/api/sys-config/public/basic 不带 token）使用的缓存前缀，见 TenantContextHolder.cachePrefix() */
+    private static final String DEFAULT_CACHE_PREFIX = "default:";
+
     @Resource
     private JdbcTemplate jdbcTemplate;
 
@@ -180,6 +183,7 @@ public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig
             boolean saved = save(newConfig);
             if (saved) {
                 configCache.put(cacheKey(key), newConfig);
+                configCache.invalidate(DEFAULT_CACHE_PREFIX + key);
             }
             return saved;
         }
@@ -187,6 +191,7 @@ public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig
         boolean result = updateById(config);
         if (result) {
             configCache.put(cacheKey(key), config);
+            configCache.invalidate(DEFAULT_CACHE_PREFIX + key);
         }
         return result;
     }
@@ -217,6 +222,7 @@ public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig
                     SysConfig updated = getById(config.getId());
                     if (updated != null) {
                         configCache.put(cacheKey(updated.getConfigKey()), updated);
+                        configCache.invalidate(DEFAULT_CACHE_PREFIX + updated.getConfigKey());
                     }
                 }
             } else if (config.getConfigKey() != null) {
@@ -231,9 +237,11 @@ public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig
                     if (config.getConfigType() != null) existing.setConfigType(config.getConfigType());
                     result = updateById(existing) && result;
                     configCache.put(cacheKey(existing.getConfigKey()), existing);
+                    configCache.invalidate(DEFAULT_CACHE_PREFIX + existing.getConfigKey());
                 } else {
                     result = save(config) && result;
                     configCache.put(cacheKey(config.getConfigKey()), config);
+                    configCache.invalidate(DEFAULT_CACHE_PREFIX + config.getConfigKey());
                 }
             }
         }
@@ -244,8 +252,10 @@ public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig
     public void refreshCache() {
         // 只失效当前租户的 key；不再调用 loadAllToCache() 预热（预热会按当前线程的租户上下文灌数据，
         // 无上下文时等于把 default 库的数据写进全局缓存）
+        // 匿名公开接口（/api/sys-config/public/basic 无 token）缓存在 default: 前缀下，必须一并清理，
+        // 否则设置中心清空 logo 后刷新页面，匿名公开配置仍会在缓存有效期内返回旧值（2026-12-16 修复）
         String prefix = TenantContextHolder.cacheKeyPrefix();
-        configCache.asMap().keySet().removeIf(k -> k.startsWith(prefix));
+        configCache.asMap().keySet().removeIf(k -> k.startsWith(prefix) || k.startsWith(DEFAULT_CACHE_PREFIX));
         log.info("SysConfig cache refreshed. tenant={}", TenantContextHolder.cachePrefix());
     }
 }

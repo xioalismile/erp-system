@@ -8,6 +8,12 @@ export function getSaleDeliveryDashboard() { return request.get(`${BASE}/dashboa
 
 export function listSaleDelivery(params) { return request.get(BASE, { params }) }
 export function getSaleDelivery(id) { return request.get(`${BASE}/${id}`) }
+// 收款选单：按出库单 ID 批量取明细行（一次请求替代逐单详情）
+export function getSaleDeliveryItemsBatch(ids) {
+  const list = (ids || []).filter(id => id != null)
+  if (!list.length) return Promise.resolve([])
+  return request.get(`${BASE}/items-batch`, { params: { ids: list.join(',') } })
+}
 export function checkSaleDeliveryOverQty(id) { return request.get(`${BASE}/${id}/over-qty-check`) }
 export function saveSaleDelivery(data) { return request.post(BASE, data) }
 export function updateSaleDelivery(id, data) { return request.put(`${BASE}/${id}`, data) }

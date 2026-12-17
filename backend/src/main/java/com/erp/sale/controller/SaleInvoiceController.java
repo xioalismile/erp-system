@@ -4,6 +4,7 @@ import com.erp.common.PageResult;
 import com.erp.common.Result;
 import com.erp.common.util.SecurityUtils;
 import com.erp.sale.entity.SaleInvoice;
+import com.erp.sale.entity.SaleInvoiceItem;
 import com.erp.sale.service.SaleInvoiceService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -78,6 +79,13 @@ public class SaleInvoiceController {
     @GetMapping("/invoices/{id}")
     public Result<SaleInvoice> detail(@PathVariable Long id) {
         return Result.success(saleInvoiceService.getDetail(id));
+    }
+
+    /** 收款选单：按发票 ID 批量取明细行（一次请求替代逐单详情，带数据权限过滤） */
+    @GetMapping("/invoices/items-batch")
+    public Result<List<SaleInvoiceItem>> itemsBatch(@RequestParam("ids") List<Long> ids, HttpServletRequest request) {
+        com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx = dataScopeResolver.resolve(request);
+        return Result.success(saleInvoiceService.listItemsByInvoiceIds(ids, scopeCtx));
     }
 
     @PostMapping("/invoices")

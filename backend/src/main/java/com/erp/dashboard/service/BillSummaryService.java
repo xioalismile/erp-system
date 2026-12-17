@@ -52,6 +52,8 @@ public class BillSummaryService {
         HEAD.put("PAYMENT_VOUCHER",       new String[]{"cash_payment",          "payment_id",    "payment_no",    "total_amount", "supplier_name"});
         HEAD.put("OPERATION_EXPENSE",     new String[]{"operation_expense",     "expense_id",    "expense_no",    "amount",       "applicant_name"});
         HEAD.put("WAGE_SETTLEMENT",       new String[]{"wage_settlement",       "settlement_id", "settlement_no", "total_amount", "employee_name"});
+        // 客户档案（客户档案审批待办弹窗）：单号=客户编码，往来=客户名称，无金额
+        HEAD.put("CUSTOMER_ARCHIVE",      new String[]{"customer",             "customer_id",   "customer_code", null,           "customer_name"});
     }
 
     /**
@@ -145,6 +147,21 @@ public class BillSummaryService {
         }
         String[] cfg = ITEM.get(type);
         if (cfg == null) {
+            // 客户档案无明细表：一行一项展示建档关键信息（联系人/类型等级/付款分类/地址/状态）
+            if ("CUSTOMER_ARCHIVE".equals(type)) {
+                List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                        "SELECT contact_person, contact_phone, customer_type, customer_level, "
+                        + "payment_category, address, status FROM customer WHERE customer_id = ?", id);
+                if (!rows.isEmpty()) {
+                    Map<String, Object> row = rows.get(0);
+                    addItem(items, "联系人", joinNonBlank(row.get("contact_person"), row.get("contact_phone")));
+                    addItem(items, "客户类型/等级", joinNonBlank(row.get("customer_type"), row.get("customer_level")));
+                    addItem(items, "付款管控分类", strOrEmpty(row.get("payment_category")));
+                    addItem(items, "地址", strOrEmpty(row.get("address")));
+                    addItem(items, "状态", strOrEmpty(row.get("status")));
+                }
+                return items;
+            }
             // 费用分摊无明细表：一行摘要 = 费用类型 + 金额
             if ("OPERATION_EXPENSE".equals(type)) {
                 List<Map<String, Object>> rows = jdbcTemplate.queryForList(
@@ -176,6 +193,30 @@ public class BillSummaryService {
             items.add(it);
         }
         return items;
+    }
+
+    /** 非表摘要行：name（字段名）+ spec（值），无数值列 */
+    private static void addItem(List<Map<String, Object>> items, String name, String value) {
+        if (value == null || value.isEmpty()) return;
+        Map<String, Object> it = new LinkedHashMap<>();
+        it.put("name", name);
+        it.put("spec", value);
+        it.put("qty", null);
+        it.put("price", null);
+        it.put("amount", null);
+        items.add(it);
+    }
+
+    private static String strOrEmpty(Object v) {
+        return v == null ? "" : String.valueOf(v).trim();
+    }
+
+    private static String joinNonBlank(Object a, Object b) {
+        String sa = strOrEmpty(a);
+        String sb = strOrEmpty(b);
+        if (sa.isEmpty()) return sb;
+        if (sb.isEmpty()) return sa;
+        return sa + " " + sb;
     }
 
     /** 明细列取白名单常量；未配置（null）输出 SQL NULL，保证结果列数量一致 */

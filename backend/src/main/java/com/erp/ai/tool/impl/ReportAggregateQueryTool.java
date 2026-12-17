@@ -55,7 +55,7 @@ public class ReportAggregateQueryTool implements AiTool {
     public String getDescription() {
         return "【只读】按数据源做**聚合排行表**：分组字段 + 汇总方式（求和/计数/平均/最大/最小）+ 排序 + 前 N 名。"
                 + "用于「物料出库排行榜」「客户销售金额排行」「按部门统计领料数量」等。"
-                + "数据源与字段先用 report_list_datasources 查（字段可用中文名或英文名）；"
+                + "已知销售出库排行直接传sale_delivery_item、materialCode、quantity和deliveryDate，默认已生效；未知字段再查report_list_datasources；"
                 + "求和/平均只支持数值字段；数据权限与自定义报表一致。";
     }
 
@@ -76,6 +76,7 @@ public class ReportAggregateQueryTool implements AiTool {
                 "description", "排序：desc（降序，默认）/ asc（升序）"));
         props.put("dateField", Map.of("type", "string",
                 "description", "可选：按日期字段过滤（字段英文名或中文名，如 deliveryDate/出库日期）"));
+        props.put("includeAllStatuses", Map.of("type", "boolean", "description", "销售出库默认仅已生效，仅用户明确要求全部状态时传true"));
         props.put("dateFrom", Map.of("type", "string", "description", "日期起（YYYY-MM-DD，含）"));
         props.put("dateTo", Map.of("type", "string", "description", "日期止（YYYY-MM-DD，含）"));
         Map<String, Object> schema = new LinkedHashMap<>();
@@ -157,32 +158,49 @@ public class ReportAggregateQueryTool implements AiTool {
                 return fail("汇总字段「" + metric.label + "」不是数值字段（" + metric.type + "）；"
                         + "sum/avg/max/min 只支持数值字段，计数请用 agg=count");
             }
-            String metricExpr = count ? "COUNT(*)" : agg.toUpperCase() + "(g." + metric.column + ")";
+            // 出库日期、状态和数据权限属于表头，物料和数量属于明细，不能把两者当同一张表。
+            boolean lines = "sale_delivery_item".equals(ds.table);
+            boolean delivery = lines || "sale_delivery".equals(ds.table);
+            boolean effective = delivery && !Boolean.TRUE.equals(params.get("includeAllStatuses"));
+            EntityMetadataRegistry.DataSourceMeta header = lines ? registry.getDataSource("sale_delivery") : ds;
+            if (header == null) return fail("销售出库表头未登记");
+            Set<String> headerHidden = lines ? hiddenKeysOf(header, scope) : hidden;
+            if (lines && (isHidden(headerHidden, group) || isHidden(headerHidden, metric)))
+                return fail("当前账号不可查看所选出库字段");
+            String alias = lines ? "i." : "g.";
+            String metricExpr = count ? "COUNT(*)" : agg.toUpperCase() + "(" + alias + metric.column + ")";
 
             // 4) 数据权限（与自定义报表完全同口径：created_by OR 业务归属列）
             StringBuilder where = new StringBuilder(" WHERE 1 = 1 ");
             List<Object> whereParams = new ArrayList<>();
-            where.append(" AND g.").append(group.column).append(" IS NOT NULL ");
-            appendDataPermission(ds, scope, where, whereParams);
+            where.append(" AND ").append(alias).append(group.column).append(" IS NOT NULL ");
+            if (effective) {
+                where.append(" AND g.status = ? ");
+                whereParams.add("已生效");
+            }
+            appendDataPermission(header, scope, where, whereParams);
 
             // 5) 可选日期过滤
             String dateFieldIn = str(params.get("dateField"));
             LocalDate from = parseDate(params.get("dateFrom"));
             LocalDate to = parseDate(params.get("dateTo"));
+            if (delivery && (dateFieldIn == null || dateFieldIn.isBlank())) dateFieldIn = "deliveryDate";
             if (dateFieldIn != null && (from != null || to != null)) {
-                EntityMetadataRegistry.FieldMeta dateF = resolveField(ds, dateFieldIn);
+                EntityMetadataRegistry.FieldMeta dateF = resolveField(header, dateFieldIn);
+                boolean lineDate = lines && dateF == null;
+                if (lineDate) dateF = resolveField(ds, dateFieldIn);
                 if (dateF == null) {
                     return fail("数据源「" + dsName + "」没有日期字段「" + dateFieldIn + "」");
                 }
-                if (isHidden(hidden, dateF)) {
+                if (isHidden(hidden, dateF) || isHidden(headerHidden, dateF)) {
                     return fail("字段「" + dateF.label + "」在当前账号的字段权限中不可见，不能用于日期筛选");
                 }
                 if (from != null) {
-                    where.append(" AND g.").append(dateF.column).append(" >= CAST(? AS DATE) ");
+                    where.append(lineDate ? " AND i." : " AND g.").append(dateF.column).append(" >= CAST(? AS DATE) ");
                     whereParams.add(from);
                 }
                 if (to != null) {
-                    where.append(" AND g.").append(dateF.column).append(" <= CAST(? AS DATE) ");
+                    where.append(lineDate ? " AND i." : " AND g.").append(dateF.column).append(" <= CAST(? AS DATE) ");
                     whereParams.add(to);
                 }
             }
@@ -193,19 +211,36 @@ public class ReportAggregateQueryTool implements AiTool {
                     || str(params.get("order")).isBlank() ? "DESC" : "ASC";
 
             // 6) 聚合 SQL（表名/列名全部来自登记常量；值全部参数绑定）
-            String sql = "SELECT g." + group.column + " AS label, " + metricExpr + " AS value"
-                    + " FROM " + ds.table + " g" + where
-                    + " GROUP BY g." + group.column
+            String source = lines ? "sale_delivery_item i JOIN sale_delivery g ON g.delivery_id=i.delivery_id" : ds.table + " g";
+            String groupExpr = alias + group.column;
+            boolean byMaterial = lines && ("material_code".equals(group.column) || "material_name".equals(group.column));
+            boolean showName = byMaterial && "material_code".equals(group.column)
+                    && resolveField(ds, "materialName") != null && !isHidden(hidden, resolveField(ds, "materialName"))
+                    && !isHidden(headerHidden, resolveField(ds, "materialName"));
+            boolean quantityByUnit = byMaterial && !count && "quantity".equals(metric.column);
+            if (quantityByUnit && (hidden.contains("unitId") || hidden.contains("unitName")
+                    || headerHidden.contains("unitName") || hiddenKeysOfUnit(scope)))
+                return fail("计量单位不可见，无法按单位统计出库量");
+            if (quantityByUnit) source += " LEFT JOIN unit_of_measure u ON u.unit_id=i.unit_id";
+            String sql = "SELECT " + groupExpr + " AS label, " + metricExpr + " AS value, COUNT(*) OVER() AS group_count"
+                    + (showName ? ", MAX(i.material_name) AS material" : "")
+                    + (quantityByUnit ? ", MAX(u.unit_name) AS unit" : "")
+                    + " FROM " + source + where
+                    + " GROUP BY " + groupExpr + (quantityByUnit ? ", i.unit_id" : "")
                     + " ORDER BY value " + order + ", label ASC"
                     + " LIMIT " + topN;
             List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, whereParams.toArray());
 
+            int totalGroups = rows.isEmpty() ? 0 : intVal(rows.get(0).get("group_count"), rows.size());
+            rows.forEach(row -> row.remove("group_count"));
             StringBuilder sb = new StringBuilder("【").append(dsName).append("】")
+                    .append(effective ? "仅已生效，" : "")
+                    .append(quantityByUnit ? "按单位分别汇总，跨单位数值不可直接比较。" : "")
                     .append("按「").append(group.label).append("」")
                     .append(count ? "计数" : aggLabel(agg) + "「" + metric.label + "」")
                     .append(from != null || to != null ? "（日期 " + (from == null ? "…" : from) + " ~ " + (to == null ? "…" : to) + "）" : "")
                     .append("排行 Top ").append(topN)
-                    .append("，共 ").append(rows.size()).append(" 组");
+                    .append("，共 ").append(totalGroups).append(" 组，返回 ").append(rows.size()).append(" 组");
             int shown = Math.min(rows.size(), 10);
             for (int i = 0; i < shown; i++) {
                 sb.append("\n").append(i + 1).append(". ").append(rows.get(i).get("label"))
@@ -219,9 +254,11 @@ public class ReportAggregateQueryTool implements AiTool {
             out.put("success", true);
             out.put("message", sb.toString());
             out.put("data", rows);
-            out.put("total", rows.size());
+            out.put("total", totalGroups);
             Map<String, String> labels = new LinkedHashMap<>();
             labels.put("label", group.label);
+            if (showName) labels.put("material", "物料名称");
+            if (quantityByUnit) labels.put("unit", "单位");
             labels.put("value", count ? "计数" : aggLabel(agg) + "「" + metric.label + "」");
             out.put("labels", labels);
             out.put("dataSource", dsName);
@@ -292,6 +329,13 @@ public class ReportAggregateQueryTool implements AiTool {
             return fieldPermissionOutputFilter.hiddenKeysForUser(scope.getUserId(), scope.isAdmin(), ds.table);
         }
         return fieldPermissionOutputFilter.hiddenKeys(ds.table);
+    }
+
+    private boolean hiddenKeysOfUnit(AiDataScope scope) {
+        Set<String> hidden = scope != null && scope.getUserId() != null
+                ? fieldPermissionOutputFilter.hiddenKeysForUser(scope.getUserId(), scope.isAdmin(), "unit_of_measure")
+                : fieldPermissionOutputFilter.hiddenKeys("unit_of_measure");
+        return hidden.contains("unitName") || hidden.contains("unit_name");
     }
 
     private static boolean isHidden(Set<String> hidden, EntityMetadataRegistry.FieldMeta fm) {

@@ -12,6 +12,7 @@ import com.erp.masterdata.service.MaterialService;
 import com.erp.purchase.entity.PurchaseOrder;
 import com.erp.sale.entity.SaleDelivery;
 import com.erp.sale.entity.SaleOrder;
+import com.erp.sale.entity.SaleOrderItem;
 import com.erp.sale.service.SaleOrderService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -90,6 +91,13 @@ public class SaleOrderController {
     @GetMapping("/orders/{id}")
     public Result<SaleOrder> detail(@PathVariable Long id) {
         return Result.success(saleOrderService.getDetail(id));
+    }
+
+    /** 收款选单：按订单 ID 批量取明细行（一次请求替代逐单详情，带数据权限过滤） */
+    @GetMapping("/orders/items-batch")
+    public Result<List<SaleOrderItem>> itemsBatch(@RequestParam("ids") List<Long> ids, HttpServletRequest request) {
+        com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx = dataScopeResolver.resolve(request);
+        return Result.success(saleOrderService.listItemsByOrderIds(ids, scopeCtx));
     }
 
     @PostMapping("/orders")

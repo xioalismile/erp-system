@@ -137,19 +137,27 @@ public class SaleRepairServiceImpl extends AbstractBillService<SaleRepairMapper,
         if (bill == null || bill.getRepairId() == null) return;
         try {
             bill.setCustomFieldValues(customFieldService.getFieldValues("sale_repair", bill.getRepairId()));
-            if (bill.getItems() != null) {
+            if (bill.getItems() != null && !bill.getItems().isEmpty()) {
+                List<Long> itemIds = new ArrayList<>();
+                for (SaleRepairItem it : bill.getItems()) {
+                    if (it != null && it.getRepairItemId() != null) itemIds.add(it.getRepairItemId());
+                }
+                Map<Long, Map<String, Object>> valuesMap = customFieldService.batchGetFieldValues("sale_repair_item", itemIds);
                 for (SaleRepairItem it : bill.getItems()) {
                     if (it != null && it.getRepairItemId() != null) {
-                        it.setCustomFieldValues(customFieldService.getFieldValues(
-                                "sale_repair_item", it.getRepairItemId()));
+                        it.setCustomFieldValues(valuesMap.getOrDefault(it.getRepairItemId(), new HashMap<>()));
                     }
                 }
             }
-            if (bill.getParts() != null) {
+            if (bill.getParts() != null && !bill.getParts().isEmpty()) {
+                List<Long> partIds = new ArrayList<>();
+                for (SaleRepairPart p : bill.getParts()) {
+                    if (p != null && p.getPartId() != null) partIds.add(p.getPartId());
+                }
+                Map<Long, Map<String, Object>> valuesMap = customFieldService.batchGetFieldValues("sale_repair_part", partIds);
                 for (SaleRepairPart p : bill.getParts()) {
                     if (p != null && p.getPartId() != null) {
-                        p.setCustomFieldValues(customFieldService.getFieldValues(
-                                "sale_repair_part", p.getPartId()));
+                        p.setCustomFieldValues(valuesMap.getOrDefault(p.getPartId(), new HashMap<>()));
                     }
                 }
             }

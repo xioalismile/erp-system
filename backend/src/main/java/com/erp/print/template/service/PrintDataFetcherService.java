@@ -162,6 +162,7 @@ public class PrintDataFetcherService {
      * @return 单据数据的Map表示 (包含主表字段 + items明细列表)
      */
     public Map<String, Object> fetchBillData(String billType, Long billId) {
+        enforceDataScope(billType, billId);
         Object data = fetchByType(billType, billId);
         if (data == null) {
             return new HashMap<>();

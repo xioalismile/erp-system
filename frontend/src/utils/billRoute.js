@@ -57,13 +57,16 @@ export const BILL_EDIT_ROUTE = {
   SAMPLE_ORDER: id => `/sample/edit/${id}`,
   FREE_SAMPLE: id => `/freesample/edit/${id}`,
   // 财务
+  COST_CALCULATION: id => `/finance/cost-calculation/edit/${id}`,
   PAYMENT_RECEIPT: id => `/finance/receipt/edit/${id}`,
   PAYMENT_VOUCHER: id => `/finance/payment/edit/${id}`,
   SALE_PRE_RECEIPT: id => `/finance/sale-pre-receipts/edit/${id}`,
   PURCHASE_PRE_PAYMENT: id => `/finance/purchase-pre-payments/edit/${id}`,
   OPERATION_EXPENSE: id => `/finance/operation-expense/${id}`,
   // 基础资料
-  BOM: id => `/masterdata/bom/${id}`
+  BOM: id => `/masterdata/bom/${id}`,
+  // 客户档案审批（待办/通知单号跳转客户档案编辑页）
+  CUSTOMER_ARCHIVE: id => `/basedata/customer/edit/${id}`
 }
 
 /** 该单据类型是否有独立编辑页（无页面者单号不可点） */
