@@ -1033,11 +1033,11 @@ public class AuthController {
     }
 
     /**
-     * 版本过滤片段（2026-12-17 重构：多选版本集合）：
+     * 版本过滤片段（2026-12-17 重构：多选版本集合；2026-12-18 兼容未迁移旧租户库）：
      * <ul>
      *   <li>DEVELOPER（开发版：默认租户/独立部署）= 不过滤，全菜单可见</li>
-     *   <li>STANDARD / CRM / ULTIMATE = sys_menu.version 含本版本标记（逗号分隔，如 STANDARD,CRM,ULTIMATE）</li>
-     *   <li>version 为 NULL/空 = 不划给任何租户版本，仅开发版可见</li>
+     *   <li>新版数据（存在逗号分隔版本值）：STANDARD / CRM / ULTIMATE 按包含本版本标记过滤，NULL 仅开发版可见</li>
+     *   <li>旧版数据（未执行 204）：沿用单选/NULL 通用口径（ULTIMATE 为全量），避免旧租户菜单被误隐藏</li>
      *   <li>未识别的租户版本 = 不下发任何菜单（安全兜底，避免误放全量）</li>
      * </ul>
      */
@@ -1046,10 +1046,26 @@ public class AuthController {
             return "";
         }
         String v = tenantVersion == null ? "" : tenantVersion.trim().toUpperCase();
-        if ("STANDARD".equals(v) || "CRM".equals(v) || "ULTIMATE".equals(v)) {
-            return " AND m.version IS NOT NULL AND m.version LIKE '%" + v + "%'";
+        if (!"STANDARD".equals(v) && !"CRM".equals(v) && !"ULTIMATE".equals(v)) {
+            return " AND 1=0";
         }
-        return " AND 1=0";
+        if (isLegacyVersionMenuData()) {
+            if ("STANDARD".equals(v)) return " AND (m.version IS NULL OR m.version = 'STANDARD')";
+            if ("CRM".equals(v)) return " AND (m.version IS NULL OR m.version IN ('STANDARD','CRM'))";
+            return "";
+        }
+        return " AND m.version IS NOT NULL AND m.version LIKE '%" + v + "%'";
+    }
+
+    /** 租户库是否尚未迁移到多选版本集合（没有任何逗号分隔的 version 值即视为旧口径） */
+    private boolean isLegacyVersionMenuData() {
+        try {
+            Integer n = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM sys_menu WHERE version LIKE '%,%'", Integer.class);
+            return n == null || n == 0;
+        } catch (Exception e) {
+            return true;
+        }
     }
 
     @Data
