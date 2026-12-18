@@ -118,9 +118,9 @@
            2026-10-12 起明细模式同样渲染（用户口径：汇总有的按钮明细不能少）——
            明细勾选的是明细行，按单据去重后执行（batchBarRows） -->
       <BillBatchBar
-        v-if="batchActions && batchActions.length"
+        v-if="visibleBatchActions.length"
         :selected-rows="batchBarRows"
-        :actions="batchActions"
+        :actions="visibleBatchActions"
         :loading="batchRunning"
         :progress="batchProgressState"
         @action="onBatchAction"
@@ -130,14 +130,13 @@
 
       <!-- ===== 明细模式（2026-10-12 列表页明细模式）：一行 = 一条商品明细，报表式展示 ===== -->
       <template v-if="isDetail">
-        <!-- 明细勾选操作行：勾选 = 批量导出选中的明细行；不勾选时只给「导出当前筛选」 -->
+        <!-- 明细勾选操作行：勾选 = 精确导出选中的明细行；当前筛选全集的导出统一走页头「导出」 -->
         <div class="detail-select-bar">
           <template v-if="detailSelected.length">
             <span class="dsb-info">{{ $tt('已勾选') }} <b>{{ detailSelected.length }}</b> {{ $tt('条明细') }}</span>
-            <el-button type="primary" size="small" :loading="detailExporting" @click="exportDetailSelected">{{ $tt('导出选中明细') }}</el-button>
+            <el-button type="primary" size="small" v-permission="perm('export')" :loading="detailExporting" @click="exportDetailSelected">{{ $tt('导出选中明细') }}</el-button>
           </template>
           <span v-else class="dsb-info">{{ $tt('明细视图：一行一条商品明细，勾选可导出选中明细行') }}</span>
-          <el-button size="small" :loading="detailExporting" @click="exportDetailFiltered">{{ $tt('导出当前筛选明细') }}</el-button>
           <el-button v-if="detailSelected.length" text type="primary" @click="clearDetailSelection">{{ $tt('清除勾选') }}</el-button>
         </div>
 
@@ -563,16 +562,16 @@ async function onBatchAction(key) {
   } catch (e) {
     return // 用户取消
   }
-  // ② 批量导出。明细视图按单据去重，独立的导出选中明细按钮仍按明细行导出。
+  // ② 批量导出（仅汇总视图提供；明细视图的选中导出走「导出选中明细」，避免跨粒度）
   if (action.entity) {
     try {
       const idOf = typeof action.idOf === 'function' ? action.idOf : defaultRowId
-      const ids = rows.map(r => isDetail.value ? (r._docId ?? idOf(r)) : idOf(r))
+      const ids = rows.map(r => idOf(r))
         .filter(v => v !== null && v !== undefined)
       const fields = typeof action.fields === 'function' ? action.fields() : null
       if (typeof action.columns === 'function') {
         if (ids.length !== rows.length) throw new Error(tt('选中单据缺少主键，请刷新后重试'))
-        await exportSelectedAsSeen(action.entity, action.columns(), isDetail.value ? null : rows, ids)
+        await exportSelectedAsSeen(action.entity, action.columns(), rows, ids)
       } else if (fields && fields.length) {
         await exportAsSeen(action.entity, fields, ids)
       } else {
@@ -978,6 +977,12 @@ const BILL_SELF_ID_FIELDS = [
   // 旧名兜底（壳原本写 materialRequisitionId，但页面 exec 全用 requisitionId；此处保留兼容，互不冲突）
   'materialRequisitionId'
 ]
+// 明细视图隐藏批量条的导出动作：它按去重单据导汇总列，与本视图的明细行粒度不一致；
+// 明细视图的导出只有两入口：页头「导出」= 当前筛选全部明细，勾选后「导出选中明细」= 所选明细行
+const visibleBatchActions = computed(() => {
+  const list = props.batchActions || []
+  return isDetail.value ? list.filter(a => !(a && a.entity)) : list
+})
 const batchBarRows = computed(() => {
   if (!isDetail.value) return props.selectedRows
   const seen = new Set()
