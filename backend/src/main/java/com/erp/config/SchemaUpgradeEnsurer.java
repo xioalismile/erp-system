@@ -1053,7 +1053,7 @@ public class SchemaUpgradeEnsurer {
             java.util.List<String> all = java.util.List.of(
                     "customer", "supplier", "warehouse", "department", "employee", "unit", "currency",
                     "settlement_mode", "price_level", "payment_term", "location", "material_category",
-                    "bank_account", "account");
+                    "bank_account");
             java.util.List<String> selected = new java.util.ArrayList<>(all);
             try {
                 String cs = target.queryForObject(

@@ -104,7 +104,6 @@ public class AiGatewayService {
             - BASEDATA_LOCATION - 库位
             - BASEDATA_CURRENCY - 货币
             - BASEDATA_UNIT - 计量单位
-            - BASEDATA_ACCOUNT - 结算账户
             - BASEDATA_PAYMENTTERM - 付款条件
             - BASEDATA_PRICELEVEL - 价格等级
             - BASEDATA_SETTLE - 结算方式

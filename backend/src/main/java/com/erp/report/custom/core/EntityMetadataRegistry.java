@@ -403,7 +403,6 @@ public class EntityMetadataRegistry {
 
         // ==================== 基础资料模块（字段权限元数据数据源） ====================
         // 注意：ds.key 取自实体 @TableName，必须与前端 BaseEdit 页面的 page-key 属性完全一致
-        // 会计科目(Account)：按用户要求不接入字段权限，不在此注册
         register("basedata", "银行账户",         com.erp.basedata.entity.BankAccount.class,      null);
         register("basedata", "币种",             com.erp.basedata.entity.Currency.class,         null);
         register("basedata", "部门档案",         com.erp.basedata.entity.Department.class,       null);

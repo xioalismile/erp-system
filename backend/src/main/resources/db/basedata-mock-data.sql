@@ -11,14 +11,13 @@
 --   4. payment_term       (50条)  - 付款条件 (无依赖)
 --   5. price_level        (50条)  - 价格等级 (无依赖)
 --   6. material_category  (50条)  - 物料分类 (无依赖)
---   7. account            (200条) - 会计科目 (无依赖)
---   8. department         (200条) - 部门档案 (无依赖)
---   9. employee           (200条) - 员工档案 (依赖 department)
---  10. warehouse          (50条)  - 仓库档案 (manager_id 引用 employee, 但设为 NULL 避免外键问题)
---  11. location           (200条) - 货位档案 (依赖 warehouse)
---  12. material           (300条) - 物料档案 (依赖 unit_of_measure, material_category)
---  13. customer           (250条) - 客户档案 (依赖 payment_term, currency, price_level)
---  14. supplier           (200条) - 供应商档案 (依赖 payment_term, currency)
+--   7. department         (200条) - 部门档案 (无依赖)
+--   8. employee           (200条) - 员工档案 (依赖 department)
+--   9. warehouse          (50条)  - 仓库档案 (manager_id 引用 employee, 但设为 NULL 避免外键问题)
+--  10. location           (200条) - 货位档案 (依赖 warehouse)
+--  11. material           (300条) - 物料档案 (依赖 unit_of_measure, material_category)
+--  12. customer           (250条) - 客户档案 (依赖 payment_term, currency, price_level)
+--  13. supplier           (200条) - 供应商档案 (依赖 payment_term, currency)
 -- ===========================================================================
 
 -- 强制 UTF-8 客户端编码, 避免 Windows GBK 解析问题
@@ -30,7 +29,7 @@ BEGIN; -- 事务包裹, 出错全部回滚
 -- 注意: TRUNCATE CASCADE 会级联到 sys_user (因 sys_user 有 FK 到 department/employee),
 --       所以脚本末尾会重新插入 sys_user 和 sys_user_role 数据, 保证登录可用.
 TRUNCATE TABLE unit_of_measure, currency, settlement_mode, payment_term, price_level,
-              material_category, account, department, warehouse, employee, location,
+              material_category, department, warehouse, employee, location,
               material, customer, supplier RESTART IDENTITY CASCADE;
 
 -- =====================================================================
@@ -194,38 +193,7 @@ SELECT
 FROM generate_series(1, 50) g;
 
 -- =====================================================================
--- 7. 会计科目 (200条)
--- =====================================================================
-INSERT INTO account (account_code, account_name, account_full_name, parent_account_id, account_type, balance_direction, account_level, is_leaf, is_cash_account, status)
-SELECT
-    'A' || LPAD(g::TEXT, 4, '0'),
-    CASE (g % 6)
-        WHEN 0 THEN '资产类科目'
-        WHEN 1 THEN '负债类科目'
-        WHEN 2 THEN '权益类科目'
-        WHEN 3 THEN '成本类科目'
-        WHEN 4 THEN '损益类科目-收入'
-        WHEN 5 THEN '损益类科目-支出'
-    END || g,
-    '科目全称-' || g,
-    CASE WHEN g <= 6 THEN NULL ELSE ((g - 1) / 10 + 1)::BIGINT END,
-    CASE (g % 6)
-        WHEN 0 THEN '资产'
-        WHEN 1 THEN '负债'
-        WHEN 2 THEN '权益'
-        WHEN 3 THEN '成本'
-        WHEN 4 THEN '损益'
-        WHEN 5 THEN '损益'
-    END,
-    CASE WHEN g % 6 IN (1, 2, 5) THEN '贷' ELSE '借' END,
-    CASE WHEN g <= 6 THEN 1 WHEN g <= 60 THEN 2 ELSE 3 END,
-    CASE WHEN g > 60 THEN 1 ELSE 0 END,
-    CASE WHEN g % 10 = 1 THEN 1 ELSE 0 END,
-    '启用'
-FROM generate_series(1, 200) g;
-
--- =====================================================================
--- 8. 部门档案 (200条)
+-- 7. 部门档案 (200条)
 -- =====================================================================
 INSERT INTO department (dept_code, dept_name, parent_dept_id, dept_type, manager_id, status)
 SELECT
@@ -489,7 +457,6 @@ UNION ALL SELECT 'settlement_mode',    COUNT(*) FROM settlement_mode
 UNION ALL SELECT 'payment_term',       COUNT(*) FROM payment_term
 UNION ALL SELECT 'price_level',        COUNT(*) FROM price_level
 UNION ALL SELECT 'material_category',  COUNT(*) FROM material_category
-UNION ALL SELECT 'account',            COUNT(*) FROM account
 UNION ALL SELECT 'department',         COUNT(*) FROM department
 UNION ALL SELECT 'warehouse',          COUNT(*) FROM warehouse
 UNION ALL SELECT 'employee',           COUNT(*) FROM employee

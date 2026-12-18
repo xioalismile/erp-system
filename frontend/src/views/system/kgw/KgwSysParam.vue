@@ -322,7 +322,7 @@ const DEFAULT_MULTI_FIELDS = ['materialCode', 'materialName']
 const DEFAULT_BASEDATA_DEDUP_SCOPE = [
   'customer', 'supplier', 'warehouse', 'department', 'employee', 'unit', 'currency',
   'settlement_mode', 'price_level', 'payment_term', 'location', 'material_category',
-  'bank_account', 'account'
+  'bank_account'
 ]
 
 /** 解析「基础资料查重范围」：缺失/非法 → 默认全选；[] → 全部不查名称 */

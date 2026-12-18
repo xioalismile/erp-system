@@ -128,7 +128,6 @@ public class BillPermissionPathRegistry {
         put("/api/basedata/settle", "settle");
         put("/api/basedata/price-level", "price_level");
         put("/api/basedata/unit", "unit");
-        put("/api/basedata/account", "account");
         put("/api/basedata/bank-account", "bank_account");
         put("/api/masterdata/bom", "bom");
     }

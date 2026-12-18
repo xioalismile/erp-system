@@ -109,7 +109,7 @@ public class SystemMaintainService {
     private static final List<String> BASEDATA_TABLES = List.of(
             "material", "material_category", "bom", "bom_item",
             "unit_of_measure", "currency", "payment_term", "settlement_mode",
-            "price_level", "account", "bank_account", "location", "warehouse",
+            "price_level", "bank_account", "location", "warehouse",
             "department", "employee",
             "customer", "supplier", "crm_contact", "fixed_asset",
             "work_center", "workstation", "routing", "routing_operation",

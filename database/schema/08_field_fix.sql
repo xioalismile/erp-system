@@ -27,12 +27,6 @@ COMMENT ON COLUMN employee.leave_date IS '离职日期';
 COMMENT ON COLUMN employee.education IS '学历';
 COMMENT ON COLUMN employee.id_card IS '身份证号';
 
--- 1.4 会计科目表 - 补充现金流量项目、辅助核算项
-ALTER TABLE account ADD COLUMN IF NOT EXISTS cash_flow_item VARCHAR(50);
-ALTER TABLE account ADD COLUMN IF NOT EXISTS auxiliary_accounting VARCHAR(500);
-COMMENT ON COLUMN account.cash_flow_item IS '现金流量项目';
-COMMENT ON COLUMN account.auxiliary_accounting IS '辅助核算项';
-
 
 -- ===========================================================================
 -- 模块2：销售管理模块

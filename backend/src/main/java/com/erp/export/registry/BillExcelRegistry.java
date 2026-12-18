@@ -126,7 +126,6 @@ public final class BillExcelRegistry {
         put(m, "location", "货位", com.erp.basedata.entity.Location.class, com.erp.basedata.mapper.LocationMapper.class, Group.BASE);
         put(m, "department", "部门", com.erp.basedata.entity.Department.class, com.erp.basedata.mapper.DepartmentMapper.class, Group.BASE);
         put(m, "employee", "员工", com.erp.basedata.entity.Employee.class, com.erp.basedata.mapper.EmployeeMapper.class, Group.BASE);
-        put(m, "account", "科目", com.erp.basedata.entity.Account.class, com.erp.basedata.mapper.AccountMapper.class, Group.BASE);
         put(m, "currency", "货币", com.erp.basedata.entity.Currency.class, com.erp.basedata.mapper.CurrencyMapper.class, Group.BASE);
         put(m, "paymentTerm", "付款条件", com.erp.basedata.entity.PaymentTerm.class, com.erp.basedata.mapper.PaymentTermMapper.class, Group.BASE);
         put(m, "priceLevel", "价格等级", com.erp.basedata.entity.PriceLevel.class, com.erp.basedata.mapper.PriceLevelMapper.class, Group.BASE);

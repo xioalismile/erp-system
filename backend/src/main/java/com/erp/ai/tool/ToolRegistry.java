@@ -58,7 +58,6 @@ public class ToolRegistry {
             Map.entry("BASEDATA_EMPLOYEE", "员工"),
             Map.entry("BASEDATA_CURRENCY", "币种"),
             Map.entry("BASEDATA_UNIT", "计量单位"),
-            Map.entry("BASEDATA_ACCOUNT", "会计科目"),
             Map.entry("BASEDATA_PAYMENTTERM", "付款条件"),
             Map.entry("BASEDATA_PRICELEVEL", "价格等级"),
             Map.entry("BASEDATA_SETTLE", "结算方式"),

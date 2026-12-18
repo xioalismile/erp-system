@@ -27,7 +27,7 @@ import java.util.Set;
  *   <li>编码唯一：同一档案内唯一，始终强制校验，不受设置中心勾选影响；停用记录也占用；</li>
  *   <li>名称查重：由设置中心「基础资料查重范围」多选控制（config_key={@link #SCOPE_CONFIG_KEY}），
  *       默认全选开启；清空则不校验名称；</li>
- *   <li>物料分类、会计科目按「同上级下唯一」，其余档案全表唯一；</li>
+ *   <li>物料分类按「同上级下唯一」，其余档案全表唯一；</li>
  *   <li>编辑排除自身；存量重复记录若未改动冲突字段则放行；比较前去首尾空格，空值不校验；</li>
  *   <li>不同档案之间互不查重。</li>
  * </ul>
@@ -107,8 +107,6 @@ public class BaseDataDedupService {
                 "categoryId", "categoryCode", "categoryName", "parentId", com.erp.basedata.entity.MaterialCategory.class);
         add("bank_account", "银行账户", "bank_account", "account_id", "account_no", "account_name", null,
                 "accountId", "accountNo", "accountName", null, com.erp.basedata.entity.BankAccount.class);
-        add("account", "会计科目", "account", "account_id", "account_code", "account_name", "parent_account_id",
-                "accountId", "accountCode", "accountName", "parentAccountId", com.erp.basedata.entity.Account.class);
     }
 
     private static void add(String code, String label, String table, String idColumn, String codeColumn,

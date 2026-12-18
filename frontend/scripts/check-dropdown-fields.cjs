@@ -61,9 +61,6 @@ const DROPDOWN_ENTITY_FIELDS = {
   priceLevels: ['priceLevelId', 'priceLevelCode', 'priceLevelName', 'discountRate', 'status'],
   // 付款条件 PaymentTerm
   paymentTerms: ['paymentTermId', 'paymentTermCode', 'paymentTermName', 'status'],
-  // 会计科目 Account
-  accounts: ['accountId', 'accountCode', 'accountName', 'accountType', 'status'],
-  accountOptions: ['accountId', 'accountCode', 'accountName', 'accountType', 'status'],
   // 物料分类 MaterialCategory
   categories: ['categoryId', 'categoryCode', 'categoryName', 'parentId', 'status'],
   categoryOptions: ['categoryId', 'categoryCode', 'categoryName', 'parentId', 'status'],

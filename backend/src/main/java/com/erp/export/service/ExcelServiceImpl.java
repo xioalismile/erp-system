@@ -126,7 +126,6 @@ public class ExcelServiceImpl implements ExcelService {
     private final SupplierMapper supplierMapper;
     private final WarehouseMapper warehouseMapper;
     private final com.erp.basedata.mapper.LocationMapper locationMapper;
-    private final AccountMapper accountMapper;
     private final CurrencyMapper currencyMapper;
     private final PaymentTermMapper paymentTermMapper;
     private final PriceLevelMapper priceLevelMapper;
@@ -3553,22 +3552,6 @@ public class ExcelServiceImpl implements ExcelService {
                 row.put("是否基本单位", 1);
                 row.put("换算率", 1);
                 row.put("状态", "正常");
-            }
-            case "account" -> {
-                row.put("科目编码*", "1001");
-                row.put("科目名称*", "库存现金");
-                row.put("科目全称", "资产类-库存现金");
-                row.put("上级科目ID", "");
-                row.put("科目类型", "资产");
-                row.put("余额方向", "借");
-                row.put("科目级别", 1);
-                row.put("是否末级", 1);
-                row.put("是否现金科目", 1);
-                row.put("是否需要质检", "");
-                row.put("是否质检数量", "");
-                row.put("状态", "正常");
-                row.put("现金流量项目", "");
-                row.put("辅助核算", "");
             }
             case "currency" -> {
                 row.put("币种编码*", "CNY");

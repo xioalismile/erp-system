@@ -100,7 +100,6 @@ INSERT INTO sys_menu (menu_id, menu_code, menu_name, parent_menu_id, menu_type, 
 (211, 'material',           '物料档案',   200, 'MENU', 'Box',          '/basedata/material',           'basedata/Material',         1,0,1,1,11, 'basedata:material:view', '启用'),
 (212, 'customer',           '客户档案',   200, 'MENU', 'Avatar',       '/basedata/customer',           'basedata/Customer',         1,0,1,1,12, 'basedata:customer:view', '启用'),
 (213, 'supplier',           '供应商档案', 200, 'MENU', 'Van',          '/basedata/supplier',           'basedata/Supplier',         1,0,1,1,13, 'basedata:supplier:view', '启用'),
-(214, 'account',            '会计科目',   200, 'MENU', 'Notebook',     '/basedata/account',            'basedata/Account',          1,0,1,1,14, 'basedata:account:view',  '启用'),
 (215, 'material_code_rule', '物料编码规则',200, 'MENU', 'Key',         '/basedata/material-code-rule', 'basedata/MaterialCodeRule', 1,0,1,1,15, 'basedata:coderule:view', '启用')
 ON CONFLICT (menu_code) DO NOTHING;
 

@@ -127,14 +127,13 @@ public class ImportPermissionResolver {
      * 无独立菜单权限码的实体 → 仅登记的模块码。
      *
      * <p>两类：① {@code accountsReceivable/accountsPayable} 是"只导出不导入"（不在可导入白名单，
-     * 仅留痕）；② {@code account(科目)/workCenter/workstation/operationReport}
+     * 仅留痕）；② {@code workCenter/workstation/operationReport}
      * 在 {@code sys_menu} 里本来就没有独立菜单码（界面也没有独立页面），
      * 按「模块前缀」兜底判定（与界面按模块授权一致），避免被误判成"仅管理员可用"。
      */
     private static final Map<String, String> MODULE_CODE_ONLY = Map.ofEntries(
             Map.entry("accountsReceivable", "finance"),
             Map.entry("accountsPayable", "finance"),
-            Map.entry("account", "basedata"),
             Map.entry("workCenter", "production"),
             Map.entry("workstation", "production"),
             Map.entry("operationReport", "production")
@@ -151,7 +150,6 @@ public class ImportPermissionResolver {
             Map.entry("materialCategory", "物料分类"),
             Map.entry("warehouse", "仓库档案"),
             Map.entry("location", "货位档案"),
-            Map.entry("account", "会计科目"),
             Map.entry("currency", "币种"),
             Map.entry("paymentTerm", "付款条件"),
             Map.entry("priceLevel", "价格等级"),

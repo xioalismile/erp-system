@@ -73,7 +73,6 @@ public class DataScopeObjectRegistry {
         add("supplier", "供应商", "基础档案", null);
         add("material", "物料", "基础档案", null);
         add("material_category", "物料类别", "基础档案", null);
-        add("account", "会计科目", "基础档案", null);
         add("bank_account", "银行账户", "基础档案", null);
         add("location", "库位", "基础档案", null);
         // 销售

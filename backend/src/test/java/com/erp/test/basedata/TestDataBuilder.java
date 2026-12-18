@@ -200,22 +200,6 @@ public class TestDataBuilder {
         return m;
     }
 
-    // ============ 14. 会计科目 Account ============
-    public static Map<String, Object> buildAccount() {
-        Map<String, Object> m = new HashMap<>();
-        m.put("accountCode", uniqueCode("ACC"));
-        m.put("accountName", "测试科目");
-        m.put("accountFullName", "测试科目全名");
-        m.put("parentAccountId", 0);
-        m.put("accountType", "资产");
-        m.put("balanceDirection", "借");
-        m.put("accountLevel", 1);
-        m.put("isLeaf", (short) 1);
-        m.put("isCashAccount", (short) 0);
-        m.put("status", "启用");
-        return m;
-    }
-
     /** 根据模块名获取测试数据 */
     public static Map<String, Object> buildByModule(String module) {
         switch (module) {
@@ -232,7 +216,6 @@ public class TestDataBuilder {
             case "payment-term": return buildPaymentTerm();
             case "price-level": return buildPriceLevel();
             case "settle": return buildSettlementMode();
-            case "account": return buildAccount();
             default: throw new IllegalArgumentException("未知模块: " + module);
         }
     }
@@ -253,7 +236,6 @@ public class TestDataBuilder {
             case "payment-term": return "paymentTermCode";
             case "price-level": return "priceLevelCode";
             case "settle": return "settleModeCode";
-            case "account": return "accountCode";
             default: throw new IllegalArgumentException("未知模块: " + module);
         }
     }
@@ -274,7 +256,6 @@ public class TestDataBuilder {
             case "payment-term": return "paymentTermId";
             case "price-level": return "priceLevelId";
             case "settle": return "settleModeId";
-            case "account": return "accountId";
             default: throw new IllegalArgumentException("未知模块: " + module);
         }
     }
@@ -295,7 +276,6 @@ public class TestDataBuilder {
             case "payment-term": return "paymentTermName";
             case "price-level": return "priceLevelName";
             case "settle": return "settleModeName";
-            case "account": return "accountName";
             default: throw new IllegalArgumentException("未知模块: " + module);
         }
     }
@@ -316,7 +296,6 @@ public class TestDataBuilder {
             case "payment-term": return "付款条件";
             case "price-level": return "价格等级";
             case "settle": return "结算方式";
-            case "account": return "会计科目";
             default: return module;
         }
     }
@@ -326,12 +305,12 @@ public class TestDataBuilder {
         return new String[]{
             "currency", "unit", "material-category", "customer", "supplier",
             "warehouse", "location", "material", "department", "employee",
-            "payment-term", "price-level", "settle", "account"
+            "payment-term", "price-level", "settle"
         };
     }
 
     /** 获取树形结构模块列表 */
     public static String[] getTreeModules() {
-        return new String[]{"material-category", "department", "account"};
+        return new String[]{"material-category", "department"};
     }
 }

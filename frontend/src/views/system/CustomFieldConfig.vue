@@ -364,8 +364,6 @@ const entityList = [
   { key: 'settle', label: '结算方式', icon: 'Wallet', group: '基础资料' },
   { key: 'price_level', label: '价格等级', icon: 'PriceTag', group: '基础资料' },
   { key: 'bank_account', label: '银行账户', icon: 'CreditCard', group: '基础资料' },
-  // 会计科目不接入自定义字段（与"不接入字段权限/不进 EntityMetadataRegistry"同口径）——按用户要求全面注释，勿恢复
-  // { key: 'account', label: '会计科目', icon: 'Files', group: '基础资料' },
   { key: 'opportunity', label: '商机', icon: 'Trophy', group: '客户管理' },
   // 销售模块
   { key: 'sale_quote', label: '销售报价单', icon: 'ChatDotSquare', group: '销售管理' },

@@ -2000,10 +2000,6 @@
       "pageKey": "unit"
     },
     {
-      "path": "/api/basedata/account",
-      "pageKey": "account"
-    },
-    {
       "path": "/api/basedata/bank-account",
       "pageKey": "bank_account"
     },

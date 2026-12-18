@@ -29,7 +29,6 @@ const pages = [
   { url: '/basedata/settle', file: 'settle-list.png' },
   { url: '/basedata/payment-term', file: 'payment-term-list.png' },
   { url: '/basedata/currency', file: 'currency-list.png' },
-  { url: '/basedata/account', file: 'account-list.png' },
   { url: '/basedata/price-level', file: 'price-level-list.png' },
   { url: '/basedata/material-code-rule', file: 'material-code-rule-list.png' },
   { url: '/masterdata/bom', file: 'bom-list.png' },
@@ -114,7 +113,6 @@ const pages = [
   { url: '/finance/operation-expense/new', file: 'operation-expense-edit.png' },
   { url: '/finance/cost-calculation', file: 'cost-calculation-list.png' },
   { url: '/finance/cost-config', file: 'cost-config-list.png' },
-  { url: '/finance/balance', file: 'account-balance-list.png' },
   { url: '/finance/vouchers', file: 'voucher-list.png' },
 
   // 委外管理

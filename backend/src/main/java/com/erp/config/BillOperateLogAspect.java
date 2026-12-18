@@ -120,8 +120,6 @@ public class BillOperateLogAspect {
             Map.entry("material-category", new String[]{"物料分类", "基础资料"}),
             Map.entry("departments", new String[]{"部门", "基础资料"}),
             Map.entry("department", new String[]{"部门", "基础资料"}),
-            Map.entry("accounts", new String[]{"会计科目", "基础资料"}),
-            Map.entry("account", new String[]{"会计科目", "基础资料"}),
             Map.entry("settles", new String[]{"结算方式", "基础资料"}),
             Map.entry("settle", new String[]{"结算方式", "基础资料"}),
             Map.entry("boms", new String[]{"BOM", "基础资料"}),
@@ -188,7 +186,7 @@ public class BillOperateLogAspect {
         FIELD_NAME_FALLBACK.put("bomId", "BOM ID");
         FIELD_NAME_FALLBACK.put("routingId", "工艺路线ID");
         FIELD_NAME_FALLBACK.put("departmentId", "部门ID");
-        FIELD_NAME_FALLBACK.put("accountId", "会计科目ID");
+        FIELD_NAME_FALLBACK.put("accountId", "账户ID");
         FIELD_NAME_FALLBACK.put("settleId", "结算方式ID");
 
         // 名称/编码类

@@ -87,16 +87,7 @@ BEGIN
         RAISE NOTICE 'Added: currency.remark';
     END IF;
 
-    -- ========== 9. account (会计科目表) ==========
-    IF NOT EXISTS (
-        SELECT 1 FROM information_schema.columns
-        WHERE table_name='account' AND column_name='remark'
-    ) THEN
-        ALTER TABLE account ADD COLUMN IF NOT EXISTS remark VARCHAR(500);
-        RAISE NOTICE 'Added: account.remark';
-    END IF;
-
-    -- ========== 10. settlement_mode (结算方式表) ==========
+    -- ========== 9. settlement_mode (结算方式表) ==========
     IF NOT EXISTS (
         SELECT 1 FROM information_schema.columns
         WHERE table_name='settlement_mode' AND column_name='remark'

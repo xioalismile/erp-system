@@ -5,8 +5,6 @@ export const PAGE_ACTIONS = {
   'acquisition:login': ["clear","dlgCancel","dlgClose","refresh","start"],
   'acquisition:result': ["audit","delete","dlgCancel","dlgClose","query","reject","reset"],
   'acquisition:task': ["add","apply","delete","disable","dlgCancel","query","refresh","reset","save","start"],
-  'basedata:account': ["add","columnSetting","delete","deleteRow","dlgCancel","dlgClose","dlgConfirm","downloadTemplate","edit","export","import","print","query","refresh","reset","resetDefault","save"],
-  'basedata:account-edit': ["dlgCancel","refresh","saveAndBack","saveDraft","view"],
   'basedata:bank-account': ["add","columnSetting","delete","deleteRow","dlgCancel","dlgClose","dlgConfirm","downloadTemplate","edit","export","import","print","query","refresh","reset","resetDefault","save"],
   'basedata:base-data-help': [],
   'basedata:currency': ["add","columnSetting","delete","deleteRow","dlgCancel","dlgClose","dlgConfirm","downloadTemplate","edit","export","import","print","query","refresh","reset","resetDefault","save"],

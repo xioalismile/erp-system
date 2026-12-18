@@ -312,7 +312,6 @@
 | `/api/basedata/department`        | DepartmentController       | Department       | 部门管理   |
 | `/api/basedata/unit`              | UnitOfMeasureController    | UnitOfMeasure    | 计量单位管理 |
 | `/api/basedata/currency`          | CurrencyController         | Currency         | 币种管理   |
-| `/api/basedata/account`           | AccountController          | Account          | 会计科目管理 |
 | `/api/basedata/payment-term`      | PaymentTermController      | PaymentTerm      | 付款条件管理 |
 | `/api/basedata/price-level`       | PriceLevelController       | PriceLevel       | 价格等级管理 |
 | `/api/basedata/settle`            | SettlementModeController   | SettlementMode   | 结算方式管理 |

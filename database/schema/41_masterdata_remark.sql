@@ -4,16 +4,6 @@
 -- 为下列表幂等添加 remark 列并加注释，重复执行安全
 -- =============================================================
 
--- account 会计科目
-DO $do$
-BEGIN
-  BEGIN
-    ALTER TABLE account ADD COLUMN remark TEXT;
-    COMMENT ON COLUMN account.remark IS '备注';
-  EXCEPTION WHEN duplicate_column THEN NULL;
-  END;
-END $do$;
-
 -- currency 币种
 DO $do$
 BEGIN

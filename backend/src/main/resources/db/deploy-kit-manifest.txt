@@ -725,3 +725,7 @@ field_permission_schema.sql
 --      应用启动时 SchemaUpgradeEnsurer.ensureAvgCostPrecision 三库兜底。
 --      同内容文件另存 deploy/sql/205_fix_avg_cost_precision.sql（守则04 编号体系）。
 205_fix_avg_cost_precision.sql
+
+-- 206：移除废弃 account 档案功能遗留（2026-12-18）：清理 sys_menu / sys_role_permission /
+--      sys_config 查重范围 / 数据权限规则中的 account，并删除 account 表；幂等。
+206_drop_account_legacy.sql

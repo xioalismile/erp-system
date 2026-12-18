@@ -314,31 +314,7 @@ CREATE TABLE supplier (
 
 COMMENT ON TABLE supplier IS '供应商档案';
 
--- 13. 会计科目表 (account)
-CREATE TABLE account (
-    account_id BIGSERIAL PRIMARY KEY,
-    account_code VARCHAR(50) NOT NULL UNIQUE,
-    account_name VARCHAR(200) NOT NULL,
-    account_full_name VARCHAR(500),
-    parent_account_id BIGINT,
-    account_type VARCHAR(10) NOT NULL,
-    balance_direction VARCHAR(2) NOT NULL DEFAULT '借',
-    account_level INT NOT NULL DEFAULT 1,
-    is_leaf SMALLINT NOT NULL DEFAULT 1,
-    is_cash_account SMALLINT NOT NULL DEFAULT 0,
-    is_qc_required VARCHAR(200),
-    is_qc_required_quantity SMALLINT NOT NULL DEFAULT 0,
-    status VARCHAR(10) NOT NULL DEFAULT '启用',
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP,
-    created_by VARCHAR(50),
-    updated_by VARCHAR(50),
-    FOREIGN KEY (parent_account_id) REFERENCES account(account_id)
-);
-
-COMMENT ON TABLE account IS '会计科目档案';
-
--- 14. 结算方式表 (settlement_mode)
+-- 13. 结算方式表 (settlement_mode)
 CREATE TABLE settlement_mode (
     settle_mode_id BIGSERIAL PRIMARY KEY,
     settle_mode_code VARCHAR(20) NOT NULL UNIQUE,

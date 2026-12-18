@@ -50,7 +50,6 @@ const routes = [
       { path: 'basedata/material/edit/:id', name: 'MaterialEdit', component: () => import('../views/basedata/MaterialEdit.vue'), meta: { title: '编辑物料' } },
       { path: 'basedata/customer', name: 'Customer', component: () => import('../views/basedata/CustomerList.vue'), meta: { title: '客户档案' } },
       { path: 'basedata/supplier', name: 'Supplier', component: () => import('../views/basedata/SupplierList.vue'), meta: { title: '供应商档案' } },
-      { path: 'basedata/account', name: 'Account', component: () => import('../views/basedata/AccountList.vue'), meta: { title: '会计科目' } },
       { path: 'basedata/material-code-rule', name: 'MaterialCodeRule', component: () => import('../views/basedata/MaterialCodeRuleList.vue'), meta: { title: '物料编码规则' } },
 
       // 基础资料 - 新增/编辑独立页面路由
@@ -78,8 +77,6 @@ const routes = [
       { path: 'basedata/customer/edit/:id', name: 'CustomerEdit', component: () => import('../views/basedata/CustomerEdit.vue'), meta: { title: '编辑客户档案' } },
       { path: 'basedata/supplier/new', name: 'SupplierNew', component: () => import('../views/basedata/SupplierEdit.vue'), meta: { title: '新增供应商档案' } },
       { path: 'basedata/supplier/edit/:id', name: 'SupplierEdit', component: () => import('../views/basedata/SupplierEdit.vue'), meta: { title: '编辑供应商档案' } },
-      { path: 'basedata/account/new', name: 'AccountNew', component: () => import('../views/basedata/AccountEdit.vue'), meta: { title: '新增会计科目' } },
-      { path: 'basedata/account/edit/:id', name: 'AccountEdit', component: () => import('../views/basedata/AccountEdit.vue'), meta: { title: '编辑会计科目' } },
 
       // ========== 获客管理 ==========
       { path: 'acquisition/task', name: 'AcquisitionTask', component: () => import('../views/acquisition/AcquisitionTaskList.vue'), meta: { title: '获客任务' } },

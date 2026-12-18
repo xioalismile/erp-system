@@ -8,7 +8,6 @@ const ROOT = process.cwd()
 const pattern = process.argv[2] || 'src/views/**/*Edit.vue'
 const SKIP = [
   '/sale/SaleOrderEdit.vue',
-  '/basedata/AccountEdit.vue',
   '/basedata/CurrencyEdit.vue',
   '/basedata/CustomerEdit.vue',
   '/basedata/DepartmentEdit.vue',

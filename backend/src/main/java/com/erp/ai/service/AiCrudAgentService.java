@@ -216,20 +216,6 @@ public class AiCrudAgentService {
                 .isMasterData(true)
                 .build());
 
-        configMap.put("QUERY_BASEDATA_ACCOUNT", EntityCrudConfig.builder()
-                .intentPrefix("BASEDATA_ACCOUNT")
-                .entityClass(com.erp.basedata.entity.Account.class)
-                .serviceClass(com.erp.basedata.service.AccountService.class)
-                .serviceBeanName("accountServiceImpl")
-                .primaryKeyField("accountId")
-                .primaryKeyColumn("account_id")
-                .searchFields(List.of("accountName", "accountCode"))
-                .displayFields(List.of("accountCode", "accountName", "accountType", "status"))
-                .nameField("accountName")
-                .codeField("accountCode")
-                .isMasterData(true)
-                .build());
-
         configMap.put("QUERY_BASEDATA_PAYMENTTERM", EntityCrudConfig.builder()
                 .intentPrefix("BASEDATA_PAYMENTTERM")
                 .entityClass(com.erp.basedata.entity.PaymentTerm.class)

@@ -217,7 +217,7 @@ export const MORPHEMES = {
   跟进次数: 'Follow-up Count', 缺口: 'Gap', 到期日期: 'Due Date', 拼接分类编码: 'Concat Category Code',
   重要程度: 'Importance', 预计金额: 'Estimated Amount', 普通: 'Normal', 未核销: 'Not Written Off',
   快递单号: 'Courier No.', 当前库存: 'Current Stock', 禁用: 'Disabled', 是: 'Yes', 否: 'No',
-  会计科目: 'Account', 性别: 'Gender', 流水位数: 'Serial Digits', 跟进方式: 'Follow-up Method',
+  性别: 'Gender', 流水位数: 'Serial Digits', 跟进方式: 'Follow-up Method',
   今日待跟进: 'Due Follow-up Today', 最后跟进: 'Last Follow-up', 收入: 'Income', 环节: 'Stage',
   退回金额: 'Refund Amount', 快递公司: 'Courier Company', 固定价: 'Fixed Price', 加价率: 'Markup Rate',
   固定批量: 'Fixed Batch Qty', 建议下单日: 'Suggested Order Date', 转移单号: 'Transfer No.',

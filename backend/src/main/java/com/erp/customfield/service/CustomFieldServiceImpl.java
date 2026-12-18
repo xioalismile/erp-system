@@ -569,7 +569,6 @@ public class CustomFieldServiceImpl extends ServiceImpl<CustomFieldMapper, Custo
         ENTITY_TABLE_MAP.put("settle", "settlement_mode");
         ENTITY_TABLE_MAP.put("price_level", "price_level");
         ENTITY_TABLE_MAP.put("bank_account", "bank_account");
-        // ENTITY_TABLE_MAP.put("account", "account");  // 会计科目不接入自定义字段（按用户要求全面注释，勿恢复）
         // 销售模块
         ENTITY_TABLE_MAP.put("sale_order", "sale_order");
         ENTITY_TABLE_MAP.put("sale_order_item", "sale_order_item");

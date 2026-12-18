@@ -44,7 +44,6 @@ public class ReActAgentService {
             Map.entry("basedata_employee", List.of("员工", "职员", "employee", "人事", "人员")),
             Map.entry("basedata_currency", List.of("币种", "货币", "汇率", "currency")),
             Map.entry("basedata_unit", List.of("计量单位", "单位")),
-            Map.entry("basedata_account", List.of("会计科目", "科目", "账户", "account")),
             Map.entry("basedata_paymentterm", List.of("付款条件", "账期", "paymentterm")),
             Map.entry("basedata_pricelevel", List.of("价格等级", "pricelevel")),
             Map.entry("basedata_settle", List.of("结算方式")),
