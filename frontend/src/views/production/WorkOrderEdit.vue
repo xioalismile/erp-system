@@ -907,9 +907,11 @@
     <BatchLabelPrintDialog v-model="opBatchVisible" type="WORK_OPERATION" :ids="opCardBatchIds" />
       </el-tab-pane>
 
+      <!-- BATCH:ON:START -->
       <el-tab-pane v-if="form.orderId" :label="$tf('批生产记录')" name="batchrecord">
         <BatchRecordPanel v-if="topTab === 'batchrecord'" :work-order-id="form.orderId" />
       </el-tab-pane>
+      <!-- BATCH:ON:END -->
 
       <el-tab-pane v-if="billLinkRegistered" :label="$tf('来源单据')" name="source" :disabled="!form.orderId">
         <BillLinkPanel v-if="topTab === 'source'" bill-type="PRODUCTION_ORDER" :bill-id="form.orderId" mode="source" />
@@ -973,8 +975,10 @@ import OperationChildDialog from '@/components/production/OperationChildDialog.v
 import { listWorkOrderOperation, deleteWorkOrderOperation } from '@/api/production/workOrderOperation'
 import ApprovalFlowTimeline from '@/components/bill/ApprovalFlowTimeline.vue'
 import BillLinkPanel from '@/components/bill/BillLinkPanel.vue'
+/* BATCH:ON:START */
 // 化妆品批记录完整闭环（2026-11-06）：工单详情「批生产记录」页签
 import BatchRecordPanel from '@/components/production/BatchRecordPanel.vue'
+/* BATCH:ON:END */
 import BillItemsTable from '@/components/bill/BillItemsTable.vue'
 import UnitPickerCell from '@/components/bill/UnitPickerCell.vue'
 import MaterialPickerDialog from '@/components/MaterialPickerDialog.vue'

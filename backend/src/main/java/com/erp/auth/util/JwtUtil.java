@@ -18,20 +18,37 @@ public class JwtUtil {
 
     private final long expiration;
 
+    /**
+     * 本实例标识（erp.instance-id / ERP_INSTANCE_ID）。
+     * 同机多实例部署时每个实例配不同值（如 company-a/b/c）并写进令牌；
+     * 校验不匹配即 401，避免某天密钥配成一样/令牌被复制时 A 实例令牌进 B 实例。
+     * 留空 = 不启用该校验（保持旧部署行为）。
+     */
+    private final String instanceId;
+
     public JwtUtil(JwtSecretProvider secretProvider,
-                   @Value("${erp.jwt.expiration}") long expiration) {
+                   @Value("${erp.jwt.expiration}") long expiration,
+                   @Value("${erp.instance-id:}") String instanceId) {
         this.secretProvider = secretProvider;
         this.expiration = expiration;
+        this.instanceId = instanceId;
     }
 
     private SecretKey getKey() {
         return Keys.hmacShaKeyFor(secretProvider.getSecret().getBytes(StandardCharsets.UTF_8));
     }
 
+    private io.jsonwebtoken.JwtBuilder withInstance(io.jsonwebtoken.JwtBuilder builder) {
+        if (instanceId != null && !instanceId.isBlank()) {
+            builder.claim("instanceId", instanceId);
+        }
+        return builder;
+    }
+
     public String generateToken(Long userId, String username) {
-        return Jwts.builder()
+        return withInstance(Jwts.builder()
                 .subject(String.valueOf(userId))
-                .claim("username", username)
+                .claim("username", username))
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + expiration))
                 .signWith(getKey())
@@ -44,10 +61,10 @@ public class JwtUtil {
      * 一个登录可能命中多个平台账号（同名不同公司），选择公司时以 access 为准。
      */
     public String generateAccountToken(Long primaryAccountId, String username, java.util.List<java.util.Map<String, Object>> access) {
-        return Jwts.builder()
+        return withInstance(Jwts.builder()
                 .subject(String.valueOf(primaryAccountId))
                 .claim("username", username)
-                .claim("access", access)
+                .claim("access", access))
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + expiration))
                 .signWith(getKey())
@@ -67,10 +84,10 @@ public class JwtUtil {
     }
 
     public String generateTokenWithTenant(Long userId, String username, Long tenantId) {
-        return Jwts.builder()
+        return withInstance(Jwts.builder()
                 .subject(String.valueOf(userId))
                 .claim("username", username)
-                .claim("tenantId", tenantId)
+                .claim("tenantId", tenantId))
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + expiration))
                 .signWith(getKey())
@@ -83,14 +100,26 @@ public class JwtUtil {
      * 独立 token 只能访问 /api/kai-standalone/**，访问主系统一律 401（AuthInterceptor 拦）。
      */
     public String generateKaiToken(Long userId, String username) {
-        return Jwts.builder()
+        return withInstance(Jwts.builder()
                 .subject(String.valueOf(userId))
                 .claim("username", username)
-                .claim("scope", "kai-standalone")
+                .claim("scope", "kai-standalone"))
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + expiration))
                 .signWith(getKey())
                 .compact();
+    }
+
+    /**
+     * 令牌是否属于本实例。
+     * 本实例未配置 instance-id → 一律放行（保持旧行为）；
+     * 已配置 → 令牌必须带同名 instanceId（升级前签发的旧令牌会因此 401，需重新登录一次）。
+     * 令牌签名非法时抛出 JwtException，由调用方按 401 处理。
+     */
+    public boolean isInstanceTokenMatch(String token) {
+        if (instanceId == null || instanceId.isBlank()) return true;
+        Claims claims = Jwts.parser().verifyWith(getKey()).build().parseSignedClaims(token).getPayload();
+        return instanceId.equals(claims.get("instanceId", String.class));
     }
 
     /** 读 token 的 scope 标记；主系统 token 无该 claim，返回 null。 */

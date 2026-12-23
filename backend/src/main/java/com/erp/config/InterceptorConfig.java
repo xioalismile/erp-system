@@ -13,6 +13,7 @@ public class InterceptorConfig implements WebMvcConfigurer {
     private final ButtonPermissionInterceptor buttonPermissionInterceptor;
     private final com.erp.permission.datascope.DataScopeInterceptor dataScopeInterceptor;
     private final LangInterceptor langInterceptor;
+    private final BatchRecordFeatureInterceptor batchRecordFeatureInterceptor;
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
@@ -45,6 +46,18 @@ public class InterceptorConfig implements WebMvcConfigurer {
         registry.addInterceptor(dataScopeInterceptor)
                 .addPathPatterns("/api/**")
                 .order(3);
+        // 批记录功能开关（2026-12-23）：ERP_BATCH_RECORD_ENABLED=false 时统一拦截批记录相关接口
+        // （批记录中心、批生产记录、批检验/批记录签名更正、放行单、批次质量放行校验、批次追溯）
+        registry.addInterceptor(batchRecordFeatureInterceptor)
+                .addPathPatterns(
+                        "/api/production/batch-record-center/**",
+                        "/api/production/batch-records/**",
+                        "/api/production/release-orders/**",
+                        "/api/inventory/batch-release/**",
+                        "/api/inventory/batch/trace",
+                        "/api/qc/batch/**"
+                )
+                .order(4);
         // 小楷独立版拦截器由 com.erp.kai.config.KaiWebConfig 自注册（2026-10-12 客户包收敛）：
         // 客户包（mvn -P customer）编译期排除 com/erp/kai/** 后该配置类不存在，拦截器自动消失；
         // 主工程不得 import com.erp.kai.** 任何类，否则排除编译会失败（该失败本身即是防护）。

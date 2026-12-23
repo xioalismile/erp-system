@@ -63,6 +63,7 @@
             :fixed="getColFixed(col.prop, col.fixed)"
           >
             <template v-if="col.type" #default="{ row }">
+              <!-- BATCH:ON:START -->
               <!-- 批次号可点：打开批次溯源弹窗（2026-11-06） -->
               <el-link
                 v-if="col.type === 'code' && col.prop === 'batchNo'"
@@ -71,6 +72,10 @@
                 class="batch-no-link"
                 @click="openTrace(row)"
               >{{ row[col.prop] }}</el-link>
+              <!-- BATCH:ON:END -->
+              <!-- BATCH:OFF:START -->
+              <span v-if="col.type === 'code' && col.prop === 'batchNo'" class="order-no-text">{{ row[col.prop] }}</span>
+              <!-- BATCH:OFF:END -->
               <span v-else-if="col.type === 'code'" class="order-no-text">{{ row[col.prop] }}</span>
               <span v-else-if="col.type === 'amount'" class="amount-text">{{ Number(row[col.prop] || 0).toFixed(4) }}</span>
               <span v-else-if="col.type === 'netAmount'" class="net-amount">{{ Number(row[col.prop] || 0).toFixed(4) }}</span>
@@ -83,10 +88,12 @@
                 <span :class="['status-dot', statusDotClass(row.status)]"></span>
                 <el-tag size="small" :type="getStatusTagType(row.status)" effect="light" class="status-tag">{{ $dt(row.status || $tt('正常')) }}</el-tag>
               </div>
+              <!-- BATCH:ON:START -->
               <!-- 化妆品批记录：批次质量状态（待检/合格/不合格/已放行/已冻结） -->
               <el-tag v-else-if="col.type === 'qc'" size="small" effect="light" :type="getQcTagType(row.qcStatus)">
                 {{ row.qcStatus || '' }}
               </el-tag>
+              <!-- BATCH:ON:END -->
               <!-- 物料自定义字段列（通用件）：number 按精度、select 翻译 label、switch 是/否、空值空白 -->
               <template v-else-if="col.type === 'custom'">
                 <span v-if="col.fieldType === 'number'" class="amount-text">{{ formatCustomNumber(row[col.prop], col.precision) }}</span>
@@ -98,12 +105,14 @@
           </el-table-column>
         </template>
         <AuditColumns />
+        <!-- BATCH:ON:START -->
         <!-- 化妆品批记录：批次追溯入口（正查下游客户 / 反查用了它的成品批） -->
         <el-table-column :label="$tf('操作')" width="90" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openTrace(row)">{{ $tt('追溯') }}</el-button>
           </template>
         </el-table-column>
+        <!-- BATCH:ON:END -->
       </el-table>
 
       <!-- 分页 -->
@@ -141,8 +150,10 @@
       </template>
     </el-dialog>
 
+    <!-- BATCH:ON:START -->
     <!-- 批次溯源弹窗（2026-11-06）：点批次号 / 追溯按钮打开 -->
     <BatchTraceDialog v-model="traceVisible" :batch-no="traceBatchNo" :material-id="traceMaterialId" />
+    <!-- BATCH:ON:END -->
 
     <!-- 列设置抽屉 -->
     <ColumnSettingDrawer v-model="columnSettingVisible" :page-key="'BatchList'" :columns="columns" />
@@ -159,7 +170,9 @@ import { getBatchInventoryStats } from '@/api/inventory/inventory'
 import StatCards from '@/components/bill/StatCards.vue'
 import ColumnSettingDrawer from '@/components/ColumnSettingDrawer.vue'
 import AuditColumns from '@/components/AuditColumns.vue'
+/* BATCH:ON:START */
 import BatchTraceDialog from '@/components/inventory/BatchTraceDialog.vue'
+/* BATCH:ON:END */
 import { useColumnSetting } from '@/composables/useColumnSetting'
 import {
   loadCustomFieldDefinitions,
@@ -177,10 +190,12 @@ import { usePagePerm } from '@/utils/pagePerm'
 const { handleSortChange, getSortParams } = useTableSort()
 const perm = usePagePerm()
 
+/* BATCH:ON:START */
 // 批次溯源弹窗（2026-11-06）：点批次号 / 追溯按钮都打开同一个弹窗
 const traceVisible = ref(false)
 const traceBatchNo = ref('')
 const traceMaterialId = ref(null)
+/* BATCH:ON:END */
 
 // 物料自定义字段「可搜索」搜索项（通用件）：设置中心勾了「可搜索」的物料字段才渲染
 const cf = useCustomFieldSearch('material')
@@ -205,9 +220,11 @@ const staticColumns = [
   { prop: 'productionDate', label: '生产日期', width: 120 },
   { prop: 'expiryDate', label: '有效期至', width: 120, type: 'expiry' },
   { prop: 'supplierName', label: '供应商', minWidth: 160, tooltip: true },
+  /* BATCH:ON:START */
   // 化妆品批记录：供应商批号（追溯树上游展示）+ 批次质量状态（待检/合格/不合格/已放行/已冻结）
   { prop: 'supplierBatchNo', label: '供应商批号', minWidth: 140, tooltip: true },
   { prop: 'qcStatus', label: '批次质量状态', width: 130, type: 'qc' },
+  /* BATCH:ON:END */
   { prop: 'status', label: '状态', width: 120, type: 'status' },
   { prop: 'createdAt', label: '创建时间', width: 160 }
 ]
@@ -411,6 +428,7 @@ function getStatusTagType(s) {
   return 'info'
 }
 
+/* BATCH:ON:START */
 /** 化妆品批记录：批次质量状态标签色 */
 function getQcTagType(s) {
   if (s === '已放行') return 'success'
@@ -434,6 +452,7 @@ function openTrace(row) {
   }
   traceVisible.value = true
 }
+/* BATCH:ON:END */
 
 function statusDotClass(s) {
   if (!s || s === '正常') return 'dot-success'

@@ -26,7 +26,8 @@ spring:
     host: ${ERP_REDIS_HOST:localhost}
     port: ${ERP_REDIS_PORT:6379}
     password: ${ERP_REDIS_PASSWORD:}
-    database: 0
+    # 同机多实例：每家一套实例用不同 database 隔离缓存/确认令牌/限流（0=默认，保持旧行为）
+    database: ${ERP_REDIS_DATABASE:0}
     timeout: 5000
   servlet:
     multipart:
@@ -53,6 +54,17 @@ mybatis-plus:
 
 # ERP自定义配置
 erp:
+  # 同机多实例隔离（三家公司共用一台服务器详见 deploy 手册）：
+  #   instance-id 写进登录令牌并校验，防止 A 实例令牌被 B 实例接受；
+  #   strict-isolation=true 时启动检查上传目录/Redis库/JWT密钥/实例ID是否显式配置，缺一项拒绝启动。
+  instance-id: ${ERP_INSTANCE_ID:}
+  strict-isolation: ${ERP_STRICT_ISOLATION:false}
+  # 功能开关（默认开启，旧部署行为不变）：
+  #   batch-record-enabled=false 时拒绝 ERP 内置批记录相关接口（批记录中心/批生产记录/批检验/放行/批次追溯）
+  features:
+    batch-record-enabled: ${ERP_BATCH_RECORD_ENABLED:true}
+  # AI 知识库文件目录（每实例独立，避免三家混用同一批知识库文件）
+  knowledge-dir: ${ERP_KNOWLEDGE_DIR:D:/erp/deploy/knowledge-files}
   # 多租户平台库数据源配置
   datasource:
     platform:
@@ -83,9 +95,9 @@ erp:
     strict-secret: ${ERP_SECURITY_STRICT_SECRET:true}
     # 本地开发放行开关：允许使用历史公开默认密钥（仅限本机开发，服务器必须保持 false）
     allow-dev-secret: ${ERP_SECURITY_ALLOW_DEV_SECRET:false}
-  # 文件上传存储(本地存储, 不用OSS节省成本)
+  # 文件上传存储(本地存储, 不用OSS节省成本)；同机多实例每实例必须配自己的 ERP_UPLOAD_PATH
   upload:
-    path: d:/erp/uploads
+    path: ${ERP_UPLOAD_PATH:d:/erp/uploads}
   # AI网关配置
   ai:
     gateway:
@@ -150,7 +162,7 @@ logging:
     com.erp: ${ERP_LOG_LEVEL:info}
     org.springframework: info
   file:
-    name: ./logs/erp.log
+    name: ${ERP_LOG_FILE:./logs/erp.log}
     max-size: 10MB
     max-history: 7
 

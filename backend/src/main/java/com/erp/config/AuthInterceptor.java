@@ -207,6 +207,12 @@ public class AuthInterceptor implements HandlerInterceptor {
         if (token != null && token.startsWith("Bearer ")) {
             token = token.substring(7);
             try {
+                // 【同机多实例隔离】令牌必须是本实例签发的（实例未配置 instance-id 时保持旧行为，不校验）
+                if (!jwtUtil.isInstanceTokenMatch(token)) {
+                    log.warn("令牌实例不匹配(拒绝): path={}", path);
+                    writeJsonError(response, 401, "登录已过期或未登录，请重新登录");
+                    return false;
+                }
                 // 【安全隔离】小楷独立版 token 禁止访问主系统接口：
                 // 独立用户 ID 与 sys_user 主键空间重叠，放行会导致越权串数据（红线）
                 String scope = jwtUtil.parseScope(token);

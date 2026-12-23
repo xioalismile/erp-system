@@ -1,7 +1,38 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import path from 'path'
 import fs from 'fs'
+
+/**
+ * 构建期物理剔除标记块（2026-12-23，同小程序 stripBrPlugin 同一套机制）：
+ *   VITE_BATCH_RECORD=false 时删除 BATCH:ON 标记块，批记录相关菜单/路由/页签/组件不进产物；
+ *   默认开启时保留 BATCH:ON 块、删除 BATCH:OFF 块（关闭态替代写法）。
+ * 支持 .vue 模板注释与 JS 块注释两种标记。
+ */
+function stripBatchPlugin(enabled) {
+  const htmlBlock = (kind) => new RegExp('<!--\\s*BATCH:' + kind + ':START\\s*-->[\\s\\S]*?<!--\\s*BATCH:' + kind + ':END\\s*-->', 'g')
+  const jsBlock = (kind) => new RegExp('/\\*\\s*BATCH:' + kind + ':START\\s*\\*/[\\s\\S]*?/\\*\\s*BATCH:' + kind + ':END\\s*\\*/', 'g')
+  const htmlMarker = (kind) => new RegExp('<!--\\s*BATCH:' + kind + ':(?:START|END)\\s*-->', 'g')
+  const jsMarker = (kind) => new RegExp('/\\*\\s*BATCH:' + kind + ':(?:START|END)\\s*\\*/', 'g')
+  return {
+    name: 'strip-batch-record-blocks',
+    enforce: 'pre',
+    transform(code, id) {
+      const norm = String(id || '').replace(/\\/g, '/')
+      if (!/\/src\/.*\.(vue|js|ts)$/.test(norm) || norm.includes('node_modules')) return null
+      if (!code.includes('BATCH:')) return null
+      let out = code
+      if (enabled) {
+        out = out.replace(htmlBlock('OFF'), '').replace(jsBlock('OFF'), '')
+      } else {
+        out = out.replace(htmlBlock('ON'), '').replace(jsBlock('ON'), '')
+      }
+      out = out.replace(htmlMarker('ON'), '').replace(htmlMarker('OFF'), '')
+        .replace(jsMarker('ON'), '').replace(jsMarker('OFF'), '')
+      return out === code ? null : { code: out, map: null }
+    }
+  }
+}
 
 // 读取构建版本号（由 Publish.ps1 在构建前写入 frontend/build-version.txt）
 // 找不到时降级为 "dev-unknown"，开发态兼容
@@ -20,8 +51,12 @@ function readBuildVersion() {
 
 const BUILD_VERSION = readBuildVersion()
 
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  const fileEnv = loadEnv(mode, process.cwd(), '')
+  const batchEnabled = (process.env.VITE_BATCH_RECORD ?? fileEnv.VITE_BATCH_RECORD) !== 'false'
+  return {
   plugins: [
+    stripBatchPlugin(batchEnabled),
     vue(),
     // 注入构建版本号到 index.html 的 meta 标签，update-agent.ps1 探针会提取此值
     // 与后端 /api/system/build-info 返回的版本号比对，不一致 → 自动回滚
@@ -145,5 +180,6 @@ export default defineConfig({
         }
       }
     }
+  }
   }
 })

@@ -68,7 +68,12 @@ public class TenantContextResolver {
             return false;
         }
         try {
-            Long tenantId = jwtUtil.parseTenantId(header.substring(7));
+            String token = header.substring(7);
+            // 同机多实例：别的实例签发的令牌不建立租户上下文
+            if (!jwtUtil.isInstanceTokenMatch(token)) {
+                return false;
+            }
+            Long tenantId = jwtUtil.parseTenantId(token);
             if (tenantId == null) {
                 return false;
             }

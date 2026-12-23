@@ -247,8 +247,10 @@ export const MENU_GROUPS = [
       { path: '/production/returns', label: '生产退料单', itemKey: 'returns' },
       { path: '/production/supplements', label: '生产补料单', itemKey: 'supplements' },
       { path: '/production/receipts', label: '生产入库单', itemKey: 'receipts' },
+      /* BATCH:ON:START */
       // 化妆品批记录完整闭环（2026-11-06）：批记录中心（总查询门面）
       { path: '/production/batch-record-center', label: '批记录中心', itemKey: 'batch-record-center' },
+      /* BATCH:ON:END */
       { path: '/production/help', label: '操作手册', itemKey: 'production-help' },
       {
         label: '报表',

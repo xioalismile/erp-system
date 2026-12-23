@@ -254,9 +254,11 @@ const routes = [
       // 第 16 期：车间进度跟踪从排程看板拆出为独立页；route_path 与 sys_menu / menuConfig.js 严格一致
       { path: 'production/progress-tracking', name: 'ProductionProgressTracking', component: () => import('../views/production/ProductionProgressTracking.vue'), meta: { title: '车间进度跟踪' } },
       { path: 'production/receipts', name: 'ProductionReceipts', component: () => import('../views/production/ProductionReceiptList.vue'), meta: { title: '生产入库单' } },
+      /* BATCH:ON:START */
       // 化妆品批记录完整闭环（2026-11-06）：批记录中心（总查询门面）+ 批次追溯树
       { path: 'production/batch-record-center', name: 'BatchRecordCenter', component: () => import('../views/production/BatchRecordCenter.vue'), meta: { title: '批记录中心' } },
       { path: 'production/batch-record-center/trace/:batchId', name: 'BatchTraceView', component: () => import('../views/production/BatchTraceView.vue'), meta: { title: '批次追溯', hidden: true } },
+      /* BATCH:ON:END */
       { path: 'production/returns', name: 'ProductionReturns', component: () => import('../views/production/ProductionReturnList.vue'), meta: { title: '生产退料单' } },
       { path: 'production/supplements', name: 'ProductionSupplements', component: () => import('../views/production/ProductionSupplementList.vue'), meta: { title: '生产补料单' } },
       { path: 'production/supplements/edit', name: 'ProductionSupplementNew', component: () => import('../views/production/ProductionSupplementEdit.vue'), meta: { title: '新增生产补料单' } },
