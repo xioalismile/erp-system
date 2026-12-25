@@ -117,6 +117,12 @@ async function handleSelect(t) {
     ElMessage.error(tt('租户ID无效，请重新登录'))
     return
   }
+  // 已过期公司不允许进入：平台超管例外换到的过期公司令牌在所有业务接口都会被到期校验
+  // 403 拦下并踢回登录页，不如在选公司这一步直接拒绝、让用户换一家有效公司。
+  if (t.expired === true || t.status === 'expired') {
+    ElMessage.warning(tt('该公司已到期，无法进入；请联系管理员续费'))
+    return
+  }
   selectedId.value = t.tenantId
   loading.value = true
   try {
@@ -132,12 +138,14 @@ async function handleSelect(t) {
       try {
         info = await userStore.fetchUserinfo()
       } catch (e) {
-        console.warn('userinfo 加载失败，使用本地兜底', e)
-        info = {
-          username: localStorage.getItem('username'),
-          realName: localStorage.getItem('realName'),
-          roles: ['user']
-        }
+        console.warn('userinfo 加载失败', e)
+      }
+      if (!info) {
+        // 权限没拉到时不能带着空菜单进工作台：清会话回登录页重新登录
+        clearSessionStorage()
+        ElMessage.error(tt('加载公司权限失败，请重新登录'))
+        router.replace('/login')
+        return
       }
       // 核心：把切换租户后的权限/菜单写回独立 LS key（与 stores/user.js 初始化路径一致）
       syncUserLanding(info, localStorage.getItem('username'))

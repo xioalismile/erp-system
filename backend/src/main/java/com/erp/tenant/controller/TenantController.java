@@ -57,7 +57,10 @@ public class TenantController {
             return Result.success(result);
         }
         List<String> roles = (List<String>) request.getAttribute("currentRoles");
-        boolean isSuperAdmin = roles != null && roles.contains("SUPER_ADMIN");
+        Long platformAccountId = resolvePlatformAccountId(request, userId, (String) request.getAttribute("currentUsername"));
+        Long queryUserId = platformAccountId != null ? platformAccountId : userId;
+        boolean isSuperAdmin = isPlatformSuperAdmin(queryUserId)
+                || (roles != null && roles.contains("SUPER_ADMIN"));
 
         List<Map<String, Object>> rows;
         if (isSuperAdmin) {
@@ -68,7 +71,7 @@ public class TenantController {
                 "LEFT JOIN sys_user_tenant ut ON ut.tenant_id = t.tenant_id AND ut.user_id = ? AND ut.status = 'active' " +
                 "WHERE t.status = 'active' " +
                 "ORDER BY ut.last_login_time DESC NULLS LAST, t.tenant_id",
-                userId);
+                queryUserId);
         } else {
             // 普通用户：已到期客户不再出现在可选公司里（默认客户与未设置到期日的永不限制）
             rows = platformJdbcTemplate.queryForList(
@@ -79,7 +82,7 @@ public class TenantController {
                 "WHERE ut.user_id = ? AND ut.status = 'active' AND t.status = 'active' " +
                 "AND (t.expire_date IS NULL OR t.expire_date >= CURRENT_DATE OR UPPER(t.tenant_code) = 'DEFAULT') " +
                 "ORDER BY ut.last_login_time DESC NULLS LAST",
-                userId);
+                queryUserId);
         }
 
         List<Map<String, Object>> tenants = new ArrayList<>();
@@ -115,6 +118,11 @@ public class TenantController {
         if (tenantId == null) {
             return Result.error("客户信息无效，请重新登录");
         }
+        // 当前令牌对应的平台账号 ID（账号令牌取 access.accountId；租户令牌取 accountId claim；
+        // 历史租户令牌按公司内用户 ID + 用户名反查），后续成员关系/超管判断都以它为准，
+        // 不能直接拿租户令牌的 sub（公司内用户 ID）当平台账号 ID。
+        Long platformAccountId = resolvePlatformAccountId(request, userId, username);
+        Long effectiveAccountId = platformAccountId != null ? platformAccountId : userId;
         // ===== 客户可用性校验（2026-11-09）=====
         // 选公司是"真正进入系统"的最后一道关：即使前端缓存了旧公司列表、或直接调接口，
         // 到期客户也必须挡在这里。平台超管放行（唯一用途是进入后台办理续费）。
@@ -128,7 +136,7 @@ public class TenantController {
             return Result.error("该客户已停用，请联系服务商");
         }
         if (TenantExpiry.isExpired((String) targetTenant.get("tenant_code"), targetTenant.get("expire_date"))
-                && !isPlatformSuperAdmin(userId)) {
+                && !isPlatformSuperAdmin(effectiveAccountId)) {
             log.warn("选取已到期客户被拒: userId={}, tenantId={}, expireDate={}",
                     userId, tenantId, targetTenant.get("expire_date"));
             return Result.error("该客户已到期，请联系服务商续费");
@@ -156,7 +164,7 @@ public class TenantController {
                         "UPDATE sys_user_tenant SET last_login_time = CURRENT_TIMESTAMP WHERE user_id = ? AND tenant_id = ?",
                         accountId, tenantId);
             }
-            String newToken = jwtUtil.generateTokenWithTenant(tenantUserId, username == null ? "" : username, tenantId);
+            String newToken = jwtUtil.generateTenantToken(tenantUserId, username == null ? "" : username, tenantId, accountId);
             Map<String, Object> result = new HashMap<>();
             result.put("token", newToken);
             result.put("tenantId", tenantId);
@@ -165,12 +173,13 @@ public class TenantController {
             return Result.success(result);
         }
         List<String> roles = (List<String>) request.getAttribute("currentRoles");
-        boolean isSuperAdmin = roles != null && roles.contains("SUPER_ADMIN");
+        boolean isSuperAdmin = isPlatformSuperAdmin(effectiveAccountId)
+                || (roles != null && roles.contains("SUPER_ADMIN"));
 
-        // 验证用户是否有权访问该租户
+        // 验证用户是否有权访问该租户（按当前令牌对应的平台账号 ID 查成员关系）
         List<Map<String, Object>> links = platformJdbcTemplate.queryForList(
             "SELECT * FROM sys_user_tenant WHERE user_id = ? AND tenant_id = ? AND status = 'active'",
-            userId, tenantId);
+            effectiveAccountId, tenantId);
 
         if (links.isEmpty() && isSuperAdmin) {
             // SUPER_ADMIN 自动补关联后放行
@@ -178,10 +187,10 @@ public class TenantController {
                 "INSERT INTO sys_user_tenant (user_id, tenant_id, is_admin_in_tenant, status, created_at, updated_at) " +
                 "SELECT ?, ?, 1, 'active', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP " +
                 "WHERE NOT EXISTS (SELECT 1 FROM sys_user_tenant WHERE user_id = ? AND tenant_id = ?)",
-                userId, tenantId, userId, tenantId);
+                effectiveAccountId, tenantId, effectiveAccountId, tenantId);
             links = platformJdbcTemplate.queryForList(
                 "SELECT * FROM sys_user_tenant WHERE user_id = ? AND tenant_id = ? AND status = 'active'",
-                userId, tenantId);
+                effectiveAccountId, tenantId);
         }
 
         if (links.isEmpty()) {
@@ -195,10 +204,10 @@ public class TenantController {
                         "INSERT INTO sys_user_tenant (user_id, tenant_id, is_admin_in_tenant, status, created_at, updated_at) " +
                         "SELECT ?, ?, 0, 'active', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP " +
                         "WHERE NOT EXISTS (SELECT 1 FROM sys_user_tenant WHERE user_id = ? AND tenant_id = ?)",
-                        userId, tenantId, userId, tenantId);
+                        effectiveAccountId, tenantId, effectiveAccountId, tenantId);
                     links = platformJdbcTemplate.queryForList(
                         "SELECT * FROM sys_user_tenant WHERE user_id = ? AND tenant_id = ? AND status = 'active'",
-                        userId, tenantId);
+                        effectiveAccountId, tenantId);
                 }
             } catch (Exception healEx) {
                 // 自愈失败走原有报错
@@ -212,9 +221,9 @@ public class TenantController {
             // 否则每次登录都会先弹"无权访问该租户"再成功。
             try {
                 Long platformUserCount = platformJdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM sys_platform_account WHERE account_id = ?", Long.class, userId);
+                    "SELECT COUNT(*) FROM sys_platform_account WHERE account_id = ?", Long.class, effectiveAccountId);
                 if (platformUserCount == null || platformUserCount == 0) {
-                    links = List.of(Map.of("user_id", userId, "tenant_id", tenantId,
+                    links = List.of(Map.of("user_id", effectiveAccountId, "tenant_id", tenantId,
                             "status", "active", "is_admin_in_tenant", 0));
                 }
             } catch (Exception fallbackEx) {
@@ -252,10 +261,10 @@ public class TenantController {
                             "INSERT INTO sys_user_tenant (user_id, tenant_id, is_admin_in_tenant, status, created_at, updated_at) " +
                             "SELECT ?, ?, 0, 'active', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP " +
                             "WHERE NOT EXISTS (SELECT 1 FROM sys_user_tenant WHERE user_id = ? AND tenant_id = ?)",
-                            userId, tenantId, userId, tenantId);
+                            effectiveAccountId, tenantId, effectiveAccountId, tenantId);
                         links = platformJdbcTemplate.queryForList(
                             "SELECT * FROM sys_user_tenant WHERE user_id = ? AND tenant_id = ? AND status = 'active'",
-                            userId, tenantId);
+                            effectiveAccountId, tenantId);
                         log.info("租户归属自愈: 平台库缺关联已按租户库实名补建 username={}, tenantId={}", username, tenantId);
                     }
                 }
@@ -274,8 +283,8 @@ public class TenantController {
         if (tenantUserId == null) {
             if (isSuperAdmin) {
                 // 平台超管代维历史成员关系：仅在平台超管进入时兼容旧口径
-                tenantUserId = userId;
-                log.info("平台超管进入公司使用平台账号ID(历史成员关系未记录租户内用户): userId={}, tenantId={}", userId, tenantId);
+                tenantUserId = effectiveAccountId;
+                log.info("平台超管进入公司使用平台账号ID(历史成员关系未记录租户内用户): userId={}, tenantId={}", effectiveAccountId, tenantId);
             } else {
                 return Result.error("该账号未登记公司内员工账号，无法进入；请联系管理员修复账号映射");
             }
@@ -283,9 +292,9 @@ public class TenantController {
         // 更新最后登录时间
         platformJdbcTemplate.update(
             "UPDATE sys_user_tenant SET last_login_time = CURRENT_TIMESTAMP WHERE user_id = ? AND tenant_id = ?",
-            userId, tenantId);
-        // 生成带tenantId的新token（sub=公司内用户ID）
-        String newToken = jwtUtil.generateTokenWithTenant(tenantUserId, username, tenantId);
+            effectiveAccountId, tenantId);
+        // 生成带tenantId的新token（sub=公司内用户ID；accountId=平台账号ID，供后续切换公司按账号校验）
+        String newToken = jwtUtil.generateTenantToken(tenantUserId, username, tenantId, platformAccountId);
         // 查询租户信息
         Map<String, Object> tenant = platformJdbcTemplate.queryForMap(
             "SELECT tenant_id, tenant_code, tenant_name FROM sys_tenant WHERE tenant_id = ?", tenantId);
@@ -296,6 +305,48 @@ public class TenantController {
         result.put("tenantName", tenant.get("tenant_name"));
         result.put("tenantCode", tenant.get("tenant_code"));
         return Result.success(result);
+    }
+
+    /**
+     * 解析当前令牌对应的平台账号 ID（/tenant/my、/tenant/select 查成员关系时使用）：
+     * 1) 账号令牌：access 列表里的 accountId；
+     * 2) 租户令牌：accountId claim（AuthInterceptor 注入 currentAccountId）；
+     * 3) 历史租户令牌（无 accountId claim）：按当前公司 + 公司内用户 ID + 用户名反查平台账号。
+     * 返回 null 表示无法对应到平台账号（如仅存在于租户库的历史 fallback 账号）。
+     */
+    private Long resolvePlatformAccountId(HttpServletRequest request, Long currentUserId, String username) {
+        Object accessObj = request.getAttribute("currentTenantAccess");
+        if (accessObj instanceof List<?> accessList && !accessList.isEmpty()) {
+            for (Object o : accessList) {
+                if (o instanceof Map<?, ?> m) {
+                    Long aid = number(m.get("accountId"));
+                    if (aid != null) return aid;
+                }
+            }
+        }
+        Object accAttr = request.getAttribute("currentAccountId");
+        if (accAttr instanceof Number n) {
+            return n.longValue();
+        }
+        Object tidAttr = request.getAttribute("currentTokenTenantId");
+        Long currentTenantId = tidAttr instanceof Number n ? n.longValue() : null;
+        if (currentTenantId != null && currentUserId != null && username != null && !username.isBlank()) {
+            try {
+                List<Map<String, Object>> rows = platformJdbcTemplate.queryForList(
+                        "SELECT ut.user_id FROM sys_user_tenant ut " +
+                        "JOIN sys_platform_account pa ON pa.account_id = ut.user_id " +
+                        "WHERE ut.tenant_id = ? AND ut.tenant_user_id = ? AND pa.username = ? " +
+                        "ORDER BY ut.user_id LIMIT 1",
+                        currentTenantId, currentUserId, username);
+                if (!rows.isEmpty()) {
+                    Long aid = number(rows.get(0).get("user_id"));
+                    if (aid != null) return aid;
+                }
+            } catch (Exception e) {
+                log.debug("反查平台账号失败: tenantId={}, userId={}, err={}", currentTenantId, currentUserId, e.getMessage());
+            }
+        }
+        return null;
     }
 
     /**

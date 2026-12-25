@@ -677,14 +677,22 @@ const handleLogin = async () => {
         localStorage.setItem('tenantName', sel.tenantName || t0.tenantName)
         localStorage.setItem('tenantCode', sel.tenantCode || t0.tenantCode)
       } catch (e) {
-        // 选公司失败：清掉账号令牌，停在登录页重新登录（错误提示由请求拦截器统一弹出，勿重复弹）
+        // 选公司失败：清掉账号令牌，停在登录页让用户重新登录，并明确提示原因
         console.warn('单租户自动切换失败', e)
+        ElMessage.error((e && (e.message || e.msg)) || t('login.fail', '登录失败，请重新登录'))
         clearSessionStorage()
         loading.value = false
         return
       }
       let info = null
-      try { info = await userStore.fetchUserinfo() } catch (e) { console.warn('userinfo 加载失败', e); info = { username: res.username, roles: ['user'] } }
+      try { info = await userStore.fetchUserinfo() } catch (e) { console.warn('userinfo 加载失败', e) }
+      if (!info) {
+        // 权限没加载出来不能假装登录成功进工作台（会得到空菜单的坏界面）
+        ElMessage.error(t('login.userinfoFail', '加载账号权限失败，请检查网络后重新登录'))
+        clearSessionStorage()
+        loading.value = false
+        return
+      }
       syncUserLanding(info, res.username)
       // 有 token 后再刷一次系统配置（权限范围内最新值）
       // 非阻塞：不等待配置刷新完成，避免拖慢登录进入主页；失败也不影响进入系统
