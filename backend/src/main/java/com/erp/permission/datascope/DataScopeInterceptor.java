@@ -124,9 +124,7 @@ public class DataScopeInterceptor implements HandlerInterceptor {
         try {
             response.setStatus(403);
             response.setContentType("application/json;charset=UTF-8");
-            String msg = "查看".equals(actionLabel)
-                    ? "您没有查看该" + label + "的权限"
-                    : "您没有权限操作该" + label;
+            String msg = "查看".equals(actionLabel) ? "您没有权限查看" : "您没有权限操作";
             msg = msg.replace("\\", "\\\\").replace("\"", "\\\"");
             response.getWriter().write("{\"code\":403,\"message\":\"" + msg + "\",\"data\":null}");
             response.getWriter().flush();

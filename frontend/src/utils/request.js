@@ -64,7 +64,8 @@ request.interceptors.request.use(config => {
 //       界面只给业务用户能看懂、能行动的话；业务校验文案保留；同一错误不再弹两次。
 const USER_ERROR_TEXT = {
   default: '操作未成功，请稍后重试；如仍失败请联系管理员',
-  forbidden: '您没有权限执行此操作，请联系管理员',
+  forbidden: '您没有权限查看',
+  forbiddenOp: '您没有权限操作',
   notFound: '请求的数据不存在或已被删除',
   busy: '系统繁忙，操作未成功，请稍后重试；如仍失败请联系管理员',
   network: '网络连接异常，请检查网络后重试',
@@ -201,7 +202,8 @@ request.interceptors.response.use(
         }
         return Promise.reject(makeApiError(cleanErrorMessage(text), { status, raw: text }))
       }
-      return Promise.reject(makeApiError(cleanErrorMessage(rawMsg, 'forbidden'), { status, raw: rawMsg || err.message }))
+      const forbiddenKey = (err.config?.method || '').toLowerCase() === 'get' ? 'forbidden' : 'forbiddenOp'
+      return Promise.reject(makeApiError(cleanErrorMessage(rawMsg, forbiddenKey), { status, raw: rawMsg || err.message }))
     } else if (status === 404) {
       return Promise.reject(makeApiError(cleanErrorMessage(rawMsg, 'notFound'), { status, raw: rawMsg || err.message }))
     }

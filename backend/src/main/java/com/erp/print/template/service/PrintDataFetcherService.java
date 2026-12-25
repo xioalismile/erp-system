@@ -190,8 +190,7 @@ public class PrintDataFetcherService {
             String objectCode = resolvePrintObjectCode(billType);
             if (objectCode == null) return;
             if (!dataScopeGuard.canAccessRecord(req, objectCode, "VIEW", billId)) {
-                throw new com.erp.config.BusinessException(403,
-                        "您没有打印该" + dataScopeObjectRegistry.labelOf(objectCode) + "的权限");
+                throw new com.erp.config.BusinessException(403, "您没有权限查看");
             }
         } catch (com.erp.config.BusinessException e) {
             throw e;
