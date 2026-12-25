@@ -95,13 +95,23 @@ app.config.errorHandler = (err, instance, info) => {
   } catch (_) {}
 }
 
-// ---- 接口错误全局兜底：调用方没有 catch 的接口错误，用一个用户可读提示兜一次（已清洗，不暴露技术细节）----
+// ---- 接口错误全局兜底：调用方没有 catch 的接口错误，用一条用户可读提示兜底一次 ----
+// 并发接口同时失败（如未选公司/登录过期）时：拦截器已统一提示或已触发跳转的错误静默跳过，
+// 同一文案 3 秒内只弹一次，避免满屏重复提示。
+let lastApiToastMsg = ''
+let lastApiToastAt = 0
 window.addEventListener('unhandledrejection', (event) => {
   const reason = event && event.reason
   if (!reason || !reason.__apiError) return
   try { event.preventDefault() } catch (_) {}
+  if (reason.silent || window.__erpAuthRedirecting) return
   try {
-    ElMessage({ type: 'error', message: reason.message || tt('操作未成功，请稍后重试；如仍失败请联系管理员'), duration: 4000, showClose: true })
+    const message = reason.message || tt('操作未成功，请稍后重试；如仍失败请联系管理员')
+    const now = Date.now()
+    if (message === lastApiToastMsg && now - lastApiToastAt < 3000) return
+    lastApiToastMsg = message
+    lastApiToastAt = now
+    ElMessage({ type: 'error', message, duration: 4000, showClose: true })
   } catch (_) {}
 })
 

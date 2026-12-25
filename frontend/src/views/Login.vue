@@ -223,6 +223,7 @@ import api from '../api'
 import { useUserStore } from '@/stores/user'
 import { useAppConfigStore } from '@/stores/appConfig'
 import { t } from '@/i18n'
+import { clearSessionStorage } from '@/utils/authState'
 import LanguageSwitch from '@/components/LanguageSwitch.vue'
 
 const router = useRouter()
@@ -634,17 +635,25 @@ const handleLogin = async () => {
       username: form.value.username,
       password: form.value.password,
     })
+    // 新登录：清掉上一次会话残留（旧公司上下文/待选公司/旧权限/旧菜单），避免旧公司信息干扰路由与展示
+    clearSessionStorage()
     localStorage.setItem('token', res.token)
     localStorage.setItem('username', res.username)
     localStorage.setItem('realName', res.realName || res.username)
     persistRemembered()
-    const needSelect = res.requireTenantSelect === true
-      || (res.tenants && res.tenants.length > 1)
-    if (needSelect && res.tenants && res.tenants.length > 0) {
-      localStorage.setItem('pendingTenants', JSON.stringify(res.tenants))
+    const tenants = Array.isArray(res.tenants) ? res.tenants : []
+    if (tenants.length === 0) {
+      // 没有任何可进入的公司：业务接口强制要求公司上下文，不能让账号令牌进业务页
+      clearSessionStorage()
+      ElMessage.error(t('login.noTenant', '当前账号未分配公司，请联系管理员'))
+      loading.value = false
+      return
+    }
+    const needSelect = res.requireTenantSelect === true || tenants.length > 1
+    if (needSelect) {
+      localStorage.setItem('pendingTenants', JSON.stringify(tenants))
       // 选公司前只写账号级身份，不调 /auth/userinfo：此时令牌还没有公司上下文，
-      // userinfo 会触发租户级配置重装并发出租户接口请求，被租户过滤器 403「缺少租户上下文」。
-      // 选完公司在 TenantSelect.vue 里再拉 userinfo 与公司级配置。
+      // userinfo 查的是租户库（无租户会被后端 403「请先选择公司」），选完公司在 TenantSelect.vue 里再拉。
       syncUserLanding({
         roles: Array.isArray(res.roles) ? res.roles : [],
         menuIds: Array.isArray(res.menuIds) ? res.menuIds : [],
@@ -658,29 +667,21 @@ const handleLogin = async () => {
         ? { path: '/tenant-select', query: { redirect } }
         : '/tenant-select')
     } else {
-      // 单租户或后端告知无需选择：登录后直接拉取真实 userinfo 并进入主页。
-      // 为了跟多租户流程等价：同样走"切换到唯一租户"的后端路径（写 tenantId / 新 token 到 LS），
-      // 避免后续 /dashboard 权限拦截器因无 tenantId 行为异常。
-      if (res.tenants && res.tenants.length === 1) {
-        try {
-          const t0 = res.tenants[0]
-          const sel = await api.post('/tenant/select', { tenantId: t0.tenantId })
-          if (sel && sel.token) {
-            localStorage.setItem('token', sel.token)
-            localStorage.setItem('tenantId', String(sel.tenantId))
-            localStorage.setItem('tenantName', sel.tenantName || t0.tenantName)
-            localStorage.setItem('tenantCode', sel.tenantCode || t0.tenantCode)
-          }
-          localStorage.removeItem('pendingTenants')
-        } catch (e) {
-          // 【2026-10-12 不再吞错】选公司失败（如"无权访问该租户"）继续往下走只会
-          // 拿着无租户身份的 token 进系统 → 权限为空被守卫弹回登录页，
-          // 用户看到"提示登录成功却卡在登录页"（121 实锤）。
-          // 现改为：停在登录页让用户重新登录；错误提示由请求拦截器统一弹出（勿重复弹）。
-          console.warn('单租户自动切换失败', e)
-          loading.value = false
-          return
-        }
+      // 单公司：自动切到该唯一公司换租户令牌，再拉 userinfo 与公司级配置进入主页
+      try {
+        const t0 = tenants[0]
+        const sel = await api.post('/tenant/select', { tenantId: t0.tenantId })
+        if (!sel || !sel.token) throw new Error('未返回公司令牌')
+        localStorage.setItem('token', sel.token)
+        localStorage.setItem('tenantId', String(sel.tenantId))
+        localStorage.setItem('tenantName', sel.tenantName || t0.tenantName)
+        localStorage.setItem('tenantCode', sel.tenantCode || t0.tenantCode)
+      } catch (e) {
+        // 选公司失败：清掉账号令牌，停在登录页重新登录（错误提示由请求拦截器统一弹出，勿重复弹）
+        console.warn('单租户自动切换失败', e)
+        clearSessionStorage()
+        loading.value = false
+        return
       }
       let info = null
       try { info = await userStore.fetchUserinfo() } catch (e) { console.warn('userinfo 加载失败', e); info = { username: res.username, roles: ['user'] } }

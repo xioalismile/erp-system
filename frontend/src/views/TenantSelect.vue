@@ -33,6 +33,7 @@ import api from '../api'
 import { useAppConfigStore } from '@/stores/appConfig'
 import { useUserStore } from '@/stores/user'
 import { tt } from '@/i18n'
+import { authPhase, clearSessionStorage } from '@/utils/authState'
 
 const router = useRouter()
 const route = useRoute()
@@ -87,12 +88,17 @@ onMounted(() => {
     console.warn('解析待选租户失败', e)
   }
   if (!tenants.value || tenants.value.length === 0) {
-    // 没有租户可选时也支持 redirect 回跳
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
-    if (redirect && redirect.startsWith('/') && !redirect.startsWith('//')) {
-      router.replace(redirect)
+    // 没有待选公司：已有公司上下文（tenant 令牌）回工作台；否则回登录页重新登录，不能带着账号令牌进业务页
+    if (authPhase() === 'tenant') {
+      const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+      if (redirect && redirect.startsWith('/') && !redirect.startsWith('//')) {
+        router.replace(redirect)
+      } else {
+        router.replace('/dashboard')
+      }
     } else {
-      router.replace('/dashboard')
+      clearSessionStorage()
+      router.replace('/login')
     }
   }
 })

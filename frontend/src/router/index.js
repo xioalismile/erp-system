@@ -4,6 +4,7 @@ import { useTagsViewStore } from '@/stores/tagsView'
 import { isAddPagePath } from '@/utils/addPage'
 import { HIDDEN_BILL_ROUTE_PREFIXES } from '@/config/hiddenBills'
 import { tt } from '@/i18n'
+import { authPhase, readPendingTenants } from '@/utils/authState'
 
 const routes = [
   { path: '/login', component: () => import('../views/Login.vue') },
@@ -535,6 +536,9 @@ router.beforeEach((to, from, next) => {
   // ---- 白名单（匿名页）：无 token 也能直接访问 ----
   const WHITE = ['/login', '/tenant-select', '/403', '/404']
   const inWhite = WHITE.some(p => to.path === p || to.path.startsWith(p + '/'))
+  // 登录态三阶段（唯一判定见 utils/authState）：anonymous / account（未选公司）/ tenant（已选公司）
+  const phase = authPhase()
+  const pendingTenantsCount = readPendingTenants().length
 
   // ---- 入口页归一化：/index.html 这类"不对应任何真实页面"的路径，统一送回工作台 ----
   // 背景（8cloud 已实测）：部署入口 / 浏览器收藏常写成 /index.html（该服务器根路径 / 是官网宣传页），
@@ -543,21 +547,31 @@ router.beforeEach((to, from, next) => {
   // （用户实报：登录后提示 403，点「返回工作台」才恢复正常）。
   // 现归一：未匹配到任何路由 = 不是系统里的页面 → 有登录态回工作台，未登录回登录页。
   if (!to.matched.length) {
-    next(token ? '/dashboard' : '/login')
+    if (phase === 'anonymous') next('/login')
+    else if (phase === 'tenant') next('/dashboard')
+    else next(pendingTenantsCount > 0 ? '/tenant-select' : '/login')
     return
   }
 
-  // ---- 分支 1：有 token 还访问登录/租户选择页 → 直接跳工作台（金蝶/用友标准行为） ----
-  // 例外：登录/切换公司流程写入了待选租户（pendingTenants）时放行租户选择页，
-  // 否则 tenant-select 永远进不去，选租户后的 /auth/userinfo 权限同步永远不会执行
+  // ---- 分支 1：有 token 访问登录/租户选择页 ----
+  // 阶段规则：已选公司（tenant）→ 回工作台；未选公司（account）→ 必须停在/去选公司页，找不到公司回登录页重新登录。
   if (token && (to.path === '/login' || to.path === '/tenant-select')) {
     if (to.path === '/tenant-select') {
-      try {
-        const pending = JSON.parse(localStorage.getItem('pendingTenants') || '[]')
-        if (Array.isArray(pending) && pending.length > 0) { next(); return }
-      } catch (_) {}
+      // 切换公司（旧租户令牌 + pendingTenants）或登录后选公司（账号令牌 + pendingTenants）都放行
+      if (pendingTenantsCount > 0) { next(); return }
+      next(phase === 'tenant' ? '/dashboard' : '/login')
+      return
     }
-    next('/dashboard')
+    // /login
+    if (phase === 'tenant') { next('/dashboard'); return }
+    if (pendingTenantsCount > 0) { next('/tenant-select'); return }
+    // 账号令牌但没有待选公司：留在登录页允许重新登录，绝不能送进业务页
+    next()
+    return
+  }
+  // 匿名访问选公司页：没有登录态无从选公司，直接去登录页（避免选公司页闪一下再跳转）
+  if (!token && to.path === '/tenant-select') {
+    next('/login')
     return
   }
 
@@ -599,6 +613,17 @@ router.beforeEach((to, from, next) => {
       next('/dashboard')
       return
     }
+  }
+  // ---- 租户上下文拦截：未选公司（account 阶段）一律先选公司，不能进入任何业务页 ----
+  // 否则工作台等页面一挂载就并发请求租户库接口，全部 403「请先选择公司后再继续操作」。
+  if (token && phase !== 'tenant' && to.path !== '/403' && to.path !== '/404') {
+    if (pendingTenantsCount > 0) {
+      const redirectable = to.fullPath && to.fullPath !== '/dashboard' && to.path !== '/'
+      next(redirectable ? { path: '/tenant-select', query: { redirect: to.fullPath } } : '/tenant-select')
+    } else {
+      next('/login')
+    }
+    return
   }
   // 权限拦截：使用 menuRoutePaths 控制访问（基于版本+角色的双重检查）
   if (token) {

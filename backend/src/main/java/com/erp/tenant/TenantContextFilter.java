@@ -64,7 +64,7 @@ public class TenantContextFilter implements Filter {
             if (requiresTenantContext(httpRequest) && hasBearerToken(httpRequest)
                     && TenantContextHolder.getTenantDbName() == null) {
                 if (Boolean.TRUE.equals(httpRequest.getAttribute(TenantContextResolver.LOGIN_INVALID_ATTR))) {
-                    writeFailure((HttpServletResponse) response, HttpServletResponse.SC_UNAUTHORIZED,
+                    writeFailure((HttpServletResponse) response, HttpServletResponse.SC_UNAUTHORIZED, "LOGIN_INVALID",
                             translateForRequest("登录已过期或未登录，请重新登录", httpRequest));
                 } else {
                     writeTenantRequired((HttpServletResponse) response, httpRequest);
@@ -92,6 +92,7 @@ public class TenantContextFilter implements Filter {
                 || path.startsWith("/api/public/")
                 || path.startsWith("/api/license")
                 || path.startsWith("/api/sys-config/public")
+                || path.startsWith("/api/system/i18n/package")
                 || path.startsWith("/api/system/build-info")
                 || path.startsWith("/api/kai-standalone/")
                 || path.startsWith("/api/admin/");
@@ -106,14 +107,25 @@ public class TenantContextFilter implements Filter {
         return path != null && path.startsWith("/api/") && !isTenantContextExempt(path);
     }
 
+    /**
+     * 免租户上下文入口（与 AuthInterceptor 的公开/账号级接口口径对齐）：
+     * - 登录/退出/微信登录：本来就没有公司身份（账号级）；
+     * - /api/tenant/**：查我的公司列表、选公司；
+     * - /api/admin/**、/api/license、公开配置、语言包、构建信息、小楷独立版：平台级/公开只读；
+     * 其余 /api/auth/userinfo、/api/auth/perm-version 及全部业务接口都必须有公司上下文
+     * （userinfo 查的是租户库角色/菜单，无租户时会落到默认库串数据）。
+     */
     private boolean isTenantContextExempt(String path) {
-        return path.startsWith("/api/auth/")
+        return path.startsWith("/api/auth/login")
+                || path.startsWith("/api/auth/wx-login")
+                || path.startsWith("/api/auth/logout")
                 || path.startsWith("/api/tenant/")
                 || path.startsWith("/api/admin/")
                 || path.startsWith("/api/public/")
                 || path.startsWith("/api/ai/public")
                 || path.startsWith("/api/license")
                 || path.startsWith("/api/sys-config/public")
+                || path.startsWith("/api/system/i18n/package")
                 || path.startsWith("/api/system/build-info")
                 || path.startsWith("/api/kai-standalone/");
     }
@@ -124,19 +136,21 @@ public class TenantContextFilter implements Filter {
     }
 
     private void writeTenantRequired(HttpServletResponse response, HttpServletRequest request) throws IOException {
-        writeFailure(response, HttpServletResponse.SC_FORBIDDEN, translateForRequest("请先选择公司后再继续操作", request));
+        writeFailure(response, HttpServletResponse.SC_FORBIDDEN, "TENANT_REQUIRED",
+                translateForRequest("请先选择公司后再继续操作", request));
     }
 
     private void writeExpired(HttpServletResponse response, HttpServletRequest request) throws IOException {
-        writeFailure(response, HttpServletResponse.SC_FORBIDDEN, translateForRequest("您所在的公司已到期，请联系管理员续费", request));
+        writeFailure(response, HttpServletResponse.SC_FORBIDDEN, "TENANT_EXPIRED",
+                translateForRequest("您所在的公司已到期，请联系管理员续费", request));
     }
 
-    private void writeFailure(HttpServletResponse response, int status, String message) throws IOException {
+    private void writeFailure(HttpServletResponse response, int status, String reason, String message) throws IOException {
         String out = message == null ? "" : message.replace("\\", "\\\\").replace("\"", "\\\"");
         response.setStatus(status);
         response.setContentType("application/json;charset=UTF-8");
         response.setCharacterEncoding("UTF-8");
-        response.getWriter().write("{\"code\":" + status + ",\"message\":\"" + out + "\",\"data\":null}");
+        response.getWriter().write("{\"code\":" + status + ",\"reason\":\"" + reason + "\",\"message\":\"" + out + "\",\"data\":null}");
     }
 
     /** Filter 阶段尚未经过 LangInterceptor，按请求头临时建立语言上下文后翻译 */
