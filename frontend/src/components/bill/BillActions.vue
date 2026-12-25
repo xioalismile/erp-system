@@ -54,7 +54,7 @@
 <script>
 import {
   canSave, canSubmit, canApprove, canReject, canReverseApprove,
-  canClose, canReopen, canVoid, canUnvoid, canDelete
+  canClose, canReopen, canVoid, canUnvoid, canDelete, isPending
 } from '@/utils/bill-status'
 import { isApprovalGloballyEnabled, isBillApprovalEnabled } from '@/utils/approval-gate'
 // 按钮权限码（2026-09-19）：按 billType 推导「设置中心按钮权限」同源码，空串=不判定
@@ -282,7 +282,7 @@ export default {
         { key: 'withdraw', label: tt('撤回'), type: 'warning', plain: true, isVisible: v.canWithdraw, emit: 'withdraw', perm: this.permCode('withdraw') },
         { key: 'approve', label: tt('审核'), type: 'success', isVisible: v.canApprove, emit: 'approve', perm: this.permCode('approve') },
         { key: 'reject', label: tt('驳回'), type: 'warning', isVisible: v.canReject, emit: 'reject', perm: this.permCode('reject') },
-        { key: 'reverseApprove', label: tt('撤回'), type: 'warning', plain: true, isVisible: v.canReverseApprove, emit: 'reverseApprove', perm: this.permCode('reverseApprove') },
+        { key: 'reverseApprove', label: tt('重置草稿'), type: 'warning', plain: true, isVisible: v.canReverseApprove, emit: 'reverseApprove', perm: this.permCode('reverseApprove') },
         { key: 'close', label: tt('结案'), type: 'info', plain: true, isVisible: v.canClose, emit: 'close', perm: this.permCode('close') },
         { key: 'reopen', label: tt('反结案'), type: 'info', plain: true, isVisible: v.canReopen, emit: 'reopen', perm: this.permCode('reopen') },
         { key: 'void', label: tt('作废'), type: 'danger', plain: true, isVisible: v.canVoid, emit: 'void', perm: this.permCode('void') },
@@ -354,7 +354,8 @@ export default {
     async checkWithdrawable () {
       try {
         const id = this.$route && this.$route.params ? this.$route.params.id : ''
-        if (!this.billType || !id || String(this.status) !== '待审核') {
+        // 兼容历史状态别名：待审核 / 待审批 / 审批中 都算审批中
+        if (!this.billType || !id || !isPending(this.status)) {
           this.isWithdrawable = false
           this.withdrawCache = null
           return

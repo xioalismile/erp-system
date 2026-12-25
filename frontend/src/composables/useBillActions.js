@@ -59,7 +59,7 @@ export function useBillActions(opts) {
   /** 中文动作名（提示语一律用中文，禁止把 reverseApprove 这类英文动作名抛给用户） */
   const ACTION_LABELS = {
     save: '保存', submit: '提交', approve: '审核', reject: '驳回',
-    reverseApprove: '撤回', close: '结案', reopen: '反结案',
+    reverseApprove: '重置草稿', close: '结案', reopen: '反结案',
     void: '作废', unvoid: '反作废', delete: '删除'
   }
   const actionLabel = (action) => tt(ACTION_LABELS[action] || action)
@@ -146,10 +146,10 @@ export function useBillActions(opts) {
 
   async function handleReverseApprove() {
     if (!BillStatus.canReverseApprove(form.status, form.closeStatus)) {
-      ElMessage.warning(tt('不是已生效，不可撤回'))
+      ElMessage.warning(tt('不是已生效，不可重置草稿'))
       return
     }
-    await confirmThen('reverseApprove', `${tt('确认撤回？撤回后')}${tf(billLabel)}${tt('回到草稿态，可重新编辑')}`, tt('撤回成功'))
+    await confirmThen('reverseApprove', `${tt('确认重置草稿？重置草稿后')}${tf(billLabel)}${tt('回到草稿态，可重新编辑')}`, tt('重置草稿成功'))
   }
 
   async function handleClose() {
