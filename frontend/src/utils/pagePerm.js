@@ -83,6 +83,7 @@ export const BUTTON_ACTION_GROUPS = [
     key: 'flow',
     actions: [
       { code: 'submit', label: '提交' },
+      { code: 'withdraw', label: '撤回' },
       { code: 'audit', label: '审核' },
       { code: 'reject', label: '驳回' },
       { code: 'reverseApprove', label: '重置草稿' },

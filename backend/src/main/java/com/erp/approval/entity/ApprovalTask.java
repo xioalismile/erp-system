@@ -20,7 +20,7 @@ public class ApprovalTask {
     private String billType;
     private Long billId;
     private String billNo;
-    /** pending 待办 / approved 通过 / rejected 驳回 / transferred 转交 */
+    /** pending 待办 / approved 通过 / rejected 驳回 / withdrawn 提交人撤回 / transferred 转交 */
     private String taskStatus;
     private String currentApprover;
     private String assigneeIds;

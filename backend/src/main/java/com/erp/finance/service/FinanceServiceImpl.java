@@ -3833,4 +3833,37 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
             rejectReceipt(billId, rejector, comment);
         }
     }
+
+    /** 提交人撤回 → 退回草稿，审批状态记「草稿」（区别于审批人驳回） */
+    @Override
+    @Transactional
+    public void onApprovalWithdrawn(String billType, Long billId, String operator, String comment) {
+        if ("PAYMENT_VOUCHER".equals(billType)) {
+            PaymentVoucher voucher = voucherMapper.selectById(billId);
+            if (voucher == null) throw new BusinessException("付款单不存在");
+            String st = voucher.getStatus();
+            if (!"待审核".equals(st) && !"PENDING".equals(st) && !"待审批".equals(st) && !"审批中".equals(st)) {
+                throw new BusinessException("只有待审核状态可撤回，当前状态: " + st);
+            }
+            voucher.setStatus("草稿");
+            voucher.setApprovalStatus("草稿");
+            voucher.setUpdatedBy(operator);
+            voucher.setUpdatedAt(java.time.LocalDateTime.now());
+            voucherMapper.updateById(voucher);
+            log.info("付款单提交人撤回: {}, 操作人: {}", voucher.getPaymentNo(), operator);
+        } else {
+            PaymentReceipt receipt = lockReceipt(billId);
+            if (receipt == null) throw new BusinessException("收款单不存在");
+            String st = receipt.getStatus();
+            if (!"待审核".equals(st) && !"PENDING".equals(st) && !"待审批".equals(st) && !"审批中".equals(st)) {
+                throw new BusinessException("只有待审核状态可撤回，当前状态: " + st);
+            }
+            receipt.setStatus("草稿");
+            receipt.setApprovalStatus("草稿");
+            receipt.setUpdatedBy(operator);
+            receipt.setUpdatedAt(java.time.LocalDateTime.now());
+            receiptMapper.updateById(receipt);
+            log.info("收款单提交人撤回: {}, 操作人: {}", receipt.getReceiptNo(), operator);
+        }
+    }
 }

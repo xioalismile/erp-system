@@ -927,24 +927,16 @@ public class ProduceAssembleServiceImpl extends AbstractBillService<ProduceAssem
     }
 
     /**
-     * 撤销提交（待审核 → 草稿）：基类无「撤回」动作，保留本单据专用分支；
-     * 状态仍通过钩子口径写入（Integer 状态码由 BillStatusUtils 统一换算）。
+     * 提交人撤回（待审核 → 草稿）：统一委托审批引擎撤回（校验提交人、一级未处理、任务置 withdrawn、写日志/通知，回调退回草稿）。
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void revoke(Long id) {
+    public void revoke(Long id, String operator) {
         ProduceAssemble assemble = getById(id);
         if (assemble == null) {
             throw new BusinessException("组装单不存在");
         }
-        if (!BillStatusUtils.isPending(assemble.getStatus())) {
-            throw new BusinessException("只有待审批状态可撤销，当前状态: " + getStatus(assemble));
-        }
-        setStatus(assemble, "草稿");
-        setApprovalStatus(assemble, "草稿");
-        assemble.setFlowStatus("revoked");
-        updateById(assemble);
-        log.info("组装单撤销: {}", assemble.getSerialNo());
+        approvalRuntimeService.withdraw("PRODUCE_ASSEMBLE", id, operator, null);
     }
 
     @Override
