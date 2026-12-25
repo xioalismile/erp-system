@@ -441,13 +441,15 @@ foreach ($t in $feTargets) {
         if (Test-Path $prev) { Remove-Item $prev -Recurse -Force }
         $swapped = $false
         try {
-            Rename-Item -Path $t -NewName (Split-Path $prev -Leaf)
-            Rename-Item -Path $inc -NewName (Split-Path $t -Leaf)
+            # 必须 -ErrorAction Stop：目录被 nginx/杀软等占用时 Rename-Item 只是非终止错误，
+            # 不加 Stop 会跳过 catch 和文件级回退，导致新前端没换上去、健康检查版本不一致回滚。
+            Rename-Item -Path $t -NewName (Split-Path $prev -Leaf) -ErrorAction Stop
+            Rename-Item -Path $inc -NewName (Split-Path $t -Leaf) -ErrorAction Stop
             $swapped = $true
             L ('frontend swapped (rename) -> ' + $t)
         } catch {
             L ('rename swap FAILED for ' + $t + ' (' + $_.Exception.Message + ') - fallback to file-level copy')
-            if ((Test-Path $prev) -and (-not (Test-Path $t))) { Rename-Item -Path $prev -NewName (Split-Path $t -Leaf) }
+            if ((Test-Path $prev) -and (-not (Test-Path $t))) { Rename-Item -Path $prev -NewName (Split-Path $t -Leaf) -ErrorAction SilentlyContinue }
         }
         if (-not $swapped -and (Test-Path $stageFe)) {
             Get-ChildItem $stageFe -Recurse -File | ForEach-Object {
@@ -722,13 +724,13 @@ foreach ($t in $feTargets) {
     if (Test-Path $prev) {
         # instant restore: drop the swapped-in new dir, rename prev back
         try {
-            if (Test-Path $t) { Remove-Item $t -Recurse -Force }
-            Rename-Item -Path $prev -NewName (Split-Path $t -Leaf)
+            if (Test-Path $t) { Remove-Item $t -Recurse -Force -ErrorAction Stop }
+            Rename-Item -Path $prev -NewName (Split-Path $t -Leaf) -ErrorAction Stop
             $renamedBack[$t] = $true
             L ('frontend rolled back (rename) -> ' + $t)
         } catch {
             L ('rename rollback FAILED for ' + $t + ' (' + $_.Exception.Message + ') - fallback to backup file copy')
-            if ((Test-Path $prev) -and (-not (Test-Path $t))) { Rename-Item -Path $prev -NewName (Split-Path $t -Leaf) }
+            if ((Test-Path $prev) -and (-not (Test-Path $t))) { Rename-Item -Path $prev -NewName (Split-Path $t -Leaf) -ErrorAction SilentlyContinue }
         }
     }
 }
