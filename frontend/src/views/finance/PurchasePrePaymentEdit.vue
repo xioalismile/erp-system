@@ -242,11 +242,11 @@
     </el-dialog>
 
     <!-- 订单选择弹窗（占位：使用采购订单接口，若无则手动输入） -->
-    <el-dialog v-model="orderPickerVisible" :title="$tf($tt('选择采购订单'))" width="700px" @open="searchOrders">
+    <el-dialog v-model="orderPickerVisible" :title="$tf($tt('选择采购订单'))" width="700px" @open="openOrderPicker">
       <div class="muted-tip">{{ $tt("提示：从已生效的采购订单中选择关联订单") }}</div>
-      <el-input v-model="orderKeyword" :placeholder="$tt('输入订单号搜索')" clearable style="margin:10px 0;" @keyup.enter="searchOrders">
+      <el-input v-model="orderKeyword" :placeholder="$tt('输入订单号搜索')" clearable style="margin:10px 0;" @keyup.enter="searchOrdersFromFirst">
         <template #prefix><el-icon><Search /></el-icon></template>
-        <template #append><el-button v-permission="perm('query')" :icon="Search" @click="searchOrders" /></template>
+        <template #append><el-button v-permission="perm('query')" :icon="Search" @click="searchOrdersFromFirst" /></template>
       </el-input>
       <el-table :data="orderOptions" height="380" border @row-dblclick="pickOrder">
         <el-table-column prop="orderNo" :label="$tf('订单号')" width="180" />
@@ -255,6 +255,14 @@
           <template #default="{ row }">¥{{ Number(row.netAmount || 0).toFixed(2) }}</template>
         </el-table-column>
       </el-table>
+      <el-pagination
+        v-model:current-page="orderPage.current"
+        v-model:page-size="orderPage.size"
+        :total="orderPage.total"
+        layout="total, prev, pager, next"
+        style="margin-top:12px;justify-content:flex-end;display:flex;"
+        @current-change="searchOrders"
+      />
       <template #footer>
         <el-button v-permission="perm('dlgCancel')" @click="orderPickerVisible = false">{{ $tt("取消") }}</el-button>
       </template>
@@ -487,6 +495,7 @@ const employees = ref([])
 const currencies = ref([])
 const accountOptions = ref([])
 const orderOptions = ref([])
+const orderPage = reactive({ current: 1, size: 20, total: 0 })
 
 // 弹窗
 const supplierPickerVisible = ref(false)
@@ -598,13 +607,34 @@ function pickSupplier(row) {
 }
 
 // 占位：调用采购订单列表接口（/purchase/orders）
+function openOrderPicker() {
+  orderKeyword.value = ''
+  orderPage.current = 1
+  searchOrders()
+}
+
+function searchOrdersFromFirst() {
+  orderPage.current = 1
+  searchOrders()
+}
+
 async function searchOrders() {
   try {
-    const res = await api.get('/purchase/orders', { params: { current: 1, size: 50, keyword: orderKeyword.value, status: '已生效' } })
+    // 服务端分页（原先 size:50 无分页，超过 50 张静默看不到）；表头已选供应商时只查该供应商
+    const params = {
+      current: orderPage.current,
+      size: orderPage.size,
+      keyword: orderKeyword.value || undefined,
+      status: '已生效'
+    }
+    if (form.supplierId) params.supplierId = form.supplierId
+    const res = await api.get('/purchase/orders', { params })
     orderOptions.value = res.records || []
+    orderPage.total = Number(res.total || 0)
   } catch (e) {
     // 占位：若加载失败保持空列表
     orderOptions.value = []
+    orderPage.total = 0
   }
 }
 

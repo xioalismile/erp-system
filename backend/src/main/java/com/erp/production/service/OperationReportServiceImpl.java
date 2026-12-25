@@ -395,7 +395,7 @@ public class OperationReportServiceImpl extends AbstractBillService<OperationRep
     public PageResult<OperationReport> pageQuery(int current, int size, String keyword, String status,
                                                  String startDate, String endDate, String employeeId,
                                                  String sortBy, String sortOrder, String customSearch,
-                                                 java.util.Map<String, String> headerFilters) {
+                                                 java.util.Map<String, String> headerFilters, String productionOrderNo) {
         QueryWrapper<OperationReport> wrapper = new QueryWrapper<>();
         // 关键词（本页真实列 report_no / production_order_no / operation_name / employee_name）
         // —— 多列匹配统一走 applyKeywordGroup（强制成组，禁止平铺 or()：平铺会让命中第一列的行绕过状态筛选与数据权限）
@@ -403,6 +403,10 @@ public class OperationReportServiceImpl extends AbstractBillService<OperationRep
                 "report_no", "production_order_no", "operation_name", "employee_name");
         if (status != null && !status.isBlank()) {
             wrapper.eq("status", status);
+        }
+        // 工单号精确过滤（生产补料单选来源报工单用；原先前端传 workOrderNo 被后端忽略导致跨工单混列）
+        if (productionOrderNo != null && !productionOrderNo.isBlank()) {
+            wrapper.eq("production_order_no", productionOrderNo.trim());
         }
         // 日期区间（本页真实列 report_date）；员工=报工员工（本页真实列 employee_id，统一入参 employeeId）
         ListQuerySupport.applyDateRange(wrapper, "report_date", startDate, endDate);

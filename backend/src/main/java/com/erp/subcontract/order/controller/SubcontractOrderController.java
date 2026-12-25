@@ -35,6 +35,7 @@ public class SubcontractOrderController {
             @RequestParam(required = false) Integer size,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Integer status,
+            @RequestParam(required = false) String statuses,
             @RequestParam(required = false) String startDate,
             @RequestParam(required = false) String endDate,
             @RequestParam(required = false) String supplierId,
@@ -50,7 +51,7 @@ public class SubcontractOrderController {
         // 表头字段过滤（键剥掉 f_ 前缀；白名单外/空白值在 BillHeaderFilterSupport 内忽略）
         java.util.Map<String, String> headerFilters = com.erp.common.query.BillHeaderFilterSupport.extractFilters(allParams);
         return Result.success(subcontractOrderService.pageQuery(p[0], p[1], keyword, status, sortBy, sortOrder,
-                startDate, endDate, supplierId, customSearch, headerFilters));
+                startDate, endDate, supplierId, customSearch, headerFilters, statuses));
     }
 
     /** 与 GET /api/subcontract/orders 同语义的旧路径别名（保留；入参口径与主路径完全一致） */
@@ -61,6 +62,7 @@ public class SubcontractOrderController {
             @RequestParam(required = false) Integer size,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Integer status,
+            @RequestParam(required = false) String statuses,
             @RequestParam(required = false) String startDate,
             @RequestParam(required = false) String endDate,
             @RequestParam(required = false) String supplierId,
@@ -74,7 +76,7 @@ public class SubcontractOrderController {
         int[] p = com.erp.common.query.ListQuerySupport.resolvePage(current, page, size);
         java.util.Map<String, String> headerFilters = com.erp.common.query.BillHeaderFilterSupport.extractFilters(allParams);
         return Result.success(subcontractOrderService.pageQuery(p[0], p[1], keyword, status, sortBy, sortOrder,
-                startDate, endDate, supplierId, customSearch, headerFilters));
+                startDate, endDate, supplierId, customSearch, headerFilters, statuses));
     }
 
     /**

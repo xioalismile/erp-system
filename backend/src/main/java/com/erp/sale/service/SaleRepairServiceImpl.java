@@ -114,7 +114,7 @@ public class SaleRepairServiceImpl extends AbstractBillService<SaleRepairMapper,
         ListQuerySupport.applyKeywordGroup(w, keyword, "repair_no", "source_bill_no", "customer_name", "repair_result");
         ListQuerySupport.applyDateRange(w, "repair_date", startDate, endDate);
         ListQuerySupport.applyId(w, "customer_id", customerId);
-        if (scopeCtx != null) scopeCtx.applyTo(w, "created_by");
+        if (scopeCtx != null) scopeCtx.applyTo(w, null, "created_by");
         CustomFieldSearchHelper.apply(w, "sale_repair", customSearch, "repair_id");
         Page<SaleRepair> page = page(new Page<>(current, size), w);
         return PageResult.of(page.getRecords(), page.getTotal(), current, size);

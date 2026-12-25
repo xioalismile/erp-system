@@ -40,7 +40,7 @@
           :placeholder="$tt('搜索: 单号/客户/物料编码/名称/规格/备注')"
           clearable
           style="width: 380px"
-          @keyup.enter="loadAllData"
+          @keyup.enter="search"
           prefix-icon="Search"
         />
         <el-date-picker
@@ -50,7 +50,7 @@
           style="width: 160px"
           value-format="YYYY-MM-DD"
         />
-        <el-button type="primary" v-permission="perm('query')" @click="loadAllData">{{ $tt("查询") }}</el-button>
+        <el-button type="primary" v-permission="perm('query')" @click="search">{{ $tt("查询") }}</el-button>
         <el-button v-permission="perm('reset')" @click="resetSearch">{{ $tt("重置") }}</el-button>
       </div>
 
@@ -647,6 +647,11 @@ function resetSearch() {
   loadAllData()
 }
 
+function search() {
+  page.current = 1
+  loadAllData()
+}
+
 async function loadAllData() {
   const listApi = getListApi(currentSourceType.value)
   const getApi = getGetApi(currentSourceType.value)
@@ -675,7 +680,11 @@ async function loadAllData() {
         current: page.current,
         size: page.size,
         status: st,
-        keyword: keyword.value || undefined
+        keyword: keyword.value || undefined,
+        // 日期筛选（原先只收集 selected 值、从未传给接口 → 界面有日期框但筛选不生效）
+        // 单日查询按闭区间 [当日, 当日] 下推，各源单后端统一按单据日期列过滤
+        startDate: searchDate.value || undefined,
+        endDate: searchDate.value || undefined
       }
       const listRes = await listApi(params)
       const sourceRecords = listRes.records || listRes || []
@@ -693,11 +702,8 @@ async function loadAllData() {
     const allRows = []
     results.forEach(({ fullDoc, items }) => {
       const filteredItems = items.filter(it => !isMutexExcluded(it))
-      const docAllTurned = filteredItems.every(it => {
-        const qty = Number(it[qtyField.value] || 0)
-        return qty - turnedOf(it) <= 0.0001
-      })
-      if (docAllTurned) return
+      // 整单已转完的单据不再整单剔除：分页后剔除会让页内行数与服务端 total 对不上（还可能出空页）；
+      // 剩余为 0 的行由 calcRemain<=0 自动禁选并显示「已完成」标签
       // 修复：用 srcIdField 取正确的单据ID（不同单据的id字段名不同，如orderId/quoteId）
       // 之前用 fullDoc.id 是 undefined，导致多张单据的明细行 rowKey 全部为 "undefined-0"，el-table 把它们当作同一行处理
       const docId = fullDoc[srcIdField]

@@ -158,7 +158,7 @@ public class PurchasePrePaymentServiceImpl extends com.erp.common.bill.AbstractB
      * null / 空 = 行为与上一重载完全一致（老调用方零影响）。
      */
     @Override
-    public PageResult<PurchasePrePayment> pageQuery(int current, int size, String keyword, Integer status, String startDate, String endDate, String supplierId, String employeeId, com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx, String sortBy, String sortOrder, Map<String, String> headerFilters) {
+    public PageResult<PurchasePrePayment> pageQuery(int current, int size, String keyword, Integer status, String startDate, String endDate, String supplierId, String employeeId, com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx, String sortBy, String sortOrder, Map<String, String> headerFilters, Boolean onlyRemain) {
         QueryWrapper<PurchasePrePayment> wrapper = new QueryWrapper<>();
         ListQuerySupport.applyKeywordGroup(wrapper, keyword, "payment_no", "supplier_name", "order_no", "remark");
         if (status != null) {
@@ -167,6 +167,8 @@ public class PurchasePrePaymentServiceImpl extends com.erp.common.bill.AbstractB
         ListQuerySupport.applyDateRange(wrapper, "payment_date", startDate, endDate);
         ListQuerySupport.applyId(wrapper, "supplier_id", supplierId);
         ListQuerySupport.applyEmployee(wrapper, employeeId, "cashier_id");
+        // 未核销完过滤下推到 SQL：选单弹窗分页与 total 才能一致（原先前端只滤当前页 → 总数/翻页错乱）
+        if (Boolean.TRUE.equals(onlyRemain)) wrapper.gt("remain_amount", 0);
         // 表头字段过滤：f_* → 白名单翻译
         BillHeaderFilterSupport.apply(wrapper, "purchasePrePayment", headerFilters);
         if (scopeCtx != null) scopeCtx.applyTo(wrapper, null, "create_by");

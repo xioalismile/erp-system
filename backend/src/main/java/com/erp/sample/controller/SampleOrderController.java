@@ -39,6 +39,8 @@ public class SampleOrderController {
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String status,
+            @RequestParam(required = false) String startDate,
+            @RequestParam(required = false) String endDate,
             @RequestParam(required = false) String customSearch,
             jakarta.servlet.http.HttpServletRequest request,
             @RequestParam(required = false) String sortBy,
@@ -48,7 +50,7 @@ public class SampleOrderController {
         com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx = dataScopeResolver.resolve(request);
         // 表头字段过滤（键剥掉 f_ 前缀；白名单外/空白值在 BillHeaderFilterSupport 内忽略）
         java.util.Map<String, String> headerFilters = com.erp.common.query.BillHeaderFilterSupport.extractFilters(allParams);
-        return Result.success(sampleOrderService.pageQuery(current, size, keyword, status, customSearch, scopeCtx, sortBy, sortOrder, headerFilters));
+        return Result.success(sampleOrderService.pageQuery(current, size, keyword, status, startDate, endDate, customSearch, scopeCtx, sortBy, sortOrder, headerFilters));
     }
 
     /** 全量列表 */

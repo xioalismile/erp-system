@@ -35,6 +35,17 @@ public interface OperationReportService extends IService<OperationReport> {
                                                   String startDate, String endDate, String employeeId,
                                                   String sortBy, String sortOrder, String customSearch,
                                                   java.util.Map<String, String> headerFilters) {
+        return pageQuery(current, size, keyword, status, startDate, endDate, employeeId, sortBy, sortOrder, customSearch, headerFilters, null);
+    }
+
+    /**
+     * 带工单号精确过滤（productionOrderNo → production_order_no）的列表查询：
+     * 生产补料单选「来源报工单」时按当前工单筛选，服务端分页/搜索口径才正确。
+     */
+    default PageResult<OperationReport> pageQuery(int current, int size, String keyword, String status,
+                                                  String startDate, String endDate, String employeeId,
+                                                  String sortBy, String sortOrder, String customSearch,
+                                                  java.util.Map<String, String> headerFilters, String productionOrderNo) {
         return pageQuery(current, size, keyword, status, startDate, endDate, employeeId, sortBy, sortOrder);
     }
 

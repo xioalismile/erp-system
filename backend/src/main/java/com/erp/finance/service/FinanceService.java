@@ -86,9 +86,14 @@ public interface FinanceService extends IService<AccountsReceivable> {
 
     /**
      * 应付账款列表
-     * @param scopeCtx 数据权限上下文（2026-09-02 统一数据权限，null=不过滤）
+     * @param supplierId  供应商维度（account_payable.supplier_id），可空
+     * @param keyword     关键词（成组匹配 应付单号/供应商名称/来源单号），可空
+     * @param unpaidOnly  true=只返回未结清（balance_amount > 0），付款单核销选单用
+     * @param scopeCtx    数据权限上下文（2026-09-02 统一数据权限，null=不过滤）
      */
-    PageResult<AccountsPayable> pageAp(int current, int size, String supplierName, String status, String apNo, com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx);
+    PageResult<AccountsPayable> pageAp(int current, int size, String supplierName, String status, String apNo,
+                                       String supplierId, String keyword, Boolean unpaidOnly,
+                                       com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx);
 
     /**
      * 获取应付详情
@@ -138,6 +143,17 @@ public interface FinanceService extends IService<AccountsReceivable> {
      * 用途：销售出库单、销售发票没有「已收金额」列，选单弹窗的已收/未收必须按核销明细反算。
      */
     List<Map<String, Object>> getWriteoffReceivedBySource(String sourceTypes);
+
+    /**
+     * 收款单「选择来源单」候选（服务端分页，统一 汇总/明细 两种模式）。
+     * mode=bill 返回未收完来源单头；mode=line 返回拍平后的未收明细行（售后维修单整单一行「维修服务费」）。
+     * sourceType 为空/「全部」= 销售订单/销售出库单/销售发票/售后维修单合并；keyword 匹配单号/客户/物料编码/
+     * 物料名称/规格；customerId 按客户过滤（表头已选客户时传）。候选口径：订单取行级 received_amount，
+     * 出库单/发票按已生效收款单核销明细反算，维修单排除存在未作废收款单的来源单。
+     */
+    PageResult<Map<String, Object>> pageReceiptSourceCandidates(String mode, String sourceType, String keyword,
+                                                                 String customerId, int current, int size,
+                                                                 com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx);
 
     /**
      * 某来源单类型下「存在未作废收款单」的来源单号集合。

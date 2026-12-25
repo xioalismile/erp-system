@@ -145,6 +145,23 @@
         <el-button v-permission="perm('addRow')" size="small" type="primary" @click="addAllocation" :disabled="!isDraft">
           <el-icon><Plus /></el-icon>{{ $tt('新增分摊行') }} </el-button>
       </template>
+      <template #cell-orderNo="{ row }">
+        <PagedBillPicker
+          v-if="row.orderTypeLabel"
+          :display-text="row.orderNo || ''"
+          :placeholder="$tt('选择单号')"
+          :title="$tt(allocationPickerCfg(row).title)"
+          :search-placeholder="$tt(allocationPickerCfg(row).search)"
+          :fetch="(params) => fetchAllocationOrders(row, params)"
+          :columns="allocationPickerCfg(row).columns"
+          :row-key-prop="allocationPickerCfg(row).rowKeyProp"
+          clearable
+          size="small"
+          :disabled="!isDraft"
+          @pick="(picked) => onAllocationOrderPicked(row, picked)"
+          @clear="() => onAllocationOrderCleared(row)"
+        />
+      </template>
       <template #cell-remark="{ row }">
         <el-input v-model="row.remark" size="small" :disabled="!isDraft" :placeholder="$tt('说明')" />
       </template>
@@ -249,6 +266,7 @@ import { listPurchaseInbound } from '@/api/purchase/inbound'
 import { listSaleReturn } from '@/api/sale/saleReturn'
 import request from '@/utils/request'
 import FileUploader from '@/components/FileUploader.vue'
+import PagedBillPicker from '@/components/PagedBillPicker.vue'
 import ApprovalFlowTimeline from '@/components/bill/ApprovalFlowTimeline.vue'
 // 明细通用组件（卡片折叠/列设置/动态列/汇总 全站共用一套）
 import BillItemsTable from '@/components/bill/BillItemsTable.vue'
@@ -340,8 +358,7 @@ const expenseLineColumns = [
 const allocationColumns = [
   { prop: 'orderTypeLabel', label: '分摊对象类型', width: 160, editor: 'select', placeholder: '选择类型', clearable: false,
     options: orderTypeOptions, change: (row) => onOrderTypeChange(row) },
-  { prop: 'orderNo', label: '分摊对象', minWidth: 240, editor: 'select', placeholder: '选择单号',
-    optionsFn: (row) => getOrdersByType(row.orderTypeLabel), change: (row) => onOrderSelect(row) },
+  { prop: 'orderNo', label: '分摊对象', minWidth: 240 },
   { prop: 'expenseType', label: '费用类型', width: 140, editor: 'select', placeholder: '费用类型', clearable: false,
     options: expenseTypeOptions.map(t => ({ value: t, label: t })) },
   { prop: 'allocationBase', label: '分摊基数', width: 120, editor: 'number', precision: 2, change: (row) => recalcRatio(row) },
@@ -350,12 +367,86 @@ const allocationColumns = [
   { prop: 'remark', label: '备注', minWidth: 120 }
 ]
 
-// 关联订单下拉数据
-const saleOrders = ref([])
-const purchaseOrders = ref([])
-const productionReceipts = ref([])
-const purchaseInbounds = ref([])
-const saleReturns = ref([])
+// 分摊对象选单配置：服务端分页 + 搜索（原为 5 类来源各拉 100 条塞下拉，超 100 张静默截断）
+const ALLOCATION_SOURCES = {
+  PRODUCTION_RECEIPT: {
+    title: '选择生产入库单',
+    search: '输入入库单号搜索',
+    rowKeyProp: 'receiptId',
+    noField: 'receiptNo',
+    fetch: params => listProductionReceipt(params),
+    columns: [
+      { prop: 'receiptNo', label: '入库单号', width: 170 },
+      { prop: 'receiptDate', label: '入库日期', width: 110 },
+      { prop: 'totalAmount', label: '金额', width: 110, align: 'right', format: r => `¥${Number(r.totalAmount || 0).toFixed(2)}` },
+      { prop: 'status', label: '状态', width: 90 }
+    ]
+  },
+  PURCHASE_INBOUND: {
+    title: '选择采购入库单',
+    search: '输入入库单号搜索',
+    rowKeyProp: 'receiptId',
+    noField: 'receiptNo',
+    fetch: params => listPurchaseInbound(params),
+    columns: [
+      { prop: 'receiptNo', label: '入库单号', width: 170 },
+      { prop: 'inDate', label: '入库日期', width: 110 },
+      { prop: 'supplierName', label: '供应商', minWidth: 140 },
+      { prop: 'totalAmount', label: '金额', width: 110, align: 'right', format: r => `¥${Number(r.totalAmount || 0).toFixed(2)}` },
+      { prop: 'status', label: '状态', width: 90 }
+    ]
+  },
+  SALE_RETURN: {
+    title: '选择销售退货单',
+    search: '输入退货单号搜索',
+    rowKeyProp: 'returnId',
+    noField: 'returnNo',
+    fetch: params => listSaleReturn(params),
+    columns: [
+      { prop: 'returnNo', label: '退货单号', width: 170 },
+      { prop: 'returnDate', label: '退货日期', width: 110 },
+      { prop: 'customerName', label: '客户', minWidth: 140 },
+      { prop: 'totalAmount', label: '金额', width: 110, align: 'right', format: r => `¥${Number(r.totalAmount || 0).toFixed(2)}` },
+      { prop: 'status', label: '状态', width: 90 }
+    ]
+  },
+  SALE_ORDER: {
+    title: '选择销售订单',
+    search: '输入订单号 / 客户名称搜索',
+    rowKeyProp: 'orderId',
+    noField: 'orderNo',
+    fetch: params => listSaleOrder(params),
+    columns: [
+      { prop: 'orderNo', label: '订单号', width: 170 },
+      { prop: 'orderDate', label: '订单日期', width: 110 },
+      { prop: 'customerName', label: '客户', minWidth: 140 },
+      { prop: 'totalAmount', label: '金额', width: 110, align: 'right', format: r => `¥${Number(r.totalAmount || 0).toFixed(2)}` },
+      { prop: 'status', label: '状态', width: 90 }
+    ]
+  },
+  PURCHASE_ORDER: {
+    title: '选择采购订单',
+    search: '输入订单号 / 供应商名称搜索',
+    rowKeyProp: 'orderId',
+    noField: 'orderNo',
+    fetch: params => request.get('/purchase/orders', { params }),
+    columns: [
+      { prop: 'orderNo', label: '订单号', width: 170 },
+      { prop: 'orderDate', label: '订单日期', width: 110 },
+      { prop: 'supplierName', label: '供应商', minWidth: 140 },
+      { prop: 'totalAmount', label: '金额', width: 110, align: 'right', format: r => `¥${Number(r.totalAmount || 0).toFixed(2)}` },
+      { prop: 'status', label: '状态', width: 90 }
+    ]
+  }
+}
+
+function allocationPickerCfg (row) {
+  return ALLOCATION_SOURCES[row.orderTypeLabel] || ALLOCATION_SOURCES.SALE_ORDER
+}
+
+function fetchAllocationOrders (row, params) {
+  return allocationPickerCfg(row).fetch(params)
+}
 
 const form = reactive({
   id: null,
@@ -419,33 +510,6 @@ const allocSummaryItems = computed(() => [
   { label: '分摊合计：', value: `¥${allocTotal.value.toFixed(2)}`, total: true }
 ])
 
-// 获取某类型的订单列表
-const getOrdersByType = (type) => {
-  const list = []
-  if (type === 'PRODUCTION_RECEIPT') {
-    productionReceipts.value.forEach(r => {
-      list.push({ value: r.receiptNo, label: `${r.receiptNo} | 生产入库 | ¥${Number(r.totalAmount || 0).toFixed(2)}`, data: r })
-    })
-  } else if (type === 'PURCHASE_INBOUND') {
-    purchaseInbounds.value.forEach(i => {
-      list.push({ value: i.receiptNo, label: `${i.receiptNo} | 采购入库 | ¥${Number(i.totalAmount || 0).toFixed(2)}`, data: i })
-    })
-  } else if (type === 'SALE_RETURN') {
-    saleReturns.value.forEach(r => {
-      list.push({ value: r.returnNo, label: `${r.returnNo} | 销售退货 | ¥${Number(r.totalAmount || 0).toFixed(2)}`, data: r })
-    })
-  } else if (type === 'SALE_ORDER') {
-    saleOrders.value.forEach(o => {
-      list.push({ value: o.orderNo, label: `${o.orderNo} | ${o.customerName} | ¥${o.totalAmount}`, data: o })
-    })
-  } else if (type === 'PURCHASE_ORDER') {
-    purchaseOrders.value.forEach(o => {
-      list.push({ value: o.orderNo, label: `${o.orderNo} | ${o.supplierName} | ¥${o.totalAmount}`, data: o })
-    })
-  }
-  return list
-}
-
 // 分摊对象类型改变时清空已选单号
 const onOrderTypeChange = (row) => {
   row.orderNo = ''
@@ -453,23 +517,25 @@ const onOrderTypeChange = (row) => {
   row.allocationBase = 0
 }
 
-// 选择分摊对象后自动填充分摊基数
-const onOrderSelect = (row) => {
-  if (!row.orderNo) return
-  const orders = getOrdersByType(row.orderTypeLabel)
-  const found = orders.find(o => o.value === row.orderNo)
-  if (found) {
-    const d = found.data
-    row.orderId = d.orderId || d.receiptId || d.returnId || null
-    // 根据分摊方式自动填充分摊基数
-    if (form.allocationMethod === '按数量分摊') {
-      row.allocationBase = d.quantity || d.totalQuantity || 0
-    } else if (form.allocationMethod === '按金额分摊') {
-      row.allocationBase = d.totalAmount || d.amount || 0
-    } else {
-      row.allocationBase = 0
-    }
+// 选择分摊对象后自动填充分摊基数（单选单弹窗回填行）
+function onAllocationOrderPicked (row, picked) {
+  const cfg = allocationPickerCfg(row)
+  row.orderNo = picked[cfg.noField] || ''
+  row.orderId = picked.orderId || picked.receiptId || picked.returnId || null
+  // 根据分摊方式自动填充分摊基数
+  if (form.allocationMethod === '按数量分摊') {
+    row.allocationBase = picked.quantity || picked.totalQuantity || 0
+  } else if (form.allocationMethod === '按金额分摊') {
+    row.allocationBase = picked.totalAmount || picked.amount || 0
+  } else {
+    row.allocationBase = 0
   }
+}
+
+function onAllocationOrderCleared (row) {
+  row.orderNo = ''
+  row.orderId = null
+  row.allocationBase = 0
 }
 
 // 重新计算分摊比例（基数变化时）
@@ -558,41 +624,6 @@ const autoAllocate = () => {
 
   calcAllocTotal()
   ElMessage.success(tt('自动分摊完成'))
-}
-
-async function loadOrders() {
-  // 每个API独立调用，互不阻塞，任一失败不影响其他
-  const safeFetch = async (fn, label) => {
-    try {
-      const res = await fn()
-      return res.records || res || []
-    } catch (e) {
-      console.warn(`[${label}] 加载失败:`, e.message || e)
-      return []
-    }
-  }
-
-  saleOrders.value = await safeFetch(
-    () => listSaleOrder({ current: 1, size: 100 }),
-    '销售订单'
-  )
-  // 采购订单直接用后端分页接口
-  purchaseOrders.value = await safeFetch(
-    () => request.get('/purchase/orders', { params: { current: 1, size: 100 } }).catch(() => []),
-    '采购订单'
-  )
-  productionReceipts.value = await safeFetch(
-    () => listProductionReceipt({ current: 1, size: 100 }),
-    '生产入库'
-  )
-  purchaseInbounds.value = await safeFetch(
-    () => listPurchaseInbound({ current: 1, size: 100 }),
-    '采购入库'
-  )
-  saleReturns.value = await safeFetch(
-    () => listSaleReturn({ current: 1, size: 100 }),
-    '销售退货'
-  )
 }
 
 async function handleSave() {
@@ -808,7 +839,6 @@ useFieldRequiredMark('operation_expense', '.operation-expense-edit')
 
 onMounted(async () => {
   loadCollapsed()
-  await loadOrders()
   const copied = await applyCopy()
   if (!copied) {
     await loadDetail()
