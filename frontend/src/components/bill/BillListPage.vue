@@ -988,11 +988,25 @@ const BILL_SELF_ID_FIELDS = [
 const visibleBatchActions = computed(() => {
   const list = props.batchActions || []
   const base = isDetail.value ? list.filter(a => !(a && a.entity)) : list.slice()
-  // 统一审批撤回：所有接入审批的单据列表自动带「批量撤回」（页面无需逐页声明）。
-  // 权限码与编辑页 BillActions 同源；是否允许撤回（提交人本人/一级未处理/待审核）由后端审批引擎逐单判定，
-  // 被拒原话进批量结果失败清单。
-  const hasBillFlowAction = list.some(a => a && (a.key === 'submit' || a.key === 'approve'))
-  if (props.billType && hasBillFlowAction && !base.some(a => a && a.key === 'withdraw')) {
+  // 统一审批撤回：所有接入审批的单据列表自动带「批量撤回」。
+  // - 页面已声明「批量重置草稿」时：改名为「批量撤回」，待审核行改走审批引擎撤回（提交人本人+一级未处理），已生效行沿用原重置草稿入口；
+  // - 页面未声明时：追加一个只处理待审核行的批量撤回动作。
+  // 权限码与编辑页 BillActions 同源；是否允许撤回由后端审批引擎逐单判定，被拒原话进批量结果失败清单。
+  const revIdx = base.findIndex(a => a && (a.key === 'reverse' || a.key === 'reverseApprove' || /重置草稿/.test(String(a.label || ''))))
+  if (props.billType && revIdx >= 0) {
+    const orig = base[revIdx]
+    const origExec = orig.exec
+    base[revIdx] = {
+      ...orig,
+      label: tt('批量撤回'),
+      exec: (row) => (row && String(row.status) === '待审核'
+        ? withdrawApprovalBill(props.billType, defaultRowId(row), '')
+        : origExec(row)),
+      skipReason: (row) => (row && String(row.status) === '待审核'
+        ? ''
+        : (typeof orig.skipReason === 'function' ? orig.skipReason(row) : undefined))
+    }
+  } else if (props.billType && base.some(a => a && (a.key === 'submit' || a.key === 'approve')) && !base.some(a => a && a.key === 'withdraw')) {
     base.push({
       key: 'withdraw',
       label: tt('批量撤回'),

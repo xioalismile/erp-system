@@ -282,7 +282,7 @@ export default {
         { key: 'withdraw', label: tt('撤回'), type: 'warning', plain: true, isVisible: v.canWithdraw, emit: 'withdraw', perm: this.permCode('withdraw') },
         { key: 'approve', label: tt('审核'), type: 'success', isVisible: v.canApprove, emit: 'approve', perm: this.permCode('approve') },
         { key: 'reject', label: tt('驳回'), type: 'warning', isVisible: v.canReject, emit: 'reject', perm: this.permCode('reject') },
-        { key: 'reverseApprove', label: tt('重置草稿'), type: 'warning', plain: true, isVisible: v.canReverseApprove, emit: 'reverseApprove', perm: this.permCode('reverseApprove') },
+        { key: 'reverseApprove', label: tt('撤回'), type: 'warning', plain: true, isVisible: v.canReverseApprove, emit: 'reverseApprove', perm: this.permCode('reverseApprove') },
         { key: 'close', label: tt('结案'), type: 'info', plain: true, isVisible: v.canClose, emit: 'close', perm: this.permCode('close') },
         { key: 'reopen', label: tt('反结案'), type: 'info', plain: true, isVisible: v.canReopen, emit: 'reopen', perm: this.permCode('reopen') },
         { key: 'void', label: tt('作废'), type: 'danger', plain: true, isVisible: v.canVoid, emit: 'void', perm: this.permCode('void') },

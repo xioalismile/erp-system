@@ -494,10 +494,18 @@ public class ApprovalRuntimeService extends ServiceImpl<ApprovalTaskMapper, Appr
         Long roundStartTaskId;
         if (submitLog != null && submitLog.getTaskId() != null) {
             roundStartTaskId = submitLog.getTaskId();
-        } else if (tasks.size() == 1) {
-            roundStartTaskId = task.getTaskId();
         } else {
-            throw new BusinessException("无法确认本次提交的审批节点，请由当前审批人驳回");
+            // 上线前遗留的待审核任务可能没有 submit 日志（如首节点系统自动通过的老任务）：
+            // 若当前待办之前只有系统自动通过节点（或没有前置任务），视为同一轮，可撤回。
+            List<ApprovalTask> before = tasks.stream()
+                    .filter(t -> t.getTaskId() != null && t.getTaskId() < task.getTaskId())
+                    .collect(Collectors.toList());
+            boolean allAutoBefore = before.stream()
+                    .allMatch(t -> "approved".equals(t.getTaskStatus()) && isAutoApprovedTask(t));
+            if (!allAutoBefore) {
+                throw new BusinessException("无法确认本次提交的审批节点，请由当前审批人驳回");
+            }
+            roundStartTaskId = before.isEmpty() ? task.getTaskId() : before.get(0).getTaskId();
         }
         List<ApprovalTask> roundTasks = tasks.stream()
                 .filter(t -> t.getTaskId() != null && t.getTaskId() >= roundStartTaskId)
