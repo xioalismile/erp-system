@@ -998,7 +998,8 @@ const visibleBatchActions = computed(() => {
       key: 'withdraw',
       label: tt('批量撤回'),
       type: 'warning',
-      perm: billPermCode(props.billType, 'withdraw'),
+      // 已有角色普遍配置了 submit 按钮码、但不会有新增的 withdraw 码：兼容 submit 权限，避免按钮被权限指令整体移除
+      perm: [billPermCode(props.billType, 'withdraw'), billPermCode(props.billType, 'submit')].filter(Boolean),
       exec: (row) => withdrawApprovalBill(props.billType, defaultRowId(row), ''),
       skipReason: (row) => (row && !isPending(row.status)
         ? tt('当前状态：') + (row.status || '-') + tt('，不是待审核，无需撤回')
