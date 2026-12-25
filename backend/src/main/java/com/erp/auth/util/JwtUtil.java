@@ -67,10 +67,22 @@ public class JwtUtil {
     }
 
     public String generateTokenWithTenant(Long userId, String username, Long tenantId) {
-        return Jwts.builder()
+        return generateTenantToken(userId, username, tenantId, null);
+    }
+
+    /**
+     * 租户令牌：sub=公司内用户 ID（业务外键用），tenantId=当前公司；
+     * accountId=该用户所属的平台账号 ID（切换公司时按它查成员关系，防止把公司内用户 ID 误当平台账号 ID）。
+     */
+    public String generateTenantToken(Long userId, String username, Long tenantId, Long accountId) {
+        io.jsonwebtoken.JwtBuilder builder = Jwts.builder()
                 .subject(String.valueOf(userId))
                 .claim("username", username)
-                .claim("tenantId", tenantId)
+                .claim("tenantId", tenantId);
+        if (accountId != null) {
+            builder.claim("accountId", accountId);
+        }
+        return builder
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + expiration))
                 .signWith(getKey())
@@ -119,5 +131,18 @@ public class JwtUtil {
             return ((Number) tenantId).longValue();
         }
         return Long.parseLong(tenantId.toString());
+    }
+
+    /** 读租户令牌里的平台账号 ID（accountId claim）；账号令牌/历史令牌返回 null */
+    public Long parseAccountId(String token) {
+        try {
+            Claims claims = Jwts.parser().verifyWith(getKey()).build().parseSignedClaims(token).getPayload();
+            Object v = claims.get("accountId");
+            if (v == null) return null;
+            if (v instanceof Number n) return n.longValue();
+            return Long.parseLong(v.toString());
+        } catch (Exception e) {
+            return null;
+        }
     }
 }

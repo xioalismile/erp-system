@@ -221,6 +221,14 @@ public class AuthInterceptor implements HandlerInterceptor {
                 request.setAttribute("currentUsername", username);
                 // 账号令牌里的可进入公司列表（登录时按账号+密码/成员关系计算；选择公司以它为准）
                 request.setAttribute("currentTenantAccess", jwtUtil.parseAccess(token));
+                // 租户令牌携带的平台账号 ID / 当前租户 ID：切换公司时按平台账号身份查成员关系，
+                // 避免把公司内用户 ID 当成平台账号 ID（切回原公司会串成别的用户）。
+                Long tokenAccountId = jwtUtil.parseAccountId(token);
+                if (tokenAccountId != null) request.setAttribute("currentAccountId", tokenAccountId);
+                try {
+                    Long tokenTenantId = jwtUtil.parseTenantId(token);
+                    if (tokenTenantId != null) request.setAttribute("currentTokenTenantId", tokenTenantId);
+                } catch (Exception ignore) { }
                 // 【性能】鉴权上下文（角色/权限/员工/部门）改为 30 秒内存缓存。
                 // 改造前：每个 /api/** 请求都重跑 5 类查询（其中 sys_user 同一行还被查两遍），
                 // 实测单请求固定开销约 130ms、16 个并发时涨到 400ms，是"打开单据要好几秒"的根因。
