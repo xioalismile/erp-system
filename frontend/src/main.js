@@ -3,7 +3,7 @@ import './mobile-guard'
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 // 组件库从统一出口引出（JS+样式整体进"组件库缓存包"，发版不变文件名）
-import { ElementPlus, zhCn } from './vendor/elementPlus'
+import { ElementPlus, zhCn, ElMessage } from './vendor/elementPlus'
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 import App from './App.vue'
 import router from './router'
@@ -74,16 +74,13 @@ router.onError((err, to, from) => {
       }
       // 本次会话已重试过仍失败：不再 reload，直接提示用户手动强刷，避免无限刷新
       try {
-        const ElMessage = ElementPlus.ElMessage || (window.ElementPlus && window.ElementPlus.ElMessage)
-        if (ElMessage) ElMessage({ type: 'error', message: tt('页面资源加载失败，请按 Ctrl+F5 强制刷新浏览器'), duration: 6000, showClose: true })
-        else alert(tt('页面资源加载失败，请按 Ctrl+F5 强制刷新浏览器'))
+        ElMessage({ type: 'error', message: tt('页面资源加载失败，请按 Ctrl+F5 强制刷新浏览器'), duration: 6000, showClose: true })
       } catch (_) { alert(tt('页面资源加载失败，请按 Ctrl+F5 强制刷新浏览器')) }
       return
     }
-    // 非 Chunk 的错误：至少打出来，别静默白屏
+    // 非 Chunk 的错误：技术细节只进控制台，界面给通用可行动提示
     try {
-      const ElMessage = ElementPlus.ElMessage || (window.ElementPlus && window.ElementPlus.ElMessage)
-      if (ElMessage) ElMessage({ type: 'error', message: tt('页面加载异常：') + (msg || tt('未知错误')), duration: 5000, showClose: true })
+      ElMessage({ type: 'error', message: tt('页面加载异常，请刷新页面后重试；如仍失败请联系管理员'), duration: 5000, showClose: true })
     } catch (_) {}
   } catch (_) {}
 })
@@ -93,10 +90,19 @@ router.onError((err, to, from) => {
 app.config.errorHandler = (err, instance, info) => {
   try { console.error('[app.errorHandler]', err, info) } catch (_) {}
   try {
-    const ElMessage = ElementPlus.ElMessage || (window.ElementPlus && window.ElementPlus.ElMessage)
-    const msg = (err && err.message) ? err.message : String(err || tt('页面渲染异常'))
-    if (ElMessage) ElMessage({ type: 'warning', message: tt('页面提示：') + msg, duration: 4000, showClose: true })
+    // 组件异常原文只进控制台，不给业务用户展示
+    ElMessage({ type: 'warning', message: tt('页面出现异常，请刷新页面后重试；如仍失败请联系管理员'), duration: 4000, showClose: true })
   } catch (_) {}
 }
+
+// ---- 接口错误全局兜底：调用方没有 catch 的接口错误，用一个用户可读提示兜一次（已清洗，不暴露技术细节）----
+window.addEventListener('unhandledrejection', (event) => {
+  const reason = event && event.reason
+  if (!reason || !reason.__apiError) return
+  try { event.preventDefault() } catch (_) {}
+  try {
+    ElMessage({ type: 'error', message: reason.message || tt('操作未成功，请稍后重试；如仍失败请联系管理员'), duration: 4000, showClose: true })
+  } catch (_) {}
+})
 
 app.mount('#app')

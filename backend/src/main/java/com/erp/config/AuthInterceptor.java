@@ -212,7 +212,7 @@ public class AuthInterceptor implements HandlerInterceptor {
                 String scope = jwtUtil.parseScope(token);
                 if ("kai-standalone".equals(scope)) {
                     log.warn("小楷独立版 token 尝试访问主系统接口: path={}", path);
-                    writeJsonError(response, 401, "该登录凭据仅用于小楷独立版，不能访问本系统");
+                    writeJsonError(response, 401, "当前账号不能访问本系统，请使用正确的入口登录");
                     return false;
                 }
                 Long userId = jwtUtil.parseUserId(token);
@@ -248,7 +248,7 @@ public class AuthInterceptor implements HandlerInterceptor {
                             || ctx.menuPaths.contains("/admin/tenant/manage");
                     if (!(grantedCustomerAdmin && !isDeployApi)) {
                         log.warn("非授权用户尝试访问平台管理接口: path={}, username={}", path, username);
-                        writeJsonError(response, 403, "无权限执行该操作");
+                        writeJsonError(response, 403, "您没有权限访问该功能，请联系管理员");
                         return false;
                     }
                 }

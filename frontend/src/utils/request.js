@@ -59,35 +59,71 @@ request.interceptors.request.use(config => {
   return config
 })
 
-// 清理后端错误消息，去掉技术细节（PreparedStatementCallback / Java异常 / SQL源码 等）
-function cleanErrorMessage(msg) {
-  if (!msg) return tt('操作失败')
-  let cleaned = String(msg)
-  // 去掉 Spring 模板前缀，如 "PreparedStatementCallback; bad SQL grammar [SELECT ...]"
-  cleaned = cleaned.replace(/^[\w\.]*Callback;\s*/i, '')
-  cleaned = cleaned.replace(/^bad\s+SQL\s+grammar\s*\[\s*/i, tt('SQL语法错误：'))
-  cleaned = cleaned.replace(/^\s*SQL\s*Syntax\s*Error\s*\(?\s*/i, tt('SQL语法错误：'))
-  cleaned = cleaned.replace(/^Data\s*Integrity\s*Violation\s*[:;]?\s*/i, tt('数据完整性错误：'))
-  // 去掉 ] 或 ) 结尾闭合
-  cleaned = cleaned.replace(/\][^\]]*$/, '').replace(/\)[^)]*$/, '')
-  // 去掉Java异常类名前缀（如 "java.sql.SQLException: ..."）
-  cleaned = cleaned.replace(/^java\.\w+\.\w+Exception:\s*/i, '')
-  cleaned = cleaned.replace(/^org\.(springframework|hibernate|mybatis)[\w\.]*Exception:\s*/i, '')
-  // 去掉 "Could not commit JPA transaction" 等框架消息
-  cleaned = cleaned.replace(/^Could not \w+.*?:\s*/i, '')
-  // 如果消息中包含堆栈行（at xxx.xxx），截取堆栈之前的部分
-  const stackIdx = cleaned.search(/\n\s*at\s/)
-  if (stackIdx > 0) cleaned = cleaned.substring(0, stackIdx).trim()
-  // 去掉 "### Cause: xxx" 前缀
-  cleaned = cleaned.replace(/^###\s*Cause\s*[:：]\s*/i, '')
-  // 如果是 SELECT/INSERT/UPDATE 开头的SQL，用更友好的话提示
-  if (/^(SELECT|INSERT|UPDATE|DELETE)\b/i.test(cleaned.trim())) {
-    cleaned = tt('数据操作失败，请联系管理员（SQL错误）')
+// ===== 用户可见错误文案归一化（2026-12-25） =====
+// 原则：技术细节（HTTP 状态码 / 异常类 / SQL / 英文原始报错 / 接口地址）只进日志与控制台，
+//       界面只给业务用户能看懂、能行动的话；业务校验文案保留；同一错误不再弹两次。
+const USER_ERROR_TEXT = {
+  default: '操作未成功，请稍后重试；如仍失败请联系管理员',
+  forbidden: '您没有权限执行此操作，请联系管理员',
+  notFound: '请求的数据不存在或已被删除',
+  busy: '系统繁忙，操作未成功，请稍后重试；如仍失败请联系管理员',
+  network: '网络连接异常，请检查网络后重试',
+  timeout: '请求超时，请稍后重试',
+  expired: '登录已过期，请重新登录'
+}
+const TECH_MARKERS = [
+  'java.', 'javax.', 'jakarta.', 'org.springframework', 'org.postgresql', 'com.erp.',
+  'SQLException', 'PSQLException', 'DataIntegrityViolationException', 'Exception:', 'ERROR:', 'Detail:',
+  'BadSqlGrammar', 'PreparedStatementCallback', 'syntax error', 'duplicate key', 'null value',
+  'violates ', 'column "', 'relation "', 'Request failed with status code', 'Network Error',
+  'timeout of', 'ECONN', 'Cannot ', 'Failed to ', '错误:', '关系 "', '字段 "', '违反', '语法错误',
+  '无数据权限', '授权范围', '缺少租户上下文'
+]
+function isCjkText(s) {
+  return /[\u4e00-\u9fff]/.test(String(s || ''))
+}
+
+/** 把后端/底层错误消息清洗为面向用户的文案；无法得到业务可读前缀时用对应场景兜底 */
+function cleanErrorMessage(msg, fallbackKey = 'default') {
+  const fallback = tt(USER_ERROR_TEXT[fallbackKey] || USER_ERROR_TEXT.default)
+  if (msg == null || msg === '') return fallback
+  let s = String(msg).trim()
+  s = s.replace(/\[[A-Z][A-Za-z0-9_$.]{1,40}\]/g, '').trim()
+  // 中文前缀 + 英文尾巴（如 "触发采集失败: Connection refused"）：只保留中文前缀
+  for (let i = s.length - 1; i >= 0; i--) {
+    const c = s[i]
+    if (c === ':' || c === '：') {
+      const tail = s.slice(i + 1).trim()
+      const head = s.slice(0, i).trim()
+      if (head.length >= 2 && isCjkText(head) && !isCjkText(tail) && /^[A-Za-z][A-Za-z0-9 _.,'()/-]{2,}$/.test(tail)) {
+        s = head
+      }
+      break
+    }
   }
-  // 限制消息长度
-  if (cleaned.length > 120) cleaned = cleaned.substring(0, 120) + '...'
-  // 后端返回的中文错误文案：语言包有整句译文时显示英文，未收录则保持原文
-  return tt(cleaned) || tt('操作失败')
+  let cut = -1
+  for (const m of TECH_MARKERS) {
+    const i = s.indexOf(m)
+    if (i >= 0 && (cut < 0 || i < cut)) cut = i
+  }
+  if (cut >= 0) {
+    const head = s.slice(0, cut).replace(/[（(：:;；,，\-\s]+$/g, '').trim()
+    if (head.length >= 2 && isCjkText(head)) return tt(head + '，请稍后重试')
+    return fallback
+  }
+  if (!isCjkText(s)) return fallback
+  if (s.length > 120) s = s.slice(0, 120) + '...'
+  return tt(s)
+}
+
+/** 统一抛出对象：e.message 永远是给用户看的中文，原始信息只在 rawMessage/控制台 */
+function makeApiError(message, meta = {}) {
+  const e = new Error(message || tt(USER_ERROR_TEXT.default))
+  e.__apiError = true
+  if (meta.status != null) e.status = meta.status
+  if (meta.code != null) e.code = meta.code
+  if (meta.raw != null) e.rawMessage = meta.raw
+  return e
 }
 
 // 响应拦截：统一处理Result<T>和错误码
@@ -100,12 +136,7 @@ request.interceptors.response.use(
       return data.text().then(text => {
         try {
           const json = JSON.parse(text)
-          const method = res.config?.method?.toLowerCase()
-          if (method === 'get') {
-            return Promise.reject(new Error(json.message || tt('操作失败')))
-          }
-          ElMessage.error(cleanErrorMessage(json.message))
-          return Promise.reject(new Error(json.message || tt('操作失败')))
+          return Promise.reject(makeApiError(cleanErrorMessage(json.message), { raw: json.message }))
         } catch {
           return data
         }
@@ -127,74 +158,61 @@ request.interceptors.response.use(
         }
         return data.data
       }
-      const method = res.config?.method?.toLowerCase()
-      // GET 请求：静默 reject 不弹窗（空系统下无数据是正常场景）
-      if (method === 'get') {
-        return Promise.reject(new Error(data.message || tt('操作失败')))
-      }
-      ElMessage.error(cleanErrorMessage(data.message))
-      return Promise.reject(new Error(data.message || tt('操作失败')))
+      // 统一交给调用方 catch 或全局未处理兜底弹一次：这里只抛已清洗的用户文案，避免同一错误弹两次
+      return Promise.reject(makeApiError(cleanErrorMessage(data.message), { code: data.code, raw: data.message }))
     }
     return data
   },
   err => {
-    if (err.response?.status === 401) {
-      localStorage.removeItem('token')
-      localStorage.removeItem('username')
-      localStorage.removeItem('permissions')
-      window.location.href = '/login'
-    } else if (err.response?.status === 404) {
-      const method = err.config?.method?.toLowerCase()
-      // GET 请求 404 静默（空系统下无数据是正常场景）
-      if (method === 'get') {
-        return Promise.reject(err)
+    const status = err.response?.status
+    const rawMsg = err.response?.data?.message || err.response?.data?.error
+    // 技术细节只进控制台，便于开发排查；界面不显示
+    if (import.meta.env.DEV) {
+      console.warn(`[API ${status || 'ERR'}] ${err.config?.method || ''} ${err.config?.url || ''} - ${rawMsg || err.message}`)
+    }
+    if (status === 401) {
+      // 旧请求晚到的 401 不能清掉用户刚切换或重新登录后的会话。
+      const current = localStorage.getItem('token')
+      const sent = err.config?.headers?.Authorization ?? err.config?.headers?.authorization
+      if (sent && sent !== 'Bearer ' + current) {
+        return Promise.reject(makeApiError(tt(USER_ERROR_TEXT.expired), { status, raw: rawMsg || err.message }))
       }
-      // 非GET请求 404 弹窗（保存/更新时资源不存在是异常）
-      const msg = err.response?.data?.message || tt('请求的数据不存在')
-      ElMessage.error(cleanErrorMessage(msg))
-      return Promise.reject(err)
-    } else if (err.response?.status === 403) {
-      // 403 优先展示后端中文引导（如「无权限执行该操作：请在【设置中心→角色权限设置→按钮权限】…」），
-      // 拿不到后端文案才退化为通用提示
-      const m = err.response?.data?.message
-      // 客户到期（2026-11-09）：清登录态并退回登录页，避免停留在旧界面继续点。
-      // 页面通常并发多个请求，用一次性标记防止重复提示、重复跳转。
-      if (m && String(m).indexOf('该客户已到期') >= 0) {
+      if (current && sent) {
+        try { sessionStorage.setItem('erp.loginExpired', '1') } catch (_) {}
+      }
+      for (const key of ['token', 'username', 'permissions', 'menuIds', 'menuRoutePaths',
+        'userInfo', 'tenantId', 'tenantName', 'tenantCode', 'pendingTenants']) {
+        localStorage.removeItem(key)
+      }
+      if (window.location.pathname !== '/login') window.location.replace('/login')
+      return Promise.reject(makeApiError(tt(USER_ERROR_TEXT.expired), { status, raw: rawMsg || err.message }))
+    } else if (status === 403) {
+      // 公司到期：清登录态并退回登录页，避免停留在旧界面继续点（页面并发请求用一次性标记防止重复）
+      const text = rawMsg ? String(rawMsg) : ''
+      if (text.includes('已到期') && text.includes('续费')) {
         if (!window.__erpTenantExpiredHandled) {
           window.__erpTenantExpiredHandled = true
-          ElMessage.error(cleanErrorMessage(m))
+          ElMessage.error(cleanErrorMessage(text))
           ;['token', 'username', 'permissions', 'menuIds', 'menuRoutePaths', 'userInfo',
             'tenantId', 'tenantName', 'tenantCode', 'pendingTenants'].forEach((k) => {
             try { localStorage.removeItem(k) } catch (_) {}
           })
           setTimeout(() => { window.location.href = '/login' }, 800)
         }
-        return Promise.reject(err)
+        return Promise.reject(makeApiError(cleanErrorMessage(text), { status, raw: text }))
       }
-      ElMessage.error(m ? cleanErrorMessage(m) : tt('没有权限执行此操作'))
-    } else {
-      const method = err.config?.method?.toLowerCase()
-      // GET 请求不弹窗（空系统下初始化接口异常/无数据是正常场景，不打扰用户）
-      if (method === 'get') {
-        // 仅控制台输出便于开发调试，前端静默处理
-        if (import.meta.env.DEV) {
-          const url = err.config?.url || ''
-          const status = err.response?.status || 'ERR'
-          console.warn(`[GET ${status}] ${url} - ${err.message}`)
-        }
-        return Promise.reject(err)
-      }
-      // 非 GET（保存/提交/删除等写操作）：失败必须明确弹错，禁止静默（2026-10-14）
-      if (!err.response) {
-        // 无响应 = 请求未被服务器受理：跨域来源被拒（后端会回 403 "Invalid CORS request" 但浏览器因缺 CORS 头读不到）
-        // 或网络中断。此前只弹英文 "Network Error"，用户以为已保存 → 保留旧界面 = 「关了还生效」。
-        ElMessage.error(tt('保存失败：请求未被服务器受理（来源未授权或网络异常）。请刷新后重试，若反复失败请联系管理员'))
-      } else {
-        const rawMsg = err.response?.data?.message || err.response?.data?.error || err.message
-        ElMessage.error(cleanErrorMessage(rawMsg))
-      }
+      return Promise.reject(makeApiError(cleanErrorMessage(rawMsg, 'forbidden'), { status, raw: rawMsg || err.message }))
+    } else if (status === 404) {
+      return Promise.reject(makeApiError(cleanErrorMessage(rawMsg, 'notFound'), { status, raw: rawMsg || err.message }))
     }
-    return Promise.reject(err)
+    if (!err.response) {
+      const isTimeout = err.code === 'ECONNABORTED' || /timeout/i.test(err.message || '')
+      return Promise.reject(makeApiError(tt(isTimeout ? USER_ERROR_TEXT.timeout : USER_ERROR_TEXT.network), {
+        code: err.code, raw: err.message
+      }))
+    }
+    const fallbackKey = status >= 500 ? 'busy' : 'default'
+    return Promise.reject(makeApiError(cleanErrorMessage(rawMsg, fallbackKey), { status, raw: rawMsg || err.message }))
   }
 )
 

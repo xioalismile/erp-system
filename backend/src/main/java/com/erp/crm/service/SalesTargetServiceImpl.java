@@ -355,7 +355,7 @@ public class SalesTargetServiceImpl extends ServiceImpl<SalesTargetCompanyMapper
                 .eq("target_year", target.getTargetYear())
                 .eq("employee_id", target.getEmployeeId()));
         if (existing != null) {
-            throw new BusinessException("销售员 " + target.getEmployeeName() + " 在 " + target.getTargetYear() + " 年已有目标，请使用更新接口");
+            throw new BusinessException("销售员 " + target.getEmployeeName() + " 在 " + target.getTargetYear() + " 年已有目标，请直接编辑原目标");
         }
         // 校验销售员年度目标合计不能超过公司年度目标
         SalesTargetCompany company = getOne(new QueryWrapper<SalesTargetCompany>()

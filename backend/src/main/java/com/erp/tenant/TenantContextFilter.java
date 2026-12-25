@@ -63,7 +63,12 @@ public class TenantContextFilter implements Filter {
             }
             if (requiresTenantContext(httpRequest) && hasBearerToken(httpRequest)
                     && TenantContextHolder.getTenantDbName() == null) {
-                writeTenantRequired((HttpServletResponse) response, httpRequest);
+                if (Boolean.TRUE.equals(httpRequest.getAttribute(TenantContextResolver.LOGIN_INVALID_ATTR))) {
+                    writeFailure((HttpServletResponse) response, HttpServletResponse.SC_UNAUTHORIZED,
+                            translateForRequest("登录已过期或未登录，请重新登录", httpRequest));
+                } else {
+                    writeTenantRequired((HttpServletResponse) response, httpRequest);
+                }
                 return;
             }
             chain.doFilter(request, response);
@@ -119,19 +124,19 @@ public class TenantContextFilter implements Filter {
     }
 
     private void writeTenantRequired(HttpServletResponse response, HttpServletRequest request) throws IOException {
-        writeForbidden(response, translateForRequest("缺少租户上下文，请先选择公司后再操作", request));
+        writeFailure(response, HttpServletResponse.SC_FORBIDDEN, translateForRequest("请先选择公司后再继续操作", request));
     }
 
     private void writeExpired(HttpServletResponse response, HttpServletRequest request) throws IOException {
-        writeForbidden(response, translateForRequest("该客户已到期，请联系服务商续费", request));
+        writeFailure(response, HttpServletResponse.SC_FORBIDDEN, translateForRequest("您所在的公司已到期，请联系管理员续费", request));
     }
 
-    private void writeForbidden(HttpServletResponse response, String message) throws IOException {
+    private void writeFailure(HttpServletResponse response, int status, String message) throws IOException {
         String out = message == null ? "" : message.replace("\\", "\\\\").replace("\"", "\\\"");
-        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+        response.setStatus(status);
         response.setContentType("application/json;charset=UTF-8");
         response.setCharacterEncoding("UTF-8");
-        response.getWriter().write("{\"code\":403,\"message\":\"" + out + "\",\"data\":null}");
+        response.getWriter().write("{\"code\":" + status + ",\"message\":\"" + out + "\",\"data\":null}");
     }
 
     /** Filter 阶段尚未经过 LangInterceptor，按请求头临时建立语言上下文后翻译 */

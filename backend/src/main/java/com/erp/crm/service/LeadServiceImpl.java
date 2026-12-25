@@ -121,7 +121,7 @@ public class LeadServiceImpl extends ServiceImpl<LeadMapper, Lead> implements Le
         }
         // 已放弃需要原因，请使用abandon接口
         if ("已放弃".equals(status)) {
-            throw new BusinessException("放弃线索请使用abandon接口并填写原因");
+            throw new BusinessException("放弃线索请填写原因后再操作");
         }
         // 已转化/已放弃为终态，不可逆
         if ("已转化".equals(lead.getLeadStatus()) || "已放弃".equals(lead.getLeadStatus())) {
