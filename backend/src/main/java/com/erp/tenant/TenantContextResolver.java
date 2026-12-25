@@ -39,6 +39,7 @@ public class TenantContextResolver {
     private final TenantRoutingDataSource routingDataSource;
 
     /** 请求级标记：当前请求所属客户已到期（由 Filter 读取后阻断，值为 Boolean.TRUE） */
+    static final String LOGIN_INVALID_ATTR = TenantContextResolver.class.getName() + ".invalidLogin";
     public static final String TENANT_EXPIRED_ATTR = "tenantExpired";
 
     /** 无需租户上下文的路径（登录/选租户阶段本身还没有 tenantId） */
@@ -68,8 +69,14 @@ public class TenantContextResolver {
             return false;
         }
         try {
-            Long tenantId = jwtUtil.parseTenantId(header.substring(7));
-            if (tenantId == null) {
+            Long tenantId;
+            try {
+                tenantId = jwtUtil.parseTenantId(header.substring(7));
+            } catch (io.jsonwebtoken.JwtException | IllegalArgumentException invalid) {
+                // 只标记凭据解析失败。有效登录尚未选公司、租户不可用仍走原有租户拦截。
+                request.setAttribute(LOGIN_INVALID_ATTR, Boolean.TRUE);
+                return false;
+            }            if (tenantId == null) {
                 return false;
             }
             TenantContextHolder.setTenantId(tenantId);
