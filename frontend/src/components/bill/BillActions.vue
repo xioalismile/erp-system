@@ -279,7 +279,7 @@ export default {
       return [
         { key: 'save', label: tt('保存'), type: 'primary', isVisible: v.canSave, emit: 'save', perm: '', pin: true },
         { key: 'submit', label: tt('提交'), type: 'primary', plain: true, isVisible: v.canSubmit, emit: 'submit', perm: this.permCode('submit'), pin: true },
-        { key: 'withdraw', label: tt('撤回'), type: 'warning', plain: true, isVisible: v.canWithdraw, emit: 'withdraw', perm: this.permCode('withdraw') },
+        { key: 'withdraw', label: tt('撤回'), type: 'warning', plain: true, isVisible: v.canWithdraw, emit: 'withdraw', perm: [this.permCode('withdraw'), this.permCode('submit')].filter(Boolean) },
         { key: 'approve', label: tt('审核'), type: 'success', isVisible: v.canApprove, emit: 'approve', perm: this.permCode('approve') },
         { key: 'reject', label: tt('驳回'), type: 'warning', isVisible: v.canReject, emit: 'reject', perm: this.permCode('reject') },
         { key: 'reverseApprove', label: tt('重置草稿'), type: 'warning', plain: true, isVisible: v.canReverseApprove, emit: 'reverseApprove', perm: this.permCode('reverseApprove') },
