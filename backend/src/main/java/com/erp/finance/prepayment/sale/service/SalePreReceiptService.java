@@ -26,8 +26,13 @@ public interface SalePreReceiptService extends IService<SalePreReceipt> {
      * null / 空 = 行为与上一重载完全一致（老调用方零影响）。
      */
     default PageResult<SalePreReceipt> pageQuery(int current, int size, String keyword, Integer status, String startDate, String endDate, String customerId, String employeeId, com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx, String sortBy, String sortOrder, java.util.Map<String, String> headerFilters) {
-        return pageQuery(current, size, keyword, status, startDate, endDate, customerId, employeeId, scopeCtx, sortBy, sortOrder);
+        return pageQuery(current, size, keyword, status, startDate, endDate, customerId, employeeId, scopeCtx, sortBy, sortOrder, headerFilters, null);
     }
+
+    /**
+     * 同上，另加 onlyRemain：true = 只返回未核销完（remain_amount > 0）的单据（收款单预收冲抵选单服务端分页/总计口径用）。
+     */
+    PageResult<SalePreReceipt> pageQuery(int current, int size, String keyword, Integer status, String startDate, String endDate, String customerId, String employeeId, com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx, String sortBy, String sortOrder, java.util.Map<String, String> headerFilters, Boolean onlyRemain);
 
     SalePreReceipt getDetail(Long id);
 

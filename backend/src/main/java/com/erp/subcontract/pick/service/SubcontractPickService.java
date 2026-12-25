@@ -33,6 +33,14 @@ public interface SubcontractPickService extends IService<SubcontractPick> {
         return pageQuery(current, size, keyword, status, sortBy, sortOrder);
     }
 
+    /**
+     * 带日期区间（pick_date）的列表查询：选单弹窗 SourcePicker 日期筛选用；缺省时退化为不带日期。
+     */
+    default PageResult<SubcontractPick> pageQuery(int current, int size, String keyword, Integer status, String startDate, String endDate, String sortBy, String sortOrder,
+                                                  String customSearch, java.util.Map<String, String> headerFilters) {
+        return pageQuery(current, size, keyword, status, sortBy, sortOrder, customSearch, headerFilters);
+    }
+
     SubcontractPick getDetail(Long id);
 
     void submitForApproval(Long id);

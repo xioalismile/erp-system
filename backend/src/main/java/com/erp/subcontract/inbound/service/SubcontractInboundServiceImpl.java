@@ -256,6 +256,13 @@ public class SubcontractInboundServiceImpl extends AbstractBillService<Subcontra
     @Override
     public PageResult<SubcontractInbound> pageQuery(int current, int size, String keyword, Integer status, String sortBy, String sortOrder,
                                                     String customSearch, java.util.Map<String, String> headerFilters) {
+        return pageQuery(current, size, keyword, status, null, null, sortBy, sortOrder, customSearch, headerFilters);
+    }
+
+    /** 带日期区间（inbound_date）的列表查询：选单弹窗 SourcePicker 日期筛选用 */
+    @Override
+    public PageResult<SubcontractInbound> pageQuery(int current, int size, String keyword, Integer status, String startDate, String endDate, String sortBy, String sortOrder,
+                                                    String customSearch, java.util.Map<String, String> headerFilters) {
         QueryWrapper<SubcontractInbound> wrapper = new QueryWrapper<>();
         if (!SortHelper.applyToWrapper(wrapper, sortBy, sortOrder, SORTABLE_COLUMNS)) SortHelper.orderByNewest(wrapper, SubcontractInbound.class);
         if (keyword != null && !keyword.isBlank()) {
@@ -264,6 +271,7 @@ public class SubcontractInboundServiceImpl extends AbstractBillService<Subcontra
         if (status != null) {
             wrapper.eq("status", status);
         }
+        com.erp.common.query.ListQuerySupport.applyDateRange(wrapper, "inbound_date", startDate, endDate);
         // 表头字段过滤（2026-10-14 筛选条件自定义）：f_* → 白名单翻译
         BillHeaderFilterSupport.apply(wrapper, "subcontractInbound", headerFilters);
         // 数据权限（统一机制）：按角色 data_scope（仅本人/本部门/全部）过滤；无 Web 请求/全部数据时不加条件

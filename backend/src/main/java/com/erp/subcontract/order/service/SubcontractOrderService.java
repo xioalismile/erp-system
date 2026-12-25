@@ -46,6 +46,17 @@ public interface SubcontractOrderService extends IService<SubcontractOrder> {
         return pageQuery(current, size, keyword, status, sortBy, sortOrder, startDate, endDate, supplierId);
     }
 
+    /**
+     * 带状态集合（statuses=逗号分隔整数，如 3,4,5,6）的列表查询：选单候选按状态白名单过滤（排除草稿/作废等）。
+     * 缺省时退化为原 status 精确匹配。
+     */
+    default PageResult<SubcontractOrder> pageQuery(int current, int size, String keyword, Integer status, String sortBy, String sortOrder,
+                                                   String startDate, String endDate, String supplierId,
+                                                   String customSearch, java.util.Map<String, String> headerFilters,
+                                                   String statuses) {
+        return pageQuery(current, size, keyword, status, sortBy, sortOrder, startDate, endDate, supplierId, customSearch, headerFilters);
+    }
+
     SubcontractOrder getDetail(Long id);
 
     void submitForApproval(Long id);

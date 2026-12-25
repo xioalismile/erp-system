@@ -402,14 +402,14 @@
     <!-- 预付款选择弹窗 -->
     <el-dialog v-model="prePaymentPickerVisible" :title="$tf($tt('选择预付款单'))" width="900px" :close-on-click-modal="false">
       <div class="picker-toolbar">
-        <el-input v-model="prePaymentKeyword" :placeholder="$tt('输入单号搜索')" clearable style="width:280px;" @keyup.enter="loadPrePayments">
+        <el-input v-model="prePaymentKeyword" :placeholder="$tt('输入单号搜索')" clearable style="width:280px;" @keyup.enter="searchPrePayments">
           <template #prefix><el-icon><Search /></el-icon></template>
         </el-input>
-        <el-button v-permission="perm('query')" type="primary" @click="loadPrePayments">{{ $tt("搜索") }}</el-button>
+        <el-button v-permission="perm('query')" type="primary" @click="searchPrePayments">{{ $tt("搜索") }}</el-button>
         <span class="picker-tip">{{ $tt("仅显示当前供应商已生效且未核销完的预付款单") }}</span>
       </div>
-      <el-table :data="prePaymentList" height="380" border @selection-change="onPrePaymentSelectionChange">
-        <el-table-column type="selection" width="50" :selectable="isPrePaymentSelectable" />
+      <el-table ref="prePaymentTableRef" :data="prePaymentList" height="380" border row-key="id" @selection-change="onPrePaymentSelectionChange">
+        <el-table-column type="selection" width="50" :selectable="isPrePaymentSelectable" reserve-selection />
         <el-table-column prop="paymentNo" :label="$tf('单号')" width="160" />
         <el-table-column prop="paymentDate" :label="$tf('单据日期')" width="120" />
         <el-table-column prop="supplierName" :label="$tf('供应商')" min-width="140" />
@@ -442,14 +442,14 @@
     <!-- 应付单选择弹窗 -->
     <el-dialog v-model="apPickerVisible" :title="$tt('选择应付单 - ') + (form.supplierName || '')" width="1000px" :close-on-click-modal="false">
       <div class="picker-toolbar">
-        <el-input v-model="apKeyword" :placeholder="$tt('单号/来源单据')" clearable style="width:280px;" @keyup.enter="loadApList">
+        <el-input v-model="apKeyword" :placeholder="$tt('单号/来源单据')" clearable style="width:280px;" @keyup.enter="searchAp">
           <template #prefix><el-icon><Search /></el-icon></template>
         </el-input>
-        <el-button v-permission="perm('query')" type="primary" @click="loadApList">{{ $tt("搜索") }}</el-button>
+        <el-button v-permission="perm('query')" type="primary" @click="searchAp">{{ $tt("搜索") }}</el-button>
         <span class="picker-tip">{{ $tt('仅显示当前供应商未结清（余额>') }}{{ $tt("0）的应付单") }}</span>
       </div>
-      <el-table :data="apList" height="420" border row-key="apId" @selection-change="onApSelectionChange">
-        <el-table-column type="selection" width="50" :selectable="isApSelectable" />
+      <el-table ref="apTableRef" :data="apList" height="420" border row-key="apId" @selection-change="onApSelectionChange">
+        <el-table-column type="selection" width="50" :selectable="isApSelectable" reserve-selection />
         <el-table-column prop="apNo" :label="$tf('应付单号')" width="160" />
         <el-table-column prop="apDate" :label="$tf('单据日期')" width="110" />
         <el-table-column prop="sourceBillNo" :label="$tf('来源单据')" min-width="150">
@@ -529,7 +529,7 @@
 
 <script setup>
 import { withFallbackOption } from '@/utils/labelFallback'
-import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { ref, reactive, computed, onMounted, watch, nextTick } from 'vue'
 import BillLinkPanel from '@/components/bill/BillLinkPanel.vue'
 import { isBillLinkRegistered } from '@/api/billLink'
 import { useBaseDataRefresh } from '@/composables/useBaseDataRefresh'
@@ -878,25 +878,37 @@ const prePaymentKeyword = ref('')
 const prePaymentList = ref([])
 const prePaymentSelected = ref([])
 const prePaymentPage = reactive({ current: 1, size: 20, total: 0 })
+const prePaymentTableRef = ref(null)
 
 async function openPrePaymentPicker() {
+  prePaymentKeyword.value = ''
+  prePaymentSelected.value = []
+  prePaymentPage.current = 1
   prePaymentPickerVisible.value = true
+  await nextTick()
+  prePaymentTableRef.value?.clearSelection()
   await loadPrePayments()
+}
+
+function searchPrePayments() {
+  prePaymentPage.current = 1
+  loadPrePayments()
 }
 
 async function loadPrePayments() {
   try {
+    // 未核销完过滤下推服务端（onlyRemain），分页与 total 以服务端为准，避免“只滤当前页 → 总数/翻页错乱”
     const params = {
       current: prePaymentPage.current,
       size: prePaymentPage.size,
       keyword: prePaymentKeyword.value || undefined,
-      status: 2 // 2 = 已生效
+      status: 2, // 2 = 已生效
+      onlyRemain: true
     }
     if (form.supplierId) params.supplierId = form.supplierId
     const res = await listPurchasePrePayment(params)
-    const all = res.records || []
-    prePaymentList.value = all.filter(r => Number(r.remainAmount || 0) > 0)
-    prePaymentPage.total = prePaymentList.value.length
+    prePaymentList.value = res.records || []
+    prePaymentPage.total = Number(res.total || 0)
   } catch (e) {
     ElMessage.error(e.message || tt('查询预付款单失败'))
   }
@@ -957,27 +969,37 @@ const apPickerVisible = ref(false)
 const apKeyword = ref('')
 const apList = ref([])
 const apSelected = ref([])
-const apPage = reactive({ current: 1, size: 100, total: 0 })
+const apPage = reactive({ current: 1, size: 20, total: 0 })
+const apTableRef = ref(null)
 
 async function openApPicker() {
+  apKeyword.value = ''
+  apSelected.value = []
+  apPage.current = 1
   apPickerVisible.value = true
+  await nextTick()
+  apTableRef.value?.clearSelection()
   await loadApList()
+}
+
+function searchAp() {
+  apPage.current = 1
+  loadApList()
 }
 
 async function loadApList() {
   try {
-    // 调用应付账款列表 API，过滤当前供应商未结清的应付单（表头已选供应商则只查该供应商，未选则查全部）
+    // 供应商 / 关键词 / 未结清（余额>0）均下推服务端（/finance/ap 已支持 supplierId、keyword、unpaidOnly），total 取服务端
     const params = {
       current: apPage.current,
       size: apPage.size,
-      keyword: apKeyword.value || undefined
+      keyword: apKeyword.value || undefined,
+      unpaidOnly: true
     }
     if (form.supplierId) params.supplierId = form.supplierId
     const res = await pageAp(params)
-    const all = res.records || []
-    // 仅展示未结清（balanceAmount > 0）的应付单
-    apList.value = all.filter(r => Number(r.balanceAmount || 0) > 0)
-    apPage.total = apList.value.length
+    apList.value = res.records || []
+    apPage.total = Number(res.total || 0)
   } catch (e) {
     apList.value = []
     apPage.total = 0

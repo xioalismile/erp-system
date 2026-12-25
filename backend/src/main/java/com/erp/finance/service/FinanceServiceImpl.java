@@ -48,9 +48,11 @@ import com.erp.sale.entity.SaleInvoice;
 import com.erp.sale.entity.SaleInvoiceItem;
 import com.erp.sale.entity.SaleOrder;
 import com.erp.sale.entity.SaleOrderItem;
+import com.erp.sale.entity.SaleRepair;
 import com.erp.sale.mapper.SaleDeliveryItemMapper;
 import com.erp.sale.mapper.SaleInvoiceItemMapper;
 import com.erp.sale.mapper.SaleOrderItemMapper;
+import com.erp.sale.mapper.SaleRepairMapper;
 import com.erp.sale.service.SaleDeliveryService;
 import com.erp.sale.service.SaleInvoiceService;
 import com.erp.sale.service.SaleOrderService;
@@ -111,6 +113,7 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
     private final SaleOrderItemMapper saleOrderItemMapper;
     private final SaleDeliveryItemMapper saleDeliveryItemMapper;
     private final SaleInvoiceItemMapper saleInvoiceItemMapper;
+    private final SaleRepairMapper saleRepairMapper;
     private final PurchaseOrderService purchaseOrderService;
     private final CustomerService customerService;
     private final SupplierService supplierService;
@@ -712,12 +715,18 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
     }
 
     @Override
-    public PageResult<AccountsPayable> pageAp(int current, int size, String supplierName, String status, String apNo, com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx) {
+    public PageResult<AccountsPayable> pageAp(int current, int size, String supplierName, String status, String apNo,
+                                              String supplierId, String keyword, Boolean unpaidOnly,
+                                              com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx) {
         QueryWrapper<AccountsPayable> wrapper = new QueryWrapper<>();
         SortHelper.orderByNewest(wrapper, AccountsPayable.class);
         if (supplierName != null && !supplierName.isBlank()) wrapper.like("supplier_name", supplierName);
         if (status != null && !status.isBlank()) wrapper.eq("status", status);
         if (apNo != null && !apNo.isBlank()) wrapper.like("ap_no", apNo);
+        // 付款单核销选单按当前供应商 + 单号/来源单号搜索 + 未结清过滤（此前只有旧参数，前端传入的 supplierId/keyword 被静默忽略）
+        ListQuerySupport.applyKeywordGroup(wrapper, keyword, "ap_no", "supplier_name", "source_bill_no");
+        ListQuerySupport.applyId(wrapper, "supplier_id", supplierId);
+        if (Boolean.TRUE.equals(unpaidOnly)) wrapper.gt("balance_amount", 0);
         if (scopeCtx != null) scopeCtx.applyTo(wrapper, "buyer_id");
         Page<AccountsPayable> page = new Page<>(current, size);
         Page<AccountsPayable> result = apMapper.selectPage(page, wrapper);
@@ -1107,6 +1116,307 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
             });
         }
         return out;
+    }
+
+    /** 候选取数上限：候选需全量参与「未收完」重算后再由服务端分页（列表 MAX 分页上限 500 会静默截断候选） */
+    private static final int RECEIPT_CANDIDATE_FETCH_LIMIT = 100000;
+
+    private static BigDecimal round2(BigDecimal v) {
+        return v.setScale(2, java.math.RoundingMode.HALF_UP);
+    }
+
+    private static void putLineBase(Map<String, Object> m, String sourceType, Long sourceId, String sourceNo,
+                                    Long customerId, String customerName, Long salerId, String salerName) {
+        m.put("sourceType", sourceType);
+        m.put("sourceId", sourceId);
+        m.put("sourceNo", sourceNo);
+        m.put("customerId", customerId);
+        m.put("customerName", customerName == null ? "" : customerName);
+        m.put("salerId", salerId);
+        m.put("salerName", salerName == null ? "" : salerName);
+    }
+
+    private static void putMaterial(Map<String, Object> m, String code, String name, String spec, String unit) {
+        m.put("materialCode", code == null ? "" : code);
+        m.put("materialName", name == null ? "" : name);
+        m.put("spec", spec == null ? "" : spec);
+        m.put("unitName", unit == null ? "" : unit);
+    }
+
+    private static boolean receiptRowMatches(Map<String, Object> row, String kw) {
+        for (String k : new String[]{"sourceNo", "customerName", "materialName", "materialCode", "spec"}) {
+            Object v = row.get(k);
+            if (v != null && String.valueOf(v).toLowerCase(Locale.ROOT).contains(kw)) return true;
+        }
+        return false;
+    }
+
+    @Override
+    public PageResult<Map<String, Object>> pageReceiptSourceCandidates(String mode, String sourceType, String keyword,
+                                                                        String customerId, int current, int size,
+                                                                        com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx) {
+        boolean lineMode = "line".equalsIgnoreCase(mode == null ? "" : mode.trim());
+        String typeFilter = sourceType == null ? "" : sourceType.trim();
+        // sourceType 支持单个类型或逗号分隔列表（客户包隐藏某些来源单据时，前端用逗号列表显式限定可选类型）
+        Set<String> typeSet = new HashSet<>();
+        if (!typeFilter.isEmpty() && !"全部".equals(typeFilter)) {
+            for (String t : typeFilter.split(",")) {
+                if (t != null && !t.trim().isEmpty()) typeSet.add(t.trim());
+            }
+        }
+        boolean allTypes = typeSet.isEmpty();
+        String kw = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
+
+        // 已收反算口径与选单弹窗一致：出库单/发票/维修单按已生效收款单核销明细汇总（订单取行级 received_amount）
+        Map<String, BigDecimal> bySource = new HashMap<>();
+        Map<String, BigDecimal> byItem = new HashMap<>();
+        for (Map<String, Object> r : getWriteoffReceivedBySource("销售出库单,销售发票,售后维修单")) {
+            if (r == null) continue;
+            String st = String.valueOf(r.get("sourceType"));
+            Long sid = toLong(r.get("sourceId"));
+            BigDecimal amt = toDecimal(r.get("amount"));
+            if (sid != null) bySource.merge(st + "_" + sid, amt, BigDecimal::add);
+            Long iid = toLong(r.get("sourceItemId"));
+            if (iid != null) byItem.merge(st + "_" + iid, amt, BigDecimal::add);
+        }
+
+        List<Map<String, Object>> rows = new ArrayList<>();
+
+        // 1) 销售订单：表头未收完 → 行级未收（net_amount − received_amount）
+        if (allTypes || typeSet.contains("销售订单")) {
+            Map<String, String> drill = new HashMap<>();
+            drill.put("customerId", customerId);
+            PageResult<SaleOrder> orderPage = saleOrderService.pageQuery(1, RECEIPT_CANDIDATE_FETCH_LIMIT, null, "已生效",
+                    scopeCtx, null, null, drill, null, null);
+            List<SaleOrder> orders = orderPage == null || orderPage.getRecords() == null
+                    ? Collections.emptyList() : orderPage.getRecords();
+            Map<Long, SaleOrder> kept = new LinkedHashMap<>();
+            Map<Long, BigDecimal> orderNets = new HashMap<>();
+            for (SaleOrder o : orders) {
+                if (o == null || o.getOrderId() == null) continue;
+                BigDecimal net = o.getNetAmount() != null && o.getNetAmount().compareTo(BigDecimal.ZERO) != 0
+                        ? o.getNetAmount() : money(o.getTotalAmount());
+                BigDecimal received = money(o.getReceivedAmount());
+                if (round2(net.subtract(received)).compareTo(BigDecimal.ZERO) <= 0) continue;
+                kept.put(o.getOrderId(), o);
+                orderNets.put(o.getOrderId(), net);
+            }
+            if (lineMode) {
+                if (!kept.isEmpty()) {
+                    List<SaleOrderItem> items = saleOrderService.listItemsByOrderIds(new ArrayList<>(kept.keySet()), scopeCtx);
+                    for (SaleOrderItem it : items) {
+                        if (it == null || it.getOrderId() == null) continue;
+                        SaleOrder head = kept.get(it.getOrderId());
+                        if (head == null) continue;
+                        BigDecimal net = money(it.getNetAmount());
+                        BigDecimal received = money(it.getReceivedAmount());
+                        BigDecimal remain = round2(net.subtract(received));
+                        if (remain.compareTo(BigDecimal.ZERO) <= 0) continue;
+                        Map<String, Object> m = new LinkedHashMap<>();
+                        putLineBase(m, "销售订单", head.getOrderId(), head.getOrderNo(), head.getCustomerId(),
+                                head.getCustomerName(), head.getSalerId(), head.getSalerName());
+                        m.put("itemId", it.getOrderItemId());
+                        m.put("materialId", it.getMaterialId());
+                        putMaterial(m, it.getMaterialCode(), it.getMaterialName(), it.getSpecification(), it.getUnit());
+                        m.put("netAmount", net);
+                        m.put("receivedAmount", received);
+                        m.put("remainAmount", remain);
+                        m.put("orderNetAmount", orderNets.get(head.getOrderId()));
+                        m.put("orderTotalAmount", money(head.getTotalAmount()));
+                        rows.add(m);
+                    }
+                }
+            } else {
+                for (SaleOrder o : kept.values()) {
+                    BigDecimal net = orderNets.get(o.getOrderId());
+                    BigDecimal received = money(o.getReceivedAmount());
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    putLineBase(m, "销售订单", o.getOrderId(), o.getOrderNo(), o.getCustomerId(),
+                            o.getCustomerName(), o.getSalerId(), o.getSalerName());
+                    m.put("sourceDate", o.getOrderDate());
+                    m.put("sourceAmount", net);
+                    m.put("usedAmount", received);
+                    m.put("remainAmount", round2(net.subtract(received)));
+                    m.put("orderNetAmount", net);
+                    m.put("orderTotalAmount", money(o.getTotalAmount()));
+                    rows.add(m);
+                }
+            }
+        }
+
+        // 2) 销售出库单：表头/行级已收按核销明细反算
+        if (allTypes || typeSet.contains("销售出库单")) {
+            PageResult<SaleDelivery> deliveryPage = saleDeliveryService.pageQuery(1, RECEIPT_CANDIDATE_FETCH_LIMIT, null,
+                    "已生效", null, null, customerId, null, scopeCtx, null, null, null);
+            List<SaleDelivery> deliveries = deliveryPage == null || deliveryPage.getRecords() == null
+                    ? Collections.emptyList() : deliveryPage.getRecords();
+            Map<Long, SaleDelivery> kept = new LinkedHashMap<>();
+            for (SaleDelivery d : deliveries) {
+                if (d == null || d.getDeliveryId() == null) continue;
+                BigDecimal net = money(d.getNetAmount());
+                BigDecimal received = bySource.getOrDefault("销售出库单_" + d.getDeliveryId(), BigDecimal.ZERO);
+                if (round2(net.subtract(received)).compareTo(BigDecimal.ZERO) <= 0) continue;
+                kept.put(d.getDeliveryId(), d);
+            }
+            if (lineMode) {
+                if (!kept.isEmpty()) {
+                    List<SaleDeliveryItem> items = saleDeliveryService.listItemsByDeliveryIds(new ArrayList<>(kept.keySet()), scopeCtx);
+                    for (SaleDeliveryItem it : items) {
+                        if (it == null || it.getDeliveryId() == null) continue;
+                        SaleDelivery head = kept.get(it.getDeliveryId());
+                        if (head == null) continue;
+                        BigDecimal net = money(it.getNetAmount());
+                        BigDecimal received = byItem.getOrDefault("销售出库单_" + it.getDeliveryItemId(), BigDecimal.ZERO);
+                        BigDecimal remain = round2(net.subtract(received));
+                        if (remain.compareTo(BigDecimal.ZERO) <= 0) continue;
+                        Map<String, Object> m = new LinkedHashMap<>();
+                        putLineBase(m, "销售出库单", head.getDeliveryId(), head.getDeliveryNo(), head.getCustomerId(),
+                                head.getCustomerName(), head.getSalerId(), head.getSalerName());
+                        m.put("itemId", it.getDeliveryItemId());
+                        m.put("materialId", it.getMaterialId());
+                        putMaterial(m, it.getMaterialCode(), it.getMaterialName(), it.getSpecification(), it.getUnit());
+                        m.put("netAmount", net);
+                        m.put("receivedAmount", received);
+                        m.put("remainAmount", remain);
+                        m.put("orderNetAmount", net);
+                        m.put("orderTotalAmount", net);
+                        rows.add(m);
+                    }
+                }
+            } else {
+                for (SaleDelivery d : kept.values()) {
+                    BigDecimal net = money(d.getNetAmount());
+                    BigDecimal received = bySource.getOrDefault("销售出库单_" + d.getDeliveryId(), BigDecimal.ZERO);
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    putLineBase(m, "销售出库单", d.getDeliveryId(), d.getDeliveryNo(), d.getCustomerId(),
+                            d.getCustomerName(), d.getSalerId(), d.getSalerName());
+                    m.put("sourceDate", d.getDeliveryDate());
+                    m.put("sourceAmount", net);
+                    m.put("usedAmount", received);
+                    m.put("remainAmount", round2(net.subtract(received)));
+                    m.put("orderNetAmount", net);
+                    m.put("orderTotalAmount", net);
+                    rows.add(m);
+                }
+            }
+        }
+
+        // 3) 销售发票：红字发票是冲减凭证，不进候选
+        if (allTypes || typeSet.contains("销售发票")) {
+            PageResult<SaleInvoice> invoicePage = saleInvoiceService.pageQuery(1, RECEIPT_CANDIDATE_FETCH_LIMIT, null,
+                    "已生效", null, null, customerId, null, scopeCtx, null, null, null);
+            List<SaleInvoice> invoices = invoicePage == null || invoicePage.getRecords() == null
+                    ? Collections.emptyList() : invoicePage.getRecords();
+            Map<Long, SaleInvoice> kept = new LinkedHashMap<>();
+            for (SaleInvoice inv : invoices) {
+                if (inv == null || inv.getInvoiceId() == null) continue;
+                if (inv.getIsRedInvoice() != null && inv.getIsRedInvoice() == 1) continue;
+                BigDecimal net = money(inv.getNetAmount());
+                BigDecimal received = bySource.getOrDefault("销售发票_" + inv.getInvoiceId(), BigDecimal.ZERO);
+                if (round2(net.subtract(received)).compareTo(BigDecimal.ZERO) <= 0) continue;
+                kept.put(inv.getInvoiceId(), inv);
+            }
+            if (lineMode) {
+                if (!kept.isEmpty()) {
+                    List<SaleInvoiceItem> items = saleInvoiceService.listItemsByInvoiceIds(new ArrayList<>(kept.keySet()), scopeCtx);
+                    for (SaleInvoiceItem it : items) {
+                        if (it == null || it.getInvoiceId() == null) continue;
+                        SaleInvoice head = kept.get(it.getInvoiceId());
+                        if (head == null) continue;
+                        BigDecimal net = money(it.getNetAmount());
+                        BigDecimal received = byItem.getOrDefault("销售发票_" + it.getInvoiceItemId(), BigDecimal.ZERO);
+                        BigDecimal remain = round2(net.subtract(received));
+                        if (remain.compareTo(BigDecimal.ZERO) <= 0) continue;
+                        Map<String, Object> m = new LinkedHashMap<>();
+                        putLineBase(m, "销售发票", head.getInvoiceId(), head.getInvoiceNo(), head.getCustomerId(),
+                                head.getCustomerName(), head.getSalerId(), head.getSalerName());
+                        m.put("itemId", it.getInvoiceItemId());
+                        m.put("materialId", it.getMaterialId());
+                        putMaterial(m, it.getMaterialCode(), it.getMaterialName(), it.getSpecification(), it.getUnit());
+                        m.put("netAmount", net);
+                        m.put("receivedAmount", received);
+                        m.put("remainAmount", remain);
+                        m.put("orderNetAmount", net);
+                        m.put("orderTotalAmount", net);
+                        rows.add(m);
+                    }
+                }
+            } else {
+                for (SaleInvoice inv : kept.values()) {
+                    BigDecimal net = money(inv.getNetAmount());
+                    BigDecimal received = bySource.getOrDefault("销售发票_" + inv.getInvoiceId(), BigDecimal.ZERO);
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    putLineBase(m, "销售发票", inv.getInvoiceId(), inv.getInvoiceNo(), inv.getCustomerId(),
+                            inv.getCustomerName(), inv.getSalerId(), inv.getSalerName());
+                    m.put("sourceDate", inv.getInvoiceDate());
+                    m.put("sourceAmount", net);
+                    m.put("usedAmount", received);
+                    m.put("remainAmount", round2(net.subtract(received)));
+                    m.put("orderNetAmount", net);
+                    m.put("orderTotalAmount", net);
+                    rows.add(m);
+                }
+            }
+        }
+
+        // 4) 售后维修单：无物料明细，整单一行「维修服务费」；排除存在未作废收款单的维修单
+        if (allTypes || typeSet.contains("售后维修单")) {
+            QueryWrapper<SaleRepair> rw = new QueryWrapper<>();
+            rw.in("status", "已返还", "维修完成");
+            ListQuerySupport.applyId(rw, "customer_id", customerId);
+            if (scopeCtx != null) scopeCtx.applyTo(rw, null, "created_by");
+            rw.orderByDesc("repair_date");
+            List<SaleRepair> repairs = saleRepairMapper.selectList(rw);
+            Set<String> blockedNos = new HashSet<>(listActiveReceiptSourceNos("售后维修单"));
+            for (SaleRepair r : repairs) {
+                if (r == null || r.getRepairId() == null) continue;
+                if (r.getRepairNo() != null && blockedNos.contains(String.valueOf(r.getRepairNo()))) continue;
+                BigDecimal fee = money(r.getTotalFee());
+                BigDecimal received = bySource.getOrDefault("售后维修单_" + r.getRepairId(), BigDecimal.ZERO);
+                BigDecimal remain = round2(fee.subtract(received));
+                if (remain.compareTo(BigDecimal.ZERO) <= 0) continue;
+                if (lineMode) {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    putLineBase(m, "售后维修单", r.getRepairId(), r.getRepairNo(), r.getCustomerId(),
+                            r.getCustomerName(), null, "");
+                    m.put("itemId", null);
+                    m.put("materialId", null);
+                    putMaterial(m, "", "维修服务费", "", "");
+                    m.put("netAmount", fee);
+                    m.put("receivedAmount", received);
+                    m.put("remainAmount", remain);
+                    m.put("orderNetAmount", fee);
+                    m.put("orderTotalAmount", fee);
+                    rows.add(m);
+                } else {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    putLineBase(m, "售后维修单", r.getRepairId(), r.getRepairNo(), r.getCustomerId(),
+                            r.getCustomerName(), null, "");
+                    m.put("sourceDate", r.getRepairDate());
+                    m.put("sourceAmount", fee);
+                    m.put("usedAmount", received);
+                    m.put("remainAmount", remain);
+                    m.put("orderNetAmount", fee);
+                    m.put("orderTotalAmount", fee);
+                    rows.add(m);
+                }
+            }
+        }
+
+        if (!kw.isEmpty()) rows.removeIf(r -> !receiptRowMatches(r, kw));
+        rows.sort((a, b) -> {
+            Object da = a.get("sourceDate");
+            Object db = b.get("sourceDate");
+            if (da == null && db == null) return 0;
+            if (da == null) return 1;
+            if (db == null) return -1;
+            return String.valueOf(db).compareTo(String.valueOf(da));
+        });
+        int total = rows.size();
+        int from = Math.max(0, (current - 1) * size);
+        List<Map<String, Object>> pageRows = from >= total
+                ? Collections.emptyList() : new ArrayList<>(rows.subList(from, Math.min(from + size, total)));
+        return PageResult.of(pageRows, total, current, size);
     }
 
     /**

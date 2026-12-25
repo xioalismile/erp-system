@@ -36,6 +36,7 @@ public class PurchasePrePaymentController {
             @RequestParam(required = false) String endDate,
             @RequestParam(required = false) String supplierId,
             @RequestParam(required = false) String employeeId,
+            @RequestParam(required = false) Boolean onlyRemain,
             HttpServletRequest request,
             @RequestParam(required = false) String sortBy,
             @RequestParam(required = false) String sortOrder,
@@ -47,7 +48,7 @@ public class PurchasePrePaymentController {
         com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx = dataScopeResolver.resolve(request);
         // 表头字段过滤（键剥掉 f_ 前缀；白名单外/空白值在 BillHeaderFilterSupport 内忽略）
         java.util.Map<String, String> headerFilters = com.erp.common.query.BillHeaderFilterSupport.extractFilters(allParams);
-        return Result.success(purchasePrePaymentService.pageQuery(p[0], p[1], keyword, status, startDate, endDate, supplierId, employeeId, scopeCtx, sortBy, sortOrder, headerFilters));
+        return Result.success(purchasePrePaymentService.pageQuery(p[0], p[1], keyword, status, startDate, endDate, supplierId, employeeId, scopeCtx, sortBy, sortOrder, headerFilters, onlyRemain));
     }
 
     /** 列表页顶部统计卡片（与列表逐字同口径：同一数据权限列 create_by） */

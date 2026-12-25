@@ -29,6 +29,8 @@ public class SubcontractInboundController {
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Integer status,
+            @RequestParam(required = false) String startDate,
+            @RequestParam(required = false) String endDate,
             HttpServletRequest request,
             @RequestParam(required = false) String sortBy,
             @RequestParam(required = false) String sortOrder,
@@ -38,7 +40,7 @@ public class SubcontractInboundController {
             @RequestParam java.util.Map<String, String> allParams) {
         // 表头字段过滤（键剥掉 f_ 前缀；白名单外/空白值在 BillHeaderFilterSupport 内忽略）
         java.util.Map<String, String> headerFilters = com.erp.common.query.BillHeaderFilterSupport.extractFilters(allParams);
-        return Result.success(subcontractInboundService.pageQuery(current, size, keyword, status, sortBy, sortOrder, customSearch, headerFilters));
+        return Result.success(subcontractInboundService.pageQuery(current, size, keyword, status, startDate, endDate, sortBy, sortOrder, customSearch, headerFilters));
     }
 
     /** 统一数据权限解析件（按角色 sys_role.data_scope 过滤，禁止各页面自拼） */

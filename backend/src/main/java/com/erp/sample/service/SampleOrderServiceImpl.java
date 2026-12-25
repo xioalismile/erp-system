@@ -432,6 +432,12 @@ public class SampleOrderServiceImpl extends AbstractBillService<SampleOrderMappe
      */
     @Override
     public PageResult<SampleOrder> pageQuery(int current, int size, String keyword, String status, String customSearch, com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx, String sortBy, String sortOrder, Map<String, String> headerFilters) {
+        return pageQuery(current, size, keyword, status, null, null, customSearch, scopeCtx, sortBy, sortOrder, headerFilters);
+    }
+
+    /** 带日期区间（demand_date 需求日期）的列表查询：选单弹窗 SourcePicker 日期筛选用 */
+    @Override
+    public PageResult<SampleOrder> pageQuery(int current, int size, String keyword, String status, String startDate, String endDate, String customSearch, com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx, String sortBy, String sortOrder, Map<String, String> headerFilters) {
         QueryWrapper<SampleOrder> wrapper = new QueryWrapper<>();
         if (keyword != null && !keyword.isBlank()) {
             wrapper.and(w -> w.like("sample_no", keyword)
@@ -442,6 +448,7 @@ public class SampleOrderServiceImpl extends AbstractBillService<SampleOrderMappe
         if (status != null && !status.isBlank()) {
             wrapper.eq("status", status);
         }
+        com.erp.common.query.ListQuerySupport.applyDateRange(wrapper, "demand_date", startDate, endDate);
         // 表头字段过滤（2026-10-14 筛选条件自定义）：f_* → 白名单翻译（非法/空白/白名单外一律忽略，不阻断列表查询）
         BillHeaderFilterSupport.apply(wrapper, "sampleOrder", headerFilters);
         // 自定义字段搜索（设置中心勾「可搜索」的字段；为空/非法一律忽略，不阻断列表查询）

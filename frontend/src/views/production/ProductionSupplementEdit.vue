@@ -73,23 +73,20 @@
                 <el-input v-model="form.workOrderNo" :placeholder="$tt('工单号')" class="field-input" :disabled="!isDraft" @change="onWorkOrderNoChange" />
               </el-form-item>
               <el-form-item :label="$tf('来源报工单')" v-if="isFieldVisible('sourceBillNo')" :required="isFieldRequired('sourceBillNo')">
-                <el-select
-                  v-model="form.sourceBillNo"
-                  filterable
-                  clearable
+                <PagedBillPicker
+                  :display-text="form.sourceBillNo || ''"
                   :placeholder="$tt('选择有报废的报工单（可选）')"
-                  class="field-input"
+                  :title="$tt('选择来源报工单')"
+                  :search-placeholder="$tt('输入报工单号 / 工序 / 报工员工搜索')"
+                  :fetch="fetchSourceReports"
+                  :extra-params="{ productionOrderNo: form.workOrderNo || undefined }"
+                  :columns="sourceReportPickerColumns"
+                  row-key-prop="reportId"
+                  clearable
                   :disabled="!isDraft || !form.workOrderNo"
-                  :loading="reportLoading"
-                  @change="onSourceReportChange"
-                >
-                  <el-option
-                    v-for="r in sourceReports"
-                    :key="r.reportId || r.reportNo"
-                    :label="`${r.reportNo}${r.operationName ? ' / ' + r.operationName : ''}${r.rejectedQuantity ? ' (报废:' + r.rejectedQuantity + ')' : ''}`"
-                    :value="r.reportNo"
-                  />
-                </el-select>
+                  @pick="onSourceReportPicked"
+                  @clear="onSourceReportClear"
+                />
               </el-form-item>
             </div>
           </div>
@@ -392,6 +389,7 @@ import ChangeRecordDialog from '@/components/ChangeRecordDialog.vue'
 import PrintPreviewDialog from '@/components/PrintPreviewDialog.vue'
 import ApprovalFlowTimeline from '@/components/bill/ApprovalFlowTimeline.vue'
 import FileUploader from '@/components/FileUploader.vue'
+import PagedBillPicker from '@/components/PagedBillPicker.vue'
 
 import * as BillStatus from '@/utils/bill-status'
 import { confirmSubmit, submitSuccessMessage } from '@/utils/submit-confirm'
@@ -521,10 +519,20 @@ const changeRecordVisible = ref(false)
 
 const pickerVisible = ref(false)
 
-// 来源报工单选择相关
-const sourceReports = ref([])
-const reportLoading = ref(false)
-const sourceReportMap = reactive({})
+// 来源报工单选单：服务端分页 + 搜索，按当前工单精确过滤（原为一次拉 200 条且 workOrderNo 参数被后端忽略）
+const sourceReportPickerColumns = [
+  { prop: 'reportNo', label: '报工单号', width: 170 },
+  { prop: 'operationName', label: '工序', width: 130 },
+  { prop: 'employeeName', label: '报工员工', width: 100 },
+  { prop: 'reportDate', label: '报工日期', width: 110 },
+  { prop: 'totalQuantity', label: '报工数量', width: 90, align: 'right' },
+  { prop: 'rejectedQuantity', label: '报废数量', width: 90, align: 'right' },
+  { prop: 'status', label: '状态', width: 90 }
+]
+function fetchSourceReports (params) {
+  if (!form.workOrderNo) return Promise.resolve({ records: [], total: 0 })
+  return listOperationReport({ ...params, productionOrderNo: form.workOrderNo })
+}
 
 const form = reactive({
   requisitionId: null,
@@ -615,44 +623,22 @@ async function onMaterialChange(row, id) {
   }
 }
 
-// 工单号变更后，加载该工单下有报废数量的报工单
-async function onWorkOrderNoChange() {
-  // 工单号变化时清空来源报工单选择
+// 工单号变更后，清空来源报工单选择（新选择器按当前工单号实时查询）
+function onWorkOrderNoChange() {
   form.sourceBillNo = ''
-  sourceReports.value = []
-  Object.keys(sourceReportMap).forEach(k => delete sourceReportMap[k])
-  if (!form.workOrderNo) return
-  await loadSourceReports()
 }
 
-// 加载当前工单下的报工单列表（有报废数量的优先）
-async function loadSourceReports() {
-  if (!form.workOrderNo) return
-  reportLoading.value = true
-  try {
-    const res = await listOperationReport({
-      current: 1, size: 200,
-      workOrderNo: form.workOrderNo
-    })
-    const list = res?.records || (Array.isArray(res) ? res : [])
-    // 优先展示有报废数量的报工单
-    sourceReports.value = list.filter(r => Number(r.rejectedQuantity || 0) > 0)
-      .concat(list.filter(r => !Number(r.rejectedQuantity || 0)))
-    // 缓存到 map 便于选择时获取明细
-    sourceReports.value.forEach(r => {
-      if (r.reportNo) sourceReportMap[r.reportNo] = r
-    })
-  } catch (e) {
-    sourceReports.value = []
-  } finally {
-    reportLoading.value = false
-  }
+// 选择来源报工单后，回填单号并把补料原因自动填充为"报工报废补料"（可手动编辑）
+function onSourceReportPicked(rep) {
+  form.sourceBillNo = rep.reportNo || ''
+  onSourceReportChange(rep)
 }
 
-// 选择来源报工单后，补料原因自动填充为"报工报废补料"（可手动编辑）
-function onSourceReportChange(reportNo) {
-  if (!reportNo) return
-  const rep = sourceReportMap[reportNo]
+function onSourceReportClear() {
+  form.sourceBillNo = ''
+}
+
+function onSourceReportChange(rep) {
   if (!rep) return
   // 仅在补料原因为空或为默认值时自动填充，避免覆盖用户已编辑内容
   if (!form.remark || !form.remark.trim()) {
@@ -896,10 +882,6 @@ async function loadDetail() {
       }
       if (!form.items) form.items = []
       calcTotal()
-      // 若存在工单号，预加载该工单下的报工单供选择
-      if (form.workOrderNo) {
-        await loadSourceReports()
-      }
     } catch (e) {
       ElMessage.error(e.message || tt('加载失败'))
     }

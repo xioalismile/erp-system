@@ -417,6 +417,15 @@ public class SubcontractOrderServiceImpl extends AbstractBillService<Subcontract
     public PageResult<SubcontractOrder> pageQuery(int current, int size, String keyword, Integer status, String sortBy, String sortOrder,
                                                   String startDate, String endDate, String supplierId,
                                                   String customSearch, java.util.Map<String, String> headerFilters) {
+        return pageQuery(current, size, keyword, status, sortBy, sortOrder, startDate, endDate, supplierId, customSearch, headerFilters, null);
+    }
+
+    /** 带状态集合（statuses=逗号分隔整数）的列表查询：选单候选按状态白名单过滤（如 3,4,5,6，排除草稿/作废） */
+    @Override
+    public PageResult<SubcontractOrder> pageQuery(int current, int size, String keyword, Integer status, String sortBy, String sortOrder,
+                                                  String startDate, String endDate, String supplierId,
+                                                  String customSearch, java.util.Map<String, String> headerFilters,
+                                                  String statuses) {
         QueryWrapper<SubcontractOrder> wrapper = new QueryWrapper<>();
         // 排序：统一件 applySort（内部即 SortHelper 列名白名单），未传/非法时保留原有默认排序
         if (!ListQuerySupport.applySort(wrapper, sortBy, sortOrder, SORTABLE_COLUMNS)) SortHelper.orderByNewest(wrapper, SubcontractOrder.class);
@@ -427,7 +436,17 @@ public class SubcontractOrderServiceImpl extends AbstractBillService<Subcontract
         ListQuerySupport.applyDateRange(wrapper, "order_date", startDate, endDate);
         // 委外供应商（统一入参 supplierId → supplier_id）
         ListQuerySupport.applyId(wrapper, "supplier_id", supplierId);
-        if (status != null) {
+        java.util.List<Integer> stList = new java.util.ArrayList<>();
+        if (statuses != null && !statuses.isBlank()) {
+            for (String s : statuses.split(",")) {
+                try {
+                    if (s != null && !s.isBlank()) stList.add(Integer.valueOf(s.trim()));
+                } catch (NumberFormatException ignored) { }
+            }
+        }
+        if (!stList.isEmpty()) {
+            wrapper.in("status", stList);
+        } else if (status != null) {
             wrapper.eq("status", status);
         }
         // 表头字段过滤（2026-10-14 筛选条件自定义）：f_* → 白名单翻译

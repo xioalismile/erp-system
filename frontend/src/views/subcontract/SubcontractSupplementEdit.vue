@@ -81,9 +81,18 @@
               <span class="section-bar"></span>{{ $tt('委外来源') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('委外加工单')" prop="orderId" required v-if="isFieldVisible('orderId')">
-                <el-select v-model="form.orderId" filterable :placeholder="$tt('选择委外加工单')" class="field-input" :disabled="!isStatus(form.status, 0)" @change="onOrderChange">
-                  <el-option v-for="o in orderOptions" :key="o.id" :label="o.orderNo || o.billNo" :value="o.id" />
-                </el-select>
+                <PagedBillPicker
+                  :display-text="form.orderNo || ''"
+                  :placeholder="$tt('选择委外加工单')"
+                  :title="$tt('选择委外加工单')"
+                  :search-placeholder="$tt('输入单号 / 供应商名称搜索')"
+                  :fetch="fetchSubcontractOrders"
+                  :extra-params="{ statuses: '3,4,5,6' }"
+                  :columns="orderPickerColumns"
+                  row-key-prop="id"
+                  :disabled="!isStatus(form.status, 0)"
+                  @pick="onOrderPicked"
+                />
               </el-form-item>
               <el-form-item :label="$tf('委外单号')" v-if="isFieldVisible('orderNo')" :required="isFieldRequired('orderNo')">
                 <el-input v-model="form.orderNo" :placeholder="$tt('选择委外单后自动带出')" disabled class="field-input" />
@@ -315,6 +324,7 @@ import { listAllMaterial } from '@/api/basedata/material'
 import { listAllWarehouse } from '@/api/basedata/warehouse'
 import FileUploader from '@/components/FileUploader.vue'
 import SourcePicker from '@/components/SourcePicker.vue'
+import PagedBillPicker from '@/components/PagedBillPicker.vue'
 import ApprovalFlowTimeline from '@/components/bill/ApprovalFlowTimeline.vue'
 import PrintPreviewDialog from '@/components/PrintPreviewDialog.vue'
 import ChangeRecordDialog from '@/components/ChangeRecordDialog.vue'
@@ -437,7 +447,18 @@ function materialFilterMethod(val, row) {
   row._filteredMaterials = filterMaterials(materialOptions.value, val, mcf.valueMap.value, materialSearchableFields.value)
 }
 const warehouseOptions = ref([])
-const orderOptions = ref([])
+// 委外加工单选单：服务端分页 + 搜索（候选=已下达及以后状态 3/4/5/6，排除作废；原为一次性拉 1000 条本地过滤）
+const ORDER_STATUS_LABELS = { 0: '草稿', 1: '待审核', 2: '已生效', 3: '已下达', 4: '执行中', 5: '已完工', 6: '已结案', 7: '已作废' }
+const orderPickerColumns = [
+  { prop: 'orderNo', label: '委外加工单号', width: 170 },
+  { prop: 'supplierName', label: '供应商', minWidth: 140 },
+  { prop: 'orderDate', label: '委外日期', width: 110 },
+  { prop: 'totalAmount', label: '金额', width: 110, align: 'right', format: r => `¥${Number(r.totalAmount || 0).toFixed(2)}` },
+  { prop: 'status', label: '状态', width: 90, format: r => tt(ORDER_STATUS_LABELS[Number(r.status)] || String(r.status || '')) }
+]
+function fetchSubcontractOrders (params) {
+  return listSubcontract(params)
+}
 
 const printVisible = ref(false)
 const changeRecordVisible = ref(false)
@@ -511,17 +532,11 @@ function isStatus(val, target) {
   return Number(val) === target
 }
 
-function onOrderChange(orderId) {
-  const o = orderOptions.value.find(x => x.id === orderId)
-  if (o) {
-    form.orderNo = o.orderNo || o.billNo || ''
-    form.supplierId = o.supplierId
-    form.supplierName = o.supplierName || ''
-  } else {
-    form.orderNo = ''
-    form.supplierId = null
-    form.supplierName = ''
-  }
+function onOrderPicked(o) {
+  form.orderId = o.id
+  form.orderNo = o.orderNo || o.billNo || ''
+  form.supplierId = o.supplierId
+  form.supplierName = o.supplierName || ''
 }
 
 function onLineMaterialChange(row, materialId) {
@@ -895,18 +910,14 @@ const { applyCopy } = useCopyBill({
 // 加载下拉基础数据——独立函数，供 onMounted 和切回标签页时复用
   async function loadBaseData() {
   try {
-      const [mats, whs, orders] = await Promise.all([
+      const [mats, whs] = await Promise.all([
         listAllMaterial(),
-        listAllWarehouse(),
-        listSubcontract({ current: 1, size: 1000 })
+        listAllWarehouse()
       ])
       materialOptions.value = mats || []
       // 行内下拉附加字段：物料到位后按批预取（不阻塞渲染）
       mcf.init().then(() => mcf.preloadAll(materialOptions.value)).catch(() => {})
       warehouseOptions.value = whs || []
-      // 仅显示已下达及以后状态的委外单（status >= 3）
-      const allOrders = (orders.records || orders || [])
-      orderOptions.value = allOrders.filter(o => Number(o.status) >= 3)
     } catch (e) {
       console.warn('下拉数据加载失败:', e)
     }

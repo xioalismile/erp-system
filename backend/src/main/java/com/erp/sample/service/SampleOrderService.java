@@ -27,6 +27,13 @@ public interface SampleOrderService extends IService<SampleOrder> {
         return pageQuery(current, size, keyword, status, customSearch, scopeCtx, sortBy, sortOrder);
     }
 
+    /**
+     * 带日期区间（demand_date）的列表查询：选单弹窗 SourcePicker 日期筛选用；缺省时退化为不带日期。
+     */
+    default PageResult<SampleOrder> pageQuery(int current, int size, String keyword, String status, String startDate, String endDate, String customSearch, com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx, String sortBy, String sortOrder, java.util.Map<String, String> headerFilters) {
+        return pageQuery(current, size, keyword, status, customSearch, scopeCtx, sortBy, sortOrder, headerFilters);
+    }
+
     /** 获取详情（含明细） */
     SampleOrder getDetail(Long id);
 

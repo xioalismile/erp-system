@@ -105,9 +105,19 @@
                 </div>
               </el-form-item>
               <el-form-item :label="$tf('商机')">
-                <el-select v-model="form.opportunityId" :placeholder="$tt('可选择关联商机')" filterable clearable class="field-input" :disabled="!isDraft" @change="onOpportunityChange">
-                  <el-option v-for="opt in opportunityOptions" :key="opt.value" :label="$tf(opt.label)" :value="opt.value" />
-                </el-select>
+                <PagedBillPicker
+                  :display-text="form.opportunityNo || ''"
+                  :placeholder="$tt('可选择关联商机')"
+                  :title="$tt('选择商机')"
+                  :search-placeholder="$tt('输入商机编号 / 商机名称 / 客户名称搜索')"
+                  :fetch="fetchOpportunities"
+                  :columns="opportunityPickerColumns"
+                  row-key-prop="opportunityId"
+                  clearable
+                  :disabled="!isDraft"
+                  @pick="onOpportunityPicked"
+                  @clear="onOpportunityClear"
+                />
               </el-form-item>
               <el-form-item :label="$tf('客户编号')">
                 <el-input v-model="form.customerNo" readonly class="field-input" />
@@ -592,6 +602,7 @@ import { listAllLocation } from '@/api/basedata/location'
 import { listOpportunity } from '@/api/crm/opportunity'
 import FileUploader from '@/components/FileUploader.vue'
 import SourcePicker from '@/components/SourcePicker.vue'
+import PagedBillPicker from '@/components/PagedBillPicker.vue'
 import PushDownButton from '@/components/PushDownButton.vue'
 import PaymentTermSelect from '@/components/PaymentTermSelect.vue'
 import ApprovalFlowTimeline from '@/components/bill/ApprovalFlowTimeline.vue'
@@ -1028,7 +1039,18 @@ const warehouses = ref([])
 const locations = ref([])
 // 所属部门下拉：后端 sale_order.department_id 列本就存在，本页此前缺选择入口 → 部门恒为空
 const departments = ref([])
-const opportunityOptions = ref([])
+// 商机选单：服务端分页 + 搜索（原为一次性拉 1000 条未关闭商机下拉）
+const opportunityPickerColumns = [
+  { prop: 'opportunityNo', label: '商机编号', width: 150 },
+  { prop: 'opportunityName', label: '商机名称', minWidth: 160 },
+  { prop: 'customerName', label: '客户', minWidth: 140 },
+  { prop: 'salesStage', label: '销售阶段', width: 110 },
+  { prop: 'estimatedAmount', label: '预计金额', width: 110, align: 'right', format: r => `¥${Number(r.estimatedAmount || 0).toFixed(2)}` },
+  { prop: 'expectedCloseDate', label: '预计成交日期', width: 120 }
+]
+function fetchOpportunities (params) {
+  return listOpportunity({ ...params, isClosed: 0 })
+}
 const accountOptions = ref([])
 
 const cancelDialog = ref(false)
@@ -1169,35 +1191,20 @@ function onCustomerChange(id) {
   }
 }
 
-// 商机选择：加载未关闭商机列表
-async function loadOpportunities() {
-  try {
-    const res = await listOpportunity({ page: 1, size: 1000, isClosed: 0 })
-    const data = res || {}
-    opportunityOptions.value = (data.records || []).map(o => ({
-      value: o.opportunityId,
-      label: `${o.opportunityNo} - ${o.opportunityName}`,
-      customerId: o.customerId,
-      customerName: o.customerName
-    }))
-  } catch (e) { console.warn('加载商机失败', e) }
+// 商机选择：回填商机编号，若未选客户则自动带出商机的客户
+function onOpportunityPicked(o) {
+  form.opportunityId = o.opportunityId
+  form.opportunityNo = o.opportunityNo || ''
+  if (!form.customerId && o.customerId) {
+    form.customerId = o.customerId
+    form.customerName = o.customerName
+    onCustomerChange(o.customerId)
+  }
 }
 
-// 商机变更联动：带出商机编号，若未选客户则自动带出商机的客户
-function onOpportunityChange(oppId) {
-  if (!oppId) {
-    form.opportunityNo = ''
-    return
-  }
-  const selected = opportunityOptions.value.find(o => o.value === oppId)
-  if (selected) {
-    form.opportunityNo = selected.label.split(' - ')[0]
-    if (!form.customerId && selected.customerId) {
-      form.customerId = selected.customerId
-      form.customerName = selected.customerName
-      onCustomerChange(selected.customerId)
-    }
-  }
+function onOpportunityClear() {
+  form.opportunityId = null
+  form.opportunityNo = ''
 }
 
 function onSalerChange(id) {
@@ -2166,7 +2173,6 @@ onMounted(async () => {
   // loadBaseData 内部那次预取会因定义尚未加载完（materialDropFields 还是空）被整体跳过 →
   // 表现为下拉里自定义字段一直空白。此处等两者都就绪后补一次（内部有判重，不会重复请求）。
   preloadMaterialCustomValues()
-  loadOpportunities()
   if (route.query.opportunityId) {
     form.opportunityId = Number(route.query.opportunityId) || route.query.opportunityId
     form.opportunityNo = route.query.opportunityNo || ''

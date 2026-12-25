@@ -119,9 +119,12 @@ public class FinanceController {
             @RequestParam(required = false) String supplierName,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String apNo,
+            @RequestParam(required = false) String supplierId,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Boolean unpaidOnly,
             HttpServletRequest request) {
         com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx = dataScopeResolver.resolve(request);
-        return Result.success(financeService.pageAp(current, size, supplierName, status, apNo, scopeCtx));
+        return Result.success(financeService.pageAp(current, size, supplierName, status, apNo, supplierId, keyword, unpaidOnly, scopeCtx));
     }
 
     @GetMapping("/ap/{id}")
@@ -276,6 +279,25 @@ public class FinanceController {
     @GetMapping("/receipts/writeoff-received")
     public Result<List<Map<String, Object>>> writeoffReceived(@RequestParam(required = false) String sourceTypes) {
         return Result.success(financeService.getWriteoffReceivedBySource(sourceTypes));
+    }
+
+    /**
+     * 收款单「选择来源单」候选（服务端分页）：mode=bill 来源单头 / mode=line 未收明细行。
+     * sourceType 为空或「全部」= 销售订单/销售出库单/销售发票/售后维修单合并；
+     * keyword 匹配单号/客户/物料编码/物料名称/规格；customerId 按客户过滤（表头已选客户时传）。
+     */
+    @GetMapping("/receipts/source-candidates")
+    public Result<PageResult<Map<String, Object>>> receiptSourceCandidates(
+            @RequestParam(required = false) String mode,
+            @RequestParam(required = false) String sourceType,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String customerId,
+            @RequestParam(defaultValue = "1") int current,
+            @RequestParam(defaultValue = "20") int size,
+            HttpServletRequest request) {
+        int[] p = com.erp.common.query.ListQuerySupport.resolvePage(current, null, size);
+        com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx = dataScopeResolver.resolve(request);
+        return Result.success(financeService.pageReceiptSourceCandidates(mode, sourceType, keyword, customerId, p[0], p[1], scopeCtx));
     }
 
     @PostMapping("/receipts/{id}/confirm")

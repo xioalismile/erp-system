@@ -447,11 +447,11 @@
         </el-input>
         <el-button v-permission="perm('query')" type="primary" @click="doSourceSearch">{{ $tt("搜索") }}</el-button>
       </div>
-      <el-tabs v-if="sourcePickerMode === 'bill'" v-model="sourceTypeFilter" class="picker-type-tabs">
+      <el-tabs v-if="sourcePickerMode === 'bill'" v-model="sourceTypeFilter" class="picker-type-tabs" @tab-change="onSourceTypeTabChange">
         <el-tab-pane v-for="t in sourceTypeTabs" :key="t" :label="$tt(t)" :name="t" />
       </el-tabs>
       <!-- 明细收款：弹窗就是来源单明细行列表（销售订单 / 销售出库单 / 销售发票），打勾勾选 → 确认后回写核销明细，金额按收款明细自动向下核销 -->
-      <el-table v-if="isDetailPick" v-loading="detailLinesLoading" :data="filteredDetailLines" height="clamp(240px, calc(100vh - 330px), 440px)" border size="small" row-key="pickerRowKey" @selection-change="onSourceSelectionChange">
+      <el-table v-if="isDetailPick" ref="detailTableRef" v-loading="sourcePickerLoading" :data="detailLineRows" height="clamp(240px, calc(100vh - 330px), 440px)" border size="small" row-key="pickerRowKey" @selection-change="onSourceSelectionChange">
         <el-table-column type="selection" width="50" :selectable="isDetailLineSelectable" reserve-selection />
         <el-table-column type="index" :label="$tt('#')" width="50" />
         <el-table-column v-if="isPickerColVisible('imageUrls')" :label="$tf('图')" width="56" align="center">
@@ -489,8 +489,8 @@
           </template>
         </el-table-column>
       </el-table>
-      <el-table v-else :data="sourceBillList" height="clamp(240px, calc(100vh - 330px), 440px)" border @selection-change="onSourceSelectionChange">
-        <el-table-column type="selection" width="50" :selectable="isSourceSelectable" />
+      <el-table v-else ref="billTableRef" v-loading="sourcePickerLoading" :data="sourceBillList" height="clamp(240px, calc(100vh - 330px), 440px)" border row-key="pickerRowKey" @selection-change="onSourceSelectionChange">
+        <el-table-column type="selection" width="50" :selectable="isSourceSelectable" reserve-selection />
         <el-table-column prop="sourceType" :label="$tf('单据类型')" width="110">
           <template #default="{ row }">
             <el-tag size="small" :type="row.sourceType === '预收款单' ? 'warning' : 'primary'" effect="plain">{{ row.sourceType }}</el-tag>
@@ -512,6 +512,15 @@
           </template>
         </el-table-column>
       </el-table>
+      <el-pagination
+        v-model:current-page="sourcePickerPage.current"
+        v-model:page-size="sourcePickerPage.size"
+        :total="sourcePickerPage.total"
+        layout="total, prev, pager, next"
+        size="small"
+        style="margin-top:8px;justify-content:flex-end;display:flex;"
+        @current-change="onSourcePageChange"
+      />
     </el-dialog>
     <ColumnSettingDrawer v-model="pickerColumnSettingVisible" page-key="PaymentReceiptPicker" :columns="pickerColumns" :title="$tt('选单弹窗列设置')" />
 
@@ -563,7 +572,7 @@
 <script setup>
 import { withFallbackOption } from '@/utils/labelFallback'
 import { isBillHidden } from '@/config/hiddenBills'
-import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { ref, reactive, computed, onMounted, watch, nextTick } from 'vue'
 import BillLinkPanel from '@/components/bill/BillLinkPanel.vue'
 import { isBillLinkRegistered } from '@/api/billLink'
 import { useBaseDataRefresh } from '@/composables/useBaseDataRefresh'
@@ -574,7 +583,7 @@ import {
   ArrowRight, Check, TopRight, Close, CircleCheck, Clock,
   MagicStick, Refresh, Memo, Setting
 } from '@element-plus/icons-vue'
-import { listReceipt, getReceipt, saveReceipt, confirmReceipt, submitReceipt, rejectReceipt, reverseApproveReceipt, voidReceipt, unvoidReceipt, closeOrderReceipt, reopenReceipt, deleteReceipt, getWriteoffReceived, listActiveReceiptSourceNos } from '@/api/finance/paymentReceipt'
+import { listReceipt, getReceipt, saveReceipt, confirmReceipt, submitReceipt, rejectReceipt, reverseApproveReceipt, voidReceipt, unvoidReceipt, closeOrderReceipt, reopenReceipt, deleteReceipt, listReceiptSourceCandidates } from '@/api/finance/paymentReceipt'
 import { listAllCustomer } from '@/api/basedata/customer'
 import { listAllEmployee } from '@/api/basedata/employee'
 import { listAllCurrency } from '@/api/basedata/currency'
@@ -582,11 +591,6 @@ import { listAllSettle } from '@/api/basedata/settle'
 import { listAllDepartment } from '@/api/basedata/department'
 import { listAllBankAccount } from '@/api/basedata/bankAccount'
 import { listSalePreReceipt } from '@/api/finance/salePreReceipt'
-import { listSaleOrder, getSaleOrder, getSaleOrderItemsBatch } from '@/api/sale/saleOrder'
-import { listSaleDelivery, getSaleDelivery, getSaleDeliveryItemsBatch } from '@/api/sale/saleDelivery'
-import { listSaleInvoice, getSaleInvoice, getSaleInvoiceItemsBatch } from '@/api/sale/saleInvoice'
-// 售后维修单来源（只读列表接口，维修单本身归销售模块维护）
-import { listRepairs } from '@/api/sale/saleRepair'
 import { listAllMaterial } from '@/api/basedata/material'
 import ColumnSettingDrawer from '@/components/ColumnSettingDrawer.vue'
 import { useColumnSetting } from '@/composables/useColumnSetting'
@@ -986,7 +990,6 @@ const commissionEnabled = computed(() => getConfig('finance.commission.enabled',
 // 明细收款：弹窗直接铺开三类来源的明细行，勾选后回写核销明细（金额在核销明细里填）
 const isDetailPick = computed(() => sourcePickerMode.value === 'bill' && receiveMode.value === 'detail')
 const detailLineRows = ref([])
-const detailLinesLoading = ref(false)
 // 物料档案（图片 / 分类补全）：首次打开选单时懒加载，失败静默降级
 const materialInfoMap = ref({})
 let materialInfoLoaded = false
@@ -1007,14 +1010,6 @@ async function ensureMaterialInfo() {
 function materialInfo(materialId) {
   return materialId == null ? null : (materialInfoMap.value[materialId] || null)
 }
-const filteredDetailLines = computed(() => {
-  const kw = (sourceKeyword.value || '').trim().toLowerCase()
-  return detailLineRows.value.filter(l => {
-    if (sourceTypeFilter.value !== '全部' && l.sourceType !== sourceTypeFilter.value) return false
-    if (!kw) return true
-    return [l.sourceNo, l.customerName, l.materialName, l.materialCode, l.spec].some(v => String(v || '').toLowerCase().includes(kw))
-  })
-})
 
 // 弹窗只做勾选、不填金额：勾选 ≥1 行即可确认；金额回写到核销明细后再填
 const sourcePickReady = computed(() => sourceSelected.value.length > 0)
@@ -1035,342 +1030,100 @@ const pickerColumns = [
 const { columnSettingVisible: pickerColumnSettingVisible, isColVisible: isPickerColVisible } = useColumnSetting('PaymentReceiptPicker', pickerColumns)
 const pickerCfFields = computed(() => mcfDropFields.value.filter(cf => isPickerColVisible('cf_' + cf.fieldKey)))
 
-// 已核销金额汇总（销售出库单 / 销售发票没有已收列，按已生效收款单的核销明细反算）
-// 返回 { bySource: {'类型_单ID': 金额}, byItem: {'类型_行ID': 金额} }
-async function loadWriteoffReceivedMap() {
-  const map = { bySource: {}, byItem: {} }
-  try {
-    const rows = await getWriteoffReceived({ sourceTypes: '销售订单,销售出库单,销售发票,售后维修单' })
-    ;(rows || []).forEach(r => {
-      const amount = Number(r.amount || 0)
-      const key = `${r.sourceType}_${r.sourceId}`
-      map.bySource[key] = Number((Number(map.bySource[key] || 0) + amount).toFixed(2))
-      if (r.sourceItemId != null) {
-        const itemKey = `${r.sourceType}_${r.sourceItemId}`
-        map.byItem[itemKey] = Number((Number(map.byItem[itemKey] || 0) + amount).toFixed(2))
-      }
-    })
-  } catch (e) {
-    // 静默降级：取不到时按 0 已收展示，不阻断选单
-  }
-  return map
+// ===== 来源单候选：服务端分页（汇总=来源单头 / 明细=拍平的未收明细行），与后端 /finance/receipts/source-candidates 统一口径 =====
+// 未收完过滤、已收反算、客户/关键词/类型筛选与分页全部在服务端完成；前端不再全量拉取，也不再设数量上限拦截
+const sourcePickerLoading = ref(false)
+const sourcePickerPage = reactive({ current: 1, size: 20, total: 0 })
+const detailTableRef = ref(null)
+const billTableRef = ref(null)
+
+function mapCandidateBillRows (list) {
+  return (list || []).map(b => ({ ...b, pickerRowKey: `${b.sourceType}_${b.sourceId}` }))
 }
 
-// 销售订单来源行（汇总/明细两用）：已生效 + 表头客户过滤 + 未收完
-async function fetchOrderSourceRows(useKeyword = true) {
-  const orderRes = await listSaleOrder({ current: 1, size: 9999, status: '已生效', keyword: useKeyword ? (sourceKeyword.value || undefined) : undefined })
-  let records = (orderRes.records || orderRes.data?.records || [])
-  if (form.customerId) records = records.filter(r => r.customerId === form.customerId)
-  return records.map(r => {
-    const netAmount = Number(r.netAmount || r.totalAmount || 0)
-    const received = Number(r.receivedAmount || 0)
+function mapCandidateLineRows (list) {
+  return (list || []).map(l => {
+    const mi = materialInfo(l.materialId)
     return {
-      sourceType: '销售订单',
-      sourceId: r.orderId,
-      sourceNo: r.orderNo,
-      sourceDate: r.orderDate,
-      customerId: r.customerId,
-      customerName: r.customerName,
-      sourceAmount: netAmount,
-      usedAmount: received,
-      orderNetAmount: netAmount,
-      orderTotalAmount: Number(r.totalAmount || 0),
-      salerId: r.salerId || null,
-      salerName: r.salerName || '',
-      remainAmount: Math.max(0, netAmount - received)
+      ...l,
+      pickerRowKey: `${l.sourceType}_${l.itemId != null ? l.itemId : l.sourceId}`,
+      materialCode: l.materialCode || (mi && mi.materialCode) || '',
+      materialName: l.materialName || (mi && mi.materialName) || '',
+      spec: l.spec || (mi && mi.specification) || '',
+      categoryName: l.categoryName || (mi && mi.categoryName) || '',
+      unitName: l.unitName || (mi && mi.unit) || '',
+      imageUrl: mi ? pickerFirstImage(mi.imageUrls) : ''
     }
-  }).filter(r => r.remainAmount > 0)
-}
-
-// 销售出库单来源行
-async function fetchDeliverySourceRows(receivedMap) {
-  const res = await listSaleDelivery({ current: 1, size: 9999, status: '已生效', keyword: sourceKeyword.value || undefined })
-  let records = (res.records || res.data?.records || [])
-  if (form.customerId) records = records.filter(r => r.customerId === form.customerId)
-  return records.map(r => {
-    const netAmount = Number(r.netAmount || 0)
-    const received = Number(receivedMap.bySource[`销售出库单_${r.deliveryId}`] || 0)
-    return {
-      sourceType: '销售出库单',
-      sourceId: r.deliveryId,
-      sourceNo: r.deliveryNo,
-      sourceDate: r.deliveryDate,
-      customerId: r.customerId,
-      customerName: r.customerName,
-      sourceAmount: netAmount,
-      usedAmount: received,
-      salerId: r.salerId || null,
-      salerName: r.salerName || '',
-      remainAmount: Number((netAmount - received).toFixed(2))
-    }
-  }).filter(r => r.remainAmount > 0)
-}
-
-// 销售发票来源行（红字发票金额为负，自动不进候选）
-async function fetchInvoiceSourceRows(receivedMap) {
-  const res = await listSaleInvoice({ current: 1, size: 9999, status: '已生效', keyword: sourceKeyword.value || undefined })
-  let records = (res.records || res.data?.records || [])
-  // 红字发票是冲减凭证（金额存正数、isRedInvoice=1），不能作为收款候选
-  records = records.filter(r => Number(r.isRedInvoice || 0) !== 1)
-  if (form.customerId) records = records.filter(r => r.customerId === form.customerId)
-  return records.map(r => {
-    const netAmount = Number(r.netAmount || 0)
-    const received = Number(receivedMap.bySource[`销售发票_${r.invoiceId}`] || 0)
-    return {
-      sourceType: '销售发票',
-      sourceId: r.invoiceId,
-      sourceNo: r.invoiceNo,
-      sourceDate: r.invoiceDate,
-      customerId: r.customerId,
-      customerName: r.customerName,
-      sourceAmount: netAmount,
-      usedAmount: received,
-      salerId: r.salerId || null,
-      salerName: r.salerName || '',
-      remainAmount: Number((netAmount - received).toFixed(2))
-    }
-  }).filter(r => r.remainAmount > 0)
-}
-
-// 售后维修单来源行：保外维修完成或已返还、且「不存在未作废收款单」的维修单；
-// 维修单没有物料明细行，整单一条「维修服务费」核销行（sourceItemId 为空）。
-// 已收 = 已生效收款单核销明细反算（getWriteoffReceived），未收 = 合计费用 − 已收。
-// 候选排除口径按收款单自身状态判断：已有未作废收款单的维修单不进入候选；收款单已作废的维修单重新进入候选。
-async function fetchRepairSourceRows(receivedMap) {
-  if (repairBillHidden) return []
-  const params = { current: 1, size: 100, keyword: sourceKeyword.value || undefined }
-  if (form.customerId) params.customerId = form.customerId
-  const [returnedRes, doneRes, activeNos] = await Promise.all([
-    listRepairs({ ...params, status: '已返还' }).catch(() => null),
-    listRepairs({ ...params, status: '维修完成' }).catch(() => null),
-    listActiveReceiptSourceNos('售后维修单').catch(() => [])
-  ])
-  const merged = new Map()
-  const pickRecords = (res) => (res && (res.records || res.data?.records)) || []
-  ;[...pickRecords(returnedRes), ...pickRecords(doneRes)].forEach(r => {
-    if (r && r.repairId != null) merged.set(r.repairId, r)
   })
-  // 仅排除存在未作废收款单的维修单号，避免重复收款；已作废收款单的维修单重新可选
-  const blockedNos = new Set((Array.isArray(activeNos) ? activeNos : []).map(no => String(no || '')))
-  return Array.from(merged.values())
-    .filter(r => !blockedNos.has(String(r.repairNo || '')))
-    .map(r => {
-      const totalFee = Number(r.totalFee || 0)
-      const received = Number(receivedMap.bySource[`售后维修单_${r.repairId}`] || 0)
-      return {
-        sourceType: '售后维修单',
-        sourceId: r.repairId,
-        sourceNo: r.repairNo,
-        sourceDate: r.repairDate,
-        customerId: r.customerId,
-        customerName: r.customerName,
-        sourceAmount: totalFee,
-        usedAmount: received,
-        salerId: null,
-        salerName: '',
-        orderNetAmount: totalFee,
-        orderTotalAmount: totalFee,
-        remainAmount: Number((totalFee - received).toFixed(2))
-      }
-    })
-    .filter(r => r.remainAmount > 0)
 }
 
-/**
- * 收款选单明细行批量取数：优先走批量接口（一个请求覆盖全部来源单）；
- * 批量接口失败时回退原逐单详情接口，保持与改造前一致的降级行为。
- * @returns {Promise<Map<number, Array>>} 来源单ID → 明细行数组（保持接口返回的原有顺序）
- */
-async function fetchSourceItems (rows, batchApi, parentKey, detailApi, detailItemKeys) {
-  const map = new Map()
-  if (!rows || !rows.length) return map
-  try {
-    const list = await batchApi(rows.map(r => r.sourceId))
-    if (Array.isArray(list)) {
-      list.forEach(it => {
-        if (!it) return
-        const pid = it[parentKey]
-        if (!map.has(pid)) map.set(pid, [])
-        map.get(pid).push(it)
-      })
-      return map
-    }
-  } catch (e) { /* 批量接口不可用/失败 → 回退逐单详情 */ }
-  const details = await Promise.all(rows.map(r => detailApi(r.sourceId).catch(() => null)))
-  rows.forEach((r, i) => {
-    const res = details[i]
-    if (!res) return
-    const detail = (res && (res.data || res)) || {}
-    let items = []
-    for (const k of detailItemKeys) {
-      if (Array.isArray(detail[k])) { items = detail[k]; break }
-    }
-    map.set(r.sourceId, items)
-  })
-  return map
-}
-
-/**
- * 明细收款：拉三类来源的明细行，拍平成一张列表（弹窗打开即明细列表）
- * 已收口径：销售订单取行级 received_amount；销售出库单/销售发票取已生效收款单的核销明细合计。
- */
-async function loadDetailLineRows() {
-  detailLinesLoading.value = true
-  detailLineRows.value = []
+async function loadSourceCandidates () {
+  sourcePickerLoading.value = true
   try {
     await ensureMaterialInfo()
-    const [orderRows, receivedMap] = await Promise.all([fetchOrderSourceRows(false), loadWriteoffReceivedMap()])
-    const [deliveryRows, invoiceRows, repairRows] = await Promise.all([
-      fetchDeliverySourceRows(receivedMap),
-      fetchInvoiceSourceRows(receivedMap),
-      fetchRepairSourceRows(receivedMap)
-    ])
-    if (orderRows.length + deliveryRows.length + invoiceRows.length + repairRows.length > 400) {
-      ElMessage.warning(tt('未收完的来源单据过多，请先在表头选择客户再选择明细'))
-      return
+    const detail = isDetailPick.value
+    const tab = sourceTypeFilter.value
+    // 客户包隐藏某些来源单据（如 121 不上售后维修单）时，「全部」只查未隐藏的三类，避免后端把隐藏类型混进全部列表
+    const sourceType = (tab && tab !== '全部')
+      ? tab
+      : (repairBillHidden ? '销售订单,销售出库单,销售发票' : undefined)
+    const res = await listReceiptSourceCandidates({
+      mode: detail ? 'line' : 'bill',
+      sourceType,
+      keyword: sourceKeyword.value || undefined,
+      customerId: form.customerId || undefined,
+      current: sourcePickerPage.current,
+      size: sourcePickerPage.size
+    })
+    sourcePickerPage.total = Number(res.total || 0)
+    if (detail) {
+      detailLineRows.value = mapCandidateLineRows(res.records || [])
+      // 物料自定义字段值预取（列展示用；失败静默降级，不阻断选单）
+      mcf.preloadAll(detailLineRows.value)
+    } else {
+      sourceBillList.value = mapCandidateBillRows(res.records || [])
     }
-    const rows = []
-    // 来源明细行：按来源类型一次批量取（替代逐单请求详情）；批量失败时回退原逐单详情方式
-    const [orderItemsBySource, deliveryItemsBySource, invoiceItemsBySource] = await Promise.all([
-      fetchSourceItems(orderRows, getSaleOrderItemsBatch, 'orderId', getSaleOrder, ['items', 'orderItems']),
-      fetchSourceItems(deliveryRows, getSaleDeliveryItemsBatch, 'deliveryId', getSaleDelivery, ['items']),
-      fetchSourceItems(invoiceRows, getSaleInvoiceItemsBatch, 'invoiceId', getSaleInvoice, ['items'])
-    ])
-    // 1) 销售订单明细行
-    orderRows.forEach(head => {
-      const items = orderItemsBySource.get(head.sourceId) || []
-      items.forEach(it => {
-        const netAmount = Number(it.netAmount || 0)
-        const received = Number(it.receivedAmount || 0)
-        const remain = Number((netAmount - received).toFixed(2))
-        if (remain <= 0) return
-        const mi = materialInfo(it.materialId)
-        rows.push({
-          sourceType: '销售订单',
-          sourceId: head.sourceId,
-          sourceNo: head.sourceNo,
-          customerId: head.customerId,
-          customerName: head.customerName,
-          itemId: it.orderItemId,
-          pickerRowKey: `销售订单_${it.orderItemId}`,
-          materialId: it.materialId ?? null,
-          materialCode: it.materialCode || (mi && mi.materialCode) || '',
-          materialName: it.materialName || (mi && mi.materialName) || '',
-          spec: it.specification || (mi && mi.specification) || '',
-          categoryName: it.categoryName || (mi && mi.categoryName) || '',
-          unitName: it.unit || (mi && mi.unit) || '',
-          imageUrl: mi ? pickerFirstImage(mi.imageUrls) : '',
-          netAmount,
-          receivedAmount: received,
-          remainAmount: remain,
-          salerId: head.salerId || null,
-          salerName: head.salerName || '',
-          orderNetAmount: Number(head.orderNetAmount || 0),
-          orderTotalAmount: Number(head.orderTotalAmount || 0)
-        })
-      })
-    })
-    // 2) 销售出库单明细行
-    deliveryRows.forEach(head => {
-      const items = deliveryItemsBySource.get(head.sourceId) || []
-      items.forEach(it => {
-        const netAmount = Number(it.netAmount || 0)
-        const received = Number(receivedMap.byItem[`销售出库单_${it.deliveryItemId}`] || 0)
-        const remain = Number((netAmount - received).toFixed(2))
-        if (remain <= 0) return
-        const mi = materialInfo(it.materialId)
-        rows.push({
-          sourceType: '销售出库单',
-          sourceId: head.sourceId,
-          sourceNo: head.sourceNo,
-          customerId: head.customerId,
-          customerName: head.customerName,
-          itemId: it.deliveryItemId,
-          pickerRowKey: `销售出库单_${it.deliveryItemId}`,
-          materialId: it.materialId ?? null,
-          materialCode: it.materialCode || (mi && mi.materialCode) || '',
-          materialName: it.materialName || (mi && mi.materialName) || '',
-          spec: it.specification || (mi && mi.specification) || '',
-          categoryName: (mi && mi.categoryName) || '',
-          unitName: it.unit || (mi && mi.unit) || '',
-          imageUrl: mi ? pickerFirstImage(mi.imageUrls) : '',
-          netAmount,
-          receivedAmount: received,
-          remainAmount: remain,
-          salerId: head.salerId || null,
-          salerName: head.salerName || '',
-          orderNetAmount: netAmount,
-          orderTotalAmount: netAmount
-        })
-      })
-    })
-    // 3) 销售发票明细行
-    invoiceRows.forEach(head => {
-      const items = invoiceItemsBySource.get(head.sourceId) || []
-      items.forEach(it => {
-        const netAmount = Number(it.netAmount || 0)
-        const received = Number(receivedMap.byItem[`销售发票_${it.invoiceItemId}`] || 0)
-        const remain = Number((netAmount - received).toFixed(2))
-        if (remain <= 0) return
-        const mi = materialInfo(it.materialId)
-        rows.push({
-          sourceType: '销售发票',
-          sourceId: head.sourceId,
-          sourceNo: head.sourceNo,
-          customerId: head.customerId,
-          customerName: head.customerName,
-          itemId: it.invoiceItemId,
-          pickerRowKey: `销售发票_${it.invoiceItemId}`,
-          materialId: it.materialId ?? null,
-          materialCode: it.materialCode || (mi && mi.materialCode) || '',
-          materialName: it.materialName || (mi && mi.materialName) || '',
-          spec: it.specification || (mi && mi.specification) || '',
-          categoryName: (mi && mi.categoryName) || '',
-          unitName: it.unit || (mi && mi.unit) || '',
-          imageUrl: mi ? pickerFirstImage(mi.imageUrls) : '',
-          netAmount,
-          receivedAmount: received,
-          remainAmount: remain,
-          salerId: head.salerId || null,
-          salerName: head.salerName || '',
-          orderNetAmount: netAmount,
-          orderTotalAmount: netAmount
-        })
-      })
-    })
-    // 4) 售后维修单：维修单无物料明细，整单一行「维修服务费」
-    repairRows.forEach(r => {
-      rows.push({
-        sourceType: '售后维修单',
-        sourceId: r.sourceId,
-        sourceNo: r.sourceNo,
-        customerId: r.customerId,
-        customerName: r.customerName,
-        itemId: null,
-        pickerRowKey: `售后维修单_${r.sourceId}`,
-        materialId: null,
-        materialCode: '',
-        materialName: '维修服务费',
-        spec: '',
-        categoryName: '',
-        unitName: '',
-        imageUrl: '',
-        netAmount: r.sourceAmount,
-        receivedAmount: r.usedAmount,
-        remainAmount: r.remainAmount,
-        salerId: null,
-        salerName: '',
-        orderNetAmount: Number(r.orderNetAmount || 0),
-        orderTotalAmount: Number(r.orderTotalAmount || 0)
-      })
-    })
-    detailLineRows.value = rows
-    // 物料自定义字段值预取（列展示用；失败静默降级，不阻断选单）
-    mcf.preloadAll(rows)
   } catch (e) {
+    if (isDetailPick.value) detailLineRows.value = []
+    else sourceBillList.value = []
+    sourcePickerPage.total = 0
     ElMessage.error(e.message || tt('查询来源单明细失败'))
   } finally {
-    detailLinesLoading.value = false
+    sourcePickerLoading.value = false
+  }
+}
+
+async function loadPreSourceBills () {
+  sourcePickerLoading.value = true
+  try {
+    const params = {
+      current: sourcePickerPage.current,
+      size: sourcePickerPage.size,
+      status: 2,
+      keyword: sourceKeyword.value || undefined,
+      onlyRemain: true
+    }
+    if (form.customerId) params.customerId = form.customerId
+    const preRes = await listSalePreReceipt(params)
+    sourceBillList.value = (preRes.records || []).map(r => ({
+      pickerRowKey: `${PRE_RECEIPT_SOURCE}_${r.id}`,
+      sourceType: PRE_RECEIPT_SOURCE,
+      sourceId: r.id,
+      sourceNo: r.receiptNo,
+      sourceDate: r.receiptDate,
+      customerId: r.customerId,
+      customerName: r.customerName,
+      sourceAmount: Number(r.amount || 0),
+      usedAmount: Number(r.usedAmount || 0),
+      remainAmount: Number(r.remainAmount || 0)
+    }))
+    sourcePickerPage.total = Number(preRes.total || 0)
+  } catch (e) {
+    sourceBillList.value = []
+    sourcePickerPage.total = 0
+    ElMessage.error(e.message || tt('查询来源单失败'))
+  } finally {
+    sourcePickerLoading.value = false
   }
 }
 
@@ -1436,64 +1189,58 @@ function onWaiveChange(row, val) {
 // ===== 来源单弹窗：不强制先选客户，未选客户时加载全部，勾选时限制同客户 =====
 function resetDetailPickState() {
   detailLineRows.value = []
+  sourceBillList.value = []
+  sourceSelected.value = []
+}
+
+function clearPickerTableSelection() {
+  detailTableRef.value?.clearSelection()
+  billTableRef.value?.clearSelection()
 }
 
 function openSourcePicker() {
   sourcePickerMode.value = 'bill'
+  suppressTabChange = true
   sourceTypeFilter.value = '全部'
-  sourceSelected.value = []
+  sourceKeyword.value = ''
+  sourcePickerPage.current = 1
+  sourcePickerPage.total = 0
   resetDetailPickState()
   sourcePickerVisible.value = true
-  if (isDetailPick.value) loadDetailLineRows()
-  else loadSourceBills()
+  nextTick(clearPickerTableSelection)
+  loadSourceCandidates()
+  setTimeout(() => { suppressTabChange = false }, 0)
 }
 
-// 搜索按钮/回车：明细收款列表随输入即时过滤（单号/客户/货品），无需重查；其余模式走服务端搜索
+// 搜索按钮/回车：统一走服务端筛选并回到第 1 页（汇总/明细/预收三种模式口径一致）
 function doSourceSearch() {
-  if (!isDetailPick.value) loadSourceBills()
+  sourcePickerPage.current = 1
+  if (sourcePickerMode.value === 'pre') loadPreSourceBills()
+  else loadSourceCandidates()
 }
 
 function openPreSourcePicker() {
   sourcePickerMode.value = 'pre'
-  sourceSelected.value = []
+  sourceKeyword.value = ''
+  sourcePickerPage.current = 1
+  sourcePickerPage.total = 0
   resetDetailPickState()
   sourcePickerVisible.value = true
-  loadSourceBills()
+  nextTick(clearPickerTableSelection)
+  loadPreSourceBills()
 }
 
-async function loadSourceBills() {
-  try {
-    if (sourcePickerMode.value === 'pre') {
-      // 预收款单：已生效且未核销完；表头已选客户则只查该客户，未选则查全部
-      const params = { current: 1, size: 9999, status: 2, keyword: sourceKeyword.value || undefined }
-      if (form.customerId) params.customerId = form.customerId
-      const preRes = await listSalePreReceipt(params)
-      sourceBillList.value = (preRes.records || []).filter(r => Number(r.remainAmount || 0) > 0).map(r => ({
-        sourceType: PRE_RECEIPT_SOURCE,
-        sourceId: r.id,
-        sourceNo: r.receiptNo,
-        sourceDate: r.receiptDate,
-        customerId: r.customerId,
-        customerName: r.customerName,
-        sourceAmount: Number(r.amount || 0),
-        usedAmount: Number(r.usedAmount || 0),
-        remainAmount: Number(r.remainAmount || 0)
-      }))
-    } else {
-      // 业务单据：销售订单 / 销售出库单 / 销售发票 / 售后维修单（未收完；表头已选客户则只查该客户）
-      const receivedMap = await loadWriteoffReceivedMap()
-      const [orders, deliveries, invoices, repairs] = await Promise.all([
-        fetchOrderSourceRows(),
-        fetchDeliverySourceRows(receivedMap),
-        fetchInvoiceSourceRows(receivedMap),
-        fetchRepairSourceRows(receivedMap)
-      ])
-      sourceBillList.value = [...orders, ...deliveries, ...invoices, ...repairs]
-    }
-  } catch (e) {
-    sourceBillList.value = []
-    ElMessage.error(e.message || tt('查询来源单失败'))
-  }
+// 来源类型页签切换：服务端按类型筛选并回到第 1 页（原先是本地过滤全量数据）
+let suppressTabChange = false
+function onSourceTypeTabChange() {
+  if (suppressTabChange || sourcePickerMode.value !== 'bill') return
+  sourcePickerPage.current = 1
+  loadSourceCandidates()
+}
+
+function onSourcePageChange() {
+  if (sourcePickerMode.value === 'pre') loadPreSourceBills()
+  else loadSourceCandidates()
 }
 
 function isSourceSelectable(row) {

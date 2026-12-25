@@ -82,9 +82,17 @@
               <span class="section-bar"></span>{{ $tt('工单与工序') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('工单号')" prop="productionOrderNo" v-if="isFieldVisible('productionOrderNo')" :required="isFieldRequired('productionOrderNo')">
-                <el-select v-model="form.productionOrderNo" filterable :placeholder="$tt('选择工单')" class="field-input" :disabled="!isDraft" @change="onWorkOrderChange">
-                  <el-option v-for="w in workOrderOptions" :key="w.orderNo" :label="w.orderNo" :value="w.orderNo" />
-                </el-select>
+                <PagedBillPicker
+                  :display-text="form.productionOrderNo || ''"
+                  :placeholder="$tt('选择工单')"
+                  :title="$tt('选择工单')"
+                  :search-placeholder="$tt('输入工单号 / 物料名称搜索')"
+                  :fetch="fetchWorkOrders"
+                  :columns="workOrderPickerColumns"
+                  row-key-prop="orderId"
+                  :disabled="!isDraft"
+                  @pick="onWorkOrderPicked"
+                />
               </el-form-item>
               <el-form-item :label="$tf('工序号')" prop="processNo" v-if="isFieldVisible('processNo')" :required="isFieldRequired('processNo')">
                 <el-select v-model="form.processNo" filterable :placeholder="$tt('选择工序')" class="field-input" :disabled="!isDraft" @change="onProcessChange">
@@ -299,6 +307,7 @@ import { listAllWorkCenter } from '@/api/production/workCenter'
 import { pageWorkOrder } from '@/api/production/workOrder'
 import { listAllEmployee } from '@/api/basedata/employee'
 import FileUploader from '@/components/FileUploader.vue'
+import PagedBillPicker from '@/components/PagedBillPicker.vue'
 import PrintPreviewDialog from '@/components/PrintPreviewDialog.vue'
 import ApprovalFlowTimeline from '@/components/bill/ApprovalFlowTimeline.vue'
 import BillLinkPanel from '@/components/bill/BillLinkPanel.vue'
@@ -393,10 +402,21 @@ async function loadCustomFields() {
   headerFormulaFields.value = headerResult.formulaFields
 }
 // 选项数据
-const workOrderOptions = ref([])
 const workCenterOptions = ref([])
 const employeeOptions = ref([])
 const processOptions = ref([])
+// 生产工单选单：服务端分页 + 搜索（原为一次性拉 1000 条下拉，超过 1000 张静默截断）
+const workOrderPickerColumns = [
+  { prop: 'orderNo', label: '工单号', width: 170 },
+  { prop: 'materialName', label: '产品', minWidth: 140 },
+  { prop: 'model', label: '规格', width: 110 },
+  { prop: 'quantity', label: '数量', width: 90, align: 'right' },
+  { prop: 'orderDate', label: '工单日期', width: 110 },
+  { prop: 'status', label: '状态', width: 90 }
+]
+function fetchWorkOrders (params) {
+  return pageWorkOrder(params)
+}
 
 // 表单校验规则
 const rules = {
@@ -422,26 +442,31 @@ function statusTagType(s) {
 // 加载选项数据
 async function loadOptions() {
   try {
-    const [wcs, wos, emps] = await Promise.all([
+    const [wcs, emps] = await Promise.all([
       listAllWorkCenter(),
-      pageWorkOrder({ current: 1, size: 1000 }),
       listAllEmployee()
     ])
     workCenterOptions.value = wcs || []
-    workOrderOptions.value = (wos && wos.records) ? wos.records : (wos || [])
     employeeOptions.value = emps || []
   } catch (e) { /* 忽略选项加载失败 */ }
 }
 
 // 工单变更时加载工艺路线下的工序
-async function onWorkOrderChange(orderNo) {
+async function onWorkOrderChange(orderNo, routingId) {
   form.processNo = ''
   form.operationName = ''
   processOptions.value = []
   try {
-    const w = workOrderOptions.value.find(x => x.orderNo === orderNo)
-    if (w && w.routingId) {
-      const routingDetail = await import('@/api/production/routing').then(m => m.getRouting(w.routingId))
+    let rid = routingId
+    if (rid == null && orderNo) {
+      // 编辑回显 / 外部触发时没有已选行：按工单号查一次拿 routingId（原先依赖一次性加载的 workOrderOptions 缓存）
+      const res = await pageWorkOrder({ current: 1, size: 20, keyword: orderNo })
+      const list = res?.records || (Array.isArray(res) ? res : [])
+      const hit = list.find(w => w.orderNo === orderNo)
+      rid = hit ? hit.routingId : null
+    }
+    if (rid) {
+      const routingDetail = await import('@/api/production/routing').then(m => m.getRouting(rid))
       if (routingDetail && routingDetail.operations) {
         processOptions.value = routingDetail.operations.map(op => ({
           processNo: op.processNo || op.operationCode,
@@ -452,6 +477,11 @@ async function onWorkOrderChange(orderNo) {
       }
     }
   } catch (e) { /* 工序加载失败忽略 */ }
+}
+
+function onWorkOrderPicked (w) {
+  form.productionOrderNo = w.orderNo || ''
+  onWorkOrderChange(form.productionOrderNo, w.routingId)
 }
 
 // 工序变更时同步工序名称和工作中心

@@ -37,6 +37,7 @@ public class OperationReportController {
             @RequestParam(required = false) String startDate,
             @RequestParam(required = false) String endDate,
             @RequestParam(required = false) String employeeId,
+            @RequestParam(required = false) String productionOrderNo,
             @RequestParam(required = false) String sortBy,
             @RequestParam(required = false) String sortOrder,
             // 自定义字段搜索（设置中心勾选「可搜索」的字段）：JSON {fieldKey: 值}
@@ -47,7 +48,7 @@ public class OperationReportController {
         int[] p = com.erp.common.query.ListQuerySupport.resolvePage(current, page, size);
         // 表头字段过滤（键剥掉 f_ 前缀；白名单外/空白值在 BillHeaderFilterSupport 内忽略）
         java.util.Map<String, String> headerFilters = com.erp.common.query.BillHeaderFilterSupport.extractFilters(allParams);
-        return Result.success(operationReportService.pageQuery(p[0], p[1], keyword, status, startDate, endDate, employeeId, sortBy, sortOrder, customSearch, headerFilters));
+        return Result.success(operationReportService.pageQuery(p[0], p[1], keyword, status, startDate, endDate, employeeId, sortBy, sortOrder, customSearch, headerFilters, productionOrderNo));
     }
 
     @GetMapping("/page")
@@ -60,6 +61,7 @@ public class OperationReportController {
             @RequestParam(required = false) String startDate,
             @RequestParam(required = false) String endDate,
             @RequestParam(required = false) String employeeId,
+            @RequestParam(required = false) String productionOrderNo,
             @RequestParam(required = false) String sortBy,
             @RequestParam(required = false) String sortOrder,
             // 自定义字段搜索（设置中心勾选「可搜索」的字段）：JSON {fieldKey: 值}
@@ -70,7 +72,7 @@ public class OperationReportController {
         int[] p = com.erp.common.query.ListQuerySupport.resolvePage(current, page, size);
         // 表头字段过滤（键剥掉 f_ 前缀；白名单外/空白值在 BillHeaderFilterSupport 内忽略）
         java.util.Map<String, String> headerFilters = com.erp.common.query.BillHeaderFilterSupport.extractFilters(allParams);
-        return Result.success(operationReportService.pageQuery(p[0], p[1], keyword, status, startDate, endDate, employeeId, sortBy, sortOrder, customSearch, headerFilters));
+        return Result.success(operationReportService.pageQuery(p[0], p[1], keyword, status, startDate, endDate, employeeId, sortBy, sortOrder, customSearch, headerFilters, productionOrderNo));
     }
 
     /** 列表页顶部统计卡片数据（数据权限与列表同口径：按角色 data_scope（统一数据权限），统一用列表的 created_by 列过滤） */

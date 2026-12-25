@@ -71,9 +71,19 @@
                 <el-date-picker v-model="form.receiptDate" type="date" value-format="YYYY-MM-DD" class="field-input" :disabled="!isDraft" />
               </el-form-item>
               <el-form-item :label="$tf('生产订单')" v-if="isFieldVisible('productionOrderId')" :required="isFieldRequired('productionOrderId')">
-                <el-select v-model="form.productionOrderId" filterable clearable :placeholder="$tt('选择生产工单')" class="field-input" :disabled="!isDraft" @change="onWorkOrderChange">
-                  <el-option v-for="w in workOrders" :key="w.orderId" :label="`${w.orderNo}${w.materialName ? ' - ' + w.materialName : ''}`" :value="w.orderId" />
-                </el-select>
+                <PagedBillPicker
+                  :display-text="form.productionOrderNo || ''"
+                  :placeholder="$tt('选择生产工单')"
+                  :title="$tt('选择生产工单')"
+                  :search-placeholder="$tt('输入工单号 / 物料名称搜索')"
+                  :fetch="fetchWorkOrders"
+                  :columns="workOrderPickerColumns"
+                  row-key-prop="orderId"
+                  clearable
+                  :disabled="!isDraft"
+                  @pick="onWorkOrderPicked"
+                  @clear="onWorkOrderClear"
+                />
               </el-form-item>
               <el-form-item :label="$tf('工单号')" v-if="isFieldVisible('productionOrderNo')" :required="isFieldRequired('productionOrderNo')">
                 <el-input v-model="form.productionOrderNo" :placeholder="$tt('生产订单号')" class="field-input" :disabled="!isDraft" />
@@ -494,6 +504,7 @@ import {
 import MaterialPickerDialog from '@/components/MaterialPickerDialog.vue'
 // 选来源单（通用件）：上游=生产工单，明细字段名/源单状态由本页传入
 import SourcePicker from '@/components/SourcePicker.vue'
+import PagedBillPicker from '@/components/PagedBillPicker.vue'
 // 物料下拉的输入过滤 + 背景提示文字（通用件）
 import { filterMaterials, buildMaterialPlaceholder } from '@/utils/materialFilter'
 import { useBillLineStock, BILL_STOCK_COLUMNS } from '@/composables/useBillLineStock'
@@ -657,7 +668,18 @@ const departments = ref([])
 const employees = ref([])
 const units = ref([])
 const locations = ref([])
-const workOrders = ref([])
+// 生产工单选单：服务端分页 + 搜索（原为一次性拉 100 条下拉，超过 100 张静默截断）
+const workOrderPickerColumns = [
+  { prop: 'orderNo', label: '工单号', width: 170 },
+  { prop: 'materialName', label: '产品', minWidth: 140 },
+  { prop: 'model', label: '规格', width: 110 },
+  { prop: 'quantity', label: '数量', width: 90, align: 'right' },
+  { prop: 'orderDate', label: '工单日期', width: 110 },
+  { prop: 'status', label: '状态', width: 90 }
+]
+function fetchWorkOrders (params) {
+  return pageWorkOrder(params)
+}
 
 const cancelDialog = ref(false)
 const cancelReason = ref('')
@@ -780,20 +802,23 @@ async function onQcSaved () {
   if (form.receiptId) await load()
 }
 
-function onWorkOrderChange(id) {
-  const w = workOrders.value.find(x => x.orderId === id)
-  if (w) {
-    form.productionOrderNo = w.orderNo || ''
-    // 2026-11-07：表头手工选生产工单也要写来源绑定，否则来源/去向单据两个页签互相查不到
-    form.workOrderNo = w.orderNo || ''
-    form.sourceBillType = '生产工单'
-    form.sourceBillNo = w.orderNo || ''
-  } else {
-    form.workOrderNo = ''
-    form.sourceBillType = ''
-    form.sourceBillNo = ''
-  }
-  loadSourceOperations(id)
+function onWorkOrderPicked (w) {
+  form.productionOrderId = w.orderId
+  form.productionOrderNo = w.orderNo || ''
+  // 2026-11-07：表头手工选生产工单也要写来源绑定，否则来源/去向单据两个页签互相查不到
+  form.workOrderNo = w.orderNo || ''
+  form.sourceBillType = '生产工单'
+  form.sourceBillNo = w.orderNo || ''
+  loadSourceOperations(w.orderId)
+}
+
+function onWorkOrderClear () {
+  form.productionOrderId = null
+  form.productionOrderNo = ''
+  form.workOrderNo = ''
+  form.sourceBillType = ''
+  form.sourceBillNo = ''
+  loadSourceOperations(null)
 }
 
 /** 明细行「来源工序」下拉：取该生产工单的工序（已取消的不列，无法再入库） */
@@ -1205,10 +1230,10 @@ const {
   // 全站商业口径总开关（启用含税业务 / 启用外币业务）：优先拉取最新值
   await ensureCommercialSwitches()
   try {
-      const [wh, mat, cur, dep, emp, unitRes, locRes, woRes] = await Promise.all([
+      const [wh, mat, cur, dep, emp, unitRes, locRes] = await Promise.all([
         listAllWarehouse(), listAllMaterial(), listAllCurrency(),
         listAllDepartment(), listAllEmployee(), listAllUnit(),
-        listAllLocation(), pageWorkOrder({ current: 1, size: 100 })
+        listAllLocation()
       ])
       warehouses.value = wh || []
       materials.value = mat || []
@@ -1227,7 +1252,6 @@ const {
       employees.value = emp || []
       units.value = unitRes || []
       locations.value = locRes || []
-      workOrders.value = woRes?.records || woRes || []
     } catch (e) {
       console.warn('下拉数据加载失败:', e)
     }

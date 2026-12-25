@@ -70,3 +70,9 @@ export function getWriteoffReceived(params) {
 export function listActiveReceiptSourceNos(sourceType) {
   return request.get(`${BASE}/receipts/active-source-nos`, { params: { sourceType } })
 }
+
+// 收款单「选择来源单」候选（服务端分页）：mode=bill 来源单头（汇总收款）/ mode=line 未收明细行（明细收款）
+// 未收完过滤、已收反算、客户/关键词/来源类型筛选与分页均在服务端完成，前端不再全量拉取
+export function listReceiptSourceCandidates(params) {
+  return request.get(`${BASE}/receipts/source-candidates`, { params })
+}
