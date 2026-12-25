@@ -403,8 +403,8 @@ public class ButtonPermissionInterceptor implements HandlerInterceptor {
         try {
             response.setStatus(403);
             response.setContentType("application/json;charset=UTF-8");
-            String msg = "无权限执行该操作：请在【设置中心 → 角色权限设置 → 按钮权限】为该角色勾选「"
-                    + billLabel + "」的「" + actionLabel + "」权限";
+            // 对业务用户只说“没有权限、联系管理员”；具体角色/按钮码配置留日志，不进界面
+            String msg = "您没有「" + billLabel + " - " + actionLabel + "」的操作权限，请联系管理员开通";
             msg = messageTranslator.translate(msg).replace("\\", "\\\\").replace("\"", "\\\"");
             response.getWriter().write("{\"code\":403,\"message\":\"" + msg + "\",\"data\":null}");
             response.getWriter().flush();

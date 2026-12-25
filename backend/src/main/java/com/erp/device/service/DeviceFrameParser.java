@@ -88,7 +88,7 @@ public class DeviceFrameParser {
             String type = f.path("type").asText("int");
             if (key.isBlank()) continue;
             if (offset < 0 || length <= 0 || offset + length > payload.length) {
-                throw new BusinessException("定长字段[" + key + "]超出报文长度（报文 " + payload.length + " 字节）");
+                throw new BusinessException("报文内容长度不正确，请检查字段长度配置后重试");
             }
             byte[] slice = java.util.Arrays.copyOfRange(payload, offset, offset + length);
             values.put(key, decodeFixed(slice, type, !"LITTLE_ENDIAN".equalsIgnoreCase(template.getByteOrder())));

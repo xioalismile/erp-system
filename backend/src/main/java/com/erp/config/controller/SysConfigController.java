@@ -183,7 +183,7 @@ public class SysConfigController {
     public Result<SysConfig> getByKey(@PathVariable String key) {
         // 安全加固（2026-09-29）：密钥/密码类配置不通过接口返回明文（对任何角色，含管理员）
         if (isSensitiveByKey(key)) {
-            return Result.error(403, "该配置项为密钥/密码类，接口不提供查询；请在对应功能页修改");
+            return Result.error(403, "该配置属于密钥/密码类，请到对应功能设置页修改");
         }
         String value = sysConfigService.getValue(key);
         if (value == null) {

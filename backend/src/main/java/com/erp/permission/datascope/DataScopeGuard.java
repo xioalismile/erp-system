@@ -88,7 +88,7 @@ public class DataScopeGuard {
     public void assertAccess(HttpServletRequest req, String objectCode, String action, Long recordId) {
         if (canAccessRecord(req, objectCode, action, recordId)) return;
         String label = registry.labelOf(objectCode);
-        throw new BusinessException(403, "无数据权限：该【" + label + "】记录不在您的授权范围内");
+        throw new BusinessException(403, "您没有权限操作该" + label);
     }
 
     /** 通用入口：按当前请求路径解析受控对象（未登记的对象不校验） */
