@@ -321,6 +321,8 @@ import { useSysConfig } from '@/composables/useSysConfig'
 // 批量动作完成后刷新本页（列表 + 顶部统计卡）：复用页面注册的软刷新，页面零改动
 import { triggerListRefresh } from '@/composables/useAutoRefresh'
 import { usePagePerm } from '@/utils/pagePerm'
+import { withdrawApprovalBill } from '@/api/approval'
+import { billPermCode } from '@/utils/billPermCode'
 
 const perm = usePagePerm()
 
@@ -523,17 +525,21 @@ function defaultRowLabel(row) {
     || row.receiptNo || row.voucherNo || row.expenseNo || row.workOrderNo || row.no || row.code
     || row._docNo || row.id || row._docId || ''
 }
-/** 行主键（批量导出用；找不到时返回 undefined，由后端忽略）；明细模式 _docId 兜底 */
+/** 行主键（批量导出/批量撤回用；找不到时返回 undefined，由后端忽略）；明细模式 _docId 兜底 */
 function defaultRowId(row) {
   if (!row || typeof row !== 'object') return row
-  return row.id ?? row.orderId ?? row.contractId ?? row.quoteId ?? row.deliveryId ?? row.returnId
-    ?? row.invoiceId ?? row.requestId ?? row.inboundId ?? row.outboundId ?? row.transferId
-    ?? row.receiptId ?? row.voucherId ?? row.expenseId ?? row.workOrderId ?? row._docId ?? null
+  if (row.id != null) return row.id
+  const extra = ['paymentId', 'issueId', 'repairId', 'exchangeId', 'bomId', 'strategyId', 'stockCheckId']
+  const fields = typeof BILL_SELF_ID_FIELDS !== 'undefined' ? [...BILL_SELF_ID_FIELDS, ...extra] : extra
+  for (const f of fields) {
+    if (row[f] != null) return row[f]
+  }
+  return row._docId ?? null
 }
 
 /** 点批量按钮：二次确认（列出将处理的单号）→ 执行 → 弹结果面板 */
 async function onBatchAction(key) {
-  const action = (props.batchActions || []).find(a => a && a.key === key)
+  const action = (visibleBatchActions.value || []).find(a => a && a.key === key)
   if (!action) return
   const rows = batchBarRows.value || []
   if (rows.length === 0) return
@@ -609,7 +615,7 @@ async function onBatchAction(key) {
 async function onBatchRetry() {
   const r = batchResult.value
   if (!r || r.fail.length === 0) return
-  const action = (props.batchActions || []).find(a => a && a.label === r.actionLabel)
+  const action = (visibleBatchActions.value || []).find(a => a && a.label === r.actionLabel)
   if (!action || typeof action.exec !== 'function') return
   const rows = r.fail.map(f => f.row)
   batchRetrying.value = true
@@ -981,7 +987,24 @@ const BILL_SELF_ID_FIELDS = [
 // 明细视图的导出只有两入口：页头「导出」= 当前筛选全部明细，勾选后「导出选中明细」= 所选明细行
 const visibleBatchActions = computed(() => {
   const list = props.batchActions || []
-  return isDetail.value ? list.filter(a => !(a && a.entity)) : list
+  const base = isDetail.value ? list.filter(a => !(a && a.entity)) : list.slice()
+  // 统一审批撤回：所有接入审批的单据列表自动带「批量撤回」（页面无需逐页声明）。
+  // 权限码与编辑页 BillActions 同源；是否允许撤回（提交人本人/一级未处理/待审核）由后端审批引擎逐单判定，
+  // 被拒原话进批量结果失败清单。
+  const hasBillFlowAction = list.some(a => a && (a.key === 'submit' || a.key === 'approve'))
+  if (props.billType && hasBillFlowAction && !base.some(a => a && a.key === 'withdraw')) {
+    base.push({
+      key: 'withdraw',
+      label: tt('批量撤回'),
+      type: 'warning',
+      perm: billPermCode(props.billType, 'withdraw'),
+      exec: (row) => withdrawApprovalBill(props.billType, defaultRowId(row), ''),
+      skipReason: (row) => (row && row.status && row.status !== '待审核'
+        ? tt('当前状态：') + row.status + tt('，不是待审核，无需撤回')
+        : '')
+    })
+  }
+  return base
 })
 const batchBarRows = computed(() => {
   if (!isDetail.value) return props.selectedRows

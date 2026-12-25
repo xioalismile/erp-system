@@ -279,6 +279,20 @@ public class ApprovalController {
         return Result.success(runtimeService.selectApprover(taskId, currentUsername(req), body.get("approver")));
     }
 
+    // ============ 提交人撤回（一级审批未处理前）============
+    @GetMapping("/bills/{billType}/{billId}/withdrawable")
+    public Result<Map<String, Object>> withdrawable(@PathVariable String billType, @PathVariable Long billId, HttpServletRequest req) {
+        return Result.success(runtimeService.checkWithdrawable(billType, billId, currentUsername(req)));
+    }
+
+    @PostMapping("/bills/{billType}/{billId}/withdraw")
+    public Result<ApprovalTask> withdraw(@PathVariable String billType, @PathVariable Long billId,
+                                         @RequestBody(required = false) Map<String, String> body,
+                                         HttpServletRequest req) {
+        String comment = body == null ? null : body.get("comment");
+        return Result.success(runtimeService.withdraw(billType, billId, currentUsername(req), comment));
+    }
+
     // ============ 审批历史 ============
     @GetMapping("/logs/bill/{billType}/{billId}")
     public Result<List<ApprovalLog>> getBillHistory(@PathVariable String billType, @PathVariable Long billId) {

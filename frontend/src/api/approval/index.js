@@ -26,3 +26,17 @@ export function getBillApprovalLogs (billType, billId) {
 export function getApprovalFlow (flowId) {
   return request.get(`${BASE}/flows/${flowId}`)
 }
+
+/**
+ * 当前登录人能否撤回该单据（仅提交人本人 + 待审核 + 本轮尚无人工审批/转交）
+ */
+export function getApprovalWithdrawable (billType, billId) {
+  return request.get(`${BASE}/bills/${billType}/${billId}/withdrawable`)
+}
+
+/**
+ * 提交人撤回（待审核 → 草稿），可选撤回原因
+ */
+export function withdrawApprovalBill (billType, billId, comment = '') {
+  return request.post(`${BASE}/bills/${billType}/${billId}/withdraw`, { comment })
+}

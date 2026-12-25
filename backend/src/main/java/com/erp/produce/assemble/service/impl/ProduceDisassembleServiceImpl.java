@@ -977,24 +977,16 @@ public class ProduceDisassembleServiceImpl extends AbstractBillService<ProduceDi
     }
 
     /**
-     * 撤销提交（待审核 → 草稿）：基类无「撤回」动作，保留本单据专用分支；
-     * 状态仍通过钩子口径写入（Integer 状态码由 BillStatusUtils 统一换算）。
+     * 提交人撤回（待审核 → 草稿）：统一委托审批引擎撤回（校验提交人、一级未处理、任务置 withdrawn、写日志/通知，回调退回草稿）。
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void revoke(Long id) {
+    public void revoke(Long id, String operator) {
         ProduceDisassemble disassemble = getById(id);
         if (disassemble == null) {
             throw new BusinessException("拆卸单不存在");
         }
-        if (!BillStatusUtils.isPending(disassemble.getStatus())) {
-            throw new BusinessException("只有待审批状态可撤销，当前状态: " + getStatus(disassemble));
-        }
-        setStatus(disassemble, "草稿");
-        setApprovalStatus(disassemble, "草稿");
-        disassemble.setFlowStatus("revoked");
-        updateById(disassemble);
-        log.info("拆卸单撤销: {}", disassemble.getSerialNo());
+        approvalRuntimeService.withdraw("PRODUCE_DISASSEMBLE", id, operator, null);
     }
 
     @Override

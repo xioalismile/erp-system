@@ -306,6 +306,28 @@ public abstract class AbstractBillService<M extends BaseMapper<B>, B>
         reject(billId, rejector, comment);
     }
 
+    /** 提交人撤回（一级审批未处理前）→ 单据退回「草稿」，审批状态记「草稿」 */
+    @Override
+    @Transactional
+    public void onApprovalWithdrawn(Long billId, String operator, String comment) {
+        onApprovalWithdrawn(getBillType(), billId, operator, comment);
+    }
+
+    @Override
+    @Transactional
+    public void onApprovalWithdrawn(String billType, Long billId, String operator, String comment) {
+        B bill = getById(billId);
+        if (bill == null) throw new BusinessException(getBillTypeLabel() + "不存在");
+        int statusNum = BillStatusUtils.toNumber(getStatus(bill));
+        if (statusNum != BillStatusEnum.PENDING.getCode()) {
+            throw new BusinessException("只有待审核状态可撤回，当前状态: " + BillStatusUtils.toString(statusNum));
+        }
+        setStatus(bill, BillStatusEnum.DRAFT.getLabel());
+        setApprovalStatus(bill, BillStatusEnum.DRAFT.getLabel());
+        updateById(bill);
+        log.info("{}提交人撤回: {} id={} 操作人: {}", getBillTypeLabel(), getBillNo(bill), billId, operator);
+    }
+
     /** 兼容老签名：无提交人时免审批通过记录为系统 */
     @Transactional
     public void submitForApproval(B bill) {

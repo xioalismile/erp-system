@@ -60,9 +60,10 @@ import { isApprovalGloballyEnabled, isBillApprovalEnabled } from '@/utils/approv
 // 按钮权限码（2026-09-19）：按 billType 推导「设置中心按钮权限」同源码，空串=不判定
 import { billPermCode } from '@/utils/billPermCode'
 import { isBillApprover } from '@/api/dashboard'
+import { getApprovalWithdrawable, withdrawApprovalBill } from '@/api/approval'
 import { ArrowDown } from '@element-plus/icons-vue'
 import QrCodeCard from '@/components/QrCodeCard.vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { tt } from '@/i18n'
 
 export default {
@@ -86,6 +87,7 @@ export default {
     // 按钮显隐总开关（true = 允许该按钮出现在页面中，再由状态权限决定能不能点）
     showSave: { type: Boolean, default: true },
     showSubmit: { type: Boolean, default: true },
+    showWithdraw: { type: Boolean, default: true },
     showApprove: { type: Boolean, default: true },
     showReject: { type: Boolean, default: true },
     showReverseApprove: { type: Boolean, default: true },
@@ -115,7 +117,7 @@ export default {
     extraActions: { type: Array, default: () => [] }
   },
   emits: [
-    'save', 'submit', 'approve', 'reject', 'reverseApprove',
+    'save', 'submit', 'withdraw', 'approve', 'reject', 'reverseApprove',
     'close', 'reopen', 'void', 'unvoid', 'delete', 'print', 'copy'
   ],
   components: { QrCodeCard, ArrowDown },
@@ -128,6 +130,9 @@ export default {
       // null=未确认 true=当前用户是该单审批人 false=不是（2026-11-19：待审核状态下按此隐藏 审核/驳回 按钮）
       isApprover: null,
       approverCache: null,         // {key: 'type:id', status} 同单同状态不重复查询（不要用 _ 前缀：Vue 3 不代理 _ 开头的 data 键）
+      // 提交人撤回资格（后端按 提交人+待审核+本轮无人工处理 统一判定）
+      isWithdrawable: false,
+      withdrawCache: null,
       // —— 折叠模式状态 ——
       foldedKeys: [],              // 已收进「更多」的动作 key（渲染顺序 = 从右往左依次折）
       qrHidden: false,             // 折到极限仍放不下时，二维码临时让位
@@ -142,8 +147,8 @@ export default {
     collapseSignature () {
       if (this.collapse) this.scheduleReflow()
     },
-    status () { this.checkApprover() },
-    '$route.params.id' () { this.checkApprover() }
+    status () { this.checkApprover(); this.checkWithdrawable() },
+    '$route.params.id' () { this.checkApprover(); this.checkWithdrawable() }
   },
   async created () {
     try {
@@ -160,6 +165,7 @@ export default {
       this.gateLoading = false
     }
     this.checkApprover()
+    this.checkWithdrawable()
   },
   mounted () {
     if (!this.collapse) return
@@ -226,7 +232,7 @@ export default {
       const approvalOff = this.approvalOff
       if (this.isNew) {
         return {
-          save: true, submit: true, approve: false, reject: false,
+          save: true, submit: true, withdraw: false, approve: false, reject: false,
           reverseApprove: false, close: false, reopen: false,
           void: false, unvoid: false, delete: false
         }
@@ -234,6 +240,7 @@ export default {
       return {
         save: this.showSave,
         submit: this.showSubmit,
+        withdraw: this.showWithdraw,
         approve: this.showApprove && !approvalOff,
         reject: this.showReject && !approvalOff,
         reverseApprove: this.showReverseApprove,
@@ -254,6 +261,8 @@ export default {
       return {
         canSave: g.save && canSave(s, c),
         canSubmit: g.submit && canSubmit(s, c),
+        // 提交人撤回由组件自身调用通用审批接口（不依赖页面 api 映射）：仅后端判定可撤回时显示
+        canWithdraw: !this.isNew && g.withdraw && this.isWithdrawable,
         canApprove: !this.isNew && g.approve && hasCap('approve') && this.isApproverOk && canApprove(s, c),
         canReject: !this.isNew && g.reject && hasCap('reject') && this.isApproverOk && canReject(s, c),
         canReverseApprove: !this.isNew && g.reverseApprove && hasCap('reverseApprove') && canReverseApprove(s, c),
@@ -270,6 +279,7 @@ export default {
       return [
         { key: 'save', label: tt('保存'), type: 'primary', isVisible: v.canSave, emit: 'save', perm: '', pin: true },
         { key: 'submit', label: tt('提交'), type: 'primary', plain: true, isVisible: v.canSubmit, emit: 'submit', perm: this.permCode('submit'), pin: true },
+        { key: 'withdraw', label: tt('撤回'), type: 'warning', plain: true, isVisible: v.canWithdraw, emit: 'withdraw', perm: this.permCode('withdraw') },
         { key: 'approve', label: tt('审核'), type: 'success', isVisible: v.canApprove, emit: 'approve', perm: this.permCode('approve') },
         { key: 'reject', label: tt('驳回'), type: 'warning', isVisible: v.canReject, emit: 'reject', perm: this.permCode('reject') },
         { key: 'reverseApprove', label: tt('重置草稿'), type: 'warning', plain: true, isVisible: v.canReverseApprove, emit: 'reverseApprove', perm: this.permCode('reverseApprove') },
@@ -338,6 +348,57 @@ export default {
       }
     },
     /**
+     * 撤回资格（提交人本人 + 待审核 + 本轮尚无人工审批/转交），由后端审批引擎统一判定。
+     * 同单同状态只查一次；非待审核/无主键直接隐藏。
+     */
+    async checkWithdrawable () {
+      try {
+        const id = this.$route && this.$route.params ? this.$route.params.id : ''
+        if (!this.billType || !id || String(this.status) !== '待审核') {
+          this.isWithdrawable = false
+          this.withdrawCache = null
+          return
+        }
+        const key = this.billType + ':' + id
+        if (this.withdrawCache && this.withdrawCache.key === key && this.withdrawCache.status === String(this.status)) return
+        this.withdrawCache = { key, status: String(this.status) }
+        const res = await getApprovalWithdrawable(this.billType, id)
+        this.isWithdrawable = !!(res && res.canWithdraw)
+      } catch (e) {
+        this.isWithdrawable = false
+      }
+    },
+    async doWithdraw () {
+      const id = this.$route && this.$route.params ? this.$route.params.id : ''
+      if (!this.billType || !id) {
+        ElMessage.warning(tt('请先保存单据后再撤回'))
+        return
+      }
+      try {
+        await ElMessageBox.confirm(tt('确认撤回该单据的审批申请？撤回后单据回到草稿，可修改后重新提交'), tt('提示'), {
+          confirmButtonText: tt('确认撤回'),
+          cancelButtonText: tt('取消'),
+          type: 'warning'
+        })
+      } catch (e) {
+        return
+      }
+      try {
+        await withdrawApprovalBill(this.billType, id, '')
+        this.isWithdrawable = false
+        ElMessage.success(tt('已撤回，单据已回到草稿'))
+        this.safeEmit('withdraw', { billType: this.billType, billId: id })
+        // 页面未监听 withdraw 时自动刷新当前单据，保证状态/按钮同步回草稿
+        const props = this.$ && this.$.vnode ? this.$.vnode.props : null
+        const hasListener = !!(props && (props.onWithdraw || props['on-withdraw']))
+        if (!hasListener) {
+          setTimeout(() => { try { window.location.reload() } catch (_) {} }, 300)
+        }
+      } catch (e) {
+        ElMessage.error((e && e.message) || tt('撤回失败'))
+      }
+    },
+    /**
      * 按钮权限码（2026-09-19）：`<模块:对象>:<动作后缀>`，取值来自 utils/billPermCode.js
      * （与后端 MENU_CODE / ACTION_BUTTON_SUFFIX、设置中心按钮权限三方同源）。
      * 返回空串 = 该单据未登记菜单码或该动作无按钮码 → v-permission 不判定（保持可见），
@@ -361,6 +422,7 @@ export default {
     },
     /** 统一动作点击 */
     onAction (a) {
+      if (a.key === 'withdraw') return this.doWithdraw()
       if (a.emit) return this.safeEmit(a.emit)
       if (typeof a.handler === 'function') {
         try { a.handler() } catch (e) {

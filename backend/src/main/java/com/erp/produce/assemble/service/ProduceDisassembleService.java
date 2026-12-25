@@ -66,9 +66,9 @@ public interface ProduceDisassembleService extends IService<ProduceDisassemble> 
     void reject(Long id, String reason);
 
     /**
-     * 撤销
+     * 提交人撤回（待审核 → 草稿），统一走审批引擎撤回
      */
-    void revoke(Long id);
+    void revoke(Long id, String operator);
 
     /**
      * 作废

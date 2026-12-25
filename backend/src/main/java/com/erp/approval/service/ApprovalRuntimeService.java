@@ -224,9 +224,15 @@ public class ApprovalRuntimeService extends ServiceImpl<ApprovalTaskMapper, Appr
             task.setCurrentApprover(null); // 待选择
         }
 
-        // 系统自动通过节点（approverMode=auto）：条件命中免人工审批，直接放行（支持连续自动节点）
+        // 系统自动通过节点（approverMode=auto）：条件命中免人工审批，直接放行（支持连续自动节点）。
+        // 首节点自动通过也要落一条 submit 日志，供“提交人撤回”判断本轮提交起点。
         if ("auto".equals(startNode.getApproverMode())) {
-            return completeAutoNode(task, flow, startNode, submitByName);
+            ApprovalTask firstTask = task;
+            ApprovalTask result = completeAutoNode(firstTask, flow, startNode, submitByName);
+            if (firstTask.getTaskId() != null) {
+                writeLog(firstTask, flow, startNode, submitByName, "submit", "提交审批");
+            }
+            return result;
         }
 
         save(task);
@@ -444,6 +450,144 @@ public class ApprovalRuntimeService extends ServiceImpl<ApprovalTaskMapper, Appr
         notifyAfterFinish(task, flow, approverName, comment, false);
         log.info("审批驳回: billType={}, billId={}", task.getBillType(), task.getBillId());
         return task;
+    }
+
+    /** 审批任务是否由系统自动通过节点生成（不算人工审批） */
+    private boolean isAutoApprovedTask(ApprovalTask task) {
+        String cur = task == null ? null : task.getCurrentApprover();
+        return cur != null && cur.contains("自动通过");
+    }
+
+    /**
+     * 校验当前用户是否可撤回该单据：仅提交人本人、流程运行中、本轮提交尚无人工审批/转交。
+     * 返回当前待办任务；不满足条件抛出 BusinessException（原因可直接展示给用户）。
+     */
+    private ApprovalTask validateWithdraw(String billType, Long billId, String operator) {
+        if (billType == null || billType.isBlank() || billId == null) {
+            throw new BusinessException("单据信息无效，无法撤回");
+        }
+        if (operator == null || operator.isBlank()) {
+            throw new BusinessException("未登录，无法撤回");
+        }
+        List<ApprovalTask> tasks = list(new QueryWrapper<ApprovalTask>()
+                .eq("bill_type", billType).eq("bill_id", billId).orderByAsc("task_id"));
+        List<ApprovalTask> pendings = tasks.stream()
+                .filter(t -> "pending".equals(t.getTaskStatus())).collect(Collectors.toList());
+        if (pendings.isEmpty()) {
+            throw new BusinessException("当前单据没有待审批的审批任务，无法撤回");
+        }
+        if (pendings.size() > 1) {
+            throw new BusinessException("审批任务状态异常，请联系管理员处理");
+        }
+        ApprovalTask task = pendings.get(0);
+        String operatorName = resolveDisplayName(operator);
+        String submitBy = task.getSubmitBy();
+        boolean isSubmitter = submitBy != null && !submitBy.isBlank()
+                && (submitBy.equals(operator) || submitBy.equals(operatorName));
+        if (!isSubmitter) {
+            throw new BusinessException("只有提交人本人可以撤回");
+        }
+        // 本轮提交起点：最近一条 submit 日志对应的首个任务（旧轮次已驳回/已生效任务不参与判断）
+        ApprovalLog submitLog = logMapper.selectOne(new QueryWrapper<ApprovalLog>()
+                .eq("bill_type", billType).eq("bill_id", billId).eq("action", "submit")
+                .orderByDesc("log_id").last("LIMIT 1"));
+        Long roundStartTaskId;
+        if (submitLog != null && submitLog.getTaskId() != null) {
+            roundStartTaskId = submitLog.getTaskId();
+        } else if (tasks.size() == 1) {
+            roundStartTaskId = task.getTaskId();
+        } else {
+            throw new BusinessException("无法确认本次提交的审批节点，请由当前审批人驳回");
+        }
+        List<ApprovalTask> roundTasks = tasks.stream()
+                .filter(t -> t.getTaskId() != null && t.getTaskId() >= roundStartTaskId)
+                .collect(Collectors.toList());
+        for (ApprovalTask t : roundTasks) {
+            if ("approved".equals(t.getTaskStatus()) && !isAutoApprovedTask(t)) {
+                throw new BusinessException("已有审批人处理，无法撤回；请由当前审批人驳回");
+            }
+            if ("rejected".equals(t.getTaskStatus())) {
+                throw new BusinessException("审批已被驳回，无需撤回");
+            }
+        }
+        List<Long> roundTaskIds = roundTasks.stream()
+                .map(ApprovalTask::getTaskId).filter(Objects::nonNull).collect(Collectors.toList());
+        if (!roundTaskIds.isEmpty()) {
+            Long transferCount = logMapper.selectCount(new QueryWrapper<ApprovalLog>()
+                    .eq("bill_type", billType).eq("bill_id", billId)
+                    .eq("action", "transfer").in("task_id", roundTaskIds));
+            if (transferCount != null && transferCount > 0) {
+                throw new BusinessException("审批任务已转交，无法撤回；请由当前审批人驳回");
+            }
+        }
+        return task;
+    }
+
+    /** 撤回资格查询（前端按钮显隐用）：与 withdraw() 同一套校验，不抛异常 */
+    public Map<String, Object> checkWithdrawable(String billType, Long billId, String operator) {
+        Map<String, Object> out = new HashMap<>();
+        try {
+            ApprovalTask task = validateWithdraw(billType, billId, operator);
+            out.put("canWithdraw", true);
+            out.put("taskId", task.getTaskId());
+        } catch (BusinessException e) {
+            out.put("canWithdraw", false);
+            out.put("reason", e.getMessage());
+        }
+        return out;
+    }
+
+    /**
+     * 提交人撤回（一级审批未处理前）：待办任务置 withdrawn、写审批日志、清审批人未读待办、
+     * 回调单据退回草稿；整个动作一个事务，单据回写失败整体回滚。
+     */
+    @Transactional
+    public ApprovalTask withdraw(String billType, Long billId, String operator, String comment) {
+        ApprovalTask task = validateWithdraw(billType, billId, operator);
+        String operatorName = resolveDisplayName(operator);
+        String reason = comment == null ? "" : comment.trim();
+        String taskComment = reason.isEmpty() ? "提交人撤回" : "提交人撤回：" + reason;
+        task.setTaskStatus("withdrawn");
+        task.setComment(taskComment);
+        task.setFinishTime(LocalDateTime.now());
+        updateById(task);
+
+        ApprovalFlow flow = flowService.getById(task.getFlowId());
+        ApprovalNode currentNode = nodeMapper.selectById(task.getNodeId());
+        writeLog(task, flow, currentNode, operatorName, "withdraw", taskComment);
+        // 清掉审批人的待办未读红点/提醒（sys_notification 由 sendNotifications 内清理；审批独立通知表同步置已读）
+        markApprovalNotificationTableRead(billType, billId);
+        sendNotifications(task, currentNode, "result");
+        finishBillWithdrawn(task, operatorName, taskComment);
+        log.info("提交人撤回审批: billType={}, billId={}, operator={}", billType, billId, operatorName);
+        return task;
+    }
+
+    /** 审批独立通知表（approval_notification）里该单据的待办未读置为已读 */
+    private void markApprovalNotificationTableRead(String billType, Long billId) {
+        try {
+            ApprovalNotification upd = new ApprovalNotification();
+            upd.setIsRead((short) 1);
+            upd.setReadTime(LocalDateTime.now());
+            notificationMapper.update(upd, new QueryWrapper<ApprovalNotification>()
+                    .eq("bill_type", billType).eq("bill_id", billId)
+                    .eq("notify_type", "task").eq("is_read", 0));
+        } catch (Exception e) {
+            log.warn("清理审批通知未读失败（不影响撤回）: billType={}, billId={}, err={}", billType, billId, e.getMessage());
+        }
+    }
+
+    private void finishBillWithdrawn(ApprovalTask task, String operator, String comment) {
+        if (task.getBillType() == null) return;
+        for (BillApprovalCallback cb : billCallbacks) {
+            Collection<String> cbTypes = cb.supportedBillTypes();
+            if (cbTypes != null && cbTypes.contains(task.getBillType())) {
+                cb.onApprovalWithdrawn(task.getBillType(), task.getBillId(), operator, comment);
+                log.info("审批撤回已回写单据: billType={}, billId={}", task.getBillType(), task.getBillId());
+                return;
+            }
+        }
+        throw new BusinessException("该单据类型未接入审批回调，无法撤回");
     }
 
     /**

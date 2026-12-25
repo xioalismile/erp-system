@@ -165,11 +165,11 @@ public class ProduceDisassembleController {
     }
 
     /**
-     * 撤销: 待审批 → 草稿
+     * 撤销: 待审批 → 草稿（仅提交人本人，委托审批引擎统一撤回）
      */
     @PostMapping("/{id}/revoke")
-    public Result<Void> revoke(@PathVariable Long id) {
-        produceDisassembleService.revoke(id);
+    public Result<Void> revoke(@PathVariable Long id, HttpServletRequest request) {
+        produceDisassembleService.revoke(id, (String) request.getAttribute("currentUsername"));
         return Result.success();
     }
 

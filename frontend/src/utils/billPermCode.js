@@ -76,6 +76,7 @@ export const ACTION_BUTTON_SUFFIX = {
   audit: 'audit',
   // 单据动作（后端已预留后缀，本次一并接入设置中心）
   submit: 'submit',
+  withdraw: 'withdraw',
   approve: 'audit',
   reject: 'reject',
   reverseApprove: 'reverseApprove',

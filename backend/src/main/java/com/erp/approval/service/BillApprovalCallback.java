@@ -60,4 +60,17 @@ public interface BillApprovalCallback {
     default void onApprovalRejected(String billType, Long billId, String operator, String comment) {
         onApprovalRejected(billId, operator, comment);
     }
+
+    /**
+     * 提交人在一级审批未处理前撤回（待审核 → 草稿）。
+     * 默认委托驳回逻辑把单据退回草稿；需要区分「撤回」与「驳回」展示口径的单据可覆盖。
+     */
+    default void onApprovalWithdrawn(Long billId, String operator, String comment) {
+        onApprovalWithdrawn(getBillType(), billId, operator, comment);
+    }
+
+    /** 提交人撤回（带单据身份），默认委托给带身份的驳回回调。 */
+    default void onApprovalWithdrawn(String billType, Long billId, String operator, String comment) {
+        onApprovalRejected(billType, billId, operator, comment);
+    }
 }

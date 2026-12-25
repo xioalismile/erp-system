@@ -102,6 +102,8 @@ const summaryTag = computed(() => {
   if (steps.value.length === 0) return null
   const pending = steps.value.find(s => s.raw === 'pending')
   if (pending) return { text: `当前：${pending.nodeName}`, type: 'warning' }
+  const lastStep = steps.value[steps.value.length - 1]
+  if (lastStep && lastStep.raw === 'withdrawn') return { text: '已撤回', type: 'info' }
   const rejected = steps.value.find(s => s.raw === 'rejected')
   if (rejected) return { text: `已驳回：${rejected.nodeName}`, type: 'danger' }
   return { text: '审批已完成', type: 'success' }
@@ -115,6 +117,7 @@ function actionText (taskStatus) {
   switch (taskStatus) {
     case 'approved': return '已通过'
     case 'rejected': return '已驳回'
+    case 'withdrawn': return '已撤回'
     case 'transferred': return '已转交'
     default: return '待审批'
   }
@@ -124,6 +127,7 @@ function dotTypeOf (taskStatus) {
   switch (taskStatus) {
     case 'approved': return 'success'
     case 'rejected': return 'danger'
+    case 'withdrawn': return 'info'
     case 'transferred': return 'warning'
     default: return 'primary'
   }

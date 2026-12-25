@@ -432,7 +432,7 @@ public class DataScopeResolver {
     private static final String CUSTOMER_ARCHIVE_UNAPPROVED_FILTER =
             "NOT EXISTS (SELECT 1 FROM approval_task apv "
             + "WHERE apv.bill_type = 'CUSTOMER_ARCHIVE' AND apv.bill_id = customer.customer_id "
-            + "AND apv.task_status IN ('pending','rejected') "
+            + "AND apv.task_status IN ('pending','rejected','withdrawn') "
             + "AND apv.task_id = (SELECT MAX(apv2.task_id) FROM approval_task apv2 "
             + "WHERE apv2.bill_type = 'CUSTOMER_ARCHIVE' AND apv2.bill_id = customer.customer_id))";
 
