@@ -47,6 +47,7 @@ public class FinanceController {
     private final BillWriteoffDetailMapper billWriteoffDetailMapper;
     private final SysDownloadLogMapper sysDownloadLogMapper;
     private final com.erp.common.scope.DataScopeResolver dataScopeResolver;
+    private final com.erp.permission.datascope.DataScopeGuard dataScopeGuard;
 
     // ========== 应收账款 ==========
 
@@ -227,7 +228,11 @@ public class FinanceController {
     }
 
     @PostMapping("/receipts")
-    public Result<PaymentReceipt> createReceipt(@RequestBody PaymentReceipt receipt) {
+    public Result<PaymentReceipt> createReceipt(@RequestBody PaymentReceipt receipt, HttpServletRequest req) {
+        if (receipt.getReceiptId() != null) {
+            // 保存修改已有单据走集合入口（路径无记录编号），按路径拦截认不出记录，这里补归属校验
+            dataScopeGuard.assertAccessByRequest(req, "EDIT", receipt.getReceiptId());
+        }
         return Result.success(financeService.createReceipt(receipt));
     }
 
@@ -422,7 +427,11 @@ public class FinanceController {
     }
 
     @PostMapping("/vouchers")
-    public Result<PaymentVoucher> createVoucher(@RequestBody PaymentVoucher voucher) {
+    public Result<PaymentVoucher> createVoucher(@RequestBody PaymentVoucher voucher, HttpServletRequest req) {
+        if (voucher.getPaymentId() != null) {
+            // 同收款单：集合保存入口补单条归属校验，防改他人单据
+            dataScopeGuard.assertAccessByRequest(req, "EDIT", voucher.getPaymentId());
+        }
         return Result.success(financeService.createVoucher(voucher));
     }
 

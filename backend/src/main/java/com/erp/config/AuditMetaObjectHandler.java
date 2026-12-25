@@ -66,15 +66,13 @@ public class AuditMetaObjectHandler implements MetaObjectHandler {
         if (modifyDate == null) {
             strictInsertFill(metaObject, "modifyDate", LocalDateTime.class, now);
         }
-        // fill createdBy
-        Object createdBy = getFieldValByName("createdBy", metaObject);
-        if (createdBy == null && username != null) {
-            strictInsertFill(metaObject, "createdBy", String.class, username);
+        // fill createdBy：空值或空串都视为未填（编辑页表单常带 createdBy:''，strictInsertFill 只在 null 时补）
+        if (metaObject.hasSetter("createdBy") && isBlank(getFieldValByName("createdBy", metaObject)) && username != null) {
+            metaObject.setValue("createdBy", username);
         }
         // fill updatedBy
-        Object updatedBy = getFieldValByName("updatedBy", metaObject);
-        if (updatedBy == null && username != null) {
-            strictInsertFill(metaObject, "updatedBy", String.class, username);
+        if (metaObject.hasSetter("updatedBy") && isBlank(getFieldValByName("updatedBy", metaObject)) && username != null) {
+            metaObject.setValue("updatedBy", username);
         }
         // fill createTime (字段权限模块使用 create_time / update_time 命名)
         Object createTime = getFieldValByName("createTime", metaObject);
@@ -101,9 +99,12 @@ public class AuditMetaObjectHandler implements MetaObjectHandler {
         if (modifyDate == null) {
             strictUpdateFill(metaObject, "modifyDate", LocalDateTime.class, now);
         }
-        Object updatedBy = getFieldValByName("updatedBy", metaObject);
-        if (updatedBy == null && username != null) {
-            strictUpdateFill(metaObject, "updatedBy", String.class, username);
+        // 更新人取当前操作账号；无请求上下文（定时任务等）时才保留原值、空白补 system
+        if (metaObject.hasSetter("updatedBy") && username != null) {
+            Object curUpdatedBy = getFieldValByName("updatedBy", metaObject);
+            if (!"system".equals(username) || isBlank(curUpdatedBy)) {
+                metaObject.setValue("updatedBy", username);
+            }
         }
         // fill updateTime
         Object updateTime = getFieldValByName("updateTime", metaObject);
@@ -114,6 +115,10 @@ public class AuditMetaObjectHandler implements MetaObjectHandler {
 
     // 多计量单位折算已迁到 BillItemUnitFillAspect（Mapper 落库前直接改实体）：
     // MetaObjectHandler 的赋值在 INSERT 参数绑定阶段拿不到，导致"算出来了但落库为空"。
+
+    private static boolean isBlank(Object v) {
+        return v == null || (v instanceof String s && s.isBlank());
+    }
 
     private String currentUsername() {
         try {

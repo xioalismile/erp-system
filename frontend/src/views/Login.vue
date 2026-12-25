@@ -642,9 +642,10 @@ const handleLogin = async () => {
       || (res.tenants && res.tenants.length > 1)
     if (needSelect && res.tenants && res.tenants.length > 0) {
       localStorage.setItem('pendingTenants', JSON.stringify(res.tenants))
-      let preInfo = null
-      try { preInfo = await userStore.fetchUserinfo() } catch (e) { console.warn('登录后 userinfo 加载失败', e) }
-      syncUserLanding(preInfo || {
+      // 选公司前只写账号级身份，不调 /auth/userinfo：此时令牌还没有公司上下文，
+      // userinfo 会触发租户级配置重装并发出租户接口请求，被租户过滤器 403「缺少租户上下文」。
+      // 选完公司在 TenantSelect.vue 里再拉 userinfo 与公司级配置。
+      syncUserLanding({
         roles: Array.isArray(res.roles) ? res.roles : [],
         menuIds: Array.isArray(res.menuIds) ? res.menuIds : [],
         permissions: Array.isArray(res.permissions) ? res.permissions : [],
