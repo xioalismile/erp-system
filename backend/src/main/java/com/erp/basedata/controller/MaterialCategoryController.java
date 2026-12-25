@@ -38,6 +38,16 @@ public class MaterialCategoryController extends BaseCrudController<MaterialCateg
      */
     @Override
     protected void applyDataScopeFilter(QueryWrapper<MaterialCategory> qw) {
+        // 引用选择（选料弹窗带 forSelect=1）只看可用分类，不按创建人数据范围过滤；分类档案列表仍按范围过滤
+        try {
+            jakarta.servlet.http.HttpServletRequest req = currentRequest();
+            if (req != null) {
+                String v = req.getParameter("forSelect");
+                if ("1".equals(v) || "true".equalsIgnoreCase(v)) return;
+            }
+        } catch (Exception ignore) {
+            // 取不到请求参数时按原口径过滤
+        }
         DataScopeResolver.DataScopeContext ctx = dataScopeResolver.resolve(currentRequest());
         dataScopeResolver.applyToObject(qw, ctx, "material_category", "VIEW", null, "created_by");
     }

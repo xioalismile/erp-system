@@ -136,8 +136,22 @@ public class MaterialController extends BaseCrudController<Material, Long> {
      */
     @Override
     protected void applyDataScopeFilter(QueryWrapper<Material> qw) {
-        // 2026-10-09 收口：数据范围 + 货品类别白名单，唯一一份；物料下拉与本档案列表同口径
+        // 引用选择（选料弹窗带 forSelect=1）按“可用”取数（弹窗固定传 status=正常），不按创建人数据范围过滤：
+        // 低数据权限用户也要能选用其他部门维护的物料做单。物料档案列表仍按数据范围过滤。
+        if (isReferenceRequest()) return;
         dataScopeResolver.applyVisibleMaterials(qw, currentRequest());
+    }
+
+    /** 是否为引用选择请求（选料弹窗 by 请求参数 forSelect=1/true） */
+    private boolean isReferenceRequest() {
+        try {
+            jakarta.servlet.http.HttpServletRequest req = currentRequest();
+            if (req == null) return false;
+            String v = req.getParameter("forSelect");
+            return "1".equals(v) || "true".equalsIgnoreCase(v);
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /**
@@ -366,7 +380,8 @@ public class MaterialController extends BaseCrudController<Material, Long> {
         }
         QueryWrapper<Material> qw = new QueryWrapper<>();
         qw.in("material_id", ids);
-        applyDataScopeFilter(qw);
+        // 按 ID 补齐已引用物料的档案字段（单据回显用）：这些 ID 已落在业务单据里，不再按创建人范围过滤，
+        // 否则低数据权限用户打开自己单据时，引用其他部门物料的行会缺字段。
         List<Material> list = materialService.list(qw);
         if (list == null) list = java.util.Collections.emptyList();
         if (!list.isEmpty()) {
@@ -409,9 +424,8 @@ public class MaterialController extends BaseCrudController<Material, Long> {
     public Result<List<Material>> list(@RequestParam(required = false) String status) {
         QueryWrapper<Material> qw = new QueryWrapper<>();
         if (status != null && !status.isBlank()) qw.eq("status", status);
-        // 2026-10-09 权限收口：本方法是覆写基类 /list，历史实现漏掉了数据权限 →
-        // 所有单据明细行「选物料」下拉都能翻出全公司物料。改为与物料档案列表同口径。
-        applyDataScopeFilter(qw);
+        // 单据明细「选物料」下拉是引用数据源：按“可用”取数（状态由调用方传），不再按创建人数据范围过滤；
+        // 物料档案列表（/page）仍按数据范围过滤。
         qw.orderByAsc(getCodeField());
         List<Material> list = materialService.list(qw);
         // 回填只读展示字段：分类名称 / 基本单位名称 / 最新核算成本（与 /page 复用同一份实现，避免两处口径漂移）

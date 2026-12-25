@@ -807,6 +807,9 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
             if (existing.getCloseStatus() != null && existing.getCloseStatus() == 1) {
                 throw new BusinessException("收款单[" + existing.getReceiptNo() + "]已结案，不能修改");
             }
+            // 创建人/创建时间只在新增时落库：更新时保留原值，避免前端表单回传空串把创建人覆盖掉
+            receipt.setCreatedBy(existing.getCreatedBy());
+            receipt.setCreatedAt(existing.getCreatedAt());
             receipt.setStatus(existing.getStatus());
             receipt.setApprovalStatus(existing.getApprovalStatus());
             receipt.setCloseStatus(existing.getCloseStatus());
@@ -2394,6 +2397,9 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
             if (existing.getCloseStatus() != null && existing.getCloseStatus() == 1) {
                 throw new BusinessException("付款单[" + existing.getPaymentNo() + "]已结案，不能修改");
             }
+            // 创建人/创建时间只在新增时落库：更新时保留原值，避免前端表单回传空串把创建人覆盖掉
+            voucher.setCreatedBy(existing.getCreatedBy());
+            voucher.setCreatedAt(existing.getCreatedAt());
             voucherMapper.updateById(voucher);
             saveVoucherItems(voucher.getPaymentId(), voucher.getItems());
             saveWriteoffDetails("付款单", voucher.getPaymentId(), voucher.getPaymentNo(), voucher.getWriteOffItems());

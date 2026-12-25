@@ -177,7 +177,7 @@ watch(visible, async (v) => {
     // mcf.init() 拿到物料全部字段定义；可搜索字段直接复用同一份，不再重复请求接口
     await mcf.init().catch(() => {})
     cf.load(mcf.allFields.value)
-    listAllMaterialCategory().then(list => {
+    listAllMaterialCategory({ forSelect: 1 }).then(list => {
       categories.value = list || []
     }).catch(() => {})
   }
@@ -196,6 +196,8 @@ async function doSearch(resetPage) {
       // 物料属性白名单（不传 = 不过滤，保持其它调用页原行为）
       materialTypes: (props.materialTypes && props.materialTypes.length) ? props.materialTypes.join(',') : undefined,
       status: '正常',
+      // 选料为引用选择：按“可用”取数，不按当前用户的数据范围（创建人归属）过滤
+      forSelect: 1,
       // 自定义字段搜索条件（无有效条件时不传，保证旧行为零变化）
       ...cf.buildParams()
     })
