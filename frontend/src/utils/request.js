@@ -8,6 +8,7 @@ import { tt, lang } from '@/i18n'
 import { useTagsViewStore } from '@/stores/tagsView'
 import { isAddPagePath } from '@/utils/addPage'
 import { clearReferenceCache } from '@/utils/referenceCache'
+import { readPendingTenants, clearSessionStorage, beginAuthRedirect } from '@/utils/authState'
 
 /**
  * 写请求成功 → 新增页内容已落库，清除其"未保存内容"标记
@@ -124,6 +125,8 @@ function makeApiError(message, meta = {}) {
   if (meta.status != null) e.status = meta.status
   if (meta.code != null) e.code = meta.code
   if (meta.raw != null) e.rawMessage = meta.raw
+  // silent：拦截器已统一提示或已触发跳转的错误，不再让全局兜底重复弹窗
+  if (meta.silent) e.silent = true
   return e
 }
 
@@ -176,31 +179,45 @@ request.interceptors.response.use(
       const current = localStorage.getItem('token')
       const sent = err.config?.headers?.Authorization ?? err.config?.headers?.authorization
       if (sent && sent !== 'Bearer ' + current) {
-        return Promise.reject(makeApiError(tt(USER_ERROR_TEXT.expired), { status, raw: rawMsg || err.message }))
+        return Promise.reject(makeApiError(tt(USER_ERROR_TEXT.expired), { status, raw: rawMsg || err.message, silent: true }))
       }
       if (current && sent) {
         try { sessionStorage.setItem('erp.loginExpired', '1') } catch (_) {}
       }
-      for (const key of ['token', 'username', 'permissions', 'menuIds', 'menuRoutePaths',
-        'userInfo', 'tenantId', 'tenantName', 'tenantCode', 'pendingTenants']) {
-        localStorage.removeItem(key)
+      clearSessionStorage()
+      if (window.location.pathname !== '/login' && beginAuthRedirect()) {
+        window.location.replace('/login')
       }
-      if (window.location.pathname !== '/login') window.location.replace('/login')
-      return Promise.reject(makeApiError(tt(USER_ERROR_TEXT.expired), { status, raw: rawMsg || err.message }))
+      return Promise.reject(makeApiError(tt(USER_ERROR_TEXT.expired), { status, raw: rawMsg || err.message, silent: true }))
     } else if (status === 403) {
-      // 公司到期：清登录态并退回登录页，避免停留在旧界面继续点（页面并发请求用一次性标记防止重复）
       const text = rawMsg ? String(rawMsg) : ''
-      if (text.includes('已到期') && text.includes('续费')) {
-        if (!window.__erpTenantExpiredHandled) {
-          window.__erpTenantExpiredHandled = true
+      const reason = err.response?.data?.reason || ''
+      // 未选公司（账号令牌还没有公司上下文）：这是认证状态问题，不是业务无权限，只跳转一次、不弹窗
+      if (reason === 'TENANT_REQUIRED' || (!reason && /请先选择公司|select a company|choose.*company/i.test(text))) {
+        // 已经停在选公司/登录页时静默忽略：选公司页自己还有一些请求（如语言包），
+        // 若再触发 location.replace 会整页刷新死循环。
+        const curPath = window.location.pathname
+        if (curPath === '/tenant-select' || curPath === '/login') {
+          return Promise.reject(makeApiError(cleanErrorMessage(text, 'forbiddenOp'), { status, raw: text, silent: true }))
+        }
+        if (beginAuthRedirect()) {
+          if (readPendingTenants().length > 0) {
+            window.location.replace('/tenant-select')
+          } else {
+            clearSessionStorage()
+            window.location.replace('/login')
+          }
+        }
+        return Promise.reject(makeApiError(cleanErrorMessage(text, 'forbiddenOp'), { status, raw: text, silent: true }))
+      }
+      // 公司到期：清登录态并退回登录页，避免停留在旧界面继续点（只处理一次）
+      if (reason === 'TENANT_EXPIRED' || (text.includes('已到期') && text.includes('续费'))) {
+        if (beginAuthRedirect()) {
           ElMessage.error(cleanErrorMessage(text))
-          ;['token', 'username', 'permissions', 'menuIds', 'menuRoutePaths', 'userInfo',
-            'tenantId', 'tenantName', 'tenantCode', 'pendingTenants'].forEach((k) => {
-            try { localStorage.removeItem(k) } catch (_) {}
-          })
+          clearSessionStorage()
           setTimeout(() => { window.location.href = '/login' }, 800)
         }
-        return Promise.reject(makeApiError(cleanErrorMessage(text), { status, raw: text }))
+        return Promise.reject(makeApiError(cleanErrorMessage(text), { status, raw: text, silent: true }))
       }
       const forbiddenKey = (err.config?.method || '').toLowerCase() === 'get' ? 'forbidden' : 'forbiddenOp'
       return Promise.reject(makeApiError(cleanErrorMessage(rawMsg, forbiddenKey), { status, raw: rawMsg || err.message }))

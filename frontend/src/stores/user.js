@@ -7,6 +7,7 @@
 // ====================================================================
 import { defineStore } from 'pinia'
 import request from '@/utils/request'
+import { clearSessionStorage, tokenHasTenant } from '@/utils/authState'
 // 会话（身份/公司）相关缓存的统一清理与重装载：
 // 页签 / keep-alive 实例 / 字段权限 / 必填星号 / 用户级偏好（列设置、语言、AI 偏好）
 // + 切换公司后重拉租户级配置（主题、界面尺寸、系统参数、字典、审批开关）。
@@ -177,17 +178,8 @@ export const useUserStore = defineStore('user', {
       this.tenantName = ''
       this.tenantVersion = ''
       this.isAdmin = false
-      localStorage.removeItem('token')
-      localStorage.removeItem('username')
-      localStorage.removeItem('realName')
-      localStorage.removeItem('userId')
-      localStorage.removeItem('permissions')
-      localStorage.removeItem('roles')
-      localStorage.removeItem('menuIds')
-      localStorage.removeItem('menuRoutePaths')
-      localStorage.removeItem('tenantName')
-      localStorage.removeItem('tenantVersion')
-      localStorage.removeItem('isAdmin')
+      // 统一清干净全部登录/公司会话 key（含 tenantId/tenantCode/pendingTenants/userInfo 等）
+      clearSessionStorage()
       // 【顺序要紧】身份必须**先**清干净再清缓存：
       // 用户级偏好按「用户 + 公司」作用域重装，身份还在的话会把上一个用户的那份又装回来。
       resetUserScopedCaches()
@@ -220,7 +212,8 @@ export const useUserStore = defineStore('user', {
       // 而刷新路径只走 rehydrate（权限从 localStorage 恢复、不会触发 fetchUserinfo）——
       // 不在这里重启监视器，「改权限免重登生效」在刷新后的会话里就失效了（实测 80 秒零轮询）。
       // startPermWatcher 自带防重（_permTimer 已在跑则直接返回），登录路径重复调用无副作用。
-      if (this.token) this.startPermWatcher()
+      // 仅在令牌已带公司（tenant 阶段）才启动轮询：未选公司时 perm-version 会被后端 403「请先选择公司」。
+      if (this.token && tokenHasTenant(this.token)) this.startPermWatcher()
     }
   }
 })
