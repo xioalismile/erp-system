@@ -47,7 +47,7 @@
     <div v-if="isEdit && hasAuditInfo" class="audit-info-bar">
       <div class="audit-item">
         <span class="audit-label">{{ $tt("创建人：") }}</span>
-        <span class="audit-value">{{ form.createdBy || '-' }}</span>
+        <span class="audit-value">{{ displayUserName(form.createdBy) || '-' }}</span>
       </div>
       <div class="audit-item">
         <span class="audit-label">{{ $tt("创建时间：") }}</span>
@@ -55,7 +55,7 @@
       </div>
       <div class="audit-item">
         <span class="audit-label">{{ $tt("修改人：") }}</span>
-        <span class="audit-value">{{ form.updatedBy || '-' }}</span>
+        <span class="audit-value">{{ displayUserName(form.updatedBy) || '-' }}</span>
       </div>
       <div class="audit-item">
         <span class="audit-label">{{ $tt("修改时间：") }}</span>
@@ -63,7 +63,7 @@
       </div>
       <div class="audit-item" v-if="form.approvedBy">
         <span class="audit-label">{{ $tt("审核人：") }}</span>
-        <span class="audit-value">{{ form.approvedBy }}</span>
+        <span class="audit-value">{{ displayUserName(form.approvedBy) }}</span>
       </div>
       <div class="audit-item" v-if="form.approvedAt">
         <span class="audit-label">{{ $tt("审核时间：") }}</span>
@@ -450,6 +450,7 @@ import { useBillActions } from '@/composables/useBillActions'
 import { useCopyBill } from '@/composables/useCopyBill'
 import BillActions from '@/components/bill/BillActions.vue'
 import { tt } from '@/i18n'
+import { displayUserName } from '@/utils/userDisplay'
 import { useMaterialCustomFields, materialArchiveRowFields } from '@/composables/useMaterialCustomFields'
 // 物料下拉的输入过滤 + 背景提示文字（通用件）
 import { filterMaterials, buildMaterialPlaceholder } from '@/utils/materialFilter'

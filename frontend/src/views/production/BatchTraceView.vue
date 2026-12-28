@@ -78,7 +78,7 @@
               <div class="block-title">{{ tt('放行记录') }}</div>
               <div v-if="selfData.releaseOrders?.length">
                 <div v-for="r in selfData.releaseOrders" :key="r.releaseId" class="block-line">
-                  {{ r.releaseNo }} · {{ r.status }}<span v-if="r.approvedBy"> · {{ r.approvedBy }}</span>
+                  {{ r.releaseNo }} · {{ r.status }}<span v-if="r.approvedBy"> · {{ displayUserName(r.approvedBy) }}</span>
                 </div>
               </div>
               <div v-else class="empty-guide">{{ tt('暂无放行记录') }}</div>
@@ -124,6 +124,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { tt } from '@/i18n'
+import { displayUserName } from '@/utils/userDisplay'
 import { getBatchTrace } from '@/api/production/batchRecord'
 
 const route = useRoute()

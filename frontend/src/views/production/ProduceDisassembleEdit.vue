@@ -192,13 +192,13 @@
               <span class="section-bar"></span>{{ $tt('单据追溯') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('创建人')">
-                <el-input v-model="form.creator_str" readonly class="field-input" />
+                <el-input :model-value="displayUserName(form.creator)" readonly class="field-input" />
               </el-form-item>
               <el-form-item :label="$tf('创建时间')">
                 <el-input v-model="form.ctime" readonly class="field-input" />
               </el-form-item>
               <el-form-item :label="$tf('修改人')">
-                <el-input v-model="form.modifier_str" readonly class="field-input" />
+                <el-input :model-value="displayUserName(form.modifier)" readonly class="field-input" />
               </el-form-item>
               <el-form-item :label="$tf('修改时间')">
                 <el-input v-model="form.utime" readonly class="field-input" />
@@ -438,6 +438,7 @@ import { confirmSubmit, submitSuccessMessage } from '@/utils/submit-confirm'
 import { triggerListRefresh } from '@/composables/useAutoRefresh'
 import { useCopyBill } from '@/composables/useCopyBill'
 import { tt } from '@/i18n'
+import { displayUserName } from '@/utils/userDisplay'
 import { useMaterialCustomFields } from '@/composables/useMaterialCustomFields'
 // 物料库选择弹窗（通用件）：内置自定义字段搜索、全字段/自定义字段列、列设置全局共享 MaterialPicker
 import MaterialPickerDialog from '@/components/MaterialPickerDialog.vue'

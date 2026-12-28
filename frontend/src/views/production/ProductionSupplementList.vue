@@ -60,6 +60,7 @@
     <template v-for="col in visibleSortedColumns" :key="col.prop">
       <el-table-column
         :prop="col.prop"
+        :formatter="col.formatter"
         :label="$tf(col.label)"
         :width="col.width"
         :min-width="col.minWidth"
@@ -104,6 +105,7 @@ import BillListPage from '@/components/bill/BillListPage.vue'
 import BillHeaderActions from '@/components/bill/BillHeaderActions.vue'
 import BillImportDialog from '@/components/bill/BillImportDialog.vue'
 import AuditColumns from '@/components/AuditColumns.vue'
+import { personFormatter } from '@/utils/userDisplay'
 import { useColumnSetting } from '@/composables/useColumnSetting'
 import { useCustomFieldSearch } from '@/composables/useCustomFieldSearch'
 // 筛选条件自定义共享工厂（2026-10-14 全面推广）：候选集拼装统一在工厂，页面只声明本单键位差异
@@ -185,7 +187,7 @@ const columns = [
   { prop: 'warehouseId', label: '仓库', width: 140, sortable: true, type: 'warehouse' },
   { prop: 'totalAmount', label: '合计金额', width: 120, align: 'right', sortable: true, type: 'amount2' },
   { prop: 'status', label: '状态', width: 110, sortable: true, type: 'status' },
-  { prop: 'createdBy', label: '创建人', width: 100, sortable: true },
+  { prop: 'createdBy', label: '创建人', width: 100, sortable: true, formatter: personFormatter },
   { prop: 'createdAt', label: '创建时间', width: 160, sortable: true }
 ]
 const { columnSettingVisible, isColVisible, getColFixed, configVersion, sortedColumns } = useColumnSetting('ProductionSupplementList', columns)

@@ -321,6 +321,7 @@ import { useSysConfig } from '@/composables/useSysConfig'
 // 批量动作完成后刷新本页（列表 + 顶部统计卡）：复用页面注册的软刷新，页面零改动
 import { triggerListRefresh } from '@/composables/useAutoRefresh'
 import { usePagePerm } from '@/utils/pagePerm'
+import { displayUserName, PERSON_ACCOUNT_PROPS } from '@/utils/userDisplay'
 import { withdrawApprovalBill } from '@/api/approval'
 import { billPermCode } from '@/utils/billPermCode'
 import { isPending } from '@/utils/bill-status'
@@ -771,6 +772,7 @@ function isQtyCol(col) {
 function dictCellText(row, col) {
   const v = row[col.prop]
   if (v === null || v === undefined || v === '') return ''
+  if (PERSON_ACCOUNT_PROPS.includes(col.prop)) return displayUserName(v)
   const dictProps = /(status|state|stage|level)/i
   if (col.dict || dictProps.test(col.prop)) return dictT(String(v))
   return v

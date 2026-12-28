@@ -353,7 +353,7 @@
           <div class="block-title">{{ $tt("单据信息") }}</div>
           <div class="sum-line">
             <span class="label">{{ $tt("制单人：") }}</span>
-            <span class="value">{{ form.createdBy || '—' }}</span>
+            <span class="value">{{ displayUserName(form.createdBy) || '—' }}</span>
           </div>
           <div class="sum-line">
             <span class="label">{{ $tt("制单日期：") }}</span>
@@ -361,7 +361,7 @@
           </div>
           <div class="sum-line">
             <span class="label">{{ $tt("审核人：") }}</span>
-            <span class="value">{{ form.approvedBy }}</span>
+            <span class="value">{{ displayUserName(form.approvedBy) }}</span>
           </div>
           <div class="sum-line">
             <span class="label">{{ $tt("审核日期：") }}</span>
@@ -369,7 +369,7 @@
           </div>
           <div class="sum-line">
             <span class="label">{{ $tt("修改人：") }}</span>
-            <span class="value">{{ form.updatedBy || '—' }}</span>
+            <span class="value">{{ displayUserName(form.updatedBy) || '—' }}</span>
           </div>
           <div class="sum-line">
             <span class="label">{{ $tt("修改日期：") }}</span>
@@ -539,6 +539,7 @@ import { isBillLinkRegistered } from '@/api/billLink'
 import { useBillActions } from '@/composables/useBillActions'
 import { useCopyBill } from '@/composables/useCopyBill'
 import { tt } from '@/i18n'
+import { displayUserName } from '@/utils/userDisplay'
 import { useMaterialCustomFields } from '@/composables/useMaterialCustomFields'
 import { usePagePerm } from '@/utils/pagePerm'
 

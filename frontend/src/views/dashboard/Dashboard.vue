@@ -119,7 +119,7 @@
               <div class="task-meta">
                 <span v-if="item.partyName">{{ item.partyName }}</span>
                 <span v-if="item.partyName" class="meta-divider">·</span>
-                <span>{{ item.creator || $tt('系统') }}</span>
+                <span>{{ displayUserName(item.creator) || $tt('系统') }}</span>
                 <span class="meta-divider">·</span>
                 <span>{{ formatTime(item.createTime) }}</span>
                 <span v-if="item.amount" class="meta-divider">·</span>
@@ -400,6 +400,7 @@ import {
 } from '@element-plus/icons-vue'
 import { tt, lang } from '@/i18n'
 import { usePagePerm } from '@/utils/pagePerm'
+import { displayUserName } from '@/utils/userDisplay'
 import { scopedGetJSON, scopedSetJSON } from '@/utils/userScopedStorage'
 import DashboardCardSetting from '@/components/dashboard/DashboardCardSetting.vue'
 import BoardCard from '@/components/board/BoardCard.vue'

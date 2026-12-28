@@ -243,7 +243,7 @@
     <div v-if="isEdit && hasAuditInfo" class="audit-info-bar">
       <div class="audit-item">
         <span class="audit-label">{{ $tt('创建人：') }}</span>
-        <span class="audit-value">{{ formData.createdBy || '-' }}</span>
+        <span class="audit-value">{{ displayUserName(formData.createdBy) || '-' }}</span>
       </div>
       <div class="audit-item">
         <span class="audit-label">{{ $tt('创建时间：') }}</span>
@@ -251,7 +251,7 @@
       </div>
       <div class="audit-item">
         <span class="audit-label">{{ $tt('修改人：') }}</span>
-        <span class="audit-value">{{ formData.updatedBy || '-' }}</span>
+        <span class="audit-value">{{ displayUserName(formData.updatedBy) || '-' }}</span>
       </div>
       <div class="audit-item">
         <span class="audit-label">{{ $tt('修改时间：') }}</span>
@@ -399,6 +399,7 @@ import { downloadTemplate, exportAsSeen, collectFilteredRows, columnsToExportFie
 import { listEnabledDefinition, batchGetFieldValues } from '@/api/system/customField'
 import { tt, tf, dictT } from '@/i18n'
 import { usePagePerm } from '@/utils/pagePerm'
+import { displayUserName, loadUserDisplayNames, withPersonDisplay, PERSON_ACCOUNT_PROPS } from '@/utils/userDisplay'
 
 const perm = usePagePerm()
 
@@ -627,9 +628,9 @@ const onSortChange = (e) => { handleSortChange(e); loadData() }
 
 // 审计列：自动追加在表格末尾
 const auditColumns = [
-  { prop: 'createdBy', label: '创建人', width: 100, noLink: true },
+  { prop: 'createdBy', label: '创建人', width: 100, noLink: true, formatter: (row, column, cellValue) => displayUserName(cellValue) },
   { prop: 'createdAt', label: '创建时间', width: 160, noLink: true, formatter: formatDateTime },
-  { prop: 'updatedBy', label: '修改人', width: 100, noLink: true },
+  { prop: 'updatedBy', label: '修改人', width: 100, noLink: true, formatter: (row, column, cellValue) => displayUserName(cellValue) },
   { prop: 'updatedAt', label: '修改时间', width: 160, noLink: true, formatter: formatDateTime }
 ]
 
@@ -659,6 +660,7 @@ function dictCellFormatter(col) {
   const dictProps = /(status|state|stage|level)/i
   return (row, _column, cellValue) => {
     if (cellValue === null || cellValue === undefined || cellValue === '') return ''
+    if (PERSON_ACCOUNT_PROPS.includes(col.prop)) return displayUserName(cellValue)
     const v = String(cellValue)
     if (col.dict || dictProps.test(col.prop)) return dictT(v)
     return v
@@ -1040,7 +1042,8 @@ async function handleExport() {
   // 否则自定义字段列会漏导（实测：物料档案漏"保质期天数/型号"等）。
   try {
     const fields = columnsToExportFields(visibleColumns.value)
-    const rows = await collectFilteredRows(props.fetchData, buildListParams(false))
+    await loadUserDisplayNames()
+    const rows = (await collectFilteredRows(props.fetchData, buildListParams(false))).map(withPersonDisplay)
     await exportAsSeen(props.entityName, fields, rows)
     ElMessage.success(tt('导出成功'))
   } catch (err) {

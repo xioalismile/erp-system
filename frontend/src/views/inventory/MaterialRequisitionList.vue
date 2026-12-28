@@ -57,6 +57,7 @@
     <template v-for="col in visibleSortedColumns" :key="col.prop">
       <el-table-column
         :prop="col.prop"
+        :formatter="col.formatter"
         :label="$tf(col.label)"
         :width="col.width"
         :min-width="col.minWidth"
@@ -208,6 +209,7 @@ import PrintPreviewDialog from '@/components/PrintPreviewDialog.vue'
 import { exportListAsSeen, downloadTemplate as downloadTemplateUtil, importData } from '@/utils/exportUtil'
 import ColumnSettingDrawer from '@/components/ColumnSettingDrawer.vue'
 import AuditColumns from '@/components/AuditColumns.vue'
+import { personFormatter } from '@/utils/userDisplay'
 import { useColumnSetting } from '@/composables/useColumnSetting'
 import { useTableSort } from '@/composables/useTableSort'
 import { useCustomFieldSearch } from '@/composables/useCustomFieldSearch'
@@ -280,7 +282,7 @@ const columns = [
   { prop: 'workOrderNo', label: '工单号', width: 140, sortable: true },
   { prop: 'totalAmount', label: '合计金额', width: 120, align: 'right', sortable: true, type: 'money' },
   { prop: 'status', label: '状态', width: 160, align: 'center', type: 'status' },
-  { prop: 'createdBy', label: '创建人', width: 100, sortable: true },
+  { prop: 'createdBy', label: '创建人', width: 100, sortable: true, formatter: personFormatter },
   { prop: 'createdAt', label: '创建时间', width: 160, sortable: true }
 ]
 const { columnSettingVisible, openColumnSetting, isColVisible, getColFixed, configVersion, sortedColumns } = useColumnSetting('MaterialRequisitionList', columns)

@@ -25,7 +25,7 @@
         <el-table-column prop="total"     :label="$tf('总条数')"   width="100" sortable />
         <el-table-column prop="success"   :label="$tf('成功')"     width="100" sortable />
         <el-table-column prop="failed"    :label="$tf('失败')"     width="100" sortable />
-        <el-table-column prop="createBy"  :label="$tf('操作人')"   width="120" sortable />
+        <el-table-column prop="createBy"  :label="$tf('操作人')"   width="120" sortable :formatter="personFormatter" />
         <el-table-column prop="startTime" :label="$tf('开始时间')" width="180" sortable />
         <el-table-column prop="endTime"   :label="$tf('结束时间')" width="180" sortable />
         <el-table-column                :label="$tf('状态')"     width="100">
@@ -45,6 +45,7 @@ import { ref, reactive, onMounted, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { listImportTask } from '@/api/system/sysImportTask'
 import { tt } from '@/i18n'
+import { personFormatter } from '@/utils/userDisplay'
 
 const loading = ref(false)
 const tasks = ref([])

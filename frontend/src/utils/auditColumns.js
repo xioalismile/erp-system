@@ -5,6 +5,8 @@
  * 否则会出现「页面看得到审计列、导出文件没有」的缺口。
  * exportValue 与页面单元格保持同一格式，避免导出原始时间串。
  */
+import { displayUserName } from '@/utils/userDisplay'
+
 export function formatAuditDateTime(val) {
   if (!val) return ''
   // LocalDateTime 数组序列化 [y,m,d,h,m,s,ns]
@@ -29,8 +31,8 @@ function pad(n) {
 }
 
 export const AUDIT_COLUMNS = [
-  { prop: 'createdBy', label: '创建人' },
+  { prop: 'createdBy', label: '创建人', exportValue: (row) => displayUserName(row.createdBy) },
   { prop: 'createdAt', label: '创建时间', exportValue: (row) => formatAuditDateTime(row.createdAt) },
-  { prop: 'updatedBy', label: '修改人' },
+  { prop: 'updatedBy', label: '修改人', exportValue: (row) => displayUserName(row.updatedBy) },
   { prop: 'updatedAt', label: '修改时间', exportValue: (row) => formatAuditDateTime(row.updatedAt) }
 ]
