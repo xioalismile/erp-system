@@ -184,7 +184,7 @@
           v-if="!isPayPreRow(row)"
           v-model="row.amount"
           :controls="false" :min="0" :precision="2" style="width:100%" size="small"
-          :disabled="!editable" @change="calcTotal"
+          :disabled="!editable" @change="recalcAndAllocate"
         />
         <el-input-number
           v-else
@@ -193,7 +193,7 @@
           :min="0"
           :max="Number(row.remainAmount || 0)"
           :precision="2" style="width:100%" size="small"
-          :disabled="!editable" @change="calcTotal"
+          :disabled="!editable" @change="recalcAndAllocate"
         />
       </template>
       <template #cell-remark="{ row }">
@@ -246,6 +246,10 @@
             <div class="tab-toolbar">
               <el-button v-permission="perm('pick')" size="small" type="primary" @click="openApPicker" :disabled="!editable">
                 <el-icon><Search /></el-icon>{{ $tt('选择应付单') }} </el-button>
+              <el-button v-permission="perm('writeOff')" size="small" type="warning" plain @click="onAutoAllocate" :disabled="!editable || form.apWriteOffItems.length === 0">
+                <el-icon><MagicStick /></el-icon>{{ $tt('自动核销') }} </el-button>
+              <el-button v-permission="perm('writeOff')" size="small" type="danger" plain @click="onClearWriteoff" :disabled="!editable || form.apWriteOffItems.length === 0">
+                <el-icon><Delete /></el-icon>{{ $tt('清空核销') }} </el-button>
               <span v-if="!form.supplierId" class="hint-text">{{ $tt("选择应付单后自动带出供应商") }}</span>
             </div>
             <div class="detail-list">
@@ -287,8 +291,14 @@
                       style="width:100%"
                       size="small"
                       :disabled="!editable || row.settledQty === '已冲销'"
-                      @change="calcTotal"
+                      @change="onApPayAmountChange(row)"
                     />
+                  </template>
+                </el-table-column>
+                <el-table-column :label="$tf('分配方式')" width="84" align="center">
+                  <template #default="{ row }">
+                    <el-tag v-if="row.manual" size="small" type="warning" effect="plain">{{ $tt('手工') }}</el-tag>
+                    <el-tag v-else size="small" type="info" effect="plain">{{ $tt('自动') }}</el-tag>
                   </template>
                 </el-table-column>
                 <el-table-column :label="$tf('是否结案')" width="90" align="center">
@@ -314,12 +324,15 @@
                 </el-table-column>
                 <el-table-column :label="$tf('操作')" width="60" align="center" fixed="right">
                   <template #default="{ $index }">
-                    <el-button v-permission="perm('deleteRow')" text type="danger" size="small" @click="form.apWriteOffItems.splice($index, 1); calcTotal()" :disabled="!editable">
+                    <el-button v-permission="perm('deleteRow')" text type="danger" size="small" @click="removeApWriteOffRow($index)" :disabled="!editable">
                       <el-icon><Delete /></el-icon>
                     </el-button>
                   </template>
                 </el-table-column>
               </el-table>
+              <div v-if="form.apWriteOffItems.length > 0 && apAllocationExceededAmount > 0" class="list-summary">
+                <span class="over-warn">{{ $tt("核销合计超出可用付款金额：") }}<strong>¥{{ apAllocationExceededAmount.toFixed(2) }}</strong></span>
+              </div>
             </div>
           </el-tab-pane>
         </el-tabs>
@@ -537,7 +550,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   ArrowLeft, Wallet, Collection, Plus, Delete, Search, Printer,
-  ArrowRight, Check, TopRight, Close, CircleCheck, Clock, Memo
+  ArrowRight, Check, TopRight, Close, CircleCheck, Clock, Memo, MagicStick
 } from '@element-plus/icons-vue'
 import { listPayment, getVoucher, savePayment, confirmVoucher, submitVoucher, rejectPayment, reverseApprovePayment, voidPayment, unvoidPayment, closeOrderPayment, reopenPayment, deletePayment } from '@/api/finance/paymentVoucher'
 import { listAllSupplier } from '@/api/basedata/supplier'
@@ -653,7 +666,7 @@ function removePayRow(row) {
     const idx = form.items.findIndex(r => r === row)
     if (idx > -1) form.items.splice(idx, 1)
   }
-  calcTotal()
+  recalcAndAllocate()
 }
 
 // 通用组件内置删除列按「合并行索引」触发删除。合并行 = [...form.items, ...form.writeOffItems]，
@@ -798,7 +811,7 @@ function addItem() {
 
 function clearItems() {
   form.items = []
-  calcTotal()
+  recalcAndAllocate()
 }
 
 // ===== 金额计算 =====
@@ -842,6 +855,125 @@ const summaryItems = computed(() => [
   { label: '实际付款（转入预付）：', value: `¥${actualPaymentAmount.value.toFixed(2)}`, total: true }
 ])
 
+// ===== 核销分配与提交校验（2026-12-28：手工锁定 / 按应付单据日期顺序 / 超额与 0 金额拦截） =====
+// 可用付款资金 = 付款明细现金合计 + 预付冲抵合计
+const availablePayFunds = computed(() => Number((totalPaymentAmount.value + totalWriteOffAmount.value).toFixed(2)))
+// 应付单核销合计超出可用付款资金（不静默截断，提交时拦截）
+const apAllocationExceededAmount = computed(() => Math.max(0, Number((totalApWriteOffAmount.value - availablePayFunds.value).toFixed(2))))
+// 付款明细 0 金额行：现金行未填金额 + 预付冲抵行冲抵金额为 0
+const zeroPayCashRows = computed(() => form.items.filter(r => Number(r.amount || 0) <= 0))
+const zeroPrePayRows = computed(() => form.writeOffItems.filter(r => Number(r.thisWriteOffAmount || 0) <= 0))
+// 有效付款明细行：现金行或预付冲抵行金额 > 0
+const validPayRows = computed(() => [
+  ...form.items.filter(r => Number(r.amount || 0) > 0),
+  ...form.writeOffItems.filter(r => Number(r.thisWriteOffAmount || 0) > 0)
+])
+// 应付单核销 0 金额行 / 超未付余额行
+const zeroApRows = computed(() => form.apWriteOffItems.filter(r => Number(r.thisPayAmount || 0) <= 0))
+const overApRows = computed(() => form.apWriteOffItems.filter(r => Number(r.thisPayAmount || 0) > Number(r.balanceAmount || 0)))
+
+// 未锁定应付单核销行按应付单据日期从早到晚排序，同日期保持列表顺序，无日期排最后
+function sortedApRows() {
+  return form.apWriteOffItems
+    .map((row, idx) => ({ row, idx }))
+    .sort((a, b) => {
+      const da = a.row.apDate || ''
+      const db = b.row.apDate || ''
+      if (da !== db) {
+        if (!da) return 1
+        if (!db) return -1
+        return da < db ? -1 : 1
+      }
+      return a.idx - b.idx
+    })
+    .map(x => x.row)
+}
+
+/**
+ * 自动分配：手工锁定行（manual=true）保持原值并先占用预算；
+ * 未锁定应付单核销行按应付单据日期从早到晚依次分配，封顶该行未付余额。
+ */
+function autoAllocateApWriteoff(force = false) {
+  if (force) form.apWriteOffItems.forEach(row => { row.manual = false })
+  let budget = Number((totalPaymentAmount.value + totalWriteOffAmount.value).toFixed(2))
+  const rows = sortedApRows()
+  rows.forEach(row => {
+    if (row.manual) budget = Number((budget - Number(row.thisPayAmount || 0)).toFixed(2))
+  })
+  rows.forEach(row => {
+    if (row.manual) return
+    const cap = Math.max(0, Number(Number(row.balanceAmount || 0).toFixed(2)))
+    const alloc = Math.min(cap, Math.max(0, budget))
+    row.thisPayAmount = Number(alloc.toFixed(2))
+    budget = Number((budget - alloc).toFixed(2))
+  })
+}
+
+function onApPayAmountChange(row) {
+  row.manual = true
+  calcTotal()
+}
+
+/** 付款明细变动入口：只补未锁定的应付单核销行，再重算合计 */
+function recalcAndAllocate() {
+  autoAllocateApWriteoff(false)
+  calcTotal()
+}
+
+function removeApWriteOffRow(index) {
+  form.apWriteOffItems.splice(index, 1)
+  recalcAndAllocate()
+}
+
+function onAutoAllocate() {
+  if (form.apWriteOffItems.length === 0) return
+  ElMessageBox.confirm(tt('自动核销将清空已手工填写的核销金额，按应付单据日期从早到晚重新分配，是否继续？'), tt('提示'), {
+    confirmButtonText: tt('确定'),
+    cancelButtonText: tt('取消'),
+    type: 'warning'
+  }).then(() => {
+    autoAllocateApWriteoff(true)
+    calcTotal()
+  }).catch(() => {})
+}
+
+function onClearWriteoff() {
+  if (form.apWriteOffItems.length === 0) return
+  ElMessageBox.confirm(tt('确认清空所有核销明细行？'), tt('提示'), {
+    confirmButtonText: tt('确定'),
+    cancelButtonText: tt('取消'),
+    type: 'warning'
+  }).then(() => {
+    form.apWriteOffItems = []
+    calcTotal()
+  }).catch(() => {})
+}
+
+/** 提交前校验：付款明细与应付单核销 0 金额行、超未付余额、核销合计超可用资金均拦截 */
+function validateBeforeSubmit() {
+  if (zeroPayCashRows.value.length > 0 || zeroPrePayRows.value.length > 0) {
+    ElMessage.warning(tt('付款明细存在金额为 0 的行，请填写金额或删除该行后再提交'))
+    return false
+  }
+  if (zeroApRows.value.length > 0) {
+    ElMessage.warning(tt('核销明细存在本次付款金额为 0 的行，请填写金额或删除该行后再提交'))
+    return false
+  }
+  if (validPayRows.value.length === 0) {
+    ElMessage.warning(tt('付款金额不能为 0，请填写付款明细后再提交'))
+    return false
+  }
+  if (overApRows.value.length > 0) {
+    ElMessage.warning(tt('存在本次付款金额超过应付单未付余额的行，请调整后再提交'))
+    return false
+  }
+  if (apAllocationExceededAmount.value > 0) {
+    ElMessage.warning(`${tt('核销合计超过可用付款金额，超出 ')}¥${apAllocationExceededAmount.value.toFixed(2)}${tt('，请调整后再提交')}`)
+    return false
+  }
+  return true
+}
+
 // ===== 余数不收 =====
 // 余数不收勾选：该来源单剩余金额不再付款（结案）
 function onWaiveChange(row, val) {
@@ -855,19 +987,14 @@ function calcTotal() {
   form.totalAmount = totalPaymentAmount.value.toFixed(2)
   form.amount = totalPaymentAmount.value.toFixed(2)
   form.paidAmount = actualPaymentAmount.value.toFixed(2)
+  // 校验付款金额不能超过剩余金额（不静默截断，提交时由 validateBeforeSubmit 拦截）
   form.writeOffItems.forEach(row => {
     const max = Number(row.remainAmount || 0)
-    if (Number(row.thisWriteOffAmount || 0) > max) {
-      row.thisWriteOffAmount = max
-    }
     row.isClosed = Number(row.thisWriteOffAmount || 0) >= max && max > 0 ? 1 : 0
   })
-  // 校验应付单本次付款金额不能超过未付金额，并重算结案标识
+  // 应付单本次付款金额结案标识
   form.apWriteOffItems.forEach(row => {
     const max = Number(row.balanceAmount || 0)
-    if (Number(row.thisPayAmount || 0) > max) {
-      row.thisPayAmount = max
-    }
     row.isClosed = Number(row.thisPayAmount || 0) >= max && max > 0 ? 1 : 0
   })
 }
@@ -959,7 +1086,7 @@ function confirmPrePaymentPick() {
       isClosed: 0
     })
   })
-  calcTotal()
+  recalcAndAllocate()
   prePaymentPickerVisible.value = false
   ElMessage.success(`${tt("已添加 ")}${prePaymentSelected.value.length}${tt(" 张预付款单")}`)
 }
@@ -1049,7 +1176,7 @@ function confirmApPick() {
       isClosed: 0
     })
   })
-  calcTotal()
+  recalcAndAllocate()
   apPickerVisible.value = false
   ElMessage.success(`${tt("已添加 ")}${apSelected.value.length}${tt(" 张应付单")}`)
 }
@@ -1152,6 +1279,8 @@ async function onSave(silent, opts = {}) {
 // ===== 提交（提交时校验审批开关：开启→待审核；未开启→直接生效）=====
 async function onSubmit() {
   flushInputNumbers()
+  // 提交前严格校验：付款明细与应付单核销 0 金额行、超余额、核销合计超可用资金均拦截（草稿保存不受影响）
+  if (!validateBeforeSubmit()) return
   // 无论新建还是已有草稿，提交前一律先静默保存（把当前页面所见落库，避免提交旧数据）
   // skipRouteSync：提交链路里先跳过写回地址栏，避免 keep-alive key 变化重建组件实例（见本函数 finally）
   const saved = await onSave(true, { skipRouteSync: true })
@@ -1262,6 +1391,8 @@ async function loadDetail() {
           waiveRemainder: Number(w.waiveRemainder || 0)
         }
       })
+    // 已落库的应付单核销金额视为手工确认值，重新打开不自动覆盖；点「自动核销」可重新分配
+    form.apWriteOffItems.forEach(w => { w.manual = true })
     // 回填表头级自定义字段值
     await loadHeaderCustomFields()
     if (form.paymentId) {
@@ -1351,7 +1482,10 @@ const { applyCopy } = useCopyBill({
   idField: 'paymentId',
   noField: 'paymentNo',
   itemsField: 'items',
-  afterCopy: () => calcTotal(),
+  afterCopy: () => {
+    form.apWriteOffItems.forEach(w => { w.manual = true })
+    calcTotal()
+  },
   customField: { entity: 'cash_payment' }
 })
 
@@ -1833,6 +1967,7 @@ useBaseDataRefresh(loadBaseData)
   .list-summary {
     display: flex;
     justify-content: flex-end;
+    align-items: center;
     padding: 8px 12px;
     border-top: 1px solid #ebeef5;
     font-size: 12px;
@@ -1841,6 +1976,11 @@ useBaseDataRefresh(loadBaseData)
     strong {
       color: #409eff;
       font-size: 14px;
+    }
+
+    .over-warn {
+      color: #f56c6c;
+      strong { color: #f56c6c; }
     }
   }
 }

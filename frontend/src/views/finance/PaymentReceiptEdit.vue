@@ -189,7 +189,7 @@
           v-model="row.writeoffAmount"
           :controls="false"
           :min="0"
-          :max="Number((Number(row.sourceAmount || 0) - Number(row.usedAmount || 0)).toFixed(2))"
+          :max="preRowMax(row)"
           :precision="2" style="width:100%" size="small"
           :disabled="!editable" @change="recalcAndAllocate"
         />
@@ -213,6 +213,10 @@
         <div class="header-actions" @click.stop>
           <el-button v-permission="perm('pick')" size="small" type="primary" @click="openSourcePicker" :disabled="!editable">
             <el-icon><Search /></el-icon>{{ $tt('选择来源单') }} </el-button>
+          <el-button v-permission="perm('writeOff')" size="small" type="warning" plain @click="onAutoAllocate" :disabled="!editable || allWriteOffRows.length === 0">
+            <el-icon><MagicStick /></el-icon>{{ $tt('自动核销') }} </el-button>
+          <el-button v-permission="perm('writeOff')" size="small" type="danger" plain @click="onClearWriteoff" :disabled="!editable || allWriteOffRows.length === 0">
+            <el-icon><Delete /></el-icon>{{ $tt('清空核销') }} </el-button>
         </div>
       </div>
       <div v-show="collapsed.writeoff" class="card-body no-padding">
@@ -262,8 +266,14 @@
                   style="width:100%"
                   size="small"
                   :disabled="!editable || row.settledQty === '已冲销'"
-                  @change="calcTotal"
+                  @change="onWriteoffAmountChange(row)"
                 />
+              </template>
+            </el-table-column>
+            <el-table-column :label="$tf('分配方式')" width="84" align="center">
+              <template #default="{ row }">
+                <el-tag v-if="row.manual" size="small" type="warning" effect="plain">{{ $tt('手工') }}</el-tag>
+                <el-tag v-else size="small" type="info" effect="plain">{{ $tt('自动') }}</el-tag>
               </template>
             </el-table-column>
             <!-- 销售提成（2026-10-16）：销售员可改；行不含税/行提成自动算 -->
@@ -339,6 +349,7 @@
             </el-table-column>
           </el-table>
           <div v-if="allWriteOffRows.length > 0" class="list-summary">
+            <span v-if="allocationExceededAmount > 0" class="over-warn">{{ $tt("核销合计超出可用收款金额：") }}<strong>¥{{ allocationExceededAmount.toFixed(2) }}</strong></span>
             <span>{{ $tt("核销合计：") }}<strong>¥{{ totalWriteOffAmount.toFixed(2) }}</strong></span>
           </div>
         </div>
@@ -878,15 +889,64 @@ const overageAmount = computed(() => {
   return Math.max(0, totalReceiptAmount.value - covered)
 })
 
+// ===== 核销分配与提交校验（2026-12-28：手工锁定 / 按来源单据日期顺序 / 超额与 0 金额拦截） =====
+// 可用收款资金 = 收款明细现金合计 + 预收冲抵合计
+const availableReceiptFunds = computed(() => Number((totalReceiptAmount.value + preWriteOffTotal.value).toFixed(2)))
+// 核销需求合计（业务来源核销行；预收冲抵行是提供资金，不算需求）
+const totalWriteoffEntered = computed(() => form.writeOffItems
+  .filter(r => r.sourceType !== PRE_RECEIPT_SOURCE)
+  .reduce((s, r) => s + Number(r.writeoffAmount || 0), 0))
+// 核销合计超出可用资金（不静默截断，提交时拦截）
+const allocationExceededAmount = computed(() => Math.max(0, Number((totalWriteoffEntered.value - availableReceiptFunds.value).toFixed(2))))
+const preReceiptRows = computed(() => form.writeOffItems.filter(r => r.sourceType === PRE_RECEIPT_SOURCE))
+// 收款明细 0 金额行：现金行未填金额 + 预收冲抵行冲抵金额为 0
+const zeroCashReceiptRows = computed(() => form.items.filter(r => Number(r.amount || 0) <= 0))
+const zeroPreOffsetRows = computed(() => preReceiptRows.value.filter(r => Number(r.writeoffAmount || 0) <= 0))
+// 核销明细（业务来源行）本次核销金额为 0 的行
+const zeroWriteoffRows = computed(() => form.writeOffItems.filter(r => r.sourceType !== PRE_RECEIPT_SOURCE && Number(r.writeoffAmount || 0) <= 0))
+// 有效收款明细行：现金行或预收冲抵行金额 > 0
+const validReceiptRows = computed(() => [
+  ...form.items.filter(r => Number(r.amount || 0) > 0),
+  ...preReceiptRows.value.filter(r => Number(r.writeoffAmount || 0) > 0)
+])
+// 本次核销金额超过来源剩余的行（预收冲抵行不在这里校验，其可用余额由预收款单自己校验）
+const overRemainderRows = computed(() => form.writeOffItems.filter(r => {
+  if (r.sourceType === PRE_RECEIPT_SOURCE) return false
+  const remain = Number((Number(r.sourceAmount || 0) - Number(r.usedAmount || 0)).toFixed(2))
+  return Number(r.writeoffAmount || 0) > remain
+}))
+
+// 未锁定核销行按来源单据日期从早到晚排序，同日期保持列表顺序，无日期排最后
+function sortedWriteoffRows() {
+  return form.writeOffItems
+    .map((row, idx) => ({ row, idx }))
+    .filter(x => x.row.sourceType !== PRE_RECEIPT_SOURCE)
+    .sort((a, b) => {
+      const da = a.row.sourceDate || ''
+      const db = b.row.sourceDate || ''
+      if (da !== db) {
+        if (!da) return 1
+        if (!db) return -1
+        return da < db ? -1 : 1
+      }
+      return a.idx - b.idx
+    })
+    .map(x => x.row)
+}
+
 /**
- * 自动向下核销（2026-10-29 用户口径）：收款明细金额变动后，按核销明细行顺序
- * 把可用收款（现金/转账 + 预收冲抵）依次分配到每行「本次核销金额」，
- * 每行不超过该行未收余额；分配完仍有结余的，按多收转预收逻辑处理。
+ * 自动分配：手工锁定行（manual=true）保持原值并先占用预算；
+ * 未锁定行按来源单据日期从早到晚依次分配，封顶该行未收余额。
  */
-function autoAllocateWriteoff() {
+function autoAllocateWriteoff(force = false) {
+  if (force) form.writeOffItems.forEach(row => { row.manual = false })
   let budget = Number((totalReceiptAmount.value + preWriteOffTotal.value).toFixed(2))
-  form.writeOffItems.forEach(row => {
-    if (row.sourceType === PRE_RECEIPT_SOURCE) return
+  const rows = sortedWriteoffRows()
+  rows.forEach(row => {
+    if (row.manual) budget = Number((budget - Number(row.writeoffAmount || 0)).toFixed(2))
+  })
+  rows.forEach(row => {
+    if (row.manual) return
     const cap = Math.max(0, Number((Number(row.sourceAmount || 0) - Number(row.usedAmount || 0)).toFixed(2)))
     const alloc = Math.min(cap, Math.max(0, budget))
     row.writeoffAmount = Number(alloc.toFixed(2))
@@ -894,10 +954,64 @@ function autoAllocateWriteoff() {
   })
 }
 
-/** 收款明细变动入口：先自动向下核销，再重算合计/提成 */
-function recalcAndAllocate() {
-  autoAllocateWriteoff()
+function onWriteoffAmountChange(row) {
+  row.manual = true
   calcTotal()
+}
+
+function onAutoAllocate() {
+  if (allWriteOffRows.value.length === 0) return
+  ElMessageBox.confirm(tt('自动核销将清空已手工填写的核销金额，按来源单据日期从早到晚重新分配，是否继续？'), tt('提示'), {
+    confirmButtonText: tt('确定'),
+    cancelButtonText: tt('取消'),
+    type: 'warning'
+  }).then(() => {
+    autoAllocateWriteoff(true)
+    calcTotal()
+  }).catch(() => {})
+}
+
+function onClearWriteoff() {
+  if (allWriteOffRows.value.length === 0) return
+  ElMessageBox.confirm(tt('确认清空所有核销明细行？'), tt('提示'), {
+    confirmButtonText: tt('确定'),
+    cancelButtonText: tt('取消'),
+    type: 'warning'
+  }).then(() => {
+    form.writeOffItems = form.writeOffItems.filter(w => w.sourceType === PRE_RECEIPT_SOURCE)
+    calcTotal()
+  }).catch(() => {})
+}
+
+/** 收款明细变动入口：只补未锁定的核销行，再重算合计/提成 */
+function recalcAndAllocate() {
+  autoAllocateWriteoff(false)
+  calcTotal()
+}
+
+/** 提交前校验：收付款明细与核销明细 0 金额行、超来源余额、核销合计超可用资金均拦截 */
+function validateBeforeSubmit() {
+  if (zeroCashReceiptRows.value.length > 0 || zeroPreOffsetRows.value.length > 0) {
+    ElMessage.warning(tt('收款明细存在金额为 0 的行，请填写金额或删除该行后再提交'))
+    return false
+  }
+  if (zeroWriteoffRows.value.length > 0) {
+    ElMessage.warning(tt('核销明细存在本次核销金额为 0 的行，请填写金额或删除该行后再提交'))
+    return false
+  }
+  if (validReceiptRows.value.length === 0) {
+    ElMessage.warning(tt('收款金额不能为 0，请填写收款明细后再提交'))
+    return false
+  }
+  if (overRemainderRows.value.length > 0) {
+    ElMessage.warning(tt('存在本次核销金额超过来源单未收余额的行，请调整后再提交'))
+    return false
+  }
+  if (allocationExceededAmount.value > 0) {
+    ElMessage.warning(`${tt('核销合计超过可用收款金额，超出 ')}¥${allocationExceededAmount.value.toFixed(2)}${tt('，请调整后再提交')}`)
+    return false
+  }
+  return true
 }
 
 function calcTotal() {
@@ -908,12 +1022,9 @@ function calcTotal() {
   form.totalAmount = totalReceiptAmount.value.toFixed(2)
   form.amount = totalReceiptAmount.value.toFixed(2)
   form.receivedAmount = actualReceiptAmount.value.toFixed(2)
-  // 校验核销金额不能超过剩余金额
+  // 校验核销金额不能超过剩余金额（不静默截断，提交时由 validateBeforeSubmit 拦截）
   form.writeOffItems.forEach(row => {
     const max = Number((row.sourceAmount || 0) - (row.usedAmount || 0))
-    if (Number(row.writeoffAmount || 0) > max) {
-      row.writeoffAmount = max
-    }
     // 结案判断
     row.isClosed = Number(row.writeoffAmount || 0) >= max && max > 0 ? 1 : 0
   })
@@ -1150,6 +1261,15 @@ function isPreRow(row) {
   return row && row.sourceType === PRE_RECEIPT_SOURCE
 }
 
+// 预收冲抵行可冲抵上限：优先取预收款单剩余可用；历史回显数据原额减已用可能为负，此时不低于当前已填金额
+function preRowMax(row) {
+  const fallback = Number((Number(row?.sourceAmount || 0) - Number(row?.usedAmount || 0)).toFixed(2))
+  const raw = row && row.remainAmount != null
+    ? Number(row.remainAmount)
+    : (fallback > 0 ? fallback : Number(row?.writeoffAmount || 0))
+  return Math.max(0, Number((Number.isFinite(raw) ? raw : 0).toFixed(2)))
+}
+
 // 删除收款明细表里的一行：预收冲抵行从 writeOffItems 删，普通行从 items 删
 function removeDetailRow(row) {
   if (isPreRow(row)) {
@@ -1291,6 +1411,7 @@ function confirmSourcePick() {
         sourceType: l.sourceType,
         sourceId: l.sourceId,
         sourceNo: l.sourceNo,
+        sourceDate: l.sourceDate || '',
         sourceAmount: l.netAmount,
         usedAmount: l.receivedAmount,
         // 弹窗只勾选不填金额：落行金额默认 0，回写后在核销明细「本次核销金额」里填
@@ -1347,8 +1468,10 @@ function confirmSourcePick() {
       sourceType: s.sourceType,
       sourceId: s.sourceId,
       sourceNo: s.sourceNo,
+      sourceDate: s.sourceDate || '',
       sourceAmount: s.sourceAmount,
       usedAmount: s.usedAmount,
+      remainAmount: s.remainAmount,
       writeoffAmount: s.remainAmount,
       // 售后维修单整单核销：来源明细行为空，名称固定「维修服务费」
       sourceItemId: s.sourceItemId ?? null,
@@ -1458,6 +1581,8 @@ async function onSave(silent, opts = {}) {
 // ===== 提交（提交时校验审批开关：开启→待审核；未开启→直接生效）=====
 async function onSubmit() {
   flushInputNumbers()
+  // 提交前严格校验：收付款明细与核销明细 0 金额行、超来源余额、核销合计超可用资金均拦截（草稿保存不受影响）
+  if (!validateBeforeSubmit()) return
   // 无论新建还是已有草稿，提交前一律先静默保存（把当前页面所见落库，避免提交旧数据）
   // skipRouteSync：提交链路里先跳过写回地址栏，避免 keep-alive key 变化重建组件实例（见本函数 finally）
   const saved = await onSave(true, { skipRouteSync: true })
@@ -1533,6 +1658,8 @@ async function loadDetail() {
     Object.assign(form, res)
     if (!form.items) form.items = []
     if (!form.writeOffItems) form.writeOffItems = []
+    // 已落库的核销金额视为手工确认值，重新打开不自动覆盖；点「自动核销」可重新分配
+    form.writeOffItems.forEach(w => { if (w.sourceType !== PRE_RECEIPT_SOURCE) w.manual = true })
     // 回填表头级自定义字段值
     await loadHeaderCustomFields()
     if (form.receiptId) {
@@ -1622,7 +1749,10 @@ const { applyCopy } = useCopyBill({
   idField: 'receiptId',
   noField: 'receiptNo',
   itemsField: 'items',
-  afterCopy: () => calcTotal(),
+  afterCopy: () => {
+    form.writeOffItems.forEach(w => { if (w.sourceType !== PRE_RECEIPT_SOURCE) w.manual = true })
+    calcTotal()
+  },
   customField: { entity: 'cash_receipt' }
 })
 
@@ -2199,10 +2329,16 @@ useBaseDataRefresh(loadBaseData)
   .list-summary {
     display: flex;
     justify-content: flex-end;
+    align-items: center;
+    gap: 16px;
     padding: 8px 12px;
     border-top: 1px solid #ebeef5;
     font-size: 12px;
     color: #606266;
+    .over-warn {
+      color: #f56c6c;
+      strong { color: #f56c6c; }
+    }
     
     strong {
       color: #409eff;

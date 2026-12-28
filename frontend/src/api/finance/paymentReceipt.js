@@ -1,5 +1,7 @@
 // 收款单 API
 import request from '@/utils/request'
+import { getBillTasks } from '@/api/approval'
+import { tt } from '@/i18n'
 
 const BASE = '/finance'
 
@@ -18,8 +20,21 @@ export function createReceipt(data) {
   return request.post(`${BASE}/receipts`, data)
 }
 
-// 确认收款
-export function confirmReceipt(id) {
+// 明细页和列表批审共用。存在待办时仍由审批引擎校验指定人员、推进节点和终审回写。
+export async function confirmReceipt(id) {
+  const tasks = await getBillTasks('PAYMENT_RECEIPT', id)
+  if (!Array.isArray(tasks)) throw new Error(tt('未能核实审批进度，请刷新后重试'))
+  if (tasks.length) {
+    const pending = tasks.filter(t => t?.taskStatus === 'pending')
+    const task = pending[0]
+    if (pending.length !== 1 || !/^[1-9]\d*$/.test(String(task?.taskId)) ||
+        (task.billType && task.billType !== 'PAYMENT_RECEIPT') ||
+        (task.billId != null && String(task.billId) !== String(id))) {
+      throw new Error(tt('未找到唯一的收款单待办，请刷新并核对审批中心'))
+    }
+    return request.post(`/approval/tasks/${task.taskId}/approve`, { comment: '' })
+  }
+  // 无审批任务的历史单据继续使用原接口，服务端仍会检查是否已进入流程。
   return request.post(`${BASE}/receipts/${id}/confirm`)
 }
 
