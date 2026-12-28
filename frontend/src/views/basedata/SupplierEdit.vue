@@ -25,7 +25,8 @@ import PaymentTermSelect from '@/components/PaymentTermSelect.vue'
 import { getSupplier, saveSupplier, updateSupplier } from '@/api/basedata/supplier'
 import { listAllPaymentTerm } from '@/api/basedata/payment-term'
 import { listAllCurrency } from '@/api/basedata/currency'
-import { computed, onMounted } from 'vue'
+import { defaultBaseCurrency, currencyChoices } from '@/utils/archiveChoice'
+import { computed } from 'vue'
 import { listAllEmployee } from '@/api/basedata/employee'
 import { useCommercialSwitches } from '@/composables/useCommercialSwitches'
 
@@ -33,16 +34,17 @@ import { useCommercialSwitches } from '@/composables/useCommercialSwitches'
 const { foreignCurrencyEnabled, ensureLoaded: ensureCommercialSwitches } = useCommercialSwitches()
 // 外币业务关闭时禁用「币种」下拉（BaseEdit 通过 disabledFields 控制控件禁用）
 const disabledFields = computed(() => (!foreignCurrencyEnabled.value ? { currencyId: true } : {}))
-onMounted(async () => { await ensureCommercialSwitches() })
+const commercialSwitchesReady = ensureCommercialSwitches()
 
 // 新建模式初始化：外币业务关闭时，币种默认取本位币
 async function onCreateInit(form) {
-  if (foreignCurrencyEnabled.value) return
+  await commercialSwitchesReady
+  if (foreignCurrencyEnabled.value || form.currencyId != null) return
   try {
     const list = await listAllCurrency()
     const arr = Array.isArray(list) ? list : (list?.records || [])
-    const base = arr.find(c => c.isBaseCurrency === 1 || c.isBaseCurrency === true) || arr[0]
-    if (base && !form.currencyId) form.currencyId = base.currencyId
+    const base = defaultBaseCurrency(arr)
+    if (base && form.currencyId == null && !foreignCurrencyEnabled.value) form.currencyId = base.currencyId
   } catch (e) {
     console.warn('[SupplierEdit] 加载币种失败:', e)
   }
@@ -57,7 +59,7 @@ const optionLoaders = {
   currencyId: async () => {
     const list = await listAllCurrency()
     const arr = Array.isArray(list) ? list : (list?.records || [])
-    return arr.map(c => ({ value: c.currencyId, label: `${c.currencyCode} - ${c.currencyName}` }))
+    return currencyChoices(arr)
   },
   defaultBuyerId: async () => {
     const list = await listAllEmployee()
@@ -116,10 +118,10 @@ const sections = [
     subtitle: '关联档案和状态',
     fields: [
       { prop: 'paymentTermId', label: '付款条件', type: 'custom', component: PaymentTermSelect, placeholder: '请选择付款条件（输入新名称后回车即可新增）' },
-      { prop: 'creditDays', label: '账期天数', type: 'number', default: 0, tip: '应付到期日 = 基准日 + 账期天数（单据上另有付款条件时以付款条件为准）' },
+      { prop: 'creditDays', label: '账期天数', type: 'number', integer: true, default: 0, tip: '应付到期日 = 基准日 + 账期天数（单据上另有付款条件时以付款条件为准）' },
       { prop: 'currencyId', label: '币种', type: 'select', filterable: true, placeholder: '请选择币种' },
       { prop: 'defaultBuyerId', label: '默认采购员', type: 'select', filterable: true, placeholder: '请选择采购员' },
-      { prop: 'deliveryDays', label: '交货天数', type: 'number', default: 0 },
+      { prop: 'deliveryDays', label: '交货天数', type: 'number', integer: true, default: 0 },
       { prop: 'status', label: '状态', type: 'select', required: true, default: '正常', options: [
         { value: '正常', label: '正常' }, { value: '停用', label: '停用' }
       ] },
@@ -134,7 +136,7 @@ async function fetchData(id) {
 async function onSave(data, isEdit) {
   // 账期天数清空即视为 0（0 与"无账期"在到期日计算里等价）：否则清空后后端忽略空值，值改不掉
   if (data) data.creditDays = Number(data.creditDays) || 0
-  if (isEdit) await updateSupplier(data)
-  else await saveSupplier(data)
+  if (isEdit) return updateSupplier(data)
+  return saveSupplier(data)
 }
 </script>

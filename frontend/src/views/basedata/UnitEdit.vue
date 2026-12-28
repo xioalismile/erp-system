@@ -46,7 +46,7 @@ async function fetchData(id) {
   return await getUnit(id)
 }
 async function onSave(data, isEdit) {
-  if (isEdit) await updateUnit(data)
-  else await saveUnit(data)
+  if (isEdit) return updateUnit(data)
+  return saveUnit(data)
 }
 </script>

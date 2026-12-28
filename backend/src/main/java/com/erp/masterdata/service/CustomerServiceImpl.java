@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.erp.approval.service.ApprovalRuntimeService;
 import com.erp.config.BusinessException;
+import com.erp.basedata.support.ArchiveReferences;
 import com.erp.config.service.SysConfigService;
 import com.erp.masterdata.entity.Customer;
 import com.erp.masterdata.entity.CustomerPoolConfig;
@@ -36,6 +37,9 @@ import java.util.Set;
 @Service
 @RequiredArgsConstructor
 public class CustomerServiceImpl extends ServiceImpl<CustomerMapper, Customer> implements CustomerService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.basedata.mapper.PriceLevelMapper priceLevelMapper;
+
 
     /** CRM客户列表可排序列白名单（数据库列名） */
     private static final Set<String> CRM_SORTABLE_COLUMNS = Set.of(
@@ -108,6 +112,7 @@ public class CustomerServiceImpl extends ServiceImpl<CustomerMapper, Customer> i
     private final CustomerWarningConfigMapper warningConfigMapper;
     private final SysConfigService sysConfigService;
     private final SysSerialNoConfigService serialNoService;
+    private final ArchiveReferences references;
 
     /**
      * 员工ID ↔ 用户ID 转换器。
@@ -118,7 +123,10 @@ public class CustomerServiceImpl extends ServiceImpl<CustomerMapper, Customer> i
     private com.erp.common.scope.DataScopeResolver dataScopeResolver;
 
     @Override
+    @Transactional
     public boolean save(Customer entity) {
+        if (entity.getCurrencyId() != null) references.checkAssignment(ArchiveReferences.Kind.CURRENCY, entity.getCurrencyId(), null);
+        if (entity.getDefaultPriceLevelId() != null) priceLevelMapper.checkAssignment(entity.getDefaultPriceLevelId(), null);
         if (entity.getCustomerCode() == null || entity.getCustomerCode().isBlank()) {
             // 设置中心已关闭自动生成时，要求手动输入编码，不再兜底自动生成
             if (!serialNoService.isAutoGenerate("MD_CUSTOMER")) {
@@ -166,8 +174,18 @@ public class CustomerServiceImpl extends ServiceImpl<CustomerMapper, Customer> i
      * 其挂起的首单销售合同随回调退回草稿。审批历史保留在 approval_log/task，永久可查。
      */
     @Override
+    @Transactional
     public boolean updateById(Customer entity) {
-        Customer old = (entity != null && entity.getCustomerId() != null) ? getById(entity.getCustomerId()) : null;
+        // 同一事务内控制器可能已经改写 getById 缓存对象。以锁定后的数据库原值判断是否新增引用。
+        Customer old = (entity != null && entity.getCustomerId() != null)
+                ? baseMapper.selectOne(new QueryWrapper<Customer>().eq("customer_id", entity.getCustomerId()).last("FOR UPDATE"))
+                : null;
+        if (entity != null && entity.getCurrencyId() != null) {
+            references.checkAssignment(ArchiveReferences.Kind.CURRENCY, entity.getCurrencyId(), old == null ? null : old.getCurrencyId());
+        }
+        if (entity != null && entity.getDefaultPriceLevelId() != null) {
+            priceLevelMapper.checkAssignment(entity.getDefaultPriceLevelId(), old == null ? null : old.getDefaultPriceLevelId());
+        }
         boolean categoryChanged = old != null
                 && entity.getPaymentCategory() != null
                 && !Objects.equals(old.getPaymentCategory(), entity.getPaymentCategory());

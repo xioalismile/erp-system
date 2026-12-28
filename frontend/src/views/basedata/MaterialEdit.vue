@@ -13,11 +13,11 @@
         </div>
       </div>
       <div class="header-actions">
-        <el-button size="small" v-permission="perm('view')" @click="changeRecordVisible = true">
+        <el-button data-no-dirty size="small" v-permission="perm('view')" @click="changeRecordVisible = true">
           <el-icon><Memo /></el-icon>{{ $tt('操作日志') }} </el-button>
-        <el-button v-permission="perm('dlgCancel')" @click="goBack">{{ $tt("取消") }}</el-button>
-        <el-button :loading="saving" v-permission="perm('saveDraft')" @click="saveDraft">{{ $tt("保存为草稿") }}</el-button>
-        <el-button type="primary" :loading="saving" v-permission="perm('saveAndBack')" @click="saveAndBack">{{ $tt("保存并返回") }}</el-button>
+        <el-button data-no-dirty v-permission="perm('dlgCancel')" @click="goBack">{{ $tt("取消") }}</el-button>
+        <el-button data-no-dirty :loading="saving" v-permission="perm('saveDraft')" @click="saveDraft">{{ $tt("保存为草稿") }}</el-button>
+        <el-button data-no-dirty type="primary" :loading="saving" v-permission="perm('saveAndBack')" @click="saveAndBack">{{ $tt("保存并返回") }}</el-button>
         <!-- 商品二维码（2026-09-27）：已保存的物料在本页常驻显示，手机对屏即可扫。
              视觉：与按钮用细分隔线切开，做成竖向码牌（白底圆角小卡 + 标题小字），避免把裸码塞进按钮堆；权限复用「打印」。 -->
         <template v-if="isEdit && form.materialId">
@@ -97,9 +97,19 @@
         </div>
         <el-form :model="form" label-position="right" label-width="116px" class="form-grid">
           <el-form-item :label="$tf('基本单位')" prop="baseUnitId" :required="isRequiredField('baseUnitId')">
-            <el-select v-model="form.baseUnitId" :placeholder="$tt('请选择计量单位')" filterable style="width:100%">
-              <el-option v-for="opt in unitOptions" :key="opt.value" :label="$tf(opt.label)" :value="opt.value" />
+            <el-select v-model="form.baseUnitId" :placeholder="$tt('请选择计量单位')" :loading="unitState === 'loading'" filterable style="width:100%">
+              <el-option v-for="opt in unitOptions" :key="opt.value" :label="$tf(opt.label)" :value="opt.value" :disabled="opt.disabled" />
             </el-select>
+            <div v-if="unitState === 'error'" role="alert" class="unit-tip">
+              {{ $tt('计量单位加载失败') }}
+              <el-button type="primary" link @click="loadUnits">{{ $tt('重新加载') }}</el-button>
+            </div>
+            <div v-else-if="unitState === 'empty'" role="status" class="unit-tip">
+              {{ $tt('暂无可用计量单位，请先新增或启用单位') }}
+              <el-button v-permission="'basedata:unit:add'" type="primary" link
+                @click="router.push('/basedata/unit/new')">{{ $tt('新增计量单位') }}</el-button>
+              <el-button link @click="loadUnits">{{ $tt('刷新') }}</el-button>
+            </div>
           </el-form-item>
           <el-form-item :label="$tf('辅计量管理')">
             <el-switch v-model="form.multiUnitEnabled" />
@@ -115,7 +125,7 @@
               <el-table-column :label="$tt('辅计量单位')" min-width="170">
                 <template #default="{ row }">
                   <el-select v-model="row.unitId" :placeholder="$tt('请选择单位')" filterable style="width:100%">
-                    <el-option v-for="opt in unitOptions" :key="opt.value" :label="$tf(opt.label)" :value="opt.value" />
+                    <el-option v-for="opt in unitOptions" :key="opt.value" :label="$tf(opt.label)" :value="opt.value" :disabled="opt.disabled" />
                   </el-select>
                 </template>
               </el-table-column>
@@ -402,6 +412,8 @@ import { getMaterial, saveMaterial, updateMaterial, checkMaterialName } from '@/
 // 换算关系保存后作废单据侧缓存（2026-11-11）：不刷新浏览器再进单据也按最新档案显示
 import { invalidateConversions } from '@/composables/useUnitConvert'
 import { listAllUnit } from '@/api/basedata/unit'
+import { useBaseDataRefresh } from '@/composables/useBaseDataRefresh'
+import { isSelectableArchive } from '@/utils/archiveChoice'
 import { listAllWarehouse } from '@/api/basedata/warehouse'
 import ImageUploader from '@/components/ImageUploader.vue'
 // 替代货品（2026-11-17）：销售替代出库换货弹窗的默认候选清单
@@ -433,7 +445,8 @@ const changeRecordVisible = ref(false)
 // 保存防重复提交锁（双击保存会撞上第一次刚创建的记录，被名称查重误判"已存在"）
 const saving = ref(false)
 
-const isEdit = computed(() => !!route.params.id)
+const initialMaterialId = route.params.id
+const isEdit = computed(() => !!initialMaterialId)
 
 // 名称预检相关状态
 const nameCheckResult = ref(null) // { enabled: boolean, duplicate: boolean }
@@ -507,11 +520,33 @@ async function loadSubstitutes(materialId) {
   }
 }
 
-async function loadOptions() {
+const unitState = ref('loading')
+let unitRequest = 0
+async function loadUnits() {
+  const turn = ++unitRequest
+  unitState.value = 'loading'
   try {
-    const unitList = await listAllUnit()
-    unitOptions.value = (Array.isArray(unitList) ? unitList : (unitList?.records || [])).map(u => ({ value: u.unitId, label: u.unitName }))
-  } catch (e) { console.warn('加载计量单位失败', e) }
+    const data = await listAllUnit()
+    if (turn !== unitRequest) return
+    const rows = Array.isArray(data) ? data : data?.records
+    if (!Array.isArray(rows)) throw new Error()
+    // 保留停用项用于历史回显，避免已选单位只剩数字 ID。
+    unitOptions.value = rows.map(u => ({
+      value: u.unitId,
+      label: u.unitName,
+      disabled: !isSelectableArchive(u)
+    }))
+    unitState.value = unitOptions.value.some(o => !o.disabled) ? 'ready' : 'empty'
+  } catch {
+    if (turn === unitRequest) unitState.value = 'error'
+  }
+}
+
+// 从单位档案返回只重载选项，不覆盖物料页的未保存输入。
+useBaseDataRefresh(loadUnits)
+
+async function loadOptions() {
+  loadUnits()
   try {
     const whList = await listAllWarehouse()
     warehouses.value = Array.isArray(whList) ? whList : (whList?.records || [])
@@ -612,7 +647,7 @@ async function loadCustomFields() {
 }
 
 async function loadData() {
-  const __detailId = route.params.id || form.materialId || ''
+  const __detailId = initialMaterialId || form.materialId || ''
   if (__detailId) {
     try {
       const data = await getMaterial(__detailId)
@@ -750,18 +785,21 @@ async function doSave(opts = {}) {
   for (const key of headerCustomFieldMap.keys()) {
     if (key in form) headerValues[key] = form[key]
   }
-  // 日产能用普通文本框输入，提交前归一为数值（空/非法按 0 = 不限制）
-  form.dailyCapacity = Number(form.dailyCapacity || 0) || 0
-  // 采购批量/最小订货量同样用普通文本框输入，提交前归一为数值（空/非法/负数按 0 = 不启用）
-  form.purchaseBatchQty = Math.max(0, Number(form.purchaseBatchQty || 0) || 0)
-  form.minOrderQty = Math.max(0, Number(form.minOrderQty || 0) || 0)
-  // 辅计量换算明细随物料一起保存：开关开带当前行，开关关传空数组（后端整表删插 = 清空）
+  // 归一和草稿占位均只作用于提交副本，不改变保存失败后的原输入。
   const payload = { ...form, customFieldValues: headerValues, unitConversions: form.multiUnitEnabled ? conversionRows.value : [] }
+  payload.dailyCapacity = Number(payload.dailyCapacity || 0) || 0
+  payload.purchaseBatchQty = Math.max(0, Number(payload.purchaseBatchQty || 0) || 0)
+  payload.minOrderQty = Math.max(0, Number(payload.minOrderQty || 0) || 0)
+  if (opts.draftName) {
+    if (isBlankFieldValue(payload.materialName)) payload.materialName = opts.draftName
+    if (isBlankFieldValue(payload.materialType)) payload.materialType = '自制件'
+  }
   if (isEdit.value) {
     await updateMaterial(payload)
   } else {
     const res = await saveMaterial(payload)
-    if (res && res.materialId) form.materialId = res.materialId
+    if (!res?.materialId) throw new Error(tt('未收到物料 ID，请返回列表确认是否已保存，勿重复新增'))
+    form.materialId = res.materialId
 
     // 新增态保存后把新单 id 写回地址栏：否则地址栏仍停在 /new，用户按 F5 会丢掉刚保存的草稿
     // skipRouteSync：提交链路里先跳过（写回会改变布局 keep-alive key(fullPath) → 组件实例重建）
@@ -802,25 +840,19 @@ async function saveAndBack() {
   }
 }
 
-/** 保存为草稿：不校验必填，仅对数据库 NOT NULL 列兜底，避免保存直接失败 */
+/** 保存为草稿：基本单位必须明确选择，名称与类型仅在请求副本中兜底 */
 async function saveDraft() {
   if (saving.value) return
   const now = new Date()
   const pad = n => String(n).padStart(2, '0')
   const ts = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
-  if (!form.materialName) form.materialName = `（草稿）${ts}`
-  if (!form.materialType) form.materialType = '自制件'
   if (!form.baseUnitId) {
-    if (unitOptions.value.length === 0) await loadOptions()
-    if (unitOptions.value.length > 0) form.baseUnitId = unitOptions.value[0].value
-    else {
-      ElMessage.warning(tt('请先在「计量单位」中维护单位，或填写基本单位'))
-      return
-    }
+    ElMessage.warning(tt('请选择基本单位。若没有可选单位，请先维护计量单位'))
+    return
   }
   saving.value = true
   try {
-    await doSave()
+    await doSave({ draftName: '（草稿）' + ts })
     ElMessage.success(tt('保存成功'))
     goBack()
   } catch (e) {
@@ -855,6 +887,13 @@ onMounted(async () => {
 </script>
 
 <style scoped lang="scss">
+.unit-tip {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+  margin-top: 4px;
+}
+
 .material-edit-page {
   padding: 20px 24px;
   background: #fafafa;

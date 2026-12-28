@@ -34,7 +34,7 @@ public class SettlementModeServiceImpl extends ServiceImpl<SettlementModeMapper,
 
     @Override
     public boolean save(SettlementMode entity) {
-        if (entity.getSettleModeCode() == null || entity.getSettleModeCode().isEmpty()) {
+        if (entity.getSettleModeCode() == null || entity.getSettleModeCode().isBlank()) {
             // 设置中心已关闭自动生成时，要求手动输入编码，不再兜底自动生成
             if (!serialNoService.isAutoGenerate("BD_SETTLE_MODE")) {
                 throw new BusinessException("结算方式已关闭自动编号，请手动输入编码");
@@ -71,8 +71,10 @@ public class SettlementModeServiceImpl extends ServiceImpl<SettlementModeMapper,
 
     @Override
     public boolean updateById(SettlementMode entity) {
-        if (entity.getSettleModeCode() != null && !entity.getSettleModeCode().isEmpty()
-                && entity.getSettleModeId() != null) {
+        if (entity.getSettleModeCode() != null && entity.getSettleModeCode().isBlank()) {
+            throw new BusinessException("已有结算编码不能清空");
+        }
+        if (entity.getSettleModeCode() != null && entity.getSettleModeId() != null) {
             if (existsByCodeExcludeId(entity.getSettleModeCode(), entity.getSettleModeId())) {
                 throw new BusinessException("结算方式编码已存在: " + entity.getSettleModeCode());
             }

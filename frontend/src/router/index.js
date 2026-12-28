@@ -423,6 +423,22 @@ const routes = [
   }
 ]
 
+// 基础资料「新增档案」页与「编辑档案」页共用同一个 .vue 组件（如 MaterialEdit.vue）。
+// 给新增路由的组件定义单独命名（= route.name），keep-alive 的 include 才能把新增页与编辑页当成
+// 两个实例分别缓存：新增页未保存时切走保留输入，关闭/放弃/保存成功后释放缓存。
+for (const group of routes) {
+  for (const r of (group.children || [])) {
+    if (/^basedata\/[^/]+\/new$/.test(r.path || '') && typeof r.component === 'function') {
+      const loader = r.component
+      const routeName = r.name
+      r.component = () => loader().then(mod => {
+        const def = (mod && mod.default) ? mod.default : mod
+        return { ...def, name: routeName }
+      })
+    }
+  }
+}
+
 const router = createRouter({
   history: createWebHistory(),
   routes

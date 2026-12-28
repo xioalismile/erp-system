@@ -40,7 +40,7 @@ const sections = [
     title: '基本信息',
     subtitle: '货位的标识和归属',
     fields: [
-      { prop: 'binCode', label: '货位编码', required: true, placeholder: '如 A-01-01' },
+      { prop: 'binCode', label: '货位编码', placeholder: '新增留空自动生成，也可填写货架标签' },
       { prop: 'binName', label: '货位名称', required: true, placeholder: '如 A区1排1层' },
       { prop: 'stockId', label: '所属仓库', type: 'select', filterable: true, required: true, placeholder: '请选择所属仓库' }
     ]
@@ -61,7 +61,7 @@ async function fetchData(id) {
   return await getLocation(id)
 }
 async function onSave(data, isEdit) {
-  if (isEdit) await updateLocation(data)
-  else await saveLocation(data)
+  if (isEdit) return updateLocation(data)
+  return saveLocation(data)
 }
 </script>

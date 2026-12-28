@@ -7,6 +7,8 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Set;
 
 import java.util.List;
+import java.util.Map;
+import com.erp.basedata.support.ArchiveReferences;
 
 /**
  * 结算方式 Controller
@@ -18,8 +20,16 @@ public class SettlementModeController extends BaseCrudController<SettlementMode,
 
     private final SettlementModeService settlementModeService;
 
-    public SettlementModeController(SettlementModeService settlementModeService) {
+    private final ArchiveReferences references;
+
+    public SettlementModeController(SettlementModeService settlementModeService, ArchiveReferences references) {
         this.settlementModeService = settlementModeService;
+        this.references = references;
+    }
+
+    @Override
+    protected Map<Long, String> deletionBlockReasons(List<Long> ids, boolean executing) {
+        return references.blocked(ArchiveReferences.Kind.SETTLE, ids, executing);
     }
 
     @Override

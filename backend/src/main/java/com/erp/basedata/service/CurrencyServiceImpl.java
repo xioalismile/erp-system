@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.erp.basedata.entity.Currency;
 import com.erp.basedata.mapper.CurrencyMapper;
+import com.erp.basedata.support.ArchiveReferences;
+import org.springframework.transaction.annotation.Transactional;
 import com.erp.config.BusinessException;
 import com.erp.serialno.service.SysSerialNoConfigService;
 import com.erp.serialno.support.SegmentCodeProbe;
@@ -15,6 +17,7 @@ import org.springframework.stereotype.Service;
 public class CurrencyServiceImpl extends ServiceImpl<CurrencyMapper, Currency> implements CurrencyService {
 
     private final SysSerialNoConfigService serialNoService;
+    private final ArchiveReferences references;
 
     @Override
     public Currency getByCode(String currencyCode) {
@@ -70,7 +73,9 @@ public class CurrencyServiceImpl extends ServiceImpl<CurrencyMapper, Currency> i
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public boolean updateById(Currency entity) {
+        references.checkCurrencyCodeChange(entity.getCurrencyId(), entity.getCurrencyCode());
         if (entity.getCurrencyCode() != null && !entity.getCurrencyCode().isEmpty()
                 && entity.getCurrencyId() != null) {
             if (existsByCodeExcludeId(entity.getCurrencyCode(), entity.getCurrencyId())) {

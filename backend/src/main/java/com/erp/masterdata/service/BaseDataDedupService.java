@@ -215,26 +215,38 @@ public class BaseDataDedupService {
             // 编辑：先取库里当前值（存量重复记录未改冲突字段时放行）
             String currentCode = null;
             String currentName = null;
+            boolean moved = false;
             if (id != null) {
                 try {
                     Map<String, Object> row = jdbcTemplate.queryForMap(
-                            "SELECT " + def.codeColumn + " AS c, " + def.nameColumn + " AS n FROM " + def.table
+                            "SELECT " + def.codeColumn + " AS c, " + def.nameColumn + " AS n"
+                                    + (def.parentColumn == null ? "" : ", " + def.parentColumn + " AS parent_key")
+                                    + " FROM " + def.table
                                     + " WHERE " + def.idColumn + " = ?", id);
                     currentCode = trimToNull(row.get("c"));
                     currentName = trimToNull(row.get("n"));
+                    if (def.parentColumn != null) {
+                        Long previous = toLong(row.get("parent_key"));
+                        long oldKey = previous == null ? 0L : previous;
+                        // 未传上级沿用原归属；0 表示显式移到根。移动时同名、同码也要在目标下重查。
+                        if (parentId == null) parentKey = oldKey;
+                        moved = parentKey != oldKey;
+                        if (moved && codeVal == null) codeVal = currentCode;
+                        if (moved && nameVal == null) nameVal = currentName;
+                    }
                 } catch (EmptyResultDataAccessException ignore) {
                     // 记录不存在时交由后续更新逻辑返回 404
                 }
             }
 
             // 1) 编码唯一（始终强制）
-            if (codeVal != null && !codeVal.equals(currentCode)) {
+            if (codeVal != null && (moved || !codeVal.equals(currentCode))) {
                 if (existsValue(def, def.codeColumn, codeVal, parentKey, id)) {
                     return "【基础资料查重】" + def.label + "编码[" + codeVal + "]已存在";
                 }
             }
             // 2) 名称查重（按设置中心多选范围）
-            if (nameVal != null && !nameVal.equals(currentName) && isNameCheckEnabled(def.code)) {
+            if (nameVal != null && (moved || !nameVal.equals(currentName)) && isNameCheckEnabled(def.code)) {
                 if (existsValue(def, def.nameColumn, nameVal, parentKey, id)) {
                     return "【基础资料查重】" + def.label + "名称[" + nameVal + "]已存在";
                 }

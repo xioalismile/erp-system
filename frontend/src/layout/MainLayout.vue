@@ -153,7 +153,7 @@
       <TagsView v-if="!isSettingsPage" />
       <el-main :class="['content', { 'content-settings': isSettingsPage }]" style="position:relative;">
         <router-view v-slot="{ Component, route: viewRoute }">
-          <keep-alive :include="tagsStore.cachedViewNames">
+          <keep-alive :include="cachedViewNames">
             <component :is="Component" :key="keepAliveKey(viewRoute)" />
           </keep-alive>
         </router-view>
@@ -221,6 +221,16 @@ const userStore = useUserStore()
 const themeStore = useThemeStore()
 const uiSizeStore = useUiSizeStore()
 const tagsStore = useTagsViewStore()
+
+// 只保留仍打开且有未保存输入的新增档案。关闭、放弃或成功保存后移出缓存。
+function archiveCacheNames(store) {
+  const archives = store.visitedViews.filter(v => /^\/basedata\/[^/]+\/new(?:[?#]|$)/.test(v.fullPath))
+  return store.cachedViewNames.filter(name => {
+    const matching = archives.filter(v => v.name === name)
+    return !matching.length || matching.some(v => store.isDirty(v.fullPath))
+  })
+}
+const cachedViewNames = computed(() => archiveCacheNames(tagsStore))
 const appConfig = useAppConfigStore()
 const collapsed = ref(false)
 const username = computed(() => userStore.username || localStorage.getItem('username') || t('common.user', '用户'))
@@ -482,7 +492,8 @@ function onUserEditCapture(e) {
     if (e.type === 'click') {
       // click 只认"操作按钮"（明细加行/删除行/带出数据等），避免点空白处也判为改动
       const btn = el.closest && el.closest('.el-button')
-      if (!btn) return
+      // 保存校验、查看日志等操作本身不改值，也不能清掉已有的输入标记。
+      if (!btn || btn.hasAttribute('data-no-dirty')) return
       const txt = ((btn.innerText || btn.textContent || '') + '').trim()
       // 返回/取消/关闭 属于"离开页面"，不算改动了表单内容
       if (/^(取消|返回|关闭)/.test(txt)) return

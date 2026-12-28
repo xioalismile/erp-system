@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.erp.basedata.entity.MaterialUnitConversion;
 import com.erp.basedata.entity.UnitOfMeasure;
 import com.erp.basedata.mapper.MaterialUnitConversionMapper;
+import com.erp.basedata.support.ArchiveReferences;
 import com.erp.config.BusinessException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -25,6 +26,7 @@ public class MaterialUnitConversionServiceImpl
         implements MaterialUnitConversionService {
 
     private final UnitOfMeasureService unitOfMeasureService;
+    private final ArchiveReferences references;
 
     @Override
     public List<MaterialUnitConversion> listByMaterialId(Long materialId) {
@@ -80,6 +82,15 @@ public class MaterialUnitConversionServiceImpl
             boolean floating = "浮动".equals(row.getRateMode());
             if (!floating && (row.getConversionRate() == null || row.getConversionRate().signum() <= 0)) {
                 throw new BusinessException("辅计量换算第" + index + "行：固定换算方式的换算率必须大于0");
+            }
+        }
+
+        // 未改动的历史换算仍可保留，新增单位要与停用、删除互斥。
+        if (!seenUnits.isEmpty()) {
+            Set<Long> previous = new HashSet<>();
+            for (MaterialUnitConversion old : listByMaterialId(materialId)) previous.add(old.getUnitId());
+            for (Long unit : new java.util.TreeSet<>(seenUnits)) {
+                if (!previous.contains(unit)) references.checkAssignment(ArchiveReferences.Kind.UNIT, unit, null);
             }
         }
 

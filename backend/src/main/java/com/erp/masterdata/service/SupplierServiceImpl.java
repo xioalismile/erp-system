@@ -3,21 +3,26 @@ package com.erp.masterdata.service;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.erp.config.BusinessException;
+import com.erp.basedata.support.ArchiveReferences;
 import com.erp.masterdata.entity.Supplier;
 import com.erp.masterdata.mapper.SupplierMapper;
 import com.erp.serialno.service.SysSerialNoConfigService;
 import com.erp.serialno.support.SegmentCodeProbe;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
 public class SupplierServiceImpl extends ServiceImpl<SupplierMapper, Supplier> implements SupplierService {
 
     private final SysSerialNoConfigService serialNoService;
+    private final ArchiveReferences references;
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public boolean save(Supplier entity) {
+        if (entity.getCurrencyId() != null) references.checkAssignment(ArchiveReferences.Kind.CURRENCY, entity.getCurrencyId(), null);
         if (entity.getSupplierCode() == null || entity.getSupplierCode().isBlank()) {
             // 设置中心已关闭自动生成时，要求手动输入编码，不再兜底自动生成
             if (!serialNoService.isAutoGenerate("MD_SUPPLIER")) {
@@ -52,5 +57,17 @@ public class SupplierServiceImpl extends ServiceImpl<SupplierMapper, Supplier> i
         } catch (Exception e) {
             return null;
         }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean updateById(Supplier entity) {
+        if (entity.getCurrencyId() != null) {
+            Supplier old = baseMapper.selectOne(new QueryWrapper<Supplier>()
+                    .eq("supplier_id", entity.getSupplierId()).last("FOR UPDATE"));
+            references.checkAssignment(ArchiveReferences.Kind.CURRENCY, entity.getCurrencyId(),
+                    old == null ? null : old.getCurrencyId());
+        }
+        return super.updateById(entity);
     }
 }

@@ -73,7 +73,7 @@ async function fetchData(id) {
   return await getWarehouse(id)
 }
 async function onSave(data, isEdit) {
-  if (isEdit) await updateWarehouse(data)
-  else await saveWarehouse(data)
+  if (isEdit) return updateWarehouse(data)
+  return saveWarehouse(data)
 }
 </script>

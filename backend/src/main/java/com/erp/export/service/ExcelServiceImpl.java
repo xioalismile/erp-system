@@ -294,6 +294,8 @@ public class ExcelServiceImpl implements ExcelService {
         AUTO_CODE_DOC_TYPE.put("supplier", "MD_SUPPLIER");
         AUTO_CODE_DOC_TYPE.put("bom", "MD_BOM");
         AUTO_CODE_DOC_TYPE.put("warehouse", "BD_WAREHOUSE");
+        AUTO_CODE_DOC_TYPE.put("settlementMode", "BD_SETTLE_MODE");
+        AUTO_CODE_DOC_TYPE.put("priceLevel", "BD_PRICE_LEVEL");
         AUTO_CODE_DOC_TYPE.put("employee", "BD_EMPLOYEE");
         AUTO_CODE_DOC_TYPE.put("department", "BD_DEPARTMENT");
         AUTO_CODE_DOC_TYPE.put("currency", "BD_CURRENCY");
@@ -340,7 +342,8 @@ public class ExcelServiceImpl implements ExcelService {
      * 额外覆盖"规则无前缀、产出纯数字定长编码"的口径。</p>
      */
     private static final Set<String> BASEDATA_SEGMENT_ENTITIES = Set.of(
-            "customer", "supplier", "bom", "warehouse", "employee", "department", "currency", "unit");
+            "customer", "supplier", "bom", "warehouse", "employee", "department", "currency", "unit",
+            "settlementMode", "priceLevel");
 
     static {
         // 【单一登记表】实体类由 BillExcelRegistry 派生。
@@ -2366,20 +2369,31 @@ public class ExcelServiceImpl implements ExcelService {
         try {
             Object current = header.getClass().getMethod("getCurrencyId").invoke(header);
             if (current != null) return;
-            com.erp.basedata.entity.Currency base = currencyMapper.selectOne(
-                    new QueryWrapper<com.erp.basedata.entity.Currency>()
-                            .eq("is_base_currency", 1).orderByAsc("currency_id").last("LIMIT 1"));
+            var setter = header.getClass().getMethod("setCurrencyId", Long.class);
+            var base = activeBaseCurrency();
             if (base == null) return;
-            header.getClass().getMethod("setCurrencyId", Long.class).invoke(header, base.getCurrencyId());
+            setter.invoke(header, base.getCurrencyId());
             try {
                 header.getClass().getMethod("setExchangeRate", BigDecimal.class)
                         .invoke(header, base.getExchangeRate() != null ? base.getExchangeRate() : BigDecimal.ONE);
             } catch (NoSuchMethodException ignore) {
-                // 该单据没有汇率字段 → 忽略
+                // 该单据没有汇率字段。
             }
-        } catch (Exception ignore) {
-            // 无 getCurrencyId/setCurrencyId 的单据 → 忽略
+        } catch (NoSuchMethodException ignore) {
+            // 不涉及币种的单据。
+        } catch (ReflectiveOperationException error) {
+            throw new BusinessException("导入时无法写入默认币种，请检查单据字段");
         }
+    }
+
+    /** 只接受唯一启用的本位币。选填时空账套留空，必填导入由调用方提示。 */
+    private com.erp.basedata.entity.Currency activeBaseCurrency() {
+        var bases = currencyMapper.selectList(new QueryWrapper<com.erp.basedata.entity.Currency>()
+                .eq("is_base_currency", 1)
+                .in("status", "启用", "正常", "active", "enabled", "1")
+                .last("LIMIT 2"));
+        if (bases.size() > 1) throw new BusinessException("存在多个已启用的本位币，请先核对币种资料");
+        return bases.isEmpty() ? null : bases.get(0);
     }
 
     /** 演示行填「草稿」：直观告诉用户该列可填什么（与旧版行为一致：不填也是草稿） */
@@ -4598,7 +4612,7 @@ public class ExcelServiceImpl implements ExcelService {
         if (hasValue(cells, "币种ID")) {
             quote.setCurrencyId(Long.parseLong(cells.get("币种ID")));
         } else {
-            quote.setCurrencyId(currencyMapper.selectList(null).stream().map(c -> c.getCurrencyId()).findFirst().orElse(1L));
+            quote.setCurrencyId(defaultCurrencyId());
         }
         if (hasValue(cells, "汇率")) quote.setExchangeRate(new BigDecimal(cells.get("汇率")));
         if (hasValue(cells, "折扣率")) quote.setDiscountRate(new BigDecimal(cells.get("折扣率")));
@@ -6047,7 +6061,9 @@ public class ExcelServiceImpl implements ExcelService {
     }
 
     private Long defaultCurrencyId() {
-        return currencyMapper.selectList(null).stream().map(c -> c.getCurrencyId()).findFirst().orElse(1L);
+        var base = activeBaseCurrency();
+        if (base == null) throw new BusinessException("未找到启用的本位币，请先维护币种资料或指定币种");
+        return base.getCurrencyId();
     }
 
     @FunctionalInterface
@@ -6116,9 +6132,7 @@ public class ExcelServiceImpl implements ExcelService {
         if (hasValue(cells, "币种ID")) {
             order.setCurrencyId(Long.parseLong(cells.get("币种ID")));
         } else {
-            // currency_id 列 NOT NULL：留空时默认取第一个币种（导入模板已隐藏该列，用户友好）
-            order.setCurrencyId(currencyMapper.selectList(null).stream()
-                    .map(c -> c.getCurrencyId()).findFirst().orElse(1L));
+            order.setCurrencyId(defaultCurrencyId());
         }
         if (hasValue(cells, "汇率")) order.setExchangeRate(new BigDecimal(cells.get("汇率")));
         if (hasValue(cells, "折扣率")) order.setDiscountRate(new BigDecimal(cells.get("折扣率")));
@@ -7920,6 +7934,19 @@ public class ExcelServiceImpl implements ExcelService {
         return row.stream().allMatch(this::isEmptyValue);
     }
 
+    private void insertImportedArchive(BaseMapper<Object> mapper, Object entity) {
+        if (entity instanceof Customer customer && customer.getDefaultPriceLevelId() != null) {
+            // 导入行可能在预校验之后被停用或删除。复核与写入同一事务，锁保持至落库。
+            var tx = new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+            tx.executeWithoutResult(status -> {
+                priceLevelMapper.checkAssignment(customer.getDefaultPriceLevelId(), null);
+                mapper.insert(entity);
+            });
+        } else {
+            mapper.insert(entity);
+        }
+    }
+
     /** 无自定义字段的保存（线索带图片导入用）：insert 失败必须如实计失败，不能谎报成功 */
     @SuppressWarnings("unchecked")
     private void saveEntities(String entityName, List<Object> entities, ImportResultDTO result) {
@@ -7935,6 +7962,10 @@ public class ExcelServiceImpl implements ExcelService {
         for (int i = 0; i < entities.size(); i++) {
             Object entity = entities.get(i);
             try {
+                if (entity instanceof com.erp.basedata.entity.PriceLevel level) level.validateAdjustmentRate();
+                if (entity instanceof Customer customer && customer.getDefaultPriceLevelId() != null) {
+                    priceLevelMapper.checkAssignment(customer.getDefaultPriceLevelId(), null);
+                }
                 // 开启自动编码时，编码为空的行在入库前自动生成（导入直插 mapper 不经过各 Service 的兜底逻辑）
                 if (autoCode) {
                     fillAutoCode(entityName, entity);
@@ -7951,7 +7982,7 @@ public class ExcelServiceImpl implements ExcelService {
                     }
                     continue;
                 }
-                ((BaseMapper<Object>) mapper).insert(entity);
+                insertImportedArchive((BaseMapper<Object>) mapper, entity);
             } catch (Exception e) {
                 // 【2026-09-14 修复】原实现只 log.warn 吞掉异常：解析阶段已经 successCount+1，
                 // 落库失败后计数不回退也不记错误 → 接口/AI 汇报"成功 N 行"，实际少入库（谎报成功）。
@@ -7976,6 +8007,7 @@ public class ExcelServiceImpl implements ExcelService {
      * 避免客户使用"分类规则自动生成编码"时，导入模板仍把编码标为必填。
      */
     private boolean isAutoCodeEnabled(String entityName) {
+        if ("location".equals(entityName)) return true;
         String docType = AUTO_CODE_DOC_TYPE.get(entityName);
         if (docType == null) return false;
         try {
@@ -8029,6 +8061,10 @@ public class ExcelServiceImpl implements ExcelService {
         for (int i = 0; i < entities.size(); i++) {
             Object entity = entities.get(i);
             try {
+                if (entity instanceof com.erp.basedata.entity.PriceLevel level) level.validateAdjustmentRate();
+                if (entity instanceof Customer customer && customer.getDefaultPriceLevelId() != null) {
+                    priceLevelMapper.checkAssignment(customer.getDefaultPriceLevelId(), null);
+                }
                 // 开启自动编码时，编码为空的行在入库前自动生成（导入直插 mapper 不经过各 Service 的兜底逻辑）
                 if (autoCode) {
                     fillAutoCode(entityName, entity);
@@ -8045,7 +8081,7 @@ public class ExcelServiceImpl implements ExcelService {
                     }
                     continue;
                 }
-                ((BaseMapper<Object>) mapper).insert(entity);
+                insertImportedArchive((BaseMapper<Object>) mapper, entity);
                 // 回填自定义字段值（无定义/无值/无ID时自动跳过）
                 Map<String, Object> vals = (customValues != null && i < customValues.size()) ? customValues.get(i) : null;
                 if (vals != null && !vals.isEmpty()) {
@@ -8527,9 +8563,13 @@ public class ExcelServiceImpl implements ExcelService {
     /**
      * 为编码为空的导入行自动生成编码。
      * 物料走"分类编码规则优先，回退通用流水号"（与 MaterialServiceImpl.save 保持一致）；
-     * 其余实体直接按 docType 流水号生成。生成失败仅告警不阻断导入（保留原值入库由唯一约束兜底）。
+     * 货位使用内部号。接入分段号的基础档案生成失败时由外层报告该行失败。
      */
     private void fillAutoCode(String entityName, Object entity) {
+        if (entity instanceof com.erp.basedata.entity.Location location) {
+            com.erp.basedata.support.LocationCode.assignIfMissing(location);
+            return;
+        }
         try {
             Field codeField = findCodeField(entity.getClass());
             if (codeField == null) return;
@@ -8562,8 +8602,13 @@ public class ExcelServiceImpl implements ExcelService {
             }
             if (code != null && !code.isBlank()) {
                 codeField.set(entity, code);
+            } else if (BASEDATA_SEGMENT_ENTITIES.contains(entityName)) {
+                throw new IllegalStateException("编号为空");
             }
         } catch (Exception e) {
+            if (BASEDATA_SEGMENT_ENTITIES.contains(entityName)) {
+                throw new IllegalStateException("基础资料自动编号失败，请检查编号规则", e);
+            }
             log.warn("导入自动生成编码失败: {}", e.getMessage());
         }
     }
