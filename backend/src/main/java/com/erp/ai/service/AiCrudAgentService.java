@@ -1742,29 +1742,7 @@ public class AiCrudAgentService {
                 // 数据权限过滤（服务端强制，不信任AI传入的任何过滤参数）
                 applyDataScope(w, intent, scope, config);
 
-                if (config.getAiFilterColumn() != null && !config.getAiFilterColumn().isBlank()
-                        && config.getAiFilterValue() != null && config.getAiFilterOperator() != null) {
-                    String op = config.getAiFilterOperator().toLowerCase();
-                    switch (op) {
-                        case "eq" -> w.eq(config.getAiFilterColumn(), config.getAiFilterValue());
-                        case "ne" -> {
-                            // 保密物料过滤：is_confidential 为空的历史/小楷建档行也要可见，
-                            // 与系统其它物料查询的 IS NULL OR <> 1 口径一致（PostgreSQL 下 <> 1 不包含 NULL）
-                            if ("is_confidential".equalsIgnoreCase(config.getAiFilterColumn())) {
-                                w.and(q -> q.isNull("is_confidential").or().ne("is_confidential", config.getAiFilterValue()));
-                            } else {
-                                w.ne(config.getAiFilterColumn(), config.getAiFilterValue());
-                            }
-                        }
-                        case "gt" -> w.gt(config.getAiFilterColumn(), config.getAiFilterValue());
-                        case "ge" -> w.ge(config.getAiFilterColumn(), config.getAiFilterValue());
-                        case "lt" -> w.lt(config.getAiFilterColumn(), config.getAiFilterValue());
-                        case "le" -> w.le(config.getAiFilterColumn(), config.getAiFilterValue());
-                        case "isnull" -> w.isNull(config.getAiFilterColumn());
-                        case "isnotnull" -> w.isNotNull(config.getAiFilterColumn());
-                        default -> {}
-                    }
-                }
+                applyEntityFilter(w, config);
 
                 if (finalKeyword != null && !finalKeyword.isBlank() && config.getSearchFields() != null && !config.getSearchFields().isEmpty()) {
                     // 关键词多字段 OR 必须整组包在 and(...) 内：MyBatis-Plus 平铺 or() 不给分组补括号，
@@ -2104,15 +2082,94 @@ public class AiCrudAgentService {
         }
     }
 
-    /**
-     * 数据权限过滤（服务端强制）。
-     * - scope为null（旧链路）或管理员/主管：不过滤
-     * - 销售员查销售订单：按 saler_id 过滤（与销售订单列表页一致）
-     * - 普通员工查销售/CRM业务单据：按 created_by 过滤
-     * - 基础资料/系统数据：共享数据，不过滤
-     */
+    /** 修改只接收可见业务字段。状态和审计信息必须通过对应流程生成。 */
+    public String checkEditFields(String intent, Map<?,?> changes, com.erp.ai.dto.AiDataScope scope) {
+        EntityCrudConfig cfg = configMap.get(intent);
+        String page = billPermissionPathRegistry.fromEntityClass(cfg.getEntityClass());
+        var hidden = fieldPermissionOutputFilter.hiddenKeysForUser(scope.getUserId(), scope.isAdmin(), page);
+        int count = 0;
+        for (Object key : changes.keySet()) {
+            String field = String.valueOf(key);
+            if (field.equals(cfg.getPrimaryKeyField()) || field.equals("id")) continue;
+            if (hidden.contains(field) || field.matches("(?i)(.*password.*|.*token.*|isConfidential|tenantId|createdBy|createdAt|updatedBy|updatedAt|deleted|isDeleted|version|isAdmin|roles|permissions|approvedBy|approvedAt|approvalStatus|auditStatus)"))
+                return "包含受保护字段，请使用对应业务功能";
+            if (billTypeFor(intent) != null && field.matches("(?i)(status|billStatus|billType|state|closed|closeStatus|voided|approved|items|operations)"))
+                return "单据状态或明细需使用单据动作和明细工具";
+            Field target = findField(cfg.getEntityClass(),field);
+            if (target == null || java.lang.reflect.Modifier.isStatic(target.getModifiers())
+                    || java.lang.reflect.Modifier.isFinal(target.getModifiers())) return "修改字段不匹配，请核对后重试";
+            count++;
+        }
+        return count == 0 ? "请指定要修改的字段" : null;
+    }
+
+    public String intentForBill(String type) {
+        return BILL_TYPE_TO_AI_INTENT.get(type);
+    }
+
+    public String billTypeFor(String intent) {
+        for (var entry : BILL_TYPE_TO_AI_INTENT.entrySet())
+            if (intent != null && intent.equals(entry.getValue())) return entry.getKey();
+        return null;
+    }
+
+    private static void applyEntityFilter(QueryWrapper<Object> w, EntityCrudConfig config) {
+        if (config.getAiFilterColumn() != null && !config.getAiFilterColumn().isBlank()
+                && config.getAiFilterValue() != null && config.getAiFilterOperator() != null) {
+            String op = config.getAiFilterOperator().toLowerCase();
+            switch (op) {
+                case "eq" -> w.eq(config.getAiFilterColumn(), config.getAiFilterValue());
+                case "ne" -> {
+                    // 保密物料过滤：is_confidential 为空的历史/小楷建档行也要可见，
+                    // 与系统其它物料查询的 IS NULL OR <> 1 口径一致（PostgreSQL 下 <> 1 不包含 NULL）
+                    if ("is_confidential".equalsIgnoreCase(config.getAiFilterColumn())) {
+                        w.and(q -> q.isNull("is_confidential").or().ne("is_confidential", config.getAiFilterValue()));
+                    } else {
+                        w.ne(config.getAiFilterColumn(), config.getAiFilterValue());
+                    }
+                }
+                case "gt" -> w.gt(config.getAiFilterColumn(), config.getAiFilterValue());
+                case "ge" -> w.ge(config.getAiFilterColumn(), config.getAiFilterValue());
+                case "lt" -> w.lt(config.getAiFilterColumn(), config.getAiFilterValue());
+                case "le" -> w.le(config.getAiFilterColumn(), config.getAiFilterValue());
+                case "isnull" -> w.isNull(config.getAiFilterColumn());
+                case "isnotnull" -> w.isNotNull(config.getAiFilterColumn());
+                default -> {}
+            }
+        }
+    }
+
+    // 用同一条带权限条件的计数查询核对整批，缺任意一条都不允许预览或提交。
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public boolean canAccessRecords(String intent, List<Long> ids, String action, com.erp.ai.dto.AiDataScope scope) {
+        EntityCrudConfig cfg = configMap.get(intent);
+        if (cfg == null || scope == null || scope.getUserId() == null || ids == null || ids.isEmpty()
+                || ids.size() > 50 || ids.stream().anyMatch(id -> id == null || id <= 0)
+                || ids.stream().distinct().count() != ids.size()) return false;
+        QueryWrapper<Object> w = new QueryWrapper<>();
+        w.in(cfg.getPrimaryKeyColumn(), ids);
+        applyEntityFilter(w, cfg);
+        if ("QUERY_INVENTORY_REQUISITION".equals(intent) && action != null) w.eq("bill_type","PICK");
+        applyDataScope(w, intent, scope, cfg, "VIEW");
+        if (action != null) {
+            String operation = switch (action) {
+                case "approve", "reject" -> "APPROVE";
+                case "reverseApprove" -> "UNAPPROVE";
+                case "delete" -> "DELETE";
+                default -> "EDIT";
+            };
+            applyDataScope(w, intent, scope, cfg, operation);
+        }
+        return getService(cfg).count(w) == ids.size();
+    }
+
     private void applyDataScope(QueryWrapper<Object> w, String intent, com.erp.ai.dto.AiDataScope scope,
                                 EntityCrudConfig config) {
+        applyDataScope(w, intent, scope, config, "VIEW");
+    }
+
+    private void applyDataScope(QueryWrapper<Object> w, String intent, com.erp.ai.dto.AiDataScope scope,
+                                EntityCrudConfig config, String operation) {
         if (scope == null || scope.isAdmin()) {
             return;
         }
@@ -2128,8 +2185,9 @@ public class AiCrudAgentService {
         String resolveObject = objectCode == null ? "*" : objectCode;
         com.erp.permission.datascope.DataScopeRuleService.EffectiveScope eff = dataScopeRuleService.resolve(
                 scope.getUserId(), scope.getUsername(), scope.getEmployeeId(), scope.getDeptId(), scope.getRoles(),
-                resolveObject, "VIEW");
-        if (eff == null || eff.all) return;
+                resolveObject, operation);
+        if (eff == null) throw new IllegalStateException("无法解析数据权限");
+        if (eff.all) return;
 
         String cbCol = "created_by";
         String ownerCol = null;
@@ -2836,7 +2894,7 @@ public class AiCrudAgentService {
                 return Map.of("success", false, "message", "缺少ID参数");
             }
 
-            Object entity = service.getById(((Number) idValue).longValue());
+            Object entity = service.getById(Long.valueOf(String.valueOf(idValue)));
             if (entity == null) {
                 return Map.of("success", false, "message", "记录不存在");
             }
@@ -2848,12 +2906,14 @@ public class AiCrudAgentService {
                 if (config.getPrimaryKeyField().equals(fieldName) || "id".equals(fieldName)) continue;
                 try {
                     Field field = findField(config.getEntityClass(), fieldName);
-                    if (field != null) {
-                        field.setAccessible(true);
-                        Object converted = convertValue(field.getType(), value);
-                        field.set(entity, converted);
-                    }
-                } catch (Exception ignored) {}
+                    if (field == null) return Map.of("success",false,"message","修改字段无效");
+                    field.setAccessible(true);
+                    Object converted = convertValue(field.getType(), value);
+                    if (converted == null && value != null) return Map.of("success",false,"message","修改字段格式无效");
+                    field.set(entity, converted);
+                } catch (Exception invalid) {
+                    return Map.of("success",false,"message","修改字段格式无效");
+                }
             }
 
             try {
@@ -2866,13 +2926,13 @@ public class AiCrudAgentService {
 
             // 基础资料统一查重（编辑排除自身）
             if (baseDataDedupService != null) {
-                String dupErr = baseDataDedupService.validate(entity, ((Number) idValue).longValue());
+                String dupErr = baseDataDedupService.validate(entity, Long.valueOf(String.valueOf(idValue)));
                 if (dupErr != null) {
                     return Map.of("success", false, "message", dupErr);
                 }
             }
 
-            service.updateById(entity);
+            if (!service.updateById(entity)) return Map.of("success", false, "message", "更新未生效，请刷新后重试");
 
             log.info("[AI CRUD更新] 成功 intent={} id={}", intent, idValue);
 
@@ -2887,50 +2947,51 @@ public class AiCrudAgentService {
         }
     }
 
-    @SuppressWarnings({"rawtypes", "unchecked"})
-    public Map<String, Object> delete(String intent, Map<String, Object> params, Long userId) {
-        EntityCrudConfig config = getConfig(intent);
-        if (config == null) {
-            return Map.of("success", false, "message", "不支持的意图: " + intent);
+    /** 仅允许有明确业务入口的删除。拒绝按名称猜记录和直接删表。 */
+    // 探测支持情况时不取 Bean，不查询记录，也不触发删除。
+    public static boolean supportsPageDelete(String prefix) {
+        return prefix != null && pageDeleteHandler(prefix) != null;
+    }
+
+    private static java.util.function.BiFunction<ApplicationContext, Long, com.erp.common.Result<Void>>
+            pageDeleteHandler(String prefix) {
+        return switch (prefix) {
+            case "BASEDATA_CUSTOMER" -> (applicationContext, id) -> applicationContext.getBean(com.erp.basedata.controller.CustomerController.class).delete(id);
+            case "BASEDATA_SUPPLIER" -> (applicationContext, id) -> applicationContext.getBean(com.erp.basedata.controller.SupplierController.class).delete(id);
+            case "BASEDATA_MATERIAL" -> (applicationContext, id) -> applicationContext.getBean(com.erp.basedata.controller.MaterialController.class).delete(id);
+            case "BASEDATA_MATERIALCATEGORY" -> (applicationContext, id) -> applicationContext.getBean(com.erp.basedata.controller.MaterialCategoryController.class).delete(id);
+            case "BASEDATA_DEPARTMENT" -> (applicationContext, id) -> applicationContext.getBean(com.erp.basedata.controller.DepartmentController.class).delete(id);
+            case "BASEDATA_EMPLOYEE" -> (applicationContext, id) -> applicationContext.getBean(com.erp.basedata.controller.EmployeeController.class).delete(id);
+            case "BASEDATA_CURRENCY" -> (applicationContext, id) -> applicationContext.getBean(com.erp.basedata.controller.CurrencyController.class).delete(id);
+            case "BASEDATA_BANKACCOUNT" -> (applicationContext, id) -> applicationContext.getBean(com.erp.basedata.controller.BankAccountController.class).delete(id);
+            case "BASEDATA_UNIT" -> (applicationContext, id) -> applicationContext.getBean(com.erp.basedata.controller.UnitOfMeasureController.class).delete(id);
+            case "BASEDATA_SETTLE" -> (applicationContext, id) -> applicationContext.getBean(com.erp.basedata.controller.SettlementModeController.class).delete(id);
+            case "BASEDATA_PAYMENTTERM" -> (applicationContext, id) -> applicationContext.getBean(com.erp.basedata.controller.PaymentTermController.class).delete(id);
+            case "BASEDATA_PRICELEVEL" -> (applicationContext, id) -> applicationContext.getBean(com.erp.basedata.controller.PriceLevelController.class).delete(id);
+            case "INVENTORY_WAREHOUSE" -> (applicationContext, id) -> applicationContext.getBean(com.erp.basedata.controller.WarehouseController.class).delete(id);
+            case "INVENTORY_LOCATION" -> (applicationContext, id) -> applicationContext.getBean(com.erp.basedata.controller.LocationController.class).delete(id);
+            case "PRODUCTION_BOM" -> (applicationContext, id) -> applicationContext.getBean(com.erp.masterdata.controller.BomController.class).delete(id);
+            default -> null;
+        };
+    }
+
+    public Map<String,Object> deleteScoped(String intent, Map<String,Object> params, com.erp.ai.dto.AiDataScope scope) {
+        EntityCrudConfig cfg = getConfig(intent);
+        if (cfg == null) return Map.of("success",false,"message","未识别业务对象");
+        String name = "delete_" + cfg.getIntentPrefix().toLowerCase(Locale.ROOT);
+        var registry = applicationContext.getBean(com.erp.ai.tool.ToolRegistry.class);
+        String deny = registry.checkCall(name, params, scope);
+        if (deny != null) return Map.of("success",false,"message",deny);
+        Object key = params.get(cfg.getPrimaryKeyField());
+        Long id = Long.valueOf(String.valueOf(key == null ? params.get("id") : key));
+        String type = billTypeFor("QUERY_" + cfg.getIntentPrefix());
+        if (type != null && !"BOM".equals(type)) {
+            return registry.getTool("bill_action").execute(Map.of("action","delete","billType",type,"billId",id),scope);
         }
-
-        try {
-            IService service = getService(config);
-            Object idValue = params.get(config.getPrimaryKeyField());
-            if (idValue == null) idValue = params.get("id");
-
-            if (idValue == null) {
-                String name = (String) params.get(config.getNameField());
-                String code = (String) params.get(config.getCodeField());
-                if (name != null || code != null) {
-                    QueryWrapper<Object> wrapper = new QueryWrapper<>();
-                    if (name != null) wrapper.eq(columnOf(config.getEntityClass(), config.getNameField()), name);
-                    if (code != null) wrapper.eq(columnOf(config.getEntityClass(), config.getCodeField()), code);
-                    wrapper.last("LIMIT 1");
-                    Object entity = service.getOne(wrapper);
-                    if (entity != null) {
-                        idValue = ReflectUtil.getFieldValue(entity, config.getPrimaryKeyField());
-                    }
-                }
-            }
-
-            if (idValue == null) {
-                return Map.of("success", false, "message", "缺少ID参数且未找到匹配记录");
-            }
-
-            boolean result = service.removeById(((Number) idValue).longValue());
-
-            log.info("[AI CRUD删除] 成功 intent={} id={} result={}", intent, idValue, result);
-
-            return Map.of(
-                    "success", result,
-                    "id", idValue,
-                    "message", result ? "删除成功" : "删除失败"
-            );
-        } catch (Exception e) {
-            log.error("[AI CRUD删除] 失败 intent={}", intent, e);
-            return Map.of("success", false, "message", "删除失败: " + e.getMessage());
-        }
+        var handler = pageDeleteHandler(cfg.getIntentPrefix());
+        com.erp.common.Result<Void> result = handler == null ? null : handler.apply(applicationContext, id);
+        if (result == null) return Map.of("success",false,"message","此对象尚未接入业务删除，请从对应页面操作");
+        return Map.of("success",result.getCode() == 200,"message",result.getCode() == 200 ? "删除成功" : String.valueOf(result.getMessage()));
     }
 
     public List<Map<String, Object>> listAllSupportedEntities() {

@@ -151,7 +151,7 @@ public class AiTaskService {
                 if (POLICY_STOP.equals(policy)) break;
                 continue;
             }
-            String deny = toolRegistry().checkPermission(toolName, scope);
+            String deny = toolRegistry().checkCall(toolName, stepParams, scope);
             if (deny != null) {
                 failed++;
                 blocked.add(no);
@@ -299,16 +299,11 @@ public class AiTaskService {
                 updateStep(taskId, no, "失败", "系统里没有这个能力，未执行", null, null, null, null);
                 continue;
             }
-            String deny = toolRegistry().checkPermission(str(s.get("tool")), scope);
-            if (deny != null) {
-                failed++;
-                blocked.add(no);
-                updateStep(taskId, no, "失败", deny, null, null, null, null);
-                continue;
-            }
             Map<String, Object> stepParams;
             try {
                 stepParams = substitute(parseJsonMap(str(s.get("paramsJson"))), results);
+                String deny = toolRegistry().checkCall(str(s.get("tool")), stepParams, scope);
+                if (deny != null) throw new IllegalArgumentException(deny);
             } catch (IllegalArgumentException e) {
                 failed++;
                 blocked.add(no);
@@ -390,25 +385,20 @@ public class AiTaskService {
                 stopReason = "第 " + no + " 步「" + title + "」没有记录新建数据的主键，无法撤销。";
                 break;
             }
-            String deny = checkReferenced(intent, id);
+            String deny = toolRegistry().checkCall("delete_" + intent.substring(6).toLowerCase(java.util.Locale.ROOT),
+                    Map.of("id", id), scope);
+            if (deny == null) deny = checkReferenced(intent, id);
             if (deny != null) {
                 stopReason = "第 " + no + " 步「" + title + "」" + deny + "；已停止撤销。";
                 break;
             }
             try {
-                if ("QUERY_PRODUCTION_BOM".equals(intent)) {
-                    // BOM 删除必须级联清子件（与 BOM 管理页面同一口径）
-                    jdbcTemplate.update("DELETE FROM bom_item WHERE bom_id = ?", Long.valueOf(id));
-                    jdbcTemplate.update("DELETE FROM bom WHERE bom_id = ?", Long.valueOf(id));
-                    updateStep(taskId, no, "已撤销", "已撤销本次新建", null, null, null, null);
-                } else {
-                    Map<String, Object> del = aiCrudAgentService.delete(intent, Map.of("id", Long.valueOf(id)), userId);
-                    if (!Boolean.TRUE.equals(del.get("success"))) {
-                        stopReason = "第 " + no + " 步「" + title + "」撤销失败：" + str(del.get("message"));
-                        break;
-                    }
-                    updateStep(taskId, no, "已撤销", "已撤销本次新建", null, null, null, null);
+                Map<String,Object> del = aiCrudAgentService.deleteScoped(intent, Map.of("id", Long.valueOf(id)), scope);
+                if (!Boolean.TRUE.equals(del.get("success"))) {
+                    stopReason = "第 " + no + " 步撤销失败：" + str(del.get("message"));
+                    break;
                 }
+                updateStep(taskId, no, "已撤销", "已撤销本次新建", null, null, null, null);
                 undone++;
             } catch (Exception e) {
                 stopReason = "第 " + no + " 步「" + title + "」撤销失败：" + e.getMessage();

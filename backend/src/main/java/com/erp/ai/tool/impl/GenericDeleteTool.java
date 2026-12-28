@@ -57,6 +57,11 @@ public class GenericDeleteTool implements AiTool {
 
     @Override
     public Map<String, Object> execute(Map<String, Object> params, Long userId) {
-        return aiCrudAgentService.delete(intent, params, userId);
+        return Map.of("success", false, "message", "删除需要当前登录权限上下文");
+    }
+
+    @Override
+    public Map<String,Object> execute(Map<String,Object> params, com.erp.ai.dto.AiDataScope scope) {
+        return aiCrudAgentService.deleteScoped(intent, params, scope);
     }
 }

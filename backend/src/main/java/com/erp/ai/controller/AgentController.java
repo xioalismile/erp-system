@@ -169,11 +169,11 @@ public class AgentController {
 
     /** 取消待确认的写操作（不执行任何数据变更） */
     @PostMapping("/chat/cancel-tool")
-    public Result<Map<String, Object>> cancelTool(@RequestBody Map<String, String> body) {
+    public Result<Map<String, Object>> cancelTool(@RequestBody Map<String, String> body, HttpServletRequest request) {
         String token = body.get("token");
         if (token == null || token.isBlank()) {
             return Result.error("缺少确认令牌");
         }
-        return Result.success(aiConfirmService.cancel(token));
+        return Result.success(aiConfirmService.cancel(token, AiDataScope.from(request)));
     }
 }

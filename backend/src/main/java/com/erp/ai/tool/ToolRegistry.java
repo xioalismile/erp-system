@@ -2,6 +2,8 @@ package com.erp.ai.tool;
 
 import com.erp.ai.bill.BillActionPermissionResolver;
 import com.erp.ai.bill.BillActionRegistry;
+import com.erp.ai.dto.AiDataScope;
+import com.erp.ai.tool.impl.BillBatchActionTool;
 import com.erp.ai.dto.EntityCrudConfig;
 import com.erp.ai.imports.ImportPermissionResolver;
 import com.erp.ai.service.AiCrudAgentService;
@@ -510,7 +512,15 @@ public class ToolRegistry {
      * 查询工具模块权限校验。
      * @return null=允许；非null=拒绝原因
      */
-    private String checkQueryPermission(String toolName) {
+    private final class Switches {
+        private final Map<String, Boolean> values = new java.util.HashMap<>();
+
+        boolean enabled(String key, boolean fallback) {
+            return values.computeIfAbsent(key, k -> sysConfigService.getBooleanValue(k, fallback));
+        }
+    }
+
+    private String checkQueryPermission(String toolName, Switches switches) {
         // 1) 优先查显式映射（覆盖命名不规范的历史工具）
         String module = QUERY_TOOL_MODULE_OVERRIDES.get(toolName);
         // 2) 再按 query_模块_实体 约定取模块段
@@ -529,7 +539,7 @@ public class ToolRegistry {
             return null;
         }
         String switchKey = QUERY_MODULE_SWITCHES.get(module);
-        if (switchKey != null && !sysConfigService.getBooleanValue(switchKey, true)) {
+        if (switchKey != null && !switches.enabled(switchKey, true)) {
             return QUERY_MODULE_NAMES.getOrDefault(module, module) + "数据查询已被后台关闭（" + switchKey + "=false）";
         }
         return null;
@@ -615,133 +625,10 @@ public class ToolRegistry {
     public List<Map<String, Object>> listToolsForFunctionCalling(com.erp.ai.dto.AiDataScope scope) {
         List<Map<String, Object>> result = new ArrayList<>();
 
-        // 读取后台权限开关
-        boolean writeEnabled = sysConfigService.getBooleanValue("ai.tool.write.enabled", false);
-        boolean imageOrderEnabled = sysConfigService.getBooleanValue("ai.tool.image_order.enabled", false);
-        boolean bomImportEnabled = sysConfigService.getBooleanValue("ai.tool.bom_import.enabled", false);
-        boolean imageBomEnabled = sysConfigService.getBooleanValue("ai.tool.image_bom.enabled", false);
-        boolean crudEnabled = sysConfigService.getBooleanValue("ai.tool.crud.enabled", false);
-        boolean orderEnabled = sysConfigService.getBooleanValue("ai.tool.order.enabled", false);
-        boolean adminEnabled = sysConfigService.getBooleanValue("ai.tool.admin.enabled", false);
-        boolean reportEnabled = sysConfigService.getBooleanValue("ai.tool.report.enabled", false);
-        boolean settingEnabled = sysConfigService.getBooleanValue("ai.tool.setting.enabled", false);
-        boolean billActionEnabled = sysConfigService.getBooleanValue("ai.tool.bill_action.enabled", false);
-        boolean billItemEnabled = sysConfigService.getBooleanValue("ai.tool.bill_item.enabled", false);
-        boolean billBatchEnabled = sysConfigService.getBooleanValue("ai.tool.bill_batch.enabled", false);
-        boolean importEnabled = sysConfigService.getBooleanValue("ai.tool.import.enabled", false);
-        boolean workOperationEnabled = sysConfigService.getBooleanValue("ai.tool.work_operation.enabled", false);
-        boolean boardSaveEnabled = sysConfigService.getBooleanValue(BOARD_SAVE_SWITCH, false);
-
-        // 写操作子开关仅在总开关开启时生效
-        imageOrderEnabled = writeEnabled && imageOrderEnabled;
-        bomImportEnabled = writeEnabled && bomImportEnabled;
-        imageBomEnabled = writeEnabled && imageBomEnabled;
-        crudEnabled = writeEnabled && crudEnabled;
-        orderEnabled = writeEnabled && orderEnabled;
-        adminEnabled = writeEnabled && adminEnabled;
-        reportEnabled = writeEnabled && reportEnabled;
-        settingEnabled = writeEnabled && settingEnabled;
-        billActionEnabled = writeEnabled && billActionEnabled;
-        billItemEnabled = writeEnabled && billItemEnabled;
-        billBatchEnabled = writeEnabled && billBatchEnabled;
-        importEnabled = writeEnabled && importEnabled;
-        workOperationEnabled = writeEnabled && workOperationEnabled;
-        boardSaveEnabled = writeEnabled && boardSaveEnabled;
-
-        // 超管工具仅管理员可见
-        boolean isAdminUser = scope != null && scope.isAdmin();
-
+        // 一轮推荐只读一次各开关。实际调用、确认和重试各自创建新快照，绝不跨用户缓存。
+        var switches = new Switches();
         for (AiTool tool : tools.values()) {
-            String toolName = tool.getName();
-            boolean shouldExpose;
-
-            if (toolName.startsWith("query_")) {
-                // 查询工具：按模块开关暴露（默认全开，与历史行为一致）
-                shouldExpose = checkQueryPermission(toolName) == null;
-            } else if (toolName.equals("image_search")
-                    || toolName.equals("image_read")
-                    || toolName.equals("document_read")
-                    || toolName.equals("print_template_fields")
-                    || toolName.equals("report_list_datasources")
-                    || toolName.equals("report_query")
-                    || toolName.equals("report_aggregate_query")
-                    || toolName.equals("bom_file_read")
-                    || toolName.equals("open_page")) {
-                // 其他只读工具：始终暴露（bom_file_read 只读文件内容，image_read/document_read 只读图片与文档内容，
-                // open_page 只做界面导航，均不写库、不消耗写开关）
-                // 2026-11-22 新增 report_query（固定报表一键出数）与 report_aggregate_query（聚合排行）：
-                // 均为只读；数据权限在执行时按用户解析（与报表页面同口径），报表菜单权限在 report_query 执行时按菜单路径判定
-                shouldExpose = true;
-            } else if (PLATFORM_DATA_QUERY_TOOL.equals(toolName)) {
-                // 平台级数据查询（租户/部署版本）：仅平台管理员可见，且需开关 ai.tool.platform_query.enabled 开启
-                shouldExpose = checkPlatformDataPermission(scope) == null;
-            } else if (toolName.equals("image_create_order")) {
-                shouldExpose = imageOrderEnabled;
-            } else if (toolName.equals("bom_import_rows")) {
-                shouldExpose = bomImportEnabled;
-            } else if (toolName.equals("image_create_bom")) {
-                shouldExpose = imageBomEnabled;
-            } else if (toolName.equals("create_sale_order_draft")) {
-                shouldExpose = orderEnabled;
-            } else if (toolName.equals("system_assign_user_roles")
-                    || toolName.equals("system_assign_role_permissions")) {
-                shouldExpose = adminEnabled && isAdminUser;
-            } else if (toolName.equals("report_create_custom")) {
-                shouldExpose = reportEnabled;
-            } else if (BOARD_SAVE_TOOL.equals(toolName)) {
-                // 看板公式卡保存：写总开关 + 独立子开关 + 看板菜单权限
-                shouldExpose = boardSaveEnabled && checkBoardPermission(scope) == null;
-            } else if (SETTING_INITIALIZE_TOOL.equals(toolName)) {
-                // 开账引导初始化（2026-10-11）：独立开关（默认 true）+ 仅管理员可用；
-                // 不走 setting_ 总开关 —— 新客户开账时写开关默认关闭，向导必须开箱即用
-                shouldExpose = sysConfigService.getBooleanValue(INITIALIZE_SWITCH, true)
-                        && scope != null && scope.isAdmin();
-            } else if (toolName.startsWith(SETTING_TOOL_PREFIX)) {
-                // 设置中心类工具：开关 + 用户权限（与设置中心页面同口径）
-                // 只读工具不消耗写开关（如查询日志/价格策略/打印模板清单）
-                boolean gate = isSettingReadTool(toolName) ? true : settingEnabled;
-                shouldExpose = gate && checkSettingPermission(toolName, scope) == null;
-            } else if (toolName.startsWith(BILL_TOOL_PREFIX)) {
-                // 单据类工具：bill_action / bill_pushdown / bill_item_update 为写（需总开关+对应子开关）；
-                // bill_action_list / bill_item_list 为只读（只走用户权限，不消耗写开关）
-                // 2026-09-18 新增 bill_item_update：明细行修改用独立子开关 ai.tool.bill_item.enabled，
-                // 便于"只开流程动作、暂不开明细行编辑"这类精细化管控
-                // 2026-09-30 新增 bill_batch_action：批量动作用独立子开关 ai.tool.bill_batch.enabled
-                boolean gate = isBillReadTool(toolName)
-                        || (BILL_ITEM_UPDATE_TOOL.equals(toolName) ? billItemEnabled
-                        : (BILL_BATCH_ACTION_TOOL.equals(toolName) ? billBatchEnabled : billActionEnabled));
-                shouldExpose = gate && checkBillPermission(scope) == null;
-            } else if (isImportTool(toolName)) {
-                // 通用导入工具：import_file / import_rows / material_import_confirm 为写（需总开关+导入开关）；
-                // import_template_list / import_file_read / material_import_check 为只读（不消耗写开关）。
-                // 暴露层按"是否对任一实体有权限"放行，具体实体的精确判定在各工具执行时完成。
-                boolean gate = isImportWriteTool(toolName) ? importEnabled : true;
-                shouldExpose = gate && checkImportPermission(scope) == null;
-            } else if (WORK_OPERATION_ACTION_TOOL.equals(toolName)) {
-                // 工序操作工具：写（需总开关 + ai.tool.work_operation.enabled），权限复用「生产工单」既有菜单权限
-                shouldExpose = workOperationEnabled && checkWorkOperationPermission(scope) == null;
-            } else if (BATCH_CREATE_RECORDS_TOOL.equals(toolName)) {
-                // 批量创建（可跨表）：与单条 create_ 同口径（写总开关 + 通用 CRUD 开关）
-                shouldExpose = crudEnabled;
-            } else if (TASK_PLAN_TOOL.equals(toolName)) {
-                // 多步骤任务链：与 create_ 同口径（写总开关 + 通用 CRUD 开关）
-                shouldExpose = crudEnabled;
-            } else if (toolName.startsWith("create_") || toolName.startsWith("update_") || toolName.startsWith("delete_")) {
-                // 通用CRUD写操作
-                shouldExpose = crudEnabled;
-            } else {
-                // 其他未知工具默认不暴露（从严），但必须留下可排查日志
-                // 历史坑：静默置 false 会让"工具注册成功却永远不生效"无法定位
-                if (warnedUnmappedTools.add("expose:" + toolName)) {
-                    log.warn("[工具权限] 工具 {} 未匹配任何暴露规则，已按「不暴露」处理；"
-                            + "如需对 AI 开放，请在 ToolRegistry.listToolsForFunctionCalling() 中登记", toolName);
-                }
-                shouldExpose = false;
-            }
-
-            if (!shouldExpose) {
-                continue;
-            }
+            if (checkPermission(tool.getName(), scope, switches) != null) continue;
             Map<String, Object> func = new LinkedHashMap<>();
             func.put("type", "function");
             Map<String, Object> function = new LinkedHashMap<>();
@@ -784,6 +671,169 @@ public class ToolRegistry {
         return true;
     }
 
+    private static final Map<String,String> QUERY_ONLY_PATHS = Map.ofEntries(
+        Map.entry("crm_salestargetcompany","/crm/sales-target"),
+        Map.entry("crm_salestargetemployee","/crm/sales-target"),
+        Map.entry("finance_costconfig","/finance/cost-config"),
+        Map.entry("crm_warningconfig","/system/settings?item=crm-warning")
+    );
+
+    private static final Map<String,String> MASTER_PATHS = Map.ofEntries(
+        Map.entry("basedata_customer","/basedata/customer"), Map.entry("basedata_supplier","/basedata/supplier"),
+        Map.entry("basedata_material","/basedata/material"), Map.entry("basedata_materialcategory","/basedata/material-category"),
+        Map.entry("basedata_employee","/basedata/employee"), Map.entry("basedata_department","/basedata/department"),
+        Map.entry("basedata_bankaccount","/basedata/bank-account"), Map.entry("basedata_pricelevel","/basedata/price-level"),
+        Map.entry("basedata_currency","/basedata/currency"), Map.entry("basedata_unit","/basedata/unit"),
+        Map.entry("basedata_settle","/basedata/settle"), Map.entry("inventory_warehouse","/basedata/warehouse"),
+        Map.entry("inventory_location","/basedata/location"), Map.entry("inventory_stock","/inventory/current"),
+        Map.entry("inventory_ledger","/inventory/ledger"), Map.entry("inventory_batch","/inventory/batches"),
+        Map.entry("production_bom","/masterdata/bom"), Map.entry("production_routing","/production/routings"),
+        Map.entry("production_qcrecord","/production/qc-record"), Map.entry("basedata_qctemplate","/masterdata/qc-template"),
+        Map.entry("crm_lead","/crm/lead"), Map.entry("crm_contact","/crm/contact"),
+        Map.entry("crm_followup","/crm/follow-up"), Map.entry("crm_opportunity","/crm/opportunity"),
+        Map.entry("crm_complaint","/crm/complaint"), Map.entry("crm_survey","/crm/survey"),
+        Map.entry("acquisition_task","/acquisition/task"), Map.entry("acquisition_result","/acquisition/result"));
+
+    private String entityAccess(String name, AiDataScope scope) {
+        if (scope == null || scope.getUserId() == null || scope.getRoles() == null) return "缺少登录身份";
+        boolean write = isWriteTool(name);
+        if (write && (scope.getRoles().isEmpty() || scope.getRoles().stream().allMatch("VIEWER"::equals)))
+            return "当前账号没有写入权限";
+        if (!name.matches("(query|create|update|delete)_.+")) return null;
+        String key = switch (name) {
+            case "query_customer" -> "basedata_customer";
+            case "query_supplier" -> "basedata_supplier";
+            case "query_employee" -> "basedata_employee";
+            case "query_material" -> "basedata_material";
+            case "query_inventory" -> "inventory_stock";
+            case "create_sale_order_draft" -> "sale_order";
+            case "create_work_order_draft" -> "production_workorder";
+            case "create_routing_with_operations" -> "production_routing";
+            default -> name.substring(name.indexOf('_') + 1);
+        };
+        String intent = "QUERY_" + key.toUpperCase(Locale.ROOT);
+        if (!aiCrudAgentService.getAllConfigs().containsKey(intent)) return null;
+        if (write && (key.startsWith("system_") || Set.of("inventory_ledger","inventory_stock").contains(key)))
+            return "请使用对应业务流程，不能直接写入系统或库存台账";
+        String type = aiCrudAgentService.billTypeFor(intent);
+        if (name.startsWith("delete_")) {
+            if (type == null || "BOM".equals(type)) {
+                if (!AiCrudAgentService.supportsPageDelete(key.toUpperCase(Locale.ROOT)))
+                    return "此对象没有通用业务删除入口，请在对应页面核对";
+            } else {
+                if (!billActionRegistry.supports(type, "delete")) return "此单据不支持删除";
+                return billPermissionResolver.check(type, "delete", scope);
+            }
+        }
+        if (scope.isAdmin()) return null;
+        if (type != null) return billPermissionResolver.check(type, write ? name.substring(0,name.indexOf('_')) : null, scope);
+        String queryPath = QUERY_ONLY_PATHS.get(key);
+        if (queryPath != null) {
+            if (write) return "当前账号请使用专用业务流程，通用工具仅开放查询";
+            String prefix = key.equals("crm_warningconfig") ? "system:crm-warning" :
+                    queryPath.substring(1).replace('/', ':');
+            return scope.hasMenuPath(queryPath) && scope.hasPermission(prefix + ":query")
+                    ? null : "当前账号缺少页面或查询权限";
+        }
+        String path = MASTER_PATHS.get(key);
+        return path != null && scope.hasMenuPath(path) ? null : "当前账号没有该业务页面权限或尚未配置权限映射";
+    }
+
+    /** 在确认预览、执行、任务重试时均以实际参数和当前身份校验。 */
+    @SuppressWarnings("unchecked")
+    public String checkCall(String name, Map<String,Object> p, AiDataScope scope) {
+        String denied = checkPermission(name, scope);
+        if (denied != null) return denied;
+        try {
+            if ("task_plan_execute".equals(name)) {
+                if (!(p.get("steps") instanceof List<?> steps) || steps.isEmpty() || steps.size() > 30)
+                    return "任务需要 1 到 30 个步骤";
+                int index = 0;
+                for (Object item : steps) {
+                    index++;
+                    if (!(item instanceof Map<?,?> step) || !(step.get("tool") instanceof String child)
+                            || !hasTool(child) || "task_plan_execute".equals(child)) return "第 " + index + " 步工具不可用";
+                    Map<String,Object> args = step.get("params") instanceof Map<?,?> values
+                            ? (Map<String,Object>) values : Map.of();
+                    boolean deferred = args.toString().contains("{{");
+                    if (deferred && (child.contains("delete") || child.equals("bill_batch_action")
+                            || child.equals("bill_action")))
+                        return "第 " + index + " 步需先确定实际操作目标，再单独确认";
+                    String reason = deferred ? checkPermission(child, scope) : checkCall(child, args, scope);
+                    if (reason != null) return "第 " + index + " 步：" + reason;
+                }
+            }
+            if ("batch_create_records".equals(name) && p.get("entries") instanceof List<?> entries) {
+                for (Object entry : entries) {
+                    if (!(entry instanceof Map<?,?> row)) return "批量创建参数不完整";
+                    String intent = aiCrudAgentService.resolveIntent(String.valueOf(row.get("entity")));
+                    if (intent == null) return "批量创建对象不明确";
+                    String one = checkPermission("create_" + intent.substring(6).toLowerCase(Locale.ROOT), scope);
+                    if (one != null) return one;
+                }
+            }
+            if (Set.of("bill_action","bill_batch_action","bill_pushdown","bill_item_update","bill_item_list").contains(name)) {
+                boolean push = name.equals("bill_pushdown");
+                String type = String.valueOf(p.get(push ? "sourceType" : "billType")).trim();
+                String action = switch (name) {
+                    case "bill_pushdown" -> "pushTo";
+                    case "bill_item_update" -> "update";
+                    case "bill_item_list" -> null;
+                    default -> String.valueOf(p.get("action")).trim();
+                };
+                String why = billPermissionResolver.check(type,action,scope);
+                if (why != null) return why;
+                if (push) {
+                    why = billPermissionResolver.check(String.valueOf(p.get("targetType")).trim(),"create",scope);
+                    if (why != null) return why;
+                }
+                boolean batch = name.equals("bill_batch_action");
+                Object raw = p.get(batch ? "ids" : push ? "sourceId" : "billId");
+                if (!batch && raw instanceof List<?>) return "单张操作只允许一个主键";
+                if (batch || name.equals("bill_action")) {
+                    var spec = billActionRegistry.actionSpec(type,action);
+                    if (spec == null || (batch && !BillBatchActionTool.supportsBatch(action))) return "该单据不支持此次操作";
+                    if (spec.needsExtraParams()) return "该操作需要额外业务明细，请到对应单据页面办理";
+                    if (Set.of("close","void","reject").contains(action) && spec.paramTypes().length == 3
+                            && (!(p.get("reason") instanceof String reason) || reason.isBlank())) return "请提供本次操作原因";
+                }
+                List<Long> ids = BillBatchActionTool.checkedIds(raw);
+                String intent = aiCrudAgentService.intentForBill(type);
+                if (intent == null || !aiCrudAgentService.canAccessRecords(intent,ids,action,scope))
+                    return "单据不存在、类型不符或不在当前操作范围内";
+                var guard = applicationContext.getBean(com.erp.ai.bill.BillTypeIdentityGuard.class);
+                for (Long id : ids) {
+                    if (guard.check(type,id) != null) return "单据类型不符";
+                }
+            }
+            if (name.startsWith("update_") || name.startsWith("delete_")) {
+                String intent = "QUERY_" + name.substring(7).toUpperCase(Locale.ROOT);
+                EntityCrudConfig cfg = aiCrudAgentService.getAllConfigs().get(intent);
+                if (cfg == null) return "未知业务对象";
+                Object id = p.get(cfg.getPrimaryKeyField());
+                if (id == null) id = p.get("id");
+                Long key = BillBatchActionTool.checkedIds(id).get(0);
+                if (id instanceof List<?> || (p.containsKey("id") && !key.toString().equals(String.valueOf(p.get("id")))))
+                    return "记录主键不明确";
+                String action = name.startsWith("delete_") ? "delete" : "update";
+                if ("update".equals(action)) {
+                    Map<?,?> changes = p.get("data") instanceof Map<?,?> data ? data : p;
+                    String blocked = aiCrudAgentService.checkEditFields(intent, changes, scope);
+                    if (blocked != null) return blocked;
+                }
+                if (!aiCrudAgentService.canAccessRecords(intent,List.of(key),action,scope)) return "记录不存在或不在当前操作范围内";
+                String type = aiCrudAgentService.billTypeFor(intent);
+                if (type != null) {
+                    if ("delete".equals(action) && !"BOM".equals(type)) return checkCall("bill_action",Map.of("billType",type,"action",action,"billId",key),scope);
+                    if (applicationContext.getBean(com.erp.ai.bill.BillTypeIdentityGuard.class).check(type,key) != null) return "单据类型不符";
+                }
+            }
+            return null;
+        } catch (RuntimeException ex) {
+            return "无法核实目标或权限，请检查单据类型、记录和编号后重试";
+        }
+    }
+
     public boolean hasTool(String name) {
         return tools.containsKey(name);
     }
@@ -799,10 +849,22 @@ public class ToolRegistry {
 
     /** 带数据权限上下文的权限校验（超管工具需校验角色） */
     public String checkPermission(String toolName, com.erp.ai.dto.AiDataScope scope) {
+        return checkPermission(toolName, scope, new Switches());
+    }
+
+    private String checkPermission(String toolName, AiDataScope scope, Switches switches) {
         if (toolName == null) return "工具名不能为空";
+        String access = entityAccess(toolName, scope);
+        if (access != null) return access;
+        // 通用删除会转到单据动作，候选阶段也必须满足对应的单据开关。
+        if (toolName.startsWith("delete_")) {
+            String type = aiCrudAgentService.billTypeFor("QUERY_" + toolName.substring(7).toUpperCase(Locale.ROOT));
+            if (type != null && !"BOM".equals(type) && !switches.enabled("ai.tool.bill_action.enabled", false))
+                return "单据动作已关闭";
+        }
         // 查询工具：模块级开关校验（默认全开）
         if (toolName.startsWith("query_")) {
-            return checkQueryPermission(toolName);
+            return checkQueryPermission(toolName, switches);
         }
         // 其他只读工具始终允许
         if (toolName.equals("image_search")
@@ -824,17 +886,17 @@ public class ToolRegistry {
         }
         // 看板公式卡保存：写总开关 + 独立子开关 + 看板菜单权限
         if (BOARD_SAVE_TOOL.equals(toolName)) {
-            if (!sysConfigService.getBooleanValue("ai.tool.write.enabled", false)) {
+            if (!switches.enabled("ai.tool.write.enabled", false)) {
                 return "AI写操作已被后台关闭（ai.tool.write.enabled=false），无法执行: " + toolName;
             }
-            if (!sysConfigService.getBooleanValue(BOARD_SAVE_SWITCH, false)) {
+            if (!switches.enabled(BOARD_SAVE_SWITCH, false)) {
                 return "AI保存看板公式卡已被后台关闭（" + BOARD_SAVE_SWITCH + "=false）";
             }
             return checkBoardPermission(scope);
         }
         // 开账引导初始化（2026-10-11）：独立开关（默认 true）+ 仅管理员（与暴露口径一致）
         if (SETTING_INITIALIZE_TOOL.equals(toolName)) {
-            if (!sysConfigService.getBooleanValue(INITIALIZE_SWITCH, true)) {
+            if (!switches.enabled(INITIALIZE_SWITCH, true)) {
                 return "开账引导初始化已被后台关闭（" + INITIALIZE_SWITCH + "=false）";
             }
             if (scope == null || !scope.isAdmin()) {
@@ -847,10 +909,10 @@ public class ToolRegistry {
             String deny = checkSettingPermission(toolName, scope);
             if (deny != null) return deny;
             if (!isSettingReadTool(toolName)) {
-                if (!sysConfigService.getBooleanValue("ai.tool.write.enabled", false)) {
+                if (!switches.enabled("ai.tool.write.enabled", false)) {
                     return "AI写操作已被后台关闭（ai.tool.write.enabled=false），无法执行: " + toolName;
                 }
-                if (!sysConfigService.getBooleanValue("ai.tool.setting.enabled", false)) {
+                if (!switches.enabled("ai.tool.setting.enabled", false)) {
                     return "AI系统设置功能已被后台关闭（ai.tool.setting.enabled=false）";
                 }
             }
@@ -860,18 +922,18 @@ public class ToolRegistry {
         // （单据端点自身无门禁，此处 + 工具执行层的 resolver 判定是防线）
         if (toolName.startsWith(BILL_TOOL_PREFIX)) {
             if (!isBillReadTool(toolName)) {
-                if (!sysConfigService.getBooleanValue("ai.tool.write.enabled", false)) {
+                if (!switches.enabled("ai.tool.write.enabled", false)) {
                     return "AI写操作已被后台关闭（ai.tool.write.enabled=false），无法执行: " + toolName;
                 }
                 if (BILL_ITEM_UPDATE_TOOL.equals(toolName)) {
-                    if (!sysConfigService.getBooleanValue("ai.tool.bill_item.enabled", false)) {
+                    if (!switches.enabled("ai.tool.bill_item.enabled", false)) {
                         return "AI单据明细行编辑已被后台关闭（ai.tool.bill_item.enabled=false）";
                     }
                 } else if (BILL_BATCH_ACTION_TOOL.equals(toolName)) {
-                    if (!sysConfigService.getBooleanValue("ai.tool.bill_batch.enabled", false)) {
+                    if (!switches.enabled("ai.tool.bill_batch.enabled", false)) {
                         return "AI批量单据操作已被后台关闭（ai.tool.bill_batch.enabled=false）";
                     }
-                } else if (!sysConfigService.getBooleanValue("ai.tool.bill_action.enabled", false)) {
+                } else if (!switches.enabled("ai.tool.bill_action.enabled", false)) {
                     return "AI单据动作/下推功能已被后台关闭（ai.tool.bill_action.enabled=false）";
                 }
             }
@@ -880,10 +942,10 @@ public class ToolRegistry {
         // 通用导入工具：只读工具只走用户权限；写工具需总开关+导入子开关（再叠加用户实体权限）
         if (isImportTool(toolName)) {
             if (isImportWriteTool(toolName)) {
-                if (!sysConfigService.getBooleanValue("ai.tool.write.enabled", false)) {
+                if (!switches.enabled("ai.tool.write.enabled", false)) {
                     return "AI写操作已被后台关闭（ai.tool.write.enabled=false），无法执行: " + toolName;
                 }
-                if (!sysConfigService.getBooleanValue("ai.tool.import.enabled", false)) {
+                if (!switches.enabled("ai.tool.import.enabled", false)) {
                     return "AI数据导入功能已被后台关闭（ai.tool.import.enabled=false）";
                 }
             }
@@ -891,45 +953,45 @@ public class ToolRegistry {
         }
         // 工序操作工具：写，需总开关 + 工序操作子开关，再叠加用户权限（复用「生产工单」菜单权限）
         if (WORK_OPERATION_ACTION_TOOL.equals(toolName)) {
-            if (!sysConfigService.getBooleanValue("ai.tool.write.enabled", false)) {
+            if (!switches.enabled("ai.tool.write.enabled", false)) {
                 return "AI写操作已被后台关闭（ai.tool.write.enabled=false），无法执行: " + toolName;
             }
-            if (!sysConfigService.getBooleanValue("ai.tool.work_operation.enabled", false)) {
+            if (!switches.enabled("ai.tool.work_operation.enabled", false)) {
                 return "AI工序操作已被后台关闭（ai.tool.work_operation.enabled=false）";
             }
             return checkWorkOperationPermission(scope);
         }
         // 写操作工具需对应开关开启
-        boolean writeEnabled = sysConfigService.getBooleanValue("ai.tool.write.enabled", false);
+        boolean writeEnabled = switches.enabled("ai.tool.write.enabled", false);
         if (!writeEnabled) {
             return "AI写操作已被后台关闭（ai.tool.write.enabled=false），无法执行写操作工具: " + toolName;
         }
         if (toolName.equals("image_create_order")) {
-            if (!sysConfigService.getBooleanValue("ai.tool.image_order.enabled", false)) {
+            if (!switches.enabled("ai.tool.image_order.enabled", false)) {
                 return "图片下单功能已被后台关闭（ai.tool.image_order.enabled=false）";
             }
             return null;
         }
         if (toolName.equals("bom_import_rows")) {
-            if (!sysConfigService.getBooleanValue("ai.tool.bom_import.enabled", false)) {
+            if (!switches.enabled("ai.tool.bom_import.enabled", false)) {
                 return "BOM导入功能已被后台关闭（ai.tool.bom_import.enabled=false）";
             }
             return null;
         }
         if (toolName.equals("image_create_bom")) {
-            if (!sysConfigService.getBooleanValue("ai.tool.image_bom.enabled", false)) {
+            if (!switches.enabled("ai.tool.image_bom.enabled", false)) {
                 return "图片识别BOM功能已被后台关闭（ai.tool.image_bom.enabled=false）";
             }
             return null;
         }
         if (toolName.equals("create_sale_order_draft")) {
-            if (!sysConfigService.getBooleanValue("ai.tool.order.enabled", false)) {
+            if (!switches.enabled("ai.tool.order.enabled", false)) {
                 return "AI快速下单功能已被后台关闭（ai.tool.order.enabled=false）";
             }
             return null;
         }
         if (toolName.equals("system_assign_user_roles") || toolName.equals("system_assign_role_permissions")) {
-            if (!sysConfigService.getBooleanValue("ai.tool.admin.enabled", false)) {
+            if (!switches.enabled("ai.tool.admin.enabled", false)) {
                 return "AI权限管理功能已被后台关闭（ai.tool.admin.enabled=false）";
             }
             if (scope == null || !scope.isAdmin()) {
@@ -938,22 +1000,22 @@ public class ToolRegistry {
             return null;
         }
         if (toolName.equals("report_create_custom")) {
-            if (!sysConfigService.getBooleanValue("ai.tool.report.enabled", false)) {
+            if (!switches.enabled("ai.tool.report.enabled", false)) {
                 return "AI创建报表功能已被后台关闭（ai.tool.report.enabled=false）";
             }
             return null;
         }
         if (BATCH_CREATE_RECORDS_TOOL.equals(toolName) || TASK_PLAN_TOOL.equals(toolName)) {
-            if (!sysConfigService.getBooleanValue("ai.tool.write.enabled", false)) {
+            if (!switches.enabled("ai.tool.write.enabled", false)) {
                 return "AI写操作已被后台关闭（ai.tool.write.enabled=false），无法执行: " + toolName;
             }
-            if (!sysConfigService.getBooleanValue("ai.tool.crud.enabled", false)) {
+            if (!switches.enabled("ai.tool.crud.enabled", false)) {
                 return "通用增删改查功能已被后台关闭（ai.tool.crud.enabled=false）";
             }
             return null;
         }
         if (toolName.startsWith("create_") || toolName.startsWith("update_") || toolName.startsWith("delete_")) {
-            if (!sysConfigService.getBooleanValue("ai.tool.crud.enabled", false)) {
+            if (!switches.enabled("ai.tool.crud.enabled", false)) {
                 return "通用增删改查功能已被后台关闭（ai.tool.crud.enabled=false）";
             }
             return null;

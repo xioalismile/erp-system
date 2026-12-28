@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
  *       直接调用 {@link BillActionTool#executeOne}，不复制一份，避免两处口径漂移；</li>
  *   <li><b>权限逐张校验</b>：统一走 {@link BillActionPermissionResolver}，无权限的逐张拒绝并说明；</li>
  *   <li><b>数量上限 50</b>：超过则要求用户缩小范围；</li>
- *   <li><b>动作范围 = 界面批量条口径</b>：只放界面真实存在的四个语义，不放开其它动作。</li>
+ *   <li><b>动作范围</b>：批量白名单与单据动作矩阵的交集。</li>
  * </ul>
  */
 @Slf4j
@@ -41,8 +41,10 @@ public class BillBatchActionTool implements AiTool {
     /** 单次批量上限（超过则要求用户缩小范围） */
     private static final int MAX_BATCH = 50;
 
-    /** 允许的批量动作（= 界面批量条里真实存在的四种语义，不放开其它动作） */
-    private static final List<String> BATCH_ACTIONS = List.of("submit", "approve", "delete", "reverseApprove");
+    private static final List<String> BATCH_ACTIONS = List.of("submit", "approve", "delete", "reverseApprove",
+            "close", "closeOrder", "reopen", "void", "unvoid", "enable", "disable");
+
+    public static boolean supportsBatch(String action) { return action != null && BATCH_ACTIONS.contains(action); }
 
     private final BillActionRegistry billActionRegistry;
     private final BillActionPermissionResolver permissionResolver;
@@ -57,8 +59,8 @@ public class BillBatchActionTool implements AiTool {
     @Override
     public String getDescription() {
         return "对**多张**同类业务单据批量执行同一流程动作（一次最多 50 张）。"
-                + "支持动作：submit 批量提交 / approve 批量审核 / delete 批量删除 / reverseApprove 批量重置草稿。"
-                + "参数：billType（单据类型）、action（上面四种）、ids（单据主键数组，先用对应 query_ 工具查到每张单的主键）、"
+                + "支持动作：submit 批量提交 / approve 批量审核 / delete 批量删除 / reverseApprove 批量重置草稿，以及关闭、结案、反结案、作废、反作废、启用、禁用。"
+                + "参数：billType（单据类型）、action（按动作枚举）、ids（单据主键数组，先用对应 query_ 工具查到每张单的主键）、"
                 + "reason（可选）。"
                 + "**逐张执行、逐张返回结果**（成功几张、失败几张、每张失败原因），不会因个别失败而整体回滚；"
                 + "权限逐张校验，无权限的逐张拒绝并说明。"
@@ -73,7 +75,7 @@ public class BillBatchActionTool implements AiTool {
                 "description", "单据类型",
                 "enum", new ArrayList<>(billActionRegistry.allBillTypes())));
         props.put("action", Map.of("type", "string",
-                "description", "批量动作：submit 提交 / approve 审核 / delete 删除 / reverseApprove 重置草稿",
+                "description", "批量动作：submit 提交 / approve 审核 / delete 删除 / reverseApprove 重置草稿 / close 关闭 / closeOrder 结案 / reopen 反结案 / void 作废 / unvoid 反作废 / enable 启用 / disable 禁用",
                 "enum", new ArrayList<>(BATCH_ACTIONS)));
         props.put("ids", Map.of("type", "array",
                 "description", "单据主键数组（先用对应 query_ 工具查到每张单的主键后填入；禁止把主键说给用户听）",
@@ -98,7 +100,7 @@ public class BillBatchActionTool implements AiTool {
             String billType = SettingSupport.str(params == null ? null : params.get("billType"));
             String action = SettingSupport.str(params == null ? null : params.get("action"));
             String reason = SettingSupport.str(params == null ? null : params.get("reason"));
-            List<Long> ids = parseIds(params == null ? null : params.get("ids"));
+            List<Long> ids = checkedIds(params == null ? null : params.get("ids"));
 
             if (billType == null || action == null) {
                 return fail("参数缺失：需要 billType、action、ids");
@@ -108,7 +110,7 @@ public class BillBatchActionTool implements AiTool {
             }
             String label = billActionRegistry.label(billType);
             if (!BATCH_ACTIONS.contains(action)) {
-                return fail("批量操作只支持「提交 / 审核 / 删除 / 重置草稿」四种动作；不支持『"
+                return fail("不支持『"
                         + BillActionRegistry.ACTION_LABELS.getOrDefault(action, action) + "』。");
             }
             String actionLabel = BillActionRegistry.ACTION_LABELS.getOrDefault(action, action);
@@ -129,7 +131,7 @@ public class BillBatchActionTool implements AiTool {
             StringBuilder detail = new StringBuilder();
             for (Long id : ids) {
                 if (id == null) continue;
-                String billRef = billCodeResolver.describe(billType, id, billLabelStyle(scope));
+                String billRef = "第 " + (successCount + failCount + 1) + " 张";
                 // 权限逐张校验：无权限的逐张拒绝并说明原因
                 String deny = permissionResolver.check(billType, action, scope);
                 if (deny != null) {
@@ -137,6 +139,7 @@ public class BillBatchActionTool implements AiTool {
                     detail.append("\n· ").append(billRef).append(" 失败：").append(deny);
                     continue;
                 }
+                billRef = billCodeResolver.describe(billType, id, billLabelStyle(scope));
                 Map<String, Object> one = billActionTool.executeOne(billType, id, action, reason, scope);
                 if (Boolean.TRUE.equals(one.get("success"))) {
                     successCount++;
@@ -158,6 +161,7 @@ public class BillBatchActionTool implements AiTool {
             result.put("total", successCount + failCount);
             result.put("successCount", successCount);
             result.put("failCount", failCount);
+            result.put("partial", successCount > 0 && failCount > 0);
             return result;
         } catch (Exception e) {
             log.error("[AI批量单据动作] 执行异常", e);
@@ -165,17 +169,18 @@ public class BillBatchActionTool implements AiTool {
         }
     }
 
-    /** 解析 ids 参数：兼容数组/数字/字符串数字；非法元素跳过 */
-    private List<Long> parseIds(Object raw) {
+    /** 同一份规范用于预览、鉴权及执行。拒绝截断小数、重复执行和静默忽略。 */
+    public static List<Long> checkedIds(Object raw) {
+        if (raw == null) throw new IllegalArgumentException("缺少单据主键");
+        List<?> list = raw instanceof List<?> values ? values : List.of(raw);
+        if (list.isEmpty() || list.size() > MAX_BATCH) throw new IllegalArgumentException("每批需要 1 到 50 张单据");
         List<Long> ids = new ArrayList<>();
-        if (raw instanceof List<?> list) {
-            for (Object o : list) {
-                Long v = SettingSupport.longVal(o);
-                if (v != null) ids.add(v);
-            }
-        } else if (raw != null) {
-            Long v = SettingSupport.longVal(raw);
-            if (v != null) ids.add(v);
+        for (Object value : list) {
+            String text = String.valueOf(value);
+            if (!text.matches("[1-9][0-9]{0,18}")) throw new IllegalArgumentException("单据主键必须为正整数");
+            long id = Long.parseLong(text);
+            if (ids.contains(id)) throw new IllegalArgumentException("同一批次包含重复单据，请核对");
+            ids.add(id);
         }
         return ids;
     }

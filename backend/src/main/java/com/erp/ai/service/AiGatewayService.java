@@ -410,12 +410,12 @@ public class AiGatewayService {
             response.setSuccess(true);
 
             // 写操作需要确认
-            if (isWriteOperation(intent) && writeConfirmRequired) {
+            if (isWriteOperation(intent) && (writeConfirmRequired || intent.startsWith("DELETE_"))) {
                 String token = RandomUtil.randomNumbers(6);
                 response.setNeedConfirm(true);
                 response.setConfirmToken(token);
                 // 将待确认数据存入Redis, 5分钟过期
-                String key = "ai:confirm:" + token;
+                String key = "ai:confirm:" + request.getErpUserId() + ":" + token;
                 Map<String, Object> confirmData = new HashMap<>();
                 confirmData.put("intent", intent);
                 confirmData.put("params", params);
@@ -446,7 +446,10 @@ public class AiGatewayService {
      * 确认并执行写操作
      */
     public UnifiedResponse confirmAndExecute(String confirmToken) {
-        String key = "ai:confirm:" + confirmToken;
+        Long currentUser = currentAiScope(null).getUserId();
+        if (currentUser == null || confirmToken == null || !confirmToken.matches("[0-9]{6}"))
+            return UnifiedResponse.error("无法确认当前用户或验证码无效");
+        String key = "ai:confirm:" + currentUser + ":" + confirmToken;
         String json = cache.get(key);
         if (json == null) {
             return UnifiedResponse.error("验证码无效或已过期");
@@ -457,8 +460,11 @@ public class AiGatewayService {
             Map<String, Object> params = (Map<String, Object>) data.get("params");
             Long erpUserId = ((Number) data.get("erpUserId")).longValue();
 
+            if (!currentUser.equals(erpUserId) || !cache.consumeOnce(key))
+                return UnifiedResponse.error("验证码无效或已使用");
             Object result = executeAction(intent, params, erpUserId);
-            cache.delete(key);
+            if (result instanceof Map<?,?> res && Boolean.FALSE.equals(res.get("success")))
+                return UnifiedResponse.error(String.valueOf(res.get("message")));
 
             UnifiedResponse resp = UnifiedResponse.ok("操作成功完成");
             resp.setIntent(intent);
@@ -474,24 +480,20 @@ public class AiGatewayService {
      * 执行业务动作
      */
     private Object executeAction(String intent, Map<String, Object> params, Long erpUserId) {
-        if (aiCrudAgentService.supports(intent)) {
-            if (intent.startsWith("QUERY_")) {
-                // 字段权限按用户解析：有请求上下文用完整身份（含角色），否则至少带上用户 ID
-                return aiCrudAgentService.query(intent, params, currentAiScope(erpUserId));
-            } else if (intent.startsWith("CREATE_")) {
-                return aiCrudAgentService.create(intent, params, erpUserId);
-            } else if (intent.startsWith("UPDATE_")) {
-                return aiCrudAgentService.update(intent, params, erpUserId);
-            } else if (intent.startsWith("DELETE_")) {
-                return aiCrudAgentService.delete(intent, params, erpUserId);
-            }
+        if (aiCrudAgentService.supports(intent) || java.util.Set.of("QUERY_ORDER","QUERY_INVENTORY","QUERY_CUSTOMER","CREATE_ORDER").contains(intent)) {
+            var scope = currentAiScope(erpUserId);
+            var registry = registryProvider.getObject();
+            String tool = switch(intent) {
+                case "QUERY_ORDER" -> "query_sale_order";
+                case "CREATE_ORDER" -> "create_sale_order_draft";
+                default -> intent.toLowerCase(java.util.Locale.ROOT);
+            };
+            String deny = registry.checkCall(tool, params, scope);
+            if (deny != null || !registry.hasTool(tool)) return Map.of("success",false,"message",deny == null ? "工具不可用" : deny);
+            return registry.getTool(tool).execute(params, scope);
         }
 
         return switch (intent) {
-            case "CREATE_ORDER" -> aiOrderService.createDraftOrder(params, erpUserId);
-            case "QUERY_ORDER" -> aiOrderService.queryOrders(params);
-            case "QUERY_INVENTORY" -> aiInventoryService.queryInventory(params);
-            case "QUERY_CUSTOMER" -> aiOrderService.queryCustomer(params);
             case "GENERATE_REPORT" -> aiReportService.generateReport(params);
             case "IMAGE_SEARCH" -> aiImageSearchService.searchByImage(
                     (String) params.get("imageUrl"),
@@ -524,6 +526,9 @@ public class AiGatewayService {
 
     @Resource(name = "aiReportService")
     private AiReportService aiReportService;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.beans.factory.ObjectProvider<com.erp.ai.tool.ToolRegistry> registryProvider;
 
     @Resource(name = "aiCrudAgentService")
     private AiCrudAgentService aiCrudAgentService;

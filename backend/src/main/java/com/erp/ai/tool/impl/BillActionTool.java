@@ -125,10 +125,6 @@ public class BillActionTool implements AiTool {
             }
             String label = billActionRegistry.label(billType);
             String actionLabel = BillActionRegistry.ACTION_LABELS.getOrDefault(action, action);
-            // 单据"人话标识"（单号/客户名，按用户在小助手设置里选的口径）：
-            // 确认卡片、执行结果、语音播报、审计日志统一用它，不再把内部主键报给用户
-            String billRef = billCodeResolver.describe(billType, billId, billLabelStyle(scope));
-
             // 1) 动作是否支持：不支持必须给出「支持的动作清单 + 可下推目标」
             ActionSpec spec = billActionRegistry.actionSpec(billType, action);
             if (spec == null) {
@@ -149,6 +145,7 @@ public class BillActionTool implements AiTool {
                 return fail(identityDeny);
             }
 
+            String billRef = billCodeResolver.describe(billType, billId, billLabelStyle(scope));
             // 3) 审批类动作优先走审批引擎
             if ("approve".equals(action) || "reject".equals(action)) {
                 Map<String, Object> engineResult = tryApprovalEngine(billType, billId, action, actionLabel, billRef, operator, reason);
@@ -161,7 +158,7 @@ public class BillActionTool implements AiTool {
             }
 
             // 4) 需要额外业务参数的动作（发货/核销/反核销）：当前对话无法采集，明确引导到界面
-            if (needsExtraParams(spec.paramTypes())) {
+            if (spec.needsExtraParams()) {
                 return fail("执行『" + actionLabel + "』需要额外业务参数（如快递单号/核销明细/金额），"
                         + "当前对话无法采集，请到【" + label + "】界面手动执行。");
             }
@@ -185,6 +182,7 @@ public class BillActionTool implements AiTool {
                 return fail("执行『" + actionLabel + "』失败: " + msg);
             }
 
+            if (Boolean.FALSE.equals(outcome.value)) return fail("业务操作未成功，请刷新单据核对状态");
             log.info("[AI单据动作] 用户{} 单据{} id={} 动作={}", operator, billType, billId, action);
             writeAiAuditLog(billType, label, billId, actionLabel, operator);
             String message = "已对" + billRef + " 执行『" + actionLabel + "』";
@@ -261,7 +259,7 @@ public class BillActionTool implements AiTool {
     /** 该单据支持的动作中文清单（保持登记顺序） */
     private String supportedActionText(String billType) {
         return billActionRegistry.actions(billType).values().stream()
-                .map(ActionSpec::label)
+                .filter(spec -> !spec.needsExtraParams()).map(ActionSpec::label)
                 .collect(Collectors.joining("、"));
     }
 
@@ -274,14 +272,6 @@ public class BillActionTool implements AiTool {
         return targets.stream().map(PushTarget::targetLabel).distinct().collect(Collectors.joining("、"));
     }
 
-    /** 是否是需要额外业务参数的动作（参数多于 3 个，或第 2/3 个参数不是操作人/原因这类 String） */
-    private boolean needsExtraParams(Class<?>[] types) {
-        if (types.length > 3) return true;
-        for (int i = 1; i < types.length; i++) {
-            if (types[i] != String.class) return true;
-        }
-        return false;
-    }
 
     /** reject/close/void 且签名确含原因参数（(Long,String,String)）时 reason 必填 */
     private boolean reasonRequired(String action, Class<?>[] types) {

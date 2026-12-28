@@ -90,7 +90,7 @@ public class AiConfirmService {
     public boolean isIrreversibleCall(String toolName, Map<String, Object> params) {
         if (toolName == null) return false;
         String t = toolName.toLowerCase(java.util.Locale.ROOT);
-        if (t.contains("delete")) return true;
+        if (t.contains("delete") || "task_plan_execute".equals(t) || "bill_batch_action".equals(t)) return true;
         if ("bill_action".equals(t) || "bill_batch_action".equals(t)) {
             Object action = params == null ? null : params.get("action");
             String a = action == null ? "" : String.valueOf(action).trim();
@@ -120,7 +120,7 @@ public class AiConfirmService {
         // 执行结果文案/语音播报必须与确认卡片同口径（服务端暂存，不依赖前端二次传值）
         data.put("displayPrefs", scope != null ? scope.getDisplayPrefs() : null);
         cache.set(KEY_PREFIX + token, mapper.writeValueAsString(data), TTL_MINUTES, TimeUnit.MINUTES);
-        log.info("[AI确认] 待确认写操作已暂存 tool={} user={} summary={}", toolName, scope != null ? scope.getUsername() : null, summary);
+        log.info("[AI确认] 待确认写操作已暂存 tool={}", toolName);
         return token;
     }
 
@@ -134,9 +134,6 @@ public class AiConfirmService {
             return Map.of("success", false, "message", "确认令牌无效或已过期，请重新发起操作");
         }
         try {
-            // 先删（一次性），无论成功失败都不可重放
-            cache.delete(key);
-
             Map<String, Object> data = mapper.readValue(json, Map.class);
             String toolName = (String) data.get("toolName");
             @SuppressWarnings("unchecked")
@@ -158,11 +155,12 @@ public class AiConfirmService {
             }
 
             // 执行前二次权限校验
-            String denyReason = toolRegistry.checkPermission(toolName, scope);
+            String denyReason = toolRegistry.checkCall(toolName, params, scope);
             if (denyReason != null) {
                 return Map.of("success", false, "message", "权限拒绝: " + denyReason);
             }
 
+            if (!cache.consumeOnce(key)) return unavailable();
             // 还原发起时的展示口径偏好（单据标识方式），保证执行结果文案/播报与确认卡片一致
             applyDisplayPrefs(scope, data.get("displayPrefs"));
 
@@ -171,7 +169,7 @@ public class AiConfirmService {
                 return Map.of("success", false, "message", "工具不存在: " + toolName);
             }
 
-            log.info("[AI确认] 用户确认执行 tool={} user={} params={}", toolName, scope.getUsername(), params);
+            log.info("[AI确认] 用户确认执行 tool={}", toolName);
             Map<String, Object> result = tool.execute(params, scope);
             log.info("[AI确认] 执行完成 tool={} success={}", toolName, result.get("success"));
             // 执行结果回写会话历史：下一轮模型能看到已确认执行的真实结果，不再沿用旧前提
@@ -200,13 +198,16 @@ public class AiConfirmService {
         String message = result == null || result.get("message") == null ? "" : String.valueOf(result.get("message")).trim();
         StringBuilder sb = new StringBuilder("【系统执行结果】已确认执行");
         if (!summary.isBlank()) sb.append("：").append(clip(summary, 300));
-        sb.append("；结果：").append(ok ? "成功" : "失败");
+        boolean partial = ok && (Boolean.TRUE.equals(result.get("partial"))
+                || result.get("failCount") instanceof Number failures && failures.intValue() > 0);
+        sb.append("；结果：").append(partial ? "部分成功" : ok ? "成功" : "失败");
         if (result != null && result.get("status") != null) {
             sb.append("（").append(result.get("status")).append("）");
         }
         if (result != null && (result.get("successCount") != null || result.get("failCount") != null)) {
-            sb.append("，成功 ").append(result.get("successCount")).append(" 步，失败 ")
-                    .append(result.get("failCount")).append(" 步");
+            String unit = "bill_batch_action".equals(toolName) ? " 张" : "task_plan_execute".equals(toolName) ? " 步" : " 条";
+            sb.append("，成功 ").append(result.get("successCount")).append(unit).append("，失败 ")
+                    .append(result.get("failCount")).append(unit);
         }
         if (!message.isBlank()) sb.append("；").append(clip(message, 300));
         return sb.toString();
@@ -233,25 +234,30 @@ public class AiConfirmService {
         scope.setDisplayPrefs(clean);
     }
 
-    /** 取消待确认操作 */
-    public Map<String, Object> cancel(String token) {
+    private Map<String,Object> unavailable() {
+        return Map.of("success", false, "message", "该操作已处理、已过期或暂时无法确认，请核对执行结果");
+    }
+
+    public Map<String, Object> cancel(String token, AiDataScope scope) {
         String key = KEY_PREFIX + token;
         String json = cache.get(key);
-        cache.delete(key);
+        if (json == null || scope == null || scope.getUserId() == null) return unavailable();
+        String sid;
         try {
-            if (json != null && !json.isBlank()) {
-                Map<String, Object> data = mapper.readValue(json, Map.class);
-                Object sidObj = data.get("sessionId");
-                String sid = sidObj == null ? null : String.valueOf(sidObj);
-                Long uid = data.get("userId") == null ? null : Long.valueOf(String.valueOf(data.get("userId")));
-                if (sid != null && !sid.isBlank()) {
-                    transcriptStore.appendAssistantText(sid, uid, "【系统执行结果】用户已取消该操作，未做任何数据变更");
-                }
-            }
-        } catch (Exception e) {
-            log.warn("[AI确认] 取消结果回写轨迹失败: {}", e.getMessage());
+            Map<?,?> data = mapper.readValue(json, Map.class);
+            if (!scope.getUserId().toString().equals(String.valueOf(data.get("userId")))) return unavailable();
+            sid = data.get("sessionId") instanceof String id ? id : null;
+        } catch (Exception invalid) {
+            return unavailable();
         }
-        log.info("[AI确认] 用户取消待确认操作 token={} exists={}", token, json != null);
+        if (!cache.consumeOnce(key)) return unavailable();
+        if (sid != null && !sid.isBlank()) {
+            try {
+                transcriptStore.appendAssistantText(sid, scope.getUserId(), "【系统执行结果】用户已取消该操作，未做任何数据变更");
+            } catch (Exception e) {
+                log.warn("[AI确认] 取消结果回写轨迹失败");
+            }
+        }
         return Map.of("success", true, "message", "已取消该操作，未做任何数据变更");
     }
 }

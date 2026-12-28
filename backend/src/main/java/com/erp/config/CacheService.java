@@ -78,6 +78,20 @@ public class CacheService {
         return v.value;
     }
 
+    /** 一次性业务凭据使用随机且不复用的键。只有实际删除该键的请求能够执行。 */
+    public boolean consumeOnce(String key) {
+        if (redisAvailable) {
+            try {
+                return Boolean.TRUE.equals(redisTemplate.delete(key));
+            } catch (RuntimeException ex) {
+                // 删除状态不确定时禁止切换存储重试。
+                return false;
+            }
+        }
+        ExpiryValue current = memoryStore.remove(key);
+        return current != null && System.currentTimeMillis() <= current.expireAt;
+    }
+
     public void delete(String key) {
         if (redisAvailable) {
             try { redisTemplate.delete(key); return; } catch (Exception e) { redisAvailable = false; }

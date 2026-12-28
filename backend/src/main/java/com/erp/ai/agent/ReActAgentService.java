@@ -403,8 +403,8 @@ public class ReActAgentService {
               不同单据支持的动作不同，执行不支持的动作时系统会返回该单据支持的动作清单与可下推目标。
               审核/驳回若走审批流，系统会路由到审批引擎并校验"是否当前节点审批人"，不是审批人会被拒绝。
             - **bill_batch_action（批量）**：用户一次要处理**多张同类单据**时使用。
-              支持四种动作：submit 批量提交 / approve 批量审核 / delete 批量删除 / reverseApprove 批量重置草稿
-              （与列表页"批量操作条"的四个按钮一致）。参数：billType、action、ids（单据主键数组）、reason（可选）；
+              支持 submit 提交、approve 审核、delete 删除、reverseApprove 重置草稿、close 关闭、closeOrder 结案、reopen 反结案、void 作废、unvoid 反作废、enable 启用、disable 禁用。
+              先核实该单据支持对应动作。参数 billType、action、ids、reason。仅使用已核实主键，不得根据上下文猜测目标。
               单次最多 50 张。逐张执行、逐张返回结果（成功几张、失败几张、每张失败原因），
               个别失败不会影响其它单据，不会整体回滚；执行前会弹确认卡片（单据类型、动作、张数、单号清单）。
             - **批量导出小助手暂不支持**：小助手不能直接生成下载文件，
@@ -531,6 +531,7 @@ public class ReActAgentService {
               → 销售订单（客户 楷煜，买 20 个螺丝组件）」= 一个 entries 数组、一次工具调用、一张确认卡。
 
             ## 能力十三·补二：多步骤任务链（一张确认卡按顺序跑完）
+            - 多条基础资料修改或删除时，先查出明确的记录，每条一个 update_ 或 delete_ 步骤，按实际目标列清单统一确认，不能用未解析的占位符删除。已有专用业务动作时优先使用。部分失败只报告实际结果。
             - **task_plan_execute**（写，需用户确认一次）：用户的要求需要**按顺序做多件事**时使用，
               例如「先建单位、物料、BOM，再建销售订单」「建完物料后提交审核并下推采购」「先查库存再开单」。
             - 参数：
@@ -749,34 +750,59 @@ public class ReActAgentService {
         log.info("[Agent] 已注入待审批上下文 billType={} billId={}", billType, billId);
     }
 
-    /**
-     * 按用户输入预筛工具候选清单（性能优化：缩小发送给DeepSeek的工具payload）。
-     * 规则：
-     * 1. 特殊功能工具（图片识别/图片下单/图片BOM/BOM文件导入/快速下单/权限/报表/界面导航等）始终保留
-     * 2. 客户/物料查询工具常驻候选（跨实体高频关联）
-     * 3. 其余CRUD工具按实体关键词+模块宽泛词匹配，仅命中实体进入候选
-     * 4. 零命中时回退全量清单（能力兜底，宁可慢不可缺）
-     */
-    @SuppressWarnings("unchecked")
-    /**
-     * 工具清单装不进上下文预算时的降级集合（2026-11-27）：
-     * 保留常驻工具 + 常驻查询 + 全部只读 query_* + 删除类 CRUD 工具 + 单据只读清单工具。
-     * 丢掉设置中心/创建/修改/导入等大块头，保证"还能正常对话与查数"，而不是直接报上下文用尽；
-     * 删除类工具必须保留：此前整组被裁掉，用户要求“删除误导入数据”时小楷会误称没有删除能力。
-     */
-    private static List<Map<String, Object>> narrowToolsForBudget(List<Map<String, Object>> allTools) {
-        List<Map<String, Object>> out = new ArrayList<>();
-        for (Map<String, Object> tool : allTools) {
-            Object fn = tool.get("function");
-            if (!(fn instanceof Map<?, ?> function)) continue;
-            String name = String.valueOf(function.get("name"));
-            if (ALWAYS_TOOLS.contains(name) || BASELINE_QUERY_TOOLS.contains(name)
-                    || name.startsWith("query_") || name.startsWith("delete_")
-                    || "bill_action_list".equals(name) || "bill_item_list".equals(name)) {
-                out.add(tool);
+    // 仅在追问时沿用最近工具名和用户意图。历史参数、单号与授权不复制到新调用。
+    static String selectionInput(String input, List<Map<String, Object>> history) {
+        if (input == null || history == null || !input.matches("(?s).*(刚才|上面|上一|这些|这批|这几|那批|继续|它们|同样|改成|再加|再查|换成|也查|顺便).*")) return input;
+        StringBuilder hint = new StringBuilder(input);
+        for (int j = history.size() - 1; j >= Math.max(0, history.size() - 12); j--) {
+            Map<String,Object> msg = history.get(j);
+            if ("user".equals(msg.get("role"))) {
+                if (msg.get("content") instanceof String previous)
+                    hint.append(' ').append(previous, 0, Math.min(240, previous.length()));
+                break;
+            }
+            if (msg.get("tool_calls") instanceof List<?> calls) {
+                for (Object call : calls) if (call instanceof Map<?,?> c
+                        && c.get("function") instanceof Map<?,?> f && f.get("name") instanceof String name)
+                    hint.append(' ').append(name);
             }
         }
-        return out;
+        return hint.toString();
+    }
+
+    private static String toolKey(Map<String,Object> t) {
+        return t.get("function") instanceof Map<?,?> f ? String.valueOf(f.get("name")) : "";
+    }
+
+    // 优先装入本轮对象、动作和依赖，超预算时逐个跳过，避免整组写工具消失。
+    static List<Map<String,Object>> fitTools(String input, List<Map<String,Object>> candidates, int limit,
+                                            java.util.function.ToIntFunction<Map<String,Object>> cost) {
+        String q = input == null ? "" : input.toLowerCase(Locale.ROOT);
+        List<Map<String,Object>> sorted = new ArrayList<>(candidates);
+        sorted.sort(Comparator.comparingInt(t -> priority(toolKey(t), q)));
+        List<Map<String,Object>> result = new ArrayList<>();
+        int remaining = limit - 2;
+        for (Map<String,Object> t : sorted) {
+            int size = cost.applyAsInt(t) + 1;
+            if (size <= remaining) { result.add(t); remaining -= size; }
+        }
+        return result;
+    }
+
+    private static int priority(String name, String q) {
+        if (q.contains(name)) return 0;
+        if (name.startsWith("delete_") && q.contains("删除")) return 2;
+        if (name.equals("batch_create_records") && q.matches("(?s).*(批量|一次|多个).*")) return 0;
+        if (name.equals("bill_batch_action") && q.matches("(?s).*(批|全部|这几|多张).*")) return 0;
+        if (name.equals("task_plan_execute") && q.matches("(?s).*(然后|再|接着|先|分别).*")) return 0;
+        if (name.startsWith("bill_") && q.matches("(?s).*(审核|驳回|提交|作废|结案|关闭|明细|下推|删除|启用|禁用).*")) return 1;
+        if (name.startsWith("report_") && q.matches("(?s).*(报表|统计|排行|汇总|分组|图表).*")) return 1;
+        if (name.startsWith("import_") && q.contains("导入")) return 1;
+        if (name.startsWith("setting_") && q.matches("(?s).*(设置|配置|模板|权限|审批流).*")) return 2;
+        String key = name.substring(name.indexOf('_') + 1);
+        if (TOOL_KEYWORDS.getOrDefault(key, List.of()).stream().anyMatch(q::contains)) return 1;
+        if (BASELINE_QUERY_TOOLS.contains(name) || ALWAYS_TOOLS.contains(name)) return 3;
+        return name.startsWith("query_") ? 4 : 5;
     }
 
     private List<Map<String, Object>> filterToolsByUserInput(String userInput, List<Map<String, Object>> allTools) {
@@ -806,6 +832,14 @@ public class ReActAgentService {
             }
         }
 
+        // 登记表新增实体无需等待关键词表更新。
+        for (Map<String,Object> item : allTools) {
+            String name = toolKey(item);
+            if (!name.matches("(query|update|create|delete)_.+")) continue;
+            String label = toolRegistry.entityLabelOfTool(name);
+            if (input.contains(name) || (label != null && !label.isBlank() && input.contains(label)))
+                matchedBases.add(name.substring(name.indexOf('_') + 1));
+        }
         // 3. 零命中 → 全量兜底
         if (matchedBases.isEmpty()) {
             log.info("[Agent] 工具预筛无关键词命中，回退全量清单");
@@ -940,7 +974,8 @@ public class ReActAgentService {
             // 工具预筛：第1轮前按用户输入关键词缩小候选清单，多轮复用（避免每轮全量重发+重复读sys_config）。
             // 零命中时回退全量清单（能力兜底）；权限开关过滤仍由 listToolsForFunctionCalling 完成。
             List<Map<String, Object>> fullTools = toolRegistry.listToolsForFunctionCalling(scope);
-            List<Map<String, Object>> tools = filterToolsByUserInput(userInput, fullTools);
+            String selection = selectionInput(userInput, cacheHistory);
+            List<Map<String, Object>> tools = filterToolsByUserInput(selection, fullTools);
             log.info("[Agent] 工具预筛: 全量 {} 个 → 候选 {} 个", fullTools.size(), tools.size());
 
             // ===== 上下文装配（按 token 预算；完整回放 DeepSeek 消息结构）=====
@@ -966,14 +1001,14 @@ public class ReActAgentService {
             int userTokens = estimateTokens(modelInput) + 8;
             int toolTokens = estimateJsonTokens(tools);
             // 工具清单预算保护（2026-11-27）：关键词零命中会回退全量（管理员账号 438 个工具 ≈ 112k tokens），
-            // 直接把上下文撑爆 → 用户看到"上下文空间已用完"。工具装不下时改用核心读查询集，保证还能正常对话。
+            // 直接把上下文撑爆 → 用户看到"上下文空间已用完"。工具装不下时优先保留当前任务工具，保证还能正常对话。
             int toolBudget = Math.max(8000, contextLimit - promptTokens - outputReserve - userTokens - 8000);
             if (toolTokens > toolBudget) {
                 int beforeCount = tools.size();
                 int beforeTokens = toolTokens;
-                tools = narrowToolsForBudget(fullTools);
+                tools = fitTools(selection, tools, toolBudget, item -> estimateJsonTokens(List.of(item)));
                 toolTokens = estimateJsonTokens(tools);
-                log.warn("[Agent] 工具清单超预算：{} 个 / {} tokens > 可用 {}，改用核心读查询集 {} 个 / {} tokens",
+                log.warn("[Agent] 工具清单超预算：{} 个 / {} tokens > 可用 {}，优先保留当前任务工具 {} 个 / {} tokens",
                         beforeCount, beforeTokens, toolBudget, tools.size(), toolTokens);
             }
             int historyBudget = Math.max(0, contextLimit - promptTokens - toolTokens - outputReserve - userTokens);
@@ -1116,7 +1151,7 @@ public class ReActAgentService {
                             try {
                                 toolParams = mapper.readValue(argumentsStr, Map.class);
                             } catch (Exception e) {
-                                log.warn("[Agent] 解析工具参数失败: {}", argumentsStr);
+                                log.warn("[Agent] 解析工具参数失败: {}", toolName);
                             }
                         }
                         boolean skippedForConfirm = intercepted;
@@ -1137,7 +1172,7 @@ public class ReActAgentService {
                             AgentStep actionStep = AgentStep.action(toolName, new LinkedHashMap<>(toolParams));
                             steps.add(actionStep);
                             if (stepCallback != null) stepCallback.accept(actionStep);
-                            log.info("[Agent] 调用工具: {} 参数: {}", toolName, toolParams);
+                            log.info("[Agent] 调用工具: {}", toolName);
 
                             // 写工具强制确认拦截：不执行，生成待确认卡片后结束本轮
                             if (interceptWriteTool(toolName, toolParams, scope, steps, stepCallback,
@@ -1149,7 +1184,7 @@ public class ReActAgentService {
                                 toolResult = Map.of("success", false, "message", "工具不存在: " + toolName);
                             } else {
                                 // 工具执行前权限校验（最后一道防线）
-                                String denyReason = toolRegistry.checkPermission(toolName, scope);
+                                String denyReason = toolRegistry.checkCall(toolName, toolParams, scope);
                                 if (denyReason != null) {
                                     toolResult = Map.of("success", false, "message", "权限拒绝: " + denyReason);
                                     log.warn("[Agent] 工具 {} 被权限拦截: {}", toolName, denyReason);
@@ -1569,6 +1604,14 @@ public class ReActAgentService {
         if (!toolRegistry.isWriteTool(toolName)) {
             return false;
         }
+        String blocked = toolRegistry.checkCall(toolName, toolParams, scope);
+        if (blocked != null) {
+            AgentStep refusal = AgentStep.finalAnswer("未执行。" + blocked);
+            steps.add(refusal);
+            if (stepCallback != null) stepCallback.accept(refusal);
+            saveHistory(sessionId, scope.getUserId(), userInput, "未执行。" + blocked);
+            return true;
+        }
         // 打码值防呆（2026-11-17 C 方案）：参数里出现 **** 说明来源是脱敏后的数据，
         // 打码单向不可还原，落库会把星号当真实值存进去 → 一律拦截，要求用户提供真实内容
         String maskedPath = com.erp.ai.util.SensitiveDataMasker.findMaskedValuePath(toolParams, "");
@@ -1630,6 +1673,10 @@ public class ReActAgentService {
 
         try {
             String summary = buildWriteSummary(toolName, toolParams, scope);
+            if (hasSubcontractDeletion(toolName, toolParams))
+                summary = "⚠ 删除已生效委外单据可能冲销库存并清理相关流水，请核对单据。\n" + summary;
+            if (hasReceiptSubmit(toolName, toolParams))
+                summary = "⚠ 生产入库单在免审批时提交即生效，可能增加库存。\n" + summary;
             Map<String, Object> confirmPreview = null;
             try {
                 com.erp.ai.tool.AiTool writeTool = toolRegistry.getTool(toolName);
@@ -1748,6 +1795,27 @@ public class ReActAgentService {
     }
 
     /** 生成写操作的人话摘要（确认卡片展示用） */
+    static boolean hasReceiptSubmit(String tool, Map<?,?> params) {
+        if ("task_plan_execute".equals(tool) && params.get("steps") instanceof List<?> steps)
+            return steps.stream().anyMatch(step -> step instanceof Map<?,?> s && s.get("tool") instanceof String name
+                    && !"task_plan_execute".equals(name) && s.get("params") instanceof Map<?,?> args
+                    && hasReceiptSubmit(name, args));
+        return ("bill_action".equals(tool) || "bill_batch_action".equals(tool))
+                && "submit".equals(String.valueOf(params.get("action")).trim())
+                && "PRODUCTION_RECEIPT".equals(String.valueOf(params.get("billType")).trim());
+    }
+
+    static boolean hasSubcontractDeletion(String tool, Map<?,?> params) {
+        if ("task_plan_execute".equals(tool) && params.get("steps") instanceof List<?> steps)
+            return steps.stream().anyMatch(step -> step instanceof Map<?,?> s && s.get("tool") instanceof String name
+                    && !"task_plan_execute".equals(name) && hasSubcontractDeletion(name,
+                    s.get("params") instanceof Map<?,?> args ? args : Map.of()));
+        if ("delete_subcontract_order".equals(tool) || "SUBCONTRACT_ORDER".equals(String.valueOf(params.get("billType")).trim()))
+            return false;
+        return tool.startsWith("delete_subcontract_") || (("bill_action".equals(tool) || "bill_batch_action".equals(tool))
+                && "delete".equals(String.valueOf(params.get("action")).trim()) && String.valueOf(params.get("billType")).trim().startsWith("SUBCONTRACT_"));
+    }
+
     private String buildWriteSummary(String toolName, Map<String, Object> params, AiDataScope scope) {
         try {
             switch (toolName) {
@@ -2141,19 +2209,14 @@ public class ReActAgentService {
             case "approve" -> "批量审核（审核后不可修改）";
             case "delete" -> "批量删除（⚠ 删除后不可恢复）";
             case "reverseApprove" -> "批量重置草稿（回到草稿态）";
-            default -> "批量" + strVal(params.get("action"));
+            default -> "批量" + com.erp.ai.bill.BillActionRegistry.ACTION_LABELS.getOrDefault(strVal(params.get("action")), "操作");
         };
         String billType = strVal(params.get("billType"));
         String label = billType == null || billType.isEmpty() ? "单据" : billActionRegistry.label(billType);
-        List<Long> ids = new ArrayList<>();
-        if (params.get("ids") instanceof List<?> list) {
-            for (Object o : list) {
-                Long v = longVal(o);
-                if (v != null) ids.add(v);
-            }
-        }
+        List<Long> ids = com.erp.ai.tool.impl.BillBatchActionTool.checkedIds(params.get("ids"));
         StringBuilder sb = new StringBuilder("将对 ").append(ids.size()).append(" 张【")
                 .append(label).append("】执行「").append(actionCn).append("」");
+        if (params.get("reason") != null) sb.append("\n原因：").append(params.get("reason"));
         String style = billLabelStyle(scope);
         for (Long id : ids) {
             sb.append("\n· ").append(billCodeResolver.describe(billType, id, style));
