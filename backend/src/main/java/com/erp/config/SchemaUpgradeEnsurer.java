@@ -635,6 +635,12 @@ public class SchemaUpgradeEnsurer {
             // 补列全部走 BUSINESS_COLUMN_SPECS（唯一清单，见类顶部字段：主库 + 每个租户库共用同一份）。
 
             for (String[] spec : BUSINESS_COLUMN_SPECS) ensureColumnIfMissing(spec[0], spec[1], spec[2]);
+            // 全系统数量标准字段（2026-12-26）：按数量链路注册表补齐所有源明细表的 turned_/remaining_ 列
+            try {
+                com.erp.common.bill.quantity.BillQuantityEngine.ensureColumns(jdbcTemplate);
+            } catch (Exception e) {
+                log.warn("[SchemaUpgradeEnsurer] 数量标准字段补齐跳过: {}", e.getMessage());
+            }
             // 回库/发货成本精度收敛（2026-11-29）：已有 avg_cost 列若是旧结构自检建的 NUMERIC(18,2)，放宽到 NUMERIC(18,6)
             ensureAvgCostPrecision(jdbcTemplate);
             // 菜单版本多选标记（2026-12-18）：旧库 sys_menu.version 若仍是 VARCHAR(20)，放宽到 VARCHAR(50) 以容纳 STANDARD,CRM,ULTIMATE
@@ -3138,6 +3144,11 @@ public class SchemaUpgradeEnsurer {
                 for (String[] spec : BUSINESS_COLUMN_SPECS) {
                     if (ensureColumnIfMissing(tenant, spec[0], spec[1], spec[2])) addedTotal++;
                 }
+                try {
+                    com.erp.common.bill.quantity.BillQuantityEngine.ensureColumns(tenant);
+                } catch (Exception e) {
+                    log.warn("[SchemaUpgradeEnsurer] 租户库数量标准字段补齐跳过 {}: {}", dbName, e.getMessage());
+                }
                 ensureAvgCostPrecision(tenant);
                 ensureMenuVersionWidth(tenant);
                 // 建表类（非补列）也要覆盖租户库：质检模块表在 2026-10-07 新增两张关联表，
@@ -3281,6 +3292,12 @@ public class SchemaUpgradeEnsurer {
                 ensureWorkOrderShareTable(tpl);
                 // 单据统一状态机接入（2026-11-09）：模板库是新建租户的克隆源，缺列会让新租户永久缺列
                 ensureBillStatusColumns(tpl, templateDb);
+                // 全系统数量标准字段（2026-12-26）：模板库同步补齐数量台账列
+                try {
+                    com.erp.common.bill.quantity.BillQuantityEngine.ensureColumns(tpl);
+                } catch (Exception e) {
+                    log.warn("[SchemaUpgradeEnsurer] 模板库数量标准字段补齐跳过: {}", e.getMessage());
+                }
             } finally {
                 if (conn != null) { try { conn.close(); } catch (Exception ignore) { } }
             }

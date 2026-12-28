@@ -1065,27 +1065,22 @@ public class SaleOrderServiceImpl
     @Transactional
     public void updateTurnedQuantity(Long orderId, Long orderItemId, BigDecimal quantity, String turnType) {
         requireOrderItem(orderId, orderItemId);
-        BigDecimal currentQty = quantity != null ? quantity : BigDecimal.ZERO;
-        String column;
-        switch (turnType) {
-            case "output": column = "turned_output_quantity"; break;
-            case "return": column = "turned_return_quantity"; break;
-            case "invoice": column = "turned_invoice_quantity"; break;
-            case "produce": column = "turned_produce_quantity"; break;
-            case "subcontract": column = "turned_subcontract_quantity"; break;
-            default: throw new BusinessException("未知的转单类型: " + turnType);
+        String column = switch (turnType == null ? "" : turnType) {
+            case "output" -> "turned_output_quantity";
+            case "return" -> "turned_return_quantity";
+            case "invoice" -> "turned_invoice_quantity";
+            case "produce" -> "turned_produce_quantity";
+            case "subcontract" -> "turned_subcontract_quantity";
+            default -> throw new BusinessException("未知的转单类型: " + turnType);
+        };
+        // 统一数量公式（2026-12-26）：不再手工累加/扣减字段，统一按公式实时重算并回写
+        if (billQuantityService != null) {
+            billQuantityService.syncHeader("SALE_ORDER", orderId);
         }
-        // 原子累加：避免并发审核时读-改-写丢更新（2026-12-03）
-        itemMapper.update(null, new UpdateWrapper<SaleOrderItem>()
-                .eq("order_id", orderId).eq("order_item_id", orderItemId)
-                .setSql(column + " = COALESCE(" + column + ", 0) + (" + currentQty.toPlainString() + ")"));
-        // 【2026-10-14 完结口径可配置】明细结案判定不再写死"只看发货"，统一走
-        // recalcOrderCloseStatus 按「销售订单状态设置」三模式整单重算（设置中心 → 销售参数）：
-        //   销售发货单（默认）= 净发货 ≥ 订购数量（与 2026-10-14 修正口径一致，退货冲减双向）；
-        //   销售发票 = 已开票金额 ≥ 行价税合计；
-        //   销售发货+销售发票+收款单 = 前两者且已收金额 ≥ 行价税合计。
+        // 【2026-10-14 完结口径可配置】完结重算（只认已生效出库/退货，草稿与待审核不触发结案）
         recalcOrderCloseStatus(orderId);
-        log.info("订单明细勾稽更新: 订单ID={}, 明细ID={}, 类型={}, 数量={}", orderId, orderItemId, turnType, currentQty);
+        log.info("订单明细勾稽更新(统一公式): 订单ID={}, 明细ID={}, 类型={}, 触发数量={}, 字段={}",
+                orderId, orderItemId, turnType, quantity != null ? quantity : BigDecimal.ZERO, column);
     }
 
     @Override
@@ -1147,7 +1142,14 @@ public class SaleOrderServiceImpl
             BigDecimal lineNet = item.getNetAmount() != null ? item.getNetAmount() : BigDecimal.ZERO;
             boolean done = true;
             if (checkShipment) {
-                BigDecimal netShipped = nvl(item.getTurnedOutputQuantity()).subtract(nvl(item.getTurnedReturnQuantity()));
+                // 统一数量公式（2026-12-26）：自动结案只认已生效出库/退货，草稿、待审核不触发结案
+                BigDecimal deliveredApproved = billQuantityService == null
+                        ? nvl(item.getTurnedOutputQuantity())
+                        : nvl(billQuantityService.approvedQuantity("SALE_ORDER", "SALE_DELIVERY", orderId, item.getOrderItemId()));
+                BigDecimal returnedApproved = billQuantityService == null
+                        ? nvl(item.getTurnedReturnQuantity())
+                        : nvl(billQuantityService.pushedQuantity("SALE_ORDER", "SALE_RETURN", orderId, item.getOrderItemId()));
+                BigDecimal netShipped = deliveredApproved.subtract(returnedApproved);
                 done = done && qty.signum() > 0 && netShipped.compareTo(qty) >= 0;
             }
             if (checkInvoice) {

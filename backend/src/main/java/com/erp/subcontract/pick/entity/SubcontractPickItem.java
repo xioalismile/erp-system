@@ -72,4 +72,18 @@ public class SubcontractPickItem extends com.erp.common.bill.BillItemUnitFields 
 
     @TableField(value = "update_time", fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updateTime;
+
+    /** 数量台账标准字段（全系统统一公式维护） */
+    @TableField("turned_return_quantity")
+    private BigDecimal turnedReturnQuantity;
+
+    @TableField("remaining_return_quantity")
+    private BigDecimal remainingReturnQuantity;
+
+    @TableField("turned_supplement_quantity")
+    private BigDecimal turnedSupplementQuantity;
+
+    @TableField("remaining_supplement_quantity")
+    private BigDecimal remainingSupplementQuantity;
+
 }

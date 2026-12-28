@@ -708,6 +708,10 @@ const itemColumns = [
   { prop: 'model', label: '规格型号', width: 140, type: 'text', materialArchive: true },
   { prop: 'unitId', label: '单位', width: 100, editor: 'select', clearable: false,
     optionsFn: () => unitOptions.value.map(u => ({ value: u.unitId, label: u.unitName })) },
+  { prop: 'turnedOrderQuantity', label: '已下单数量', width: 100, align: 'right', type: 'text' },
+
+  { prop: 'remainingOrderQuantity', label: '剩余可下单', width: 100, align: 'right', type: 'text' },
+
   { prop: 'baseQty', label: '基本用量', width: 120, editor: 'number', precision: 6, change: (row) => calcItemAmount(row) },
   { prop: 'qtyType', label: '用量类型', width: 100, editor: 'select', clearable: false,
     options: [{ value: '固定', label: '固定' }, { value: '变动', label: '变动' }] },

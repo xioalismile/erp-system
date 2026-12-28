@@ -202,4 +202,21 @@ public class SaleOrderItem extends com.erp.common.bill.BillItemUnitFields {
     /** 替换发货指示（非数据库字段）：销售在订单行上预先指定替代品/数量 */
     @TableField(exist = false)
     private List<SaleOrderSubstitutePlan> substitutePlans;
+
+    /** 数量台账标准字段（全系统统一公式维护） */
+    @TableField("remaining_output_quantity")
+    private BigDecimal remainingOutputQuantity;
+
+    @TableField("remaining_return_quantity")
+    private BigDecimal remainingReturnQuantity;
+
+    @TableField("remaining_invoice_quantity")
+    private BigDecimal remainingInvoiceQuantity;
+
+    @TableField("remaining_produce_quantity")
+    private BigDecimal remainingProduceQuantity;
+
+    @TableField("remaining_subcontract_quantity")
+    private BigDecimal remainingSubcontractQuantity;
+
 }

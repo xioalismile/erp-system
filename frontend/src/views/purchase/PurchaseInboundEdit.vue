@@ -596,7 +596,11 @@ const detailColumns = [
     optionsFn: () => warehouses.value, change: (row) => { row.binId = null } },
   ...BILL_STOCK_COLUMNS,
   { prop: 'model', label: '规格', width: 110, type: 'text' },
-  { prop: 'unit', label: '单位', width: 60, align: 'center', type: 'text' },
+  { prop: 'unit', label: '单位', width: 90, align: 'center', type: 'text' },
+  { prop: 'turnedReturnQuantity', label: '已退货数量', width: 100, align: 'right', type: 'text' },
+  { prop: 'remainingReturnQuantity', label: '剩余可退货', width: 100, align: 'right', type: 'text' },
+  { prop: 'turnedInvoiceQuantity', label: '已开票数量', width: 100, align: 'right', type: 'text' },
+  { prop: 'remainingInvoiceQuantity', label: '剩余可开票', width: 100, align: 'right', type: 'text' },
   { prop: 'quantity', label: '数量', width: 90, editor: 'number', precision: 4 },
   // 质检开启后展示（由入库质检回写，只读）
   { prop: 'qualifiedQuantity', label: '合格数量', width: 100, align: 'right', type: 'amount4', qcOnly: true },

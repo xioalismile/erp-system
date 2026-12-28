@@ -771,23 +771,27 @@ public class PurchaseOrderServiceImpl
         if (orderId == null || !orderId.equals(item.getOrderId())) {
             throw new BusinessException("采购订单明细不属于指定订单");
         }
-        BigDecimal currentQty = quantity != null ? quantity : BigDecimal.ZERO;
-        switch (turnType) {
-            case "input":
-                item.setTurnedInputQuantity(nvl(item.getTurnedInputQuantity()).add(currentQty));
-                break;
-            case "return":
-                item.setTurnedReturnQuantity(nvl(item.getTurnedReturnQuantity()).add(currentQty));
-                break;
-            default: throw new BusinessException("未知的转单类型: " + turnType);
+        if (!"input".equals(turnType) && !"return".equals(turnType)) {
+            throw new BusinessException("未知的转单类型: " + turnType);
         }
+        BigDecimal currentQty = quantity != null ? quantity : BigDecimal.ZERO;
+        // 统一数量公式（2026-12-26）：已入库/已退货数量不再手工累加，统一按公式重算并回写
+        if (billQuantityService != null) {
+            billQuantityService.syncHeader("PURCHASE_ORDER", orderId);
+        }
+        PurchaseOrderItem fresh = itemMapper.selectById(orderItemId);
+        if (fresh == null) throw new BusinessException("采购订单明细不存在");
         // 明细执行完成口径 = 净入库（已入库 − 已退货）≥ 订购数量，退货会真实减少净入库（2026-12-04）
-        BigDecimal netReceived = nvl(item.getReceivedQuantity()).subtract(nvl(item.getTurnedReturnQuantity()));
-        BigDecimal itemQty = nvl(item.getQuantity());
-        item.setDetailCloseStatus(itemQty.signum() > 0 && netReceived.compareTo(itemQty) >= 0 ? 1 : 0);
-        itemMapper.updateById(item);
+        BigDecimal netReceived = nvl(fresh.getReceivedQuantity()).subtract(nvl(fresh.getTurnedReturnQuantity()));
+        BigDecimal itemQty = nvl(fresh.getQuantity());
+        Integer newDetailClose = itemQty.signum() > 0 && netReceived.compareTo(itemQty) >= 0 ? 1 : 0;
+        if (fresh.getDetailCloseStatus() == null || !fresh.getDetailCloseStatus().equals(newDetailClose)) {
+            fresh.setDetailCloseStatus(newDetailClose);
+            itemMapper.updateById(fresh);
+        }
         recalcPurchaseOrderCloseStatus(orderId);
-        log.info("采购订单明细勾稽更新: 订单ID={}, 明细ID={}, 类型={}, 数量={}", orderId, orderItemId, turnType, currentQty);
+        log.info("采购订单明细勾稽更新(统一公式): 订单ID={}, 明细ID={}, 类型={}, 触发数量={}",
+                orderId, orderItemId, turnType, currentQty);
     }
 
     private static BigDecimal nvl(BigDecimal v) { return v == null ? BigDecimal.ZERO : v; }

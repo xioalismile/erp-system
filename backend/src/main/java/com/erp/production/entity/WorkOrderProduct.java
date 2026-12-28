@@ -117,4 +117,12 @@ public class WorkOrderProduct extends com.erp.common.bill.BillItemUnitFields {
 
     @TableField(value = "updated_at", fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updatedAt;
+
+    /** 数量台账标准字段（全系统统一公式维护） */
+    @TableField("turned_receipt_quantity")
+    private BigDecimal turnedReceiptQuantity;
+
+    @TableField("remaining_receipt_quantity")
+    private BigDecimal remainingReceiptQuantity;
+
 }

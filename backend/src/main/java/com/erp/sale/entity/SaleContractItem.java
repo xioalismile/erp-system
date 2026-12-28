@@ -98,4 +98,18 @@ public class SaleContractItem extends com.erp.common.bill.BillItemUnitFields {
 
     @TableField("bom_version")
     private String bomVersion;
+
+    /** 数量台账标准字段（全系统统一公式维护） */
+    @TableField("turned_order_quantity")
+    private BigDecimal turnedOrderQuantity;
+
+    @TableField("remaining_order_quantity")
+    private BigDecimal remainingOrderQuantity;
+
+    @TableField("turned_purchase_contract_quantity")
+    private BigDecimal turnedPurchaseContractQuantity;
+
+    @TableField("remaining_purchase_contract_quantity")
+    private BigDecimal remainingPurchaseContractQuantity;
+
 }

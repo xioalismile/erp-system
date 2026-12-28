@@ -930,13 +930,8 @@ public class SaleInvoiceServiceImpl extends AbstractBillService<SaleInvoiceMappe
             if ("销售出库单".equals(sourceType) || "销售出库".equals(sourceType)) {
                 // 回写出库明细的已开票数量（金额模式不回写数量）
                 SaleDeliveryItem di = saleDeliveryItemMapper.selectById(item.getSourceItemId());
-                if (di != null && !amountMode) {
-                    saleDeliveryItemMapper.update(null, new UpdateWrapper<SaleDeliveryItem>()
-                            .eq("delivery_item_id", di.getDeliveryItemId())
-                            .setSql("turned_invoice_quantity = COALESCE(turned_invoice_quantity, 0) + ("
-                                    + delta.toPlainString() + ")"));
-                }
-                // 继续向上回写到销售订单（保持原有逻辑）
+                // 出库明细已开票数量由统一数量公式（BillQuantityEngine）按发票明细重算回写
+                // 继续向上同步销售订单已开票数量/金额（统一公式 + 金额回写）
                 if (di != null && di.getSourceId() != null && di.getSourceItemId() != null) {
                     if (!amountMode) {
                         saleOrderService.updateTurnedQuantity(
@@ -952,12 +947,7 @@ public class SaleInvoiceServiceImpl extends AbstractBillService<SaleInvoiceMappe
             } else if ("销售退货单".equals(sourceType)) {
                 // 回写退货明细的已开票数量（红字发票；金额模式不回写数量）
                 SaleReturnItem ri = saleReturnItemMapper.selectById(item.getSourceItemId());
-                if (ri != null && !amountMode) {
-                    saleReturnItemMapper.update(null, new UpdateWrapper<SaleReturnItem>()
-                            .eq("return_item_id", ri.getReturnItemId())
-                            .setSql("turned_invoice_quantity = COALESCE(turned_invoice_quantity, 0) + ("
-                                    + qty.toPlainString() + ")"));
-                }
+                // 退货明细已开票数量由统一数量公式按发票明细重算回写
                 // 红字发票冲减订单「已开票数量/金额」（仅有原蓝票时）：让"已开票"保持净额，
                 // 「销售发票」结案口径下退货后可重新发货/重开票（2026-12-03）
                 if (isRed && saleInvoice.getOriginalInvoiceId() != null && ri != null) {
@@ -1015,6 +1005,8 @@ public class SaleInvoiceServiceImpl extends AbstractBillService<SaleInvoiceMappe
             saleInvoice.setRemark((saleInvoice.getRemark() != null ? saleInvoice.getRemark() + " | " : "") + "取消原因: " + reason);
         }
         updateById(saleInvoice);
+        billQuantityService.syncByTarget("SALE_INVOICE", id);
+        recalcSourceOrders(id);
         log.info("销售发票取消: {} 原因: {}", saleInvoice.getInvoiceNo(), reason);
     }
 
@@ -1115,6 +1107,37 @@ public class SaleInvoiceServiceImpl extends AbstractBillService<SaleInvoiceMappe
                 .set("approved_by", null)
                 .set("approved_at", null);
         update(uw);
+        billQuantityService.syncByTarget("SALE_INVOICE", id);
+        recalcSourceOrders(id);
+    }
+
+    /** 发票变化后重算来源销售订单的结案状态 */
+    private void recalcSourceOrders(Long invoiceId) {
+        try {
+            List<SaleInvoiceItem> items = itemMapper.selectList(
+                    new QueryWrapper<SaleInvoiceItem>().eq("invoice_id", invoiceId));
+            if (items == null) return;
+            java.util.Set<Long> orderIds = new java.util.LinkedHashSet<>();
+            for (SaleInvoiceItem it : items) {
+                if (it.getSourceItemId() == null) continue;
+                String type = it.getSourceBillType();
+                if ("销售订单".equals(type)) {
+                    if (it.getSourceId() != null) orderIds.add(it.getSourceId());
+                } else if ("销售出库单".equals(type) || "销售出库".equals(type)) {
+                    SaleDeliveryItem di = saleDeliveryItemMapper.selectById(it.getSourceItemId());
+                    if (di != null && di.getSourceId() != null) orderIds.add(di.getSourceId());
+                } else if ("销售退货单".equals(type)) {
+                    SaleReturnItem ri = saleReturnItemMapper.selectById(it.getSourceItemId());
+                    if (ri != null) {
+                        Long[] ref = resolveReturnItemOrderRef(ri);
+                        if (ref != null && ref[0] != null) orderIds.add(ref[0]);
+                    }
+                }
+            }
+            for (Long oid : orderIds) saleOrderService.recalcOrderCloseStatus(oid);
+        } catch (Exception e) {
+            log.warn("发票重算来源订单结案失败 invoiceId={}: {}", invoiceId, e.getMessage());
+        }
     }
 
     /**
@@ -1140,12 +1163,7 @@ public class SaleInvoiceServiceImpl extends AbstractBillService<SaleInvoiceMappe
 
             if ("销售出库单".equals(sourceType) || "销售出库".equals(sourceType)) {
                 SaleDeliveryItem di = saleDeliveryItemMapper.selectById(item.getSourceItemId());
-                if (di != null && !amountMode) {
-                    saleDeliveryItemMapper.update(null, new UpdateWrapper<SaleDeliveryItem>()
-                            .eq("delivery_item_id", di.getDeliveryItemId())
-                            .setSql("turned_invoice_quantity = COALESCE(turned_invoice_quantity, 0) - ("
-                                    + delta.toPlainString() + ")"));
-                }
+                // 出库明细已开票数量由统一数量公式按发票状态重算回写
                 if (di != null && di.getSourceId() != null && di.getSourceItemId() != null) {
                     if (!amountMode) {
                         saleOrderService.updateTurnedQuantity(
@@ -1159,12 +1177,7 @@ public class SaleInvoiceServiceImpl extends AbstractBillService<SaleInvoiceMappe
                 }
             } else if ("销售退货单".equals(sourceType)) {
                 SaleReturnItem ri = saleReturnItemMapper.selectById(item.getSourceItemId());
-                if (ri != null && !amountMode) {
-                    saleReturnItemMapper.update(null, new UpdateWrapper<SaleReturnItem>()
-                            .eq("return_item_id", ri.getReturnItemId())
-                            .setSql("turned_invoice_quantity = COALESCE(turned_invoice_quantity, 0) - ("
-                                    + qty.toPlainString() + ")"));
-                }
+                // 退货明细已开票数量由统一数量公式按发票状态重算回写
                 // 镜像恢复红字发票对订单已开票数量/金额的冲减
                 if (isRed && bill.getOriginalInvoiceId() != null && ri != null) {
                     Long[] ref = resolveReturnItemOrderRef(ri);

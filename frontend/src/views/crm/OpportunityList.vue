@@ -310,7 +310,7 @@
             </template>
           </el-table-column>
           <el-table-column prop="specification" :label="$tf('规格')" width="110" sortable="custom"/>
-          <el-table-column prop="unit" :label="$tf('单位')" width="60" sortable="custom"/>
+          <el-table-column prop="unit" :label="$tf('单位')" width="90" sortable="custom"/>
           <el-table-column :label="$tf('数量')" width="100">
             <template #default="{ row }">
               <el-input-number v-model="row.quantity" :controls="false" :min="0" :disabled="!isEditable" style="width:100%" @change="calcMaterialRow(row)" />

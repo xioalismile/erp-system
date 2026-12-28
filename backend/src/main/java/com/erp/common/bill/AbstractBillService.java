@@ -138,6 +138,24 @@ public abstract class AbstractBillService<M extends BaseMapper<B>, B>
     @Autowired
     protected BillCascadeDeleteService billCascadeDeleteService;
 
+    /** 全系统数量公式服务（2026-12-26）：状态变化后统一重算源单的已下推/剩余可下推字段 */
+    @Lazy
+    @Autowired
+    protected com.erp.common.bill.quantity.BillQuantityService billQuantityService;
+
+    /** 状态/明细变化后，通知数量公式服务重算受影响的上游源单（失败不阻断单据流转） */
+    protected final void syncQuantityLedger(B bill) {
+        try {
+            if (billQuantityService == null) return;
+            String targetType = getApprovalBillType();
+            Object id = getId(bill);
+            if (targetType == null || targetType.isBlank() || !(id instanceof Number n)) return;
+            billQuantityService.syncByTarget(targetType, n.longValue());
+        } catch (Exception e) {
+            log.warn("{}数量台账重算失败: {}", getBillTypeLabel(), e.getMessage());
+        }
+    }
+
     /** 当前单据类型是否需要人工审批（全局关 或 单据级关 = 免审批，提交即生效） */
     protected final boolean needApprovalNow() {
         String billType = getApprovalBillType();
@@ -184,6 +202,7 @@ public abstract class AbstractBillService<M extends BaseMapper<B>, B>
         }
         boolean isNew = getId(bill) == null;
         if (isNew) save(bill); else updateById(bill);
+        syncQuantityLedger(bill);
         log.info("{}保存草稿: {}  id={}", getBillTypeLabel(), getBillNo(bill), getId(bill));
     }
 
@@ -222,6 +241,7 @@ public abstract class AbstractBillService<M extends BaseMapper<B>, B>
         }
         boolean isNew = getId(bill) == null;
         if (isNew) save(bill); else updateById(bill);
+        syncQuantityLedger(bill);
         if (!needApproval) {
             onApproved(bill); // 免审批直接生效：释放正向业务影响（库存/应收/信用/MRP等）
             log.info("{}免审批自动生效: {}  id={}", getBillTypeLabel(), getBillNo(bill), getId(bill));
@@ -325,6 +345,7 @@ public abstract class AbstractBillService<M extends BaseMapper<B>, B>
         setStatus(bill, BillStatusEnum.DRAFT.getLabel());
         setApprovalStatus(bill, BillStatusEnum.DRAFT.getLabel());
         updateById(bill);
+        syncQuantityLedger(bill);
         log.info("{}提交人撤回: {} id={} 操作人: {}", getBillTypeLabel(), getBillNo(bill), billId, operator);
     }
 
@@ -382,6 +403,7 @@ public abstract class AbstractBillService<M extends BaseMapper<B>, B>
         setApprovedAt(bill, LocalDateTime.now());
         updateById(bill);
         onApproved(bill);
+        syncQuantityLedger(bill);
         log.info("{}审核通过: {}  审核人: {}", getBillTypeLabel(), getBillNo(bill), approver);
     }
 
@@ -398,6 +420,7 @@ public abstract class AbstractBillService<M extends BaseMapper<B>, B>
         setStatus(bill, BillStatusEnum.DRAFT.getLabel());
         setApprovalStatus(bill, "驳回");
         updateById(bill);
+        syncQuantityLedger(bill);
         log.info("{}驳回: {}  驳回人: {}  原因: {}",
                 getBillTypeLabel(), getBillNo(bill), rejector, reason);
     }
@@ -430,6 +453,7 @@ public abstract class AbstractBillService<M extends BaseMapper<B>, B>
         // MyBatis-Plus 默认忽略 null 更新：上面 setApprovedBy(null)+updateById 清不掉旧值，
         // 必须再走一次显式 UPDATE 置空（否则「重置草稿」后仍显示上一次的审核人/审核时间）。
         clearColumns(bill, "approved_by", "approved_at");
+        syncQuantityLedger(bill);
         log.info("{}重置草稿: {}  操作人: {}", getBillTypeLabel(), getBillNo(bill), operator);
     }
 
@@ -480,6 +504,7 @@ public abstract class AbstractBillService<M extends BaseMapper<B>, B>
         setClosedReason(bill, reason);
         updateById(bill);
         onClosed(bill);
+        syncQuantityLedger(bill);
         log.info("{}结案: {}  操作人: {}  原因: {}",
                 getBillTypeLabel(), getBillNo(bill), operator, reason);
     }
@@ -498,6 +523,7 @@ public abstract class AbstractBillService<M extends BaseMapper<B>, B>
         setClosedAt(bill, LocalDateTime.now());
         updateById(bill);
         onReopened(bill);
+        syncQuantityLedger(bill);
         log.info("{}反结案: {}  操作人: {}", getBillTypeLabel(), getBillNo(bill), operator);
     }
 
@@ -531,6 +557,7 @@ public abstract class AbstractBillService<M extends BaseMapper<B>, B>
         if (beforeStatus == BillStatusEnum.APPROVED.getCode()) {
             onVoided(bill);
         }
+        syncQuantityLedger(bill);
         log.info("{}作废: {}  作废前状态: {}  操作人: {}  原因: {}",
                 getBillTypeLabel(), getBillNo(bill), BillStatusUtils.toString(beforeStatus), operator, reason);
     }
@@ -566,6 +593,7 @@ public abstract class AbstractBillService<M extends BaseMapper<B>, B>
         if (target == BillStatusEnum.APPROVED.getCode()) {
             onUnvoided(bill);
         }
+        syncQuantityLedger(bill);
         log.info("{}反作废: {}  恢复状态: {}  操作人: {}",
                 getBillTypeLabel(), getBillNo(bill), BillStatusUtils.toString(target), operator);
     }
@@ -603,6 +631,7 @@ public abstract class AbstractBillService<M extends BaseMapper<B>, B>
             log.info("{}删除前库存对冲完成: {}  id={}", getBillTypeLabel(), getBillNo(bill), id);
         }
         // 【2026-09-19 用户要求：删除必须整单】同事务内先清理明细/从表，再删主表，不留孤儿明细
+        syncQuantityLedger(bill);
         int childRows = billCascadeDeleteService.deleteChildrenByEntity(getEntityClass(), id);
         removeById((Long) id);
         log.info("{}删除: {}  id={}  连带清理明细 {} 行", getBillTypeLabel(), getBillNo(bill), id, childRows);

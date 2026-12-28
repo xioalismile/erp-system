@@ -117,4 +117,12 @@ public class WorkOrderMaterial extends com.erp.common.bill.BillItemUnitFields {
      */
     @TableField(exist = false)
     private BigDecimal pushedQuantity;
+
+    /** 数量台账标准字段（全系统统一公式维护） */
+    @TableField("turned_pick_quantity")
+    private BigDecimal turnedPickQuantity;
+
+    @TableField("remaining_pick_quantity")
+    private BigDecimal remainingPickQuantity;
+
 }

@@ -27,3 +27,12 @@ export function getBillTargets (billType, billId) {
 export function getBillPushStatus (billType, ids) {
   return request.get(`${BASE}/push-status`, { params: { billType, ids: (ids || []).join(',') } })
 }
+
+/**
+ * 全系统标准数量字段（实时公式结果）：原数量 / 已下推数量 / 剩余可下推数量。
+ * 返回 { targets:[{targetType,targetName,suffix,...}], items:{ "<源明细主键>": { "<目标单据类型>": {originalQuantity,pushedQuantity,remainingQuantity} } } }
+ */
+export function getQuantityFields (sourceType, sourceId) {
+  if (!sourceType || sourceId == null) return Promise.resolve(null)
+  return request.get(`${BASE}/quantity-fields`, { params: { sourceType, sourceId } })
+}

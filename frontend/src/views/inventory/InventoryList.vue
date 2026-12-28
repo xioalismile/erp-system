@@ -168,7 +168,7 @@ const staticColumns = [
   { prop: 'availableQuantity', label: '可用库存', width: 130, align: 'right', type: 'number4' },
   { prop: 'reservedQuantity', label: '订单占用', width: 120, align: 'right', type: 'reserved' },
   { prop: 'virtualAvailable', label: '预计可用量', width: 130, align: 'right', type: 'virtual' },
-  { prop: 'unitName', label: '单位', width: 80, align: 'center', sortable: true, type: 'textDash' },
+  { prop: 'unitName', label: '单位', width: 90, align: 'center', sortable: true, type: 'textDash' },
   { prop: 'unitCost', label: '库存移动平均成本', width: 150, align: 'right', type: 'cost' },
   { prop: 'latestCalcCost', label: '最新核算成本', width: 140, align: 'right', type: 'cost' },
   { prop: 'safetyStock', label: '安全库存', width: 110, align: 'right', type: 'safety' },

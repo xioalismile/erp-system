@@ -836,7 +836,7 @@ const productColumns = [
   { prop: 'product_id', label: '物料编码', width: 160 },
   { prop: 'product_name', label: '物料名称', minWidth: 140 },
   { prop: 'specification', label: '规格型号', width: 120 },
-  { prop: 'unit', label: '单位', width: 60, align: 'center' },
+  { prop: 'unit', label: '单位', width: 90, align: 'center' },
   { prop: 'quantity', label: '数量', width: 100, editor: 'number', precision: 4, change: (row) => calcRow(row) },
   { prop: 'basic_quantity', label: '主单位数量', width: 110 },
   // 计税口径（2026-10-09）：成品出库明细补「单价 / 含税价 / 不含税价 / 金额」列（原页不展示金额）
@@ -855,7 +855,7 @@ const bomColumns = [
   { prop: 'product_id', label: '物料编码', width: 160 },
   { prop: 'product_name', label: '物料名称', minWidth: 140 },
   { prop: 'specification', label: '规格型号', width: 120 },
-  { prop: 'unit', label: '单位', width: 60, align: 'center' },
+  { prop: 'unit', label: '单位', width: 90, align: 'center' },
   { prop: 'quantity', label: '数量', width: 100, editor: 'number', precision: 4, change: (row) => calcBomRow(row) },
   { prop: 'basic_quantity', label: '主单位数量', width: 110 },
   // 计税口径（2026-10-09）：原料入库明细补「单价 / 含税价 / 不含税价 / 金额」列（原页不展示金额）

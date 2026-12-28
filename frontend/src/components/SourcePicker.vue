@@ -84,7 +84,9 @@
         <el-table-column prop="materialCode" :label="$tf('物料编码')" width="120" />
         <el-table-column prop="materialName" :label="$tf('物料名称')" min-width="130" />
         <el-table-column prop="specification" :label="$tf('规格')" width="95" />
-        <el-table-column prop="unit" :label="$tf('单位')" width="55" align="center" />
+        <el-table-column :label="$tf('单位')" width="90" align="center" show-overflow-tooltip>
+          <template #default="{ row }">{{ unitLabel(row) }}</template>
+        </el-table-column>
         <!-- 行备注：与电脑端明细列同一字段（个别单据是 rowRemark） -->
         <el-table-column :label="$tf('行备注')" width="140" show-overflow-tooltip>
           <template #default="{ row }">{{ remarkOf(row) }}</template>
@@ -102,10 +104,10 @@
         <el-table-column :label="$tf('原数量')" width="85" align="right">
           <template #default="{ row }">{{ formatWith(row[qtyField], scaleFor('qty'), trimZero.value) }}</template>
         </el-table-column>
-        <el-table-column v-if="turnedField" :label="turnedLabel" width="85" align="right">
+        <el-table-column v-if="turnedField || qtyFieldsAvailable" :label="turnedLabel" width="85" align="right">
           <template #default="{ row }">{{ formatWith(turnedOf(row), scaleFor('qty'), trimZero.value) }}</template>
         </el-table-column>
-        <el-table-column v-if="turnedField" :label="$tf('剩余数量')" width="85" align="right">
+        <el-table-column v-if="turnedField || qtyFieldsAvailable" :label="$tf('剩余数量')" width="85" align="right">
           <template #default="{ row }">
             <span :class="{ 'zero-qty': calcRemain(row) <= 0 }">{{ formatWith(calcRemain(row), scaleFor('qty'), trimZero.value) }}</span>
           </template>
@@ -181,7 +183,9 @@
 import { ref, reactive, computed, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Document } from '@element-plus/icons-vue'
-import { getSourceTypes, getRelation, getDocType } from '@/utils/pushRelations'
+import { getSourceTypes, getRelation, getDocType, DOC_BACKEND_TYPE } from '@/utils/pushRelations'
+import { getQuantityFields } from '@/api/billLink'
+import { listAllUnit } from '@/api/basedata/unit'
 import { getListApi, getGetApi } from '@/utils/pushApiRegistry'
 import { parseScanCode, toRelationKey } from '@/utils/billScan'
 import scanCodeApi from '@/api/system/scanCode'
@@ -227,6 +231,45 @@ const allDetailRows = ref([])
 const detailTableRef = ref(null)
 const selectedRows = ref([])
 const currentSourceType = ref('')
+// 全系统标准数量字段（后端统一公式，含草稿/待审核占用）
+const qtyFieldsAvailable = ref(false)
+const qtyTargetCode = computed(() => DOC_BACKEND_TYPE[props.targetType] || '')
+
+// 单位档案（选单的单位列统一显示名称：部分来源单据明细存的是单位编码，如 PCS）
+const unitList = ref([])
+let unitLoaded = false
+async function ensureUnits () {
+  if (unitLoaded) return
+  unitLoaded = true
+  try {
+    unitList.value = (await listAllUnit()) || []
+  } catch (e) {
+    unitLoaded = false
+  }
+}
+const unitById = computed(() => {
+  const m = {}
+  for (const u of unitList.value) if (u && u.unitId != null) m[String(u.unitId)] = u
+  return m
+})
+const unitByCode = computed(() => {
+  const m = {}
+  for (const u of unitList.value) if (u && u.unitCode) m[String(u.unitCode)] = u
+  return m
+})
+function unitLabel (row) {
+  if (!row) return ''
+  if (row.unitName) return row.unitName
+  if (row.unitId != null) {
+    const u = unitById.value[String(row.unitId)]
+    if (u && u.unitName) return u.unitName
+  }
+  const raw = row.unit
+  if (raw == null || raw === '') return ''
+  const byCode = unitByCode.value[String(raw)]
+  if (byCode && byCode.unitName) return byCode.unitName
+  return raw
+}
 const page = reactive({ current: 1, size: 20, total: 0 })
 
 // ===== 扫码带出（2026-09-27 D4）=====
@@ -286,6 +329,7 @@ async function scanToPick(sourceTypeKey, docId) {
   }
   loading.value = true
   try {
+    await ensureUnits()
     const fullDoc = await getApi(docId)
     if (!fullDoc) {
       ElMessage.warning(tt('没找到这张单据'))
@@ -317,18 +361,25 @@ async function scanToPick(sourceTypeKey, docId) {
 
     const items = fullDoc[props.itemsField] || []
     const rows = []
+    let qf
+    try { qf = await getQuantityFields(DOC_BACKEND_TYPE[sourceTypeKey], docId) } catch (e) { qf = null }
+    qtyFieldsAvailable.value = !!(qf && Array.isArray(qf.targets)
+      && qf.targets.some(t => t.targetType === qtyTargetCode.value))
     items.forEach((item, idx) => {
-      const remain = calcRemain(item)
-      rows.push({
+      const row = {
         ...item,
+        _quantityFields: qf,
         rowKey: `${docIdVal}-${idx}`,
-        _pickQty: remain > 0 ? remain : 0,
+        _pickQty: 0,
         _mutexLocked: false,
         _sourceDoc: fullDoc,
         orderDate: fullDoc.orderDate || fullDoc.quoteDate || fullDoc.contractDate || '',
         customerName: fullDoc.customerName || fullDoc.supplierName || '',
         [noField.value]: fullDoc[noField.value]
-      })
+      }
+      const remain = calcRemain(row)
+      row._pickQty = remain > 0 ? remain : 0
+      rows.push(row)
     })
     await markMutexLocked(rows)
     await attachItemCustomFields(sourceTypeKey, rows)
@@ -465,8 +516,10 @@ const turnedLabel = computed(() => turnedFieldMeta.value?.label || '已转')
 // 明细行「原始数量」的字段名（默认 quantity；工单用料行是 requiredQuantity）
 const qtyField = computed(() => props.qtyField || 'quantity')
 
-/** 已转/已下推数量：主字段为空时回退 fallback（历史单据兜底，不把空值当 0 覆盖真实已转量） */
+/** 已转/已下推数量：统一优先读后端公式字段（含草稿占用），缺失时回退旧字段 */
 function turnedOf(row) {
+  const cell = qtyCellOf(row)
+  if (cell && cell.pushedQuantity != null) return Number(cell.pushedQuantity) || 0
   const meta = turnedFieldMeta.value
   if (!meta || !row) return 0
   const raw = row[meta.field]
@@ -475,7 +528,21 @@ function turnedOf(row) {
   return Number(fb) || 0
 }
 
+/** 读取该行在「当前目标单据」下的标准数量结果（后端公式） */
+function qtyCellOf(row) {
+  const items = row && row._quantityFields && row._quantityFields.items
+  if (!items || !qtyTargetCode.value) return null
+  const id = itemIdOf(row)
+  if (id == null) return null
+  const per = items[String(id)]
+  return per ? (per[qtyTargetCode.value] || null) : null
+}
+
 function calcRemain(row) {
+  const cell = qtyCellOf(row)
+  if (cell && cell.remainingQuantity != null) {
+    return Math.max(0, Number(cell.remainingQuantity) || 0)
+  }
   const qty = Number(row[qtyField.value] || 0)
   const turned = turnedOf(row)
   // 2026-09-20 修复：存量数据里"已转数量 > 原数量"（如历史入库明细缺工单行号导致 completed_quantity 回写偏差）
@@ -561,10 +628,11 @@ const itemCfColumns = computed(() => {
   return customFieldsToTableColumns(itemCfDefs.value, { editable: false, listShowOnly: true })
 })
 
-/** 明细行主键：取以 ItemId 结尾的字段（如实测的 orderItemId / quoteItemId / deliveryItemId） */
+/** 明细行主键：取以 ItemId 结尾的字段（如实测的 orderItemId / quoteItemId / deliveryItemId）；无则回退 id */
 function itemIdOf(row) {
   const k = Object.keys(row || {}).find(x => /ItemId$/.test(x))
-  return k ? row[k] : null
+  if (k && row[k] != null) return row[k]
+  return row && row.id != null ? row.id : null
 }
 
 /** 行备注：电脑端明细列的备注字段，个别单据用 rowRemark（与 pushRelations 的写法一致） */
@@ -664,6 +732,8 @@ async function loadAllData() {
   }
   loading.value = true
   selectedRows.value = []
+  qtyFieldsAvailable.value = false
+  await ensureUnits()
   try {
     // 源单状态过滤：默认（未传 source-status）仍固定查「已生效」，与历史行为逐字一致；
     // 页面显式传状态（字符串/数组）时逐个状态查询后合并——生产工单没有「已生效」状态
@@ -690,17 +760,27 @@ async function loadAllData() {
       const sourceRecords = listRes.records || listRes || []
       total += listRes.total || sourceRecords.length
       sourceRecords.forEach(doc => {
-        detailPromises.push(getApi(doc[srcIdField]).then(fullDoc => ({
-          fullDoc,
-          items: fullDoc[props.itemsField] || []
-        })))
+        detailPromises.push(getApi(doc[srcIdField]).then(async fullDoc => {
+          let qf
+          try {
+            qf = await getQuantityFields(DOC_BACKEND_TYPE[currentSourceType.value], fullDoc[srcIdField])
+          } catch (e) { qf = null }
+          return {
+            fullDoc,
+            items: fullDoc[props.itemsField] || [],
+            qf
+          }
+        }))
       })
     }
     page.total = total
 
     const results = await Promise.all(detailPromises)
     const allRows = []
-    results.forEach(({ fullDoc, items }) => {
+    results.forEach(({ fullDoc, items, qf }) => {
+      if (qf && Array.isArray(qf.targets) && qf.targets.some(t => t.targetType === qtyTargetCode.value)) {
+        qtyFieldsAvailable.value = true
+      }
       const filteredItems = items.filter(it => !isMutexExcluded(it))
       // 整单已转完的单据不再整单剔除：分页后剔除会让页内行数与服务端 total 对不上（还可能出空页）；
       // 剩余为 0 的行由 calcRemain<=0 自动禁选并显示「已完成」标签
@@ -708,17 +788,20 @@ async function loadAllData() {
       // 之前用 fullDoc.id 是 undefined，导致多张单据的明细行 rowKey 全部为 "undefined-0"，el-table 把它们当作同一行处理
       const docId = fullDoc[srcIdField]
       filteredItems.forEach((item, idx) => {
-        const remain = calcRemain(item)
-        allRows.push({
+        const row = {
           ...item,
+          _quantityFields: qf,
           rowKey: `${docId}-${idx}`,
-          _pickQty: remain > 0 ? remain : 0,
+          _pickQty: 0,
           _mutexLocked: false, // 默认未锁定，后续通过 API 批量标记
           _sourceDoc: fullDoc,
           orderDate: fullDoc.orderDate || fullDoc.quoteDate || fullDoc.contractDate || '',
           customerName: fullDoc.customerName || fullDoc.supplierName || '',
           [noField.value]: fullDoc[noField.value]
-        })
+        }
+        const remain = calcRemain(row)
+        row._pickQty = remain > 0 ? remain : 0
+        allRows.push(row)
       })
     })
 

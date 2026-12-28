@@ -1102,7 +1102,9 @@ const productColumns = [
   { prop: 'routingId', label: '工艺路线', width: 220 },
   { prop: 'operationCount', label: '工序', width: 110, align: 'center' },
   { prop: 'quantity', label: '计划数量', width: 140, align: 'right' },
-  { prop: 'unitName', label: '单位', width: 80, align: 'center' },
+  { prop: 'unitName', label: '单位', width: 90, align: 'center' },
+  { prop: 'turnedReceiptQuantity', label: '已入库数量', width: 100, align: 'right', type: 'text' },
+  { prop: 'remainingReceiptQuantity', label: '剩余可入库', width: 100, align: 'right', type: 'text' },
   { prop: 'sourceNo', label: '来源单号', minWidth: 140 }
 ]
 const materialColumns = [
@@ -1115,6 +1117,8 @@ const materialColumns = [
   { prop: 'specification', label: '原料规格', minWidth: 120 },
   // 原料单位（2026-11-11 统一）：可选该物料的辅单位，库存/领料按折算后的基本单位记账；副单位/浮动列自动注入
   { prop: 'unitId', label: '单位', width: 110, align: 'center' },
+  { prop: 'turnedPickQuantity', label: '已领料数量', width: 100, align: 'right', type: 'text' },
+  { prop: 'remainingPickQuantity', label: '剩余可领料', width: 100, align: 'right', type: 'text' },
   { prop: 'requiredQuantity', label: '需求数量', width: 140, align: 'right' },
   // 计税口径（2026-10-09）：原料明细补「单位成本 / 含税价 / 不含税价 / 金额」列（原页不展示金额，无法看到换算结果）
   { prop: 'unitCost', label: '单位成本', width: 120, editor: 'number', precision: 4, change: (row) => calcMaterialRow(row) },

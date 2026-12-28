@@ -850,6 +850,8 @@ public class SaleReturnServiceImpl extends AbstractBillService<SaleReturnMapper,
             saleReturn.setRemark((saleReturn.getRemark() != null ? saleReturn.getRemark() + " | " : "") + "取消原因: " + reason);
         }
         updateById(saleReturn);
+        billQuantityService.syncByTarget("SALE_RETURN", id);
+        recalcSourceOrders(id);
         log.info("销售退货单取消: {} 原因: {}", saleReturn.getReturnNo(), reason);
     }
 
@@ -892,6 +894,25 @@ public class SaleReturnServiceImpl extends AbstractBillService<SaleReturnMapper,
                 .set("approved_by", null)
                 .set("approved_at", null);
         update(uw);
+        billQuantityService.syncByTarget("SALE_RETURN", id);
+        recalcSourceOrders(id);
+    }
+
+    /** 退货单变化后重算来源销售订单的结案状态 */
+    private void recalcSourceOrders(Long returnId) {
+        try {
+            List<SaleReturnItem> items = itemMapper.selectList(
+                    new QueryWrapper<SaleReturnItem>().eq("return_id", returnId));
+            if (items == null) return;
+            java.util.Set<Long> orderIds = new java.util.LinkedHashSet<>();
+            for (SaleReturnItem it : items) {
+                Long[] ref = resolveOrderRef(it);
+                if (ref != null && ref[0] != null) orderIds.add(ref[0]);
+            }
+            for (Long oid : orderIds) saleOrderService.recalcOrderCloseStatus(oid);
+        } catch (Exception e) {
+            log.warn("退货单重算来源订单结案失败 returnId={}: {}", returnId, e.getMessage());
+        }
     }
 
     /** 重置草稿影响：负数回冲订单「已退货数量」+ 按冻结成本红字冲回库存（与审核逐字镜像） */

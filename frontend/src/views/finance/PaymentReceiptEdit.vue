@@ -481,7 +481,7 @@
         <el-table-column prop="materialName" :label="$tt('物料名称')" min-width="140" show-overflow-tooltip />
         <el-table-column prop="spec" :label="$tf('规格型号')" width="120" show-overflow-tooltip />
         <el-table-column prop="categoryName" :label="$tf('物料分类')" width="90" show-overflow-tooltip />
-        <el-table-column prop="unitName" :label="$tf('单位')" width="60" show-overflow-tooltip />
+        <el-table-column prop="unitName" :label="$tf('单位')" width="90" show-overflow-tooltip />
         <el-table-column v-for="cf in pickerCfFields" :key="cf.fieldKey" :label="cf.fieldLabel" width="110" show-overflow-tooltip>
           <template #default="{ row }">
             <span v-if="mcfFieldValue(row, cf.fieldKey)" class="cf">{{ mcfFieldValue(row, cf.fieldKey) }}</span>

@@ -1492,6 +1492,25 @@ public class SaleDeliveryServiceImpl extends AbstractBillService<SaleDeliveryMap
             .set("updated_at", LocalDateTime.now())
             .set("updated_by", operator);
         update(uw);
+        // 状态已落库为草稿后再重算订单数量字段与结案标志（草稿仍占用可发量，结案只认已生效）
+        billQuantityService.syncByTarget("SALE_DELIVERY", id);
+        recalcSourceOrders(id);
+    }
+
+    /** 出库单变化后重算来源销售订单的结案状态（非已生效口径不触发结案） */
+    private void recalcSourceOrders(Long deliveryId) {
+        try {
+            List<SaleDeliveryItem> items = itemMapper.selectList(
+                    new QueryWrapper<SaleDeliveryItem>().eq("delivery_id", deliveryId));
+            if (items == null) return;
+            java.util.Set<Long> orderIds = new java.util.LinkedHashSet<>();
+            for (SaleDeliveryItem it : items) {
+                if (it.getSourceId() != null) orderIds.add(it.getSourceId());
+            }
+            for (Long oid : orderIds) saleOrderService.recalcOrderCloseStatus(oid);
+        } catch (Exception e) {
+            log.warn("出库单重算来源订单结案失败 deliveryId={}: {}", deliveryId, e.getMessage());
+        }
     }
 
     /** 重置草稿影响：回冲库存（按审核冻结的实际出库成本）+ 减少销售订单已出库数量 + 指示已执行 - + 清理自动收款单草稿 */
@@ -1571,6 +1590,9 @@ public class SaleDeliveryServiceImpl extends AbstractBillService<SaleDeliveryMap
             delivery.setRemark((delivery.getRemark() != null ? delivery.getRemark() + " | " : "") + "取消原因: " + reason);
         }
         updateById(delivery);
+        // 取消草稿释放占用：重算上游订单数量字段与结案标志
+        billQuantityService.syncByTarget("SALE_DELIVERY", id);
+        recalcSourceOrders(id);
         log.info("销售出库单取消: {} 原因: {}", delivery.getDeliveryNo(), reason);
     }
 

@@ -111,4 +111,15 @@ public class SaleQuoteItem extends com.erp.common.bill.BillItemUnitFields {
 
     @TableField(value = "updated_by", fill = FieldFill.INSERT_UPDATE)
     private String updatedBy;
+
+    /** 数量台账标准字段（全系统统一公式维护） */
+    @TableField("turned_contract_quantity")
+    private BigDecimal turnedContractQuantity;
+
+    @TableField("remaining_order_quantity")
+    private BigDecimal remainingOrderQuantity;
+
+    @TableField("remaining_contract_quantity")
+    private BigDecimal remainingContractQuantity;
+
 }

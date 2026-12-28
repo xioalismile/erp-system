@@ -187,7 +187,7 @@ const columns = [
   { prop: 'materialCode', label: '物料编码', width: 120, fixed: true, type: 'code' },
   { prop: 'materialName', label: '物料名称', minWidth: 140, fixed: true, type: 'customer' },
   { prop: 'specification', label: '规格型号', width: 120 },
-  { prop: 'unit', label: '单位', width: 70, align: 'center' },
+  { prop: 'unit', label: '单位', width: 90, align: 'center' },
   { prop: 'beginQuantity', label: '期初数量', width: 100, align: 'right', type: 'num4' },
   { prop: 'beginAmount', label: '期初金额', width: 120, align: 'right', type: 'num2' },
   { prop: 'inQuantity', label: '本期入库数量', width: 100, align: 'right', type: 'num4' },

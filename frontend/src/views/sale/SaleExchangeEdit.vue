@@ -542,7 +542,7 @@ const detailColumns = [
   { prop: 'originMaterialName', label: '原货品名称', minWidth: 180, type: 'text' },
   { prop: 'sourceDeliveryNo', label: '原发货单号', minWidth: 150, type: 'text' },
   { prop: 'specification', label: '规格', width: 110, type: 'text' },
-  { prop: 'unit', label: '单位', width: 60, align: 'center', type: 'text' },
+  { prop: 'unit', label: '单位', width: 90, align: 'center', type: 'text' },
   { prop: 'quantity', label: '数量', width: 90, editor: 'number', precision: 4 },
   { prop: 'unitPrice', label: '单价', width: 90, editor: 'number', precision: 4 },
   { prop: 'taxRate', label: '税率%', width: 70, editor: 'number', precision: 0, min: 0, max: 100 },

@@ -564,7 +564,7 @@ const detailColumns = computed(() => {
     { prop: 'materialCode', label: '商品编号', width: 130 },
     ...BILL_STOCK_COLUMNS,
     { prop: 'model', label: '规格', width: 110, type: 'text' },
-    { prop: 'unit', label: '单位', width: 60, align: 'center', type: 'text' },
+    { prop: 'unit', label: '单位', width: 90, align: 'center', type: 'text' },
     { prop: 'quantity', label: '数量', width: 90, ...(amtMode ? {} : { editor: 'number', precision: 4 }) },
     { prop: 'unitPrice', label: '单价', width: 90, ...(amtMode ? {} : { editor: 'number', precision: 4 }) },
     { prop: 'priceWithTax', label: '含税价', width: 95, align: 'right', type: 'amount4' },
