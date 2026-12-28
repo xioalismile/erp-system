@@ -127,7 +127,7 @@ public class PriceFetchServiceImpl implements PriceFetchService {
             return null;
         }
         PriceLevel level = priceLevelService.getById(customer.getDefaultPriceLevelId());
-        if (level == null || level.getPriceAdjustRate() == null) {
+        if (level == null || !PriceLevel.selectableStatus(level.getStatus()) || level.getPriceAdjustRate() == null) {
             return null;
         }
         BigDecimal rate = level.getPriceAdjustRate().divide(BigDecimal.valueOf(100), 6, RoundingMode.HALF_UP);

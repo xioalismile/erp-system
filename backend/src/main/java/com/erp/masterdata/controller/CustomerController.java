@@ -100,6 +100,7 @@ public class CustomerController {
     }
 
     @PutMapping("/{id}")
+    @org.springframework.transaction.annotation.Transactional
     public Result<Customer> update(@PathVariable Long id, @Valid @RequestBody CustomerDTO dto) {
         Customer customer = customerService.getById(id);
         if (customer == null) {
@@ -116,8 +117,20 @@ public class CustomerController {
                     customerService.existsByCustomerNameExcludeId(dto.getCustomerName(), id));
         }
 
+        Long previousLevel = customer.getDefaultPriceLevelId();
         copyDtoToEntity(dto, customer);
-        customerService.updateById(customer);
+        if (!customerService.updateById(customer)) {
+            throw new com.erp.config.BusinessException("客户已变更，请刷新后重试");
+        }
+        // 常规 updateById 跳过 null。未提交此字段时保留原值，显式清空时只解除原引用。
+        if (!dto.defaultPriceLevelSupplied) {
+            customer.setDefaultPriceLevelId(previousLevel);
+        } else if (previousLevel != null && dto.getDefaultPriceLevelId() == null) {
+            boolean cleared = customerService.update(new com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<Customer>()
+                    .eq("customer_id", id).eq("default_price_level_id", previousLevel)
+                    .set("default_price_level_id", null));
+            if (!cleared) throw new com.erp.config.BusinessException("客户的默认价格等级已变更，请刷新后重试");
+        }
         log.info("修改客户成功: {}", customer.getCustomerCode());
         return Result.success(customer);
     }
@@ -485,6 +498,15 @@ public class CustomerController {
         private Long defaultSalerId;
 
         private Long defaultPriceLevelId;
+
+        @com.fasterxml.jackson.annotation.JsonIgnore
+        private boolean defaultPriceLevelSupplied;
+
+        @com.fasterxml.jackson.annotation.JsonSetter("defaultPriceLevelId")
+        public void setDefaultPriceLevelId(Long id) {
+            this.defaultPriceLevelId = id;
+            this.defaultPriceLevelSupplied = true;
+        }
 
         /** 备注（CRM 私海/公海列表备注列绑定字段，必须登记否则前端传值被丢弃） */
         private String remark;

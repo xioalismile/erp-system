@@ -66,6 +66,9 @@ import java.util.Set;
 @RequiredArgsConstructor
 
 public class SaleReturnServiceImpl extends AbstractBillService<SaleReturnMapper, SaleReturn> implements SaleReturnService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.basedata.mapper.PriceLevelMapper priceLevelMapper;
+
 
     static {
         // 列表页「表头字段过滤」白名单（2026-10-14 列表页筛选条件自定义 全面推广：销售退货）。
@@ -217,8 +220,12 @@ public class SaleReturnServiceImpl extends AbstractBillService<SaleReturnMapper,
     @Transactional
     public void saveReturnWithItems(SaleReturn saleReturn, List<SaleReturnItem> items) {
         boolean isNew = saleReturn.getReturnId() == null;
+        if (isNew && saleReturn.getPriceLevelId() != null) priceLevelMapper.checkAssignment(saleReturn.getPriceLevelId(), null);
         if (!isNew) {
             SaleReturn existing = getById(saleReturn.getReturnId());
+            if (saleReturn.getPriceLevelId() != null) {
+                priceLevelMapper.checkAssignment(saleReturn.getPriceLevelId(), existing == null ? null : existing.getPriceLevelId());
+            }
             if (existing != null) {
                 BillStatusUtils.assertDirectModifiable("销售退货单", existing.getReturnNo(), existing.getStatus(), existing.getCloseStatus());
             }

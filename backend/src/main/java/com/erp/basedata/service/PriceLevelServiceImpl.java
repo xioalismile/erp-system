@@ -34,6 +34,7 @@ public class PriceLevelServiceImpl extends ServiceImpl<PriceLevelMapper, PriceLe
 
     @Override
     public boolean save(PriceLevel entity) {
+        entity.validateAdjustmentRate();
         if (entity.getPriceLevelCode() == null || entity.getPriceLevelCode().isEmpty()) {
             // 设置中心已关闭自动生成时，要求手动输入编码，不再兜底自动生成
             if (!serialNoService.isAutoGenerate("BD_PRICE_LEVEL")) {
@@ -77,6 +78,21 @@ public class PriceLevelServiceImpl extends ServiceImpl<PriceLevelMapper, PriceLe
                 throw new BusinessException("价格等级编码已存在: " + entity.getPriceLevelCode());
             }
         }
+        var rate = entity.getPriceAdjustRate();
+        if (rate != null && rate.signum() < 0 && entity.getPriceLevelId() != null) {
+            // 旧档案改名或启停时不重写原负值，也不覆盖并发修正后的价格。
+            var stored = baseMapper.selectById(entity.getPriceLevelId());
+            if (stored != null && stored.getPriceAdjustRate() != null
+                    && stored.getPriceAdjustRate().compareTo(rate) == 0) {
+                entity.setPriceAdjustRate(null);
+                try {
+                    return super.updateById(entity);
+                } finally {
+                    entity.setPriceAdjustRate(rate);
+                }
+            }
+        }
+        entity.validateAdjustmentRate();
         return super.updateById(entity);
     }
 }

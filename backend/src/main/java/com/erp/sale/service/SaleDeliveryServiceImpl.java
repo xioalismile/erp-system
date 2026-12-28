@@ -79,6 +79,9 @@ import java.util.Set;
 @RequiredArgsConstructor
 
 public class SaleDeliveryServiceImpl extends AbstractBillService<SaleDeliveryMapper, SaleDelivery> implements SaleDeliveryService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.basedata.mapper.PriceLevelMapper priceLevelMapper;
+
 
     static {
         // 列表页「表头字段过滤」白名单（2026-10-14 列表页筛选条件自定义 全面推广：销售出库）。
@@ -253,12 +256,16 @@ public class SaleDeliveryServiceImpl extends AbstractBillService<SaleDeliveryMap
     @Transactional
     public void saveDeliveryWithItems(SaleDelivery delivery, List<SaleDeliveryItem> items) {
         boolean isNew = delivery.getDeliveryId() == null;
+        if (isNew && delivery.getPriceLevelId() != null) priceLevelMapper.checkAssignment(delivery.getPriceLevelId(), null);
 
         // 【2026-09-14 修复】补状态守卫（与采购入库单同口径）：
         // 原实现只校验锁单日期，已生效的出库单可被 PUT 直接改写表头+明细，
         // 而审核时已扣减库存并回写订单已出库数量，改写后账实永久不一致且不会回冲。
         if (!isNew) {
             SaleDelivery existing = getById(delivery.getDeliveryId());
+            if (delivery.getPriceLevelId() != null) {
+                priceLevelMapper.checkAssignment(delivery.getPriceLevelId(), existing == null ? null : existing.getPriceLevelId());
+            }
             if (existing != null) {
                 if ("已生效".equals(existing.getStatus())) {
                     throw new BusinessException("已生效的出库单不可直接修改，请先重置草稿");

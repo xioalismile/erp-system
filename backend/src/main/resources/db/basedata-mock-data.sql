@@ -159,10 +159,10 @@ SELECT
     CASE
         WHEN g = 1 THEN 0.0
         WHEN g = 2 THEN 10.0
-        WHEN g = 3 THEN -5.0
-        WHEN g = 4 THEN -15.0
-        WHEN g = 5 THEN -20.0
-        ELSE (g - 25)::NUMERIC
+        WHEN g = 3 THEN 0.0
+        WHEN g = 4 THEN 0.0
+        WHEN g = 5 THEN 0.0
+        ELSE GREATEST(g - 25, 0)::NUMERIC
     END,
     g,
     '启用'

@@ -169,7 +169,9 @@
               </el-form-item>
               <el-form-item :label="$tf('价格等级')">
                 <el-select v-model="form.priceLevelId" filterable :placeholder="$tt('选择价格等级')" class="field-input" clearable :disabled="!isDraft">
-                  <el-option v-for="p in priceLevels" :key="p.priceLevelId" :label="p.priceLevelName" :value="p.priceLevelId" />
+                  <el-option v-for="p in visiblePriceLevels(priceLevels, form.priceLevelId)" :key="p.priceLevelId"
+                    :label="p.priceLevelName + (canPickLevel(p) ? '' : $tt('（已停用）'))"
+                    :disabled="!canPickLevel(p)" :value="p.priceLevelId" />
                 </el-select>
               </el-form-item>
               <el-form-item :label="$tf('整单折扣')">
@@ -510,6 +512,7 @@ import { getCurrentEmployee } from '@/composables/useCurrentEmployee'
 import { listAllCurrency } from '@/api/basedata/currency'
 import { listAllPaymentTerm } from '@/api/basedata/payment-term'
 import { listAllPriceLevel } from '@/api/basedata/price-level'
+import { canPickLevel, visiblePriceLevels, customerPriceChange } from '@/utils/priceLevelChoice'
 import { listAllUnit } from '@/api/basedata/unit'
 import { listAllWarehouse } from '@/api/basedata/warehouse'
 import { listAllDepartment } from '@/api/basedata/department'
@@ -731,6 +734,7 @@ const employees = ref([])
 const currencies = ref([])
 const paymentTerms = ref([])
 const priceLevels = ref([])
+let lastDefaultLevelId = null
 const units = ref([])
 const warehouses = ref([])
 const departments = ref([])
@@ -831,7 +835,11 @@ function onCustomerChange(id) {
       onCurrencyChange(c.currencyId)
     }
     if (c.defaultSalerId) form.salerId = c.defaultSalerId
-    if (c.defaultPriceLevelId) form.priceLevelId = c.defaultPriceLevelId
+    const levelChange = customerPriceChange(priceLevels.value, c.defaultPriceLevelId, form.priceLevelId, lastDefaultLevelId)
+    lastDefaultLevelId = levelChange.id
+    if (levelChange.apply) {
+      form.priceLevelId = levelChange.id
+    }
     if (!form.warehouseId && c.defaultDeliveryWarehouseId) form.warehouseId = c.defaultDeliveryWarehouseId
   }
 }

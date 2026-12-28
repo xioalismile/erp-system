@@ -61,6 +61,9 @@ import java.util.Set;
 @RequiredArgsConstructor
 
 public class SaleQuoteServiceImpl extends AbstractBillService<SaleQuoteMapper, SaleQuote> implements SaleQuoteService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.basedata.mapper.PriceLevelMapper priceLevelMapper;
+
 
     static {
         // 列表页「表头字段过滤」白名单（2026-10-14 列表页筛选条件自定义 全面推广：销售报价）。
@@ -195,8 +198,12 @@ public class SaleQuoteServiceImpl extends AbstractBillService<SaleQuoteMapper, S
     @Transactional
     public void saveQuoteWithItems(SaleQuote quote, List<SaleQuoteItem> items) {
         boolean isNew = quote.getQuoteId() == null;
+        if (isNew && quote.getPriceLevelId() != null) priceLevelMapper.checkAssignment(quote.getPriceLevelId(), null);
         if (!isNew) {
             SaleQuote existing = getById(quote.getQuoteId());
+            if (quote.getPriceLevelId() != null) {
+                priceLevelMapper.checkAssignment(quote.getPriceLevelId(), existing == null ? null : existing.getPriceLevelId());
+            }
             if (existing != null) {
                 BillStatusUtils.assertDirectModifiable("销售报价单", existing.getQuoteNo(), existing.getStatus(), existing.getCloseStatus());
             }
@@ -661,7 +668,7 @@ public class SaleQuoteServiceImpl extends AbstractBillService<SaleQuoteMapper, S
         order.setContactPerson(quote.getContactPerson());
         order.setContactPhone(quote.getContactPhone());
         order.setSalerId(quote.getSalerId());
-        order.setPriceLevelId(quote.getPriceLevelId());
+        if (quote.getPriceLevelId() != null) order.setPriceLevelId(priceLevelMapper.selectableId(quote.getPriceLevelId()));
         order.setCurrencyId(quote.getCurrencyId());
         order.setExchangeRate(quote.getExchangeRate());
         order.setTotalAmount(quote.getTotalAmount());

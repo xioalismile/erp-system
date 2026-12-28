@@ -138,7 +138,9 @@
               </el-form-item>
               <el-form-item :label="$tf('价格等级')">
                 <el-select v-model="form.priceLevelId" filterable clearable :placeholder="$tt('选择价格等级')" class="field-input" :disabled="!isDraft" @change="onPriceLevelChange">
-                  <el-option v-for="p in priceLevels" :key="p.priceLevelId" :label="p.priceLevelName" :value="p.priceLevelId" />
+                  <el-option v-for="p in visiblePriceLevels(priceLevels, form.priceLevelId)" :key="p.priceLevelId"
+                    :label="p.priceLevelName + (canPickLevel(p) ? '' : $tt('（已停用）'))"
+                    :disabled="!canPickLevel(p)" :value="p.priceLevelId" />
                 </el-select>
               </el-form-item>
               <el-form-item :label="$tf('付款条件')">
@@ -463,6 +465,7 @@ import { listAllLocation } from '@/api/basedata/location'
 import { listAllCurrency } from '@/api/basedata/currency'
 import { listAllPaymentTerm } from '@/api/basedata/payment-term'
 import { listAllPriceLevel } from '@/api/basedata/price-level'
+import { canPickLevel, visiblePriceLevels, customerPriceChange, activePriceLevel } from '@/utils/priceLevelChoice'
 import { listAllSettle } from '@/api/basedata/settle'
 import { listAllUnit } from '@/api/basedata/unit'
 import PushDownButton from '@/components/PushDownButton.vue'
@@ -690,6 +693,7 @@ const employees = ref([])
 const currencies = ref([])
 const paymentTerms = ref([])
 const priceLevels = ref([])
+let lastDefaultLevelId = null
 const settleTypes = ref([])
 const units = ref([])
 const locationOptions = ref([])
@@ -789,9 +793,11 @@ function onCustomerChange(id) {
       form.paymentTermId = c.paymentTermId
       onPaymentTermChange(c.paymentTermId)
     }
-    if (c.defaultPriceLevelId) {
-      form.priceLevelId = c.defaultPriceLevelId
-      onPriceLevelChange(c.defaultPriceLevelId)
+    const levelChange = customerPriceChange(priceLevels.value, c.defaultPriceLevelId, form.priceLevelId, lastDefaultLevelId)
+    lastDefaultLevelId = levelChange.id
+    if (levelChange.apply) {
+      form.priceLevelId = levelChange.id
+      onPriceLevelChange(levelChange.id)
     }
     if (c.currencyId) {
       form.currencyId = c.currencyId
@@ -803,7 +809,8 @@ function onCustomerChange(id) {
 
 // 价格等级联动：按 priceAdjustRate 调整所有明细行单价（baseUnitPrice 为基准售价）
 function onPriceLevelChange(id) {
-  const p = priceLevels.value.find(x => x.priceLevelId === id)
+  const p = activePriceLevel(priceLevels.value, id)
+  if (id != null && id !== '' && !p) return
   const rate = p && p.priceAdjustRate ? Number(p.priceAdjustRate) : 0
   form.items.forEach(row => {
     if (row.baseUnitPrice != null) {

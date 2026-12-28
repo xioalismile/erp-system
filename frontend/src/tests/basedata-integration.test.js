@@ -264,8 +264,8 @@ describe('基础资料与单据关联关系测试', () => {
     it('7.1 选择价格等级后应根据priceAdjustRate调整单价', () => {
       const priceLevel = mockPriceLevel
       const basePrice = 100
-      const adjustedPrice = (basePrice * priceLevel.priceAdjustRate).toFixed(2)
-      expect(adjustedPrice).toBe('90.00')
+      const adjustedPrice = (basePrice * (1 + priceLevel.priceAdjustRate / 100)).toFixed(2)
+      expect(adjustedPrice).toBe('100.90')
     })
 
     it('7.2 切换价格等级后所有明细行单价应同步更新', () => {
@@ -275,10 +275,10 @@ describe('基础资料与单据关联关系测试', () => {
       ]
       const priceLevel = mockPriceLevel
       items.forEach(item => {
-        item.unitPrice = Number((item.unitPrice * priceLevel.priceAdjustRate).toFixed(2))
+        item.unitPrice = Number((item.unitPrice * (1 + priceLevel.priceAdjustRate / 100)).toFixed(2))
       })
-      expect(items[0].unitPrice).toBe(90)
-      expect(items[1].unitPrice).toBe(180)
+      expect(items[0].unitPrice).toBe(100.9)
+      expect(items[1].unitPrice).toBe(201.8)
     })
   })
 

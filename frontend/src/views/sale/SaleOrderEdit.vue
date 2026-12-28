@@ -190,7 +190,9 @@
               </el-form-item>
               <el-form-item :label="$tf('价格等级')">
                 <el-select v-model="form.priceLevelId" filterable :placeholder="$tt('选择价格等级')" class="field-input" clearable :disabled="!isDraft" @change="onPriceLevelChange">
-                  <el-option v-for="p in priceLevels" :key="p.priceLevelId" :label="p.priceLevelName" :value="p.priceLevelId" />
+                  <el-option v-for="p in visiblePriceLevels(priceLevels, form.priceLevelId)" :key="p.priceLevelId"
+                    :label="p.priceLevelName + (canPickLevel(p) ? '' : $tt('（已停用）'))"
+                    :disabled="!canPickLevel(p)" :value="p.priceLevelId" />
                 </el-select>
               </el-form-item>
               <el-form-item :label="$tf('整单折扣')">
@@ -595,6 +597,7 @@ import { useCommercialSwitches } from '@/composables/useCommercialSwitches'
 import { listAllCurrency } from '@/api/basedata/currency'
 import { listAllPaymentTerm } from '@/api/basedata/payment-term'
 import { listAllPriceLevel } from '@/api/basedata/price-level'
+import { canPickLevel, visiblePriceLevels, customerPriceChange, activePriceLevel } from '@/utils/priceLevelChoice'
 import { listAllUnit } from '@/api/basedata/unit'
 import { listAllWarehouse } from '@/api/basedata/warehouse'
 import { listAllDepartment } from '@/api/basedata/department'
@@ -1034,6 +1037,7 @@ const employees = ref([])
 const currencies = ref([])
 const paymentTerms = ref([])
 const priceLevels = ref([])
+let lastDefaultLevelId = null
 const units = ref([])
 const warehouses = ref([])
 const locations = ref([])
@@ -1172,9 +1176,11 @@ function onCustomerChange(id) {
       onCurrencyChange(c.currencyId)
     }
     if (c.defaultSalerId) form.salerId = c.defaultSalerId
-    if (c.defaultPriceLevelId) {
-      form.priceLevelId = c.defaultPriceLevelId
-      onPriceLevelChange(c.defaultPriceLevelId)
+    const levelChange = customerPriceChange(priceLevels.value, c.defaultPriceLevelId, form.priceLevelId, lastDefaultLevelId)
+    lastDefaultLevelId = levelChange.id
+    if (levelChange.apply) {
+      form.priceLevelId = levelChange.id
+      onPriceLevelChange(levelChange.id)
     }
     // 客户默认税率带入明细行（2026-11-08：数值化比较，兼容输入框回传的字符串税率）
     const custTaxRate = Number(c.taxRate)
@@ -1244,7 +1250,8 @@ function onPaymentTermChange(id) {
 }
 
 function onPriceLevelChange(id) {
-  const p = priceLevels.value.find(x => x.priceLevelId === id)
+  const p = activePriceLevel(priceLevels.value, id)
+  if (id != null && id !== '' && !p) return
   const rate = p && p.priceAdjustRate ? Number(p.priceAdjustRate) : 0
   form.items.forEach(row => {
     if (row.baseUnitPrice != null) {
