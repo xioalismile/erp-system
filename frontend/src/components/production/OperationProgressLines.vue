@@ -17,7 +17,7 @@
         :key="col.prop"
         :prop="col.prop"
         :label="$tf(col.label)"
-        :width="col.width"
+        :width="getColWidth(col.prop) || col.width"
         :min-width="colMinWidth(col)"
         :align="col.align || 'left'"
         :sortable="col.sortable ? 'custom' : false"
@@ -154,7 +154,7 @@ const emit = defineEmits(['open-panel', 'open-parent', 'sort-change'])
 // 本表拖的列宽与父页列设置的列显隐/顺序共用同一条记录、互不覆盖（宽度存在 columns[prop].width）
 const PAGE_KEY = 'ProductionProgressTracking'
 const tableRef = ref(null)
-const { onHeaderDragend, applySavedWidths } = useColWidth(PAGE_KEY)
+const { getColWidth, onHeaderDragend, applySavedWidths } = useColWidth(PAGE_KEY)
 
 const { num, clampPct, orderIdOf, orderNoOf, gotoOrder } = useOperationBoard()
 

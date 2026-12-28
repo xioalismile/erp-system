@@ -72,6 +72,7 @@
               :key="c.prop"
               :prop="c.prop"
               :label="$tf(c.label)"
+              :width="opColWidth.getColWidth(c.prop) || undefined"
               :align="c.num ? 'right' : 'left'"
             >
               <template #default>{{ c.value }}</template>
@@ -107,7 +108,7 @@
                 />
               </template>
             </el-table-column>
-            <el-table-column v-for="c in matShownCols" :key="c.prop" :prop="c.prop" :label="$tf(c.label)">
+            <el-table-column v-for="c in matShownCols" :key="c.prop" :prop="c.prop" :label="$tf(c.label)" :width="matColWidth.getColWidth(c.prop) || undefined">
               <template #default>{{ c.value }}</template>
             </el-table-column>
           </el-table>

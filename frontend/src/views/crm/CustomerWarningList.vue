@@ -27,7 +27,7 @@
       </div>
 
       <!-- 预警列表 -->
-      <el-table :data="tableData" v-loading="loading" border stripe :key="configVersion">
+      <el-table :data="tableData" v-loading="loading" border stripe :key="configVersion" @header-dragend="onHeaderDragend">
         <el-table-column type="index" :label="$tf('序号')" width="60" />
         <!-- 动态列渲染：列顺序由列设置拖拽配置驱动（sortedColumns），单元格按 col.type 分支渲染 -->
         <template v-for="col in visibleSortedColumns" :key="col.prop">
@@ -105,7 +105,7 @@ const allColumns = [
   { prop: 'warningType', label: '预警类型', width: 120, sortable: 'local', type: 'tag', tagType: (row) => warningTypeTag(row.warningType), tagText: (row) => row.warningType || '跟进预警' },
   { prop: 'contactPhone', label: '联系电话', width: 140, sortable: 'local' }
 ]
-const { columnSettingVisible, openColumnSetting, isColVisible, getColFixed, configVersion, sortedColumns } = useColumnSetting('crm-warning', allColumns)
+const { columnSettingVisible, openColumnSetting, isColVisible, getColFixed, configVersion, sortedColumns, onHeaderDragend } = useColumnSetting('crm-warning', allColumns)
 // 可见且按列设置拖拽顺序排列的列（v-for 渲染用，避免 v-for+v-if 反模式）
 const visibleSortedColumns = computed(() => sortedColumns.value.filter(col => isColVisible(col.prop)))
 

@@ -80,6 +80,7 @@
         show-summary
         :summary-method="summaryMethod"
         :max-height="tableMaxHeight"
+        @header-dragend="onHeaderDragend"
       >
         <el-table-column type="index" label="#" width="50" fixed="left" align="center" />
         <el-table-column
@@ -139,7 +140,7 @@ const columnDefs = [
 ]
 
 const columnPageKey = 'FinanceArSummary'
-const { visibleColumns, columnSettingVisible, openSetting: openColumnSetting } = useColumnConfig(columnPageKey, columnDefs)
+const { visibleColumns, columnSettingVisible, openSetting: openColumnSetting, onHeaderDragend } = useColumnConfig(columnPageKey, columnDefs)
 
 // ===== 筛选条件 =====
 const filters = reactive({

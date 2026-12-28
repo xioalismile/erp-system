@@ -71,7 +71,7 @@
 
     <!-- 调查列表 -->
     <el-card shadow="never" style="margin-top:12px;">
-      <el-table :data="surveys" v-loading="loading" border stripe :key="configVersion" @sort-change="onSortChange">
+      <el-table :data="surveys" v-loading="loading" border stripe :key="configVersion" @sort-change="onSortChange" @header-dragend="onHeaderDragend">
         <!-- 动态列渲染：列顺序由列设置拖拽配置驱动（sortedColumns），单元格按 col.type 分支渲染 -->
         <template v-for="col in visibleSortedColumns" :key="col.prop">
           <el-table-column
@@ -333,7 +333,7 @@ const allColumns = [
   { prop: 'status', label: '状态', width: 100, type: 'tag', tagType: (row) => statusType(row.status), tagText: (row) => row.status || '草稿' },
   { prop: 'analyzeResult', label: '分析结果', minWidth: 200, tooltip: true, sortable: true }
 ]
-const { columnSettingVisible, openColumnSetting, isColVisible, getColFixed, configVersion, sortedColumns } = useColumnSetting('crm-survey', allColumns)
+const { columnSettingVisible, openColumnSetting, isColVisible, getColFixed, configVersion, sortedColumns, onHeaderDragend } = useColumnSetting('crm-survey', allColumns)
 // 可见且按列设置拖拽顺序排列的列（v-for 渲染用，避免 v-for+v-if 反模式）
 const visibleSortedColumns = computed(() => sortedColumns.value.filter(col => isColVisible(col.prop)))
 

@@ -108,6 +108,8 @@ export function useColumnSetting(pageKey, columns, fieldPermKey) {
 
   // 按配置顺序排序后的列数组（用于动态渲染列）：业务列 + 自定义字段列
   // 兼容静态数组 / ref / computed 传入；无配置的列保持原索引（稳定排序）
+  // 列宽记忆（2026-12-28）：已保存的宽度合并回列定义 → 模板里的 :width="col.width" 直接生效，
+  // 表格因 :key=configVersion 重建或异步列清单到位后都不会回落默认宽度。
   const sortedColumns = computed(() => {
     void store.version
     const cols = mergedColumns.value
@@ -118,7 +120,10 @@ export function useColumnSetting(pageKey, columns, fieldPermKey) {
     return [...cols]
       .map((col, idx) => ({ col, order: pageCfg.columns[col.prop]?.order ?? idx + 10000 }))
       .sort((a, b) => a.order - b.order)
-      .map(x => x.col)
+      .map(({ col }) => {
+        const w = pageCfg.columns[col.prop]?.width
+        return (typeof w === 'number' && w > 0) ? { ...col, width: w } : col
+      })
   })
 
   // 列宽持久化（2026-09-22 新增）：实现下沉到 useColWidth，与 useColumnConfig 共用一份

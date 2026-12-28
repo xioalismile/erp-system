@@ -79,7 +79,7 @@
 
     <!-- 客户列表 -->
     <el-card shadow="never" style="margin-top:12px;">
-      <el-table :data="sortedCustomers" v-loading="loading" border stripe @sort-change="onSortChange" @selection-change="onSelectionChange" :key="configVersion">
+      <el-table :data="sortedCustomers" v-loading="loading" border stripe @sort-change="onSortChange" @selection-change="onSelectionChange" @header-dragend="onHeaderDragend" :key="configVersion">
         <el-table-column type="selection" width="50" />
         <el-table-column label="" width="50" align="center" fixed="left">
           <template #default="{ row }">
@@ -588,7 +588,7 @@ const allColumns = [
   { prop: 'isBlacklist', label: '黑名单', width: 80, align: 'center', type: 'tag', tagType: (row) => (row.isBlacklist === 1 ? 'danger' : 'success'), tagText: (row) => (row.isBlacklist === 1 ? '黑名单' : '正常') },
   { prop: 'remark', label: '备注', minWidth: 120, sortable: true, tooltip: true }
 ]
-const { columnSettingVisible, openColumnSetting, isColVisible, getColFixed, configVersion, sortedColumns } = useColumnSetting('crm-customer', allColumns)
+const { columnSettingVisible, openColumnSetting, isColVisible, getColFixed, configVersion, sortedColumns, onHeaderDragend } = useColumnSetting('crm-customer', allColumns)
 // 可见且按列设置拖拽顺序排列的列（v-for 渲染用，避免 v-for+v-if 反模式）
 const visibleSortedColumns = computed(() => sortedColumns.value.filter(col => isColVisible(col.prop)))
 

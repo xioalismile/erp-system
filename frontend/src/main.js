@@ -10,6 +10,7 @@ import router from './router'
 import './styles/index.scss'
 import { permissionDirective } from './directives/permission'
 import { useAppConfigStore } from './stores/appConfig'
+import { useColumnConfigStore } from './stores/columnConfig'
 import { t, tf, tt, dictT, lang, ensureLangPack } from './i18n'
 
 const app = createApp(App)
@@ -24,6 +25,8 @@ app.use(pinia)
 // 启动时第一时间加载公开的系统名称/logo/副标题配置（登录页也能显示）
 const appConfig = useAppConfigStore()
 appConfig.loadPublicConfig().catch(() => {})
+// 列设置跨页签/多窗口同步（同浏览器开了多个 ERP 页签时，避免旧页签把新保存的列顺序/列宽覆盖回旧值）
+useColumnConfigStore().initCrossTabSync()
 
 app.use(router)
 app.use(ElementPlus, { locale: zhCn })

@@ -47,7 +47,7 @@
 
     <!-- 公海客户列表 -->
     <el-card shadow="never" style="margin-top:12px;">
-      <el-table :data="tableData" v-loading="loading" border stripe @selection-change="onSelectionChange" @sort-change="onSortChange" :key="configVersion">
+      <el-table :data="tableData" v-loading="loading" border stripe @selection-change="onSelectionChange" @sort-change="onSortChange" @header-dragend="onHeaderDragend" :key="configVersion">
         <el-table-column type="selection" width="50" />
         <el-table-column type="index" :label="$tf('序号')" width="60" />
         <!-- 动态列渲染：列顺序由列设置拖拽配置驱动（sortedColumns），单元格按 col.type 分支渲染 -->
@@ -259,7 +259,7 @@ const allColumns = [
   { prop: 'lastFollowUpDate', label: '最后跟进日期', width: 130, sortable: true, type: 'format', format: (row) => formatDate(row.lastFollowUpDate), exportValue: (row) => formatDate(row.lastFollowUpDate) },
   { prop: 'ownerUserId', label: '原归属人', width: 100, sortable: true, type: 'format', format: (row) => (row.ownerUserId ? '用户#' + row.ownerUserId : '—'), exportValue: (row) => (row.ownerUserId ? '用户#' + row.ownerUserId : '—') }
 ]
-const { columnSettingVisible, openColumnSetting, isColVisible, getColFixed, configVersion, sortedColumns } = useColumnSetting('crm-pool', allColumns)
+const { columnSettingVisible, openColumnSetting, isColVisible, getColFixed, configVersion, sortedColumns, onHeaderDragend } = useColumnSetting('crm-pool', allColumns)
 // 可见且按列设置拖拽顺序排列的列（v-for 渲染用，避免 v-for+v-if 反模式）
 const visibleSortedColumns = computed(() => sortedColumns.value.filter(col => isColVisible(col.prop)))
 
