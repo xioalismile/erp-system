@@ -662,6 +662,10 @@ router.beforeEach((to, from, next) => {
         if (r.components && Object.keys(r.components).length > 0) {
           const p = (r.path || '').replace(/\/+$/, '') || '/'
           pageRoutePaths.add(p)
+          // 动态参数路由登记静态前缀（如 /sample/edit/:id → /sample/edit、/freesample/edit/:id? → /freesample/edit），
+          // 供编辑/新增页按菜单授权前缀放行
+          const staticBase = p.replace(/\/:[^/]+/g, '').replace(/\/+$/, '')
+          if (staticBase && staticBase !== p) pageRoutePaths.add(staticBase)
         }
       }
       const grantedPaths = new Set()
@@ -669,6 +673,11 @@ router.beforeEach((to, from, next) => {
         if (raw == null) continue
         const base = String(raw).split('?')[0].replace(/\/+$/, '') || '/'
         grantedPaths.add(base)
+      }
+      // 列表与编辑路由不同名的模块（打样 /sample/list → /sample/edit、免费样品 /freesample/list → /freesample/edit）：
+      // 菜单只登记列表路径，拥有该列表菜单即可进入同级的编辑/新增页
+      for (const p of Array.from(grantedPaths)) {
+        if (p.endsWith('/list')) grantedPaths.add(p.slice(0, -5) + '/edit')
       }
 
       const currentPath = (to.path || '/').replace(/\/+$/, '') || '/'

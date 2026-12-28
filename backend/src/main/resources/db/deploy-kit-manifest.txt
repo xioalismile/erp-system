@@ -696,7 +696,6 @@ field_permission_schema.sql
 -- 202：版本划分模块级同步（2026-12-03）：按 route_path 模块归属重刷 STANDARD/CRM/ULTIMATE/通用，
 --      并补齐版本管理员菜单授权；179 批记录中心菜单补 ULTIMATE。
 --      121 不执行；只用于多租户主库/模板/租户库。
-202_version_module_sync.sql
 
 -- 105：sys_i18n.text 英文长文案列宽（2026-12-12）：VARCHAR(500) → VARCHAR(4000)，幂等。
 --      先于 203 执行；203 随后按设计基线把该列统一放宽为 TEXT。
