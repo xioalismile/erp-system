@@ -286,7 +286,7 @@
               <el-tag size="small" effect="plain">{{ $dt(row.suggestedType) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="suggestedUnit" :label="$tf('单位')" width="80">
+          <el-table-column prop="suggestedUnit" :label="$tf('单位')" width="90">
             <template #default="{ row }">
               <span>{{ row.suggestedUnit || $tt('个') }}</span>
             </template>

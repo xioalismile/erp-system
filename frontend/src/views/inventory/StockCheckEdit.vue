@@ -514,7 +514,7 @@ const detailColumns = [
   { prop: 'materialCode', label: '商品编号', width: 130 },
   ...BILL_STOCK_COLUMNS,
   { prop: 'specification', label: '规格', width: 110, type: 'text' },
-  { prop: 'unit', label: '单位', width: 60, align: 'center', type: 'text' },
+  { prop: 'unit', label: '单位', width: 90, align: 'center', type: 'text' },
   { prop: 'stockId', label: '仓库', width: 120, editor: 'select', options: () => warehouses.value, placeholder: '仓库', clearable: false, change: onStockChange },
   { prop: 'binId', label: '货位', width: 120, editor: 'select', optionsFn: (row) => getLocationsByStock(row.stockId || form.warehouseId), placeholder: '货位' },
   { prop: 'batchNo', label: '批号', width: 120, editor: 'text' },

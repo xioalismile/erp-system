@@ -635,6 +635,12 @@ public class SchemaUpgradeEnsurer {
             // 补列全部走 BUSINESS_COLUMN_SPECS（唯一清单，见类顶部字段：主库 + 每个租户库共用同一份）。
 
             for (String[] spec : BUSINESS_COLUMN_SPECS) ensureColumnIfMissing(spec[0], spec[1], spec[2]);
+            // 全系统数量标准字段（2026-12-26）：按数量链路注册表补齐所有源明细表的 turned_/remaining_ 列
+            try {
+                com.erp.common.bill.quantity.BillQuantityEngine.ensureColumns(jdbcTemplate);
+            } catch (Exception e) {
+                log.warn("[SchemaUpgradeEnsurer] 数量标准字段补齐跳过: {}", e.getMessage());
+            }
             // 回库/发货成本精度收敛（2026-11-29）：已有 avg_cost 列若是旧结构自检建的 NUMERIC(18,2)，放宽到 NUMERIC(18,6)
             ensureAvgCostPrecision(jdbcTemplate);
             // 菜单版本多选标记（2026-12-18）：旧库 sys_menu.version 若仍是 VARCHAR(20)，放宽到 VARCHAR(50) 以容纳 STANDARD,CRM,ULTIMATE
@@ -644,6 +650,8 @@ public class SchemaUpgradeEnsurer {
             ensureMultiUnitSupportOn(jdbcTemplate);
             // 生产参数收敛（2026-11-09）：只保留「超过来源单数量」
             ensureProduceParamConvergence(jdbcTemplate);
+            // 发票录入口径种子（2026-12-28）：默认按发票金额（只校验金额），缺行补种、标题分组归位
+            ensureInvoiceEntryModeSetting(jdbcTemplate);
             // 物料采购批量政策（2026-11-25）：采购订单/领料单两个校验开关，默认关，缺则补、不动已改值
             ensurePurchaseBatchPolicyConfig(jdbcTemplate);
 
@@ -2044,6 +2052,34 @@ public class SchemaUpgradeEnsurer {
     }
 
     /**
+     * 【初始化·幂等】发票录入口径（2026-12-28）：缺行时以 amount（按发票金额，只校验金额）种入，
+     * 已存在只校正分组/名称/选项，不动当前取值（用户可在设置中心切回按数量单价）。
+     */
+    private void ensureInvoiceEntryModeSetting(JdbcTemplate target) {
+        try {
+            Integer exists = target.queryForObject(
+                    "SELECT COUNT(*) FROM sys_config WHERE config_key = 'sys.invoice.entry.mode'", Integer.class);
+            String options = "[{\"label\":\"按数量单价\",\"value\":\"qty_price\"},{\"label\":\"按发票金额\",\"value\":\"amount\"}]";
+            if (exists == null || exists == 0) {
+                target.update("INSERT INTO sys_config (config_key, config_value, config_name, config_group,"
+                                + " config_section, config_type, config_options, sort_order, remark, created_at, updated_at,"
+                                + " created_by, updated_by) VALUES (?,?,?,?,?,?,?,?,?,NOW(),NOW(),?,?)",
+                        "sys.invoice.entry.mode", "amount", "发票金额录入方式", "sys_param", "发票录入口径", "select",
+                        options, 90,
+                        "按发票金额=只校验金额，数量单价只读并由金额反算（默认，对齐金蝶）；按数量单价=金额由数量×单价计算并按数量校验",
+                        "system", "system");
+            } else {
+                target.update("UPDATE sys_config SET config_group = 'sys_param', config_section = '发票录入口径',"
+                                + " config_type = 'select', config_options = ?, config_name = '发票金额录入方式'"
+                                + " WHERE config_key = 'sys.invoice.entry.mode'",
+                        options);
+            }
+        } catch (Exception e) {
+            log.warn("[SchemaUpgradeEnsurer] 发票录入口径种子跳过: {}", e.getMessage());
+        }
+    }
+
+    /**
      * 【初始化·幂等】物料采购批量政策开关（2026-11-25）：采购订单、领料单两个整数倍校验开关。
      * 默认 false（关 = 旧行为），缺则补、存在则只校正名称与分组，不动用户已改的值。
      */
@@ -3138,6 +3174,11 @@ public class SchemaUpgradeEnsurer {
                 for (String[] spec : BUSINESS_COLUMN_SPECS) {
                     if (ensureColumnIfMissing(tenant, spec[0], spec[1], spec[2])) addedTotal++;
                 }
+                try {
+                    com.erp.common.bill.quantity.BillQuantityEngine.ensureColumns(tenant);
+                } catch (Exception e) {
+                    log.warn("[SchemaUpgradeEnsurer] 租户库数量标准字段补齐跳过 {}: {}", dbName, e.getMessage());
+                }
                 ensureAvgCostPrecision(tenant);
                 ensureMenuVersionWidth(tenant);
                 // 建表类（非补列）也要覆盖租户库：质检模块表在 2026-10-07 新增两张关联表，
@@ -3179,6 +3220,8 @@ public class SchemaUpgradeEnsurer {
                 ensureListDefaultViewSetting(tenant);
                 // 收款单销售提成种子（2026-10-16）：与主库同口径，逐租户库补齐
                 ensureReceiptCommissionSettings(tenant);
+                // 发票录入口径种子（2026-12-28）：与主库同口径，逐租户库补齐
+                ensureInvoiceEntryModeSetting(tenant);
                 // 应收单自动下推选项补全（2026-10-18）：与主库同口径，逐租户库补齐（只补选项，不改取值）
                 ensureArSourceSetting(tenant);
                 // 销售订单状态设置种子 + 明细「已开票金额」存量回填（2026-10-14）：与主库同口径，逐租户库补齐
@@ -3281,6 +3324,12 @@ public class SchemaUpgradeEnsurer {
                 ensureWorkOrderShareTable(tpl);
                 // 单据统一状态机接入（2026-11-09）：模板库是新建租户的克隆源，缺列会让新租户永久缺列
                 ensureBillStatusColumns(tpl, templateDb);
+                // 全系统数量标准字段（2026-12-26）：模板库同步补齐数量台账列
+                try {
+                    com.erp.common.bill.quantity.BillQuantityEngine.ensureColumns(tpl);
+                } catch (Exception e) {
+                    log.warn("[SchemaUpgradeEnsurer] 模板库数量标准字段补齐跳过: {}", e.getMessage());
+                }
             } finally {
                 if (conn != null) { try { conn.close(); } catch (Exception ignore) { } }
             }

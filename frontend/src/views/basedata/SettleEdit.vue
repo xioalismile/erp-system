@@ -10,6 +10,8 @@
     :show-change-record="true"
     change-record-bill-type="结算方式"
     change-record-bill-field="settleModeCode"
+    auto-doc-type="BD_SETTLE_MODE"
+    auto-doc-code-field="settleModeCode"
     page-key="settlement_mode"
   />
 </template>
@@ -36,7 +38,7 @@ const sections = [
     title: '排序与状态',
     subtitle: '排序和启用状态',
     fields: [
-      { prop: 'sortOrder', label: '排序', type: 'number', default: 0 },
+      { prop: 'sortOrder', label: '排序', type: 'number', integer: true, default: 0 },
       { prop: 'status', label: '状态', type: 'select', required: true, default: '启用', options: [
         { value: '启用', label: '启用' }, { value: '停用', label: '停用' }
       ] },
@@ -49,7 +51,7 @@ async function fetchData(id) {
   return await getSettle(id)
 }
 async function onSave(data, isEdit) {
-  if (isEdit) await updateSettle(data)
-  else await saveSettle(data)
+  if (isEdit) return updateSettle(data)
+  return saveSettle(data)
 }
 </script>

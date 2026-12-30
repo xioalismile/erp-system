@@ -18,6 +18,9 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.io.Serializable;
 import java.util.List;
+import java.util.Map;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 
 /**
  * 基础资料通用CRUD基类
@@ -248,7 +251,9 @@ public abstract class BaseCrudController<T, ID extends Serializable> {
                 return Result.error(409, dupErr);
             }
         }
-        getService().save(entity);
+        if (!getService().save(entity)) {
+            return Result.error(500, "资料未保存，请刷新后重试");
+        }
         // 返回落库后的实体（含自增 id）：BaseEdit 新增时要用它拿到新 id 继续保存自定义字段值
         return Result.success(entity);
     }
@@ -282,10 +287,27 @@ public abstract class BaseCrudController<T, ID extends Serializable> {
         return Result.success();
     }
 
+    /** 预检与执行共用。执行时先做权限检查，再锁定并复核，最后才清理从表。 */
+    protected String deletionBlockReason(ID id, boolean executing) {
+        return null;
+    }
+
+    /** 先过滤无权限项，再检查可访问档案；多表引用可由子类整批核对。 */
+    protected Map<ID, String> deletionBlockReasons(List<ID> ids, boolean executing) {
+        Map<ID, String> blocked = new LinkedHashMap<>();
+        for (ID id : ids.stream().sorted(java.util.Comparator.comparing(String::valueOf)).toList()) {
+            String reason = deletionBlockReason(id, executing);
+            if (reason != null) blocked.put(id, reason);
+        }
+        return blocked;
+    }
+
     @DeleteMapping("/{id}")
     @Transactional
     public Result<Void> delete(@PathVariable ID id) {
         if (dataScopeGuard != null) dataScopeGuard.assertAccessByRequest(currentRequest(), "DELETE", toLongId(id));
+        String blocked = deletionBlockReasons(List.of(id), true).get(id);
+        if (blocked != null) return Result.error(409, blocked);
         // 【2026-09-19 整单删除】先清明细/从表，再删主表（用户硬要求：不允许留孤儿明细）
         billCascadeDeleteService.deleteChildrenByEntity(getService().getEntityClass(), id);
         // 写操作存在性校验（安全审计）：删除不存在的记录返回 404，避免"成功假象"
@@ -303,9 +325,16 @@ public abstract class BaseCrudController<T, ID extends Serializable> {
         Result<Void> denied = checkWriteRole();
         if (denied != null) return denied;
         if (ids == null || ids.isEmpty()) return Result.success();
-        // 【2026-09-19 整单删除】批量删除前逐条清理明细/从表（用户硬要求：不允许留孤儿明细）
+        if (ids.stream().anyMatch(java.util.Objects::isNull)) return Result.error(400, "请选择有效记录");
+        ids = ids.stream().distinct().toList();
+        // 在清理任何从表之前完成整批权限及引用检查。
         for (ID id : ids) {
             if (dataScopeGuard != null) dataScopeGuard.assertAccessByRequest(currentRequest(), "DELETE", toLongId(id));
+        }
+        // 混合批次只要一项受保护，整批不写入。按固定顺序加锁以避免交叉等待。
+        Map<ID, String> blocked = deletionBlockReasons(ids, true);
+        if (!blocked.isEmpty()) return Result.error(409, blocked.values().iterator().next());
+        for (ID id : ids) {
             billCascadeDeleteService.deleteChildrenByEntity(getService().getEntityClass(), id);
         }
         // 一次 DELETE ... WHERE id IN (...)；回读实际影响行数，与请求条数不一致时如实报错（不静默）
@@ -333,16 +362,25 @@ public abstract class BaseCrudController<T, ID extends Serializable> {
         if (denied != null) return Result.error(denied.getCode(), denied.getMessage());
         BatchDeleteCheckDTO out = new BatchDeleteCheckDTO();
         if (ids == null || ids.isEmpty()) return Result.success(out);
-        for (ID id : ids) {
+        List<ID> accessible = new ArrayList<>();
+        for (ID id : ids.stream().distinct().toList()) {
             Long val = toLongId(id);
             if (val != null && getService().getById(id) != null) {
                 if (dataScopeGuard != null && !dataScopeGuard.canAccessByRequest(currentRequest(), "DELETE", val)) {
                     out.getBlocked().add(new BatchDeleteCheckDTO.Blocked(val, "无数据权限"));
                     continue;
                 }
-                out.getDeletable().add(val);
+                accessible.add(id);
             } else {
                 out.getBlocked().add(new BatchDeleteCheckDTO.Blocked(val, "记录不存在或已被删除"));
+            }
+        }
+        if (!accessible.isEmpty()) {
+            Map<ID, String> blocked = deletionBlockReasons(accessible, false);
+            for (ID id : accessible) {
+                String reason = blocked.get(id);
+                if (reason == null) out.getDeletable().add(toLongId(id));
+                else out.getBlocked().add(new BatchDeleteCheckDTO.Blocked(toLongId(id), reason));
             }
         }
         return Result.success(out);

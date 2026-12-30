@@ -59,6 +59,7 @@
         <template v-for="col in visibleSortedColumns" :key="col.prop">
           <el-table-column
             :prop="col.prop"
+            :formatter="col.formatter"
             :label="$tf(col.label)"
             :width="col.width"
             :min-width="col.minWidth"
@@ -249,6 +250,7 @@ import { listSalePreReceipt, writeOffSalePreReceipt, getSalePreReceiptDashboard,
 import BillListPage from '@/components/bill/BillListPage.vue'
 import BillHeaderActions from '@/components/bill/BillHeaderActions.vue'
 import AuditColumns from '@/components/AuditColumns.vue'
+import { personFormatter } from '@/utils/userDisplay'
 import { useColumnSetting } from '@/composables/useColumnSetting'
 import { downloadTemplate as downloadTemplateUtil, exportListAsSeen, importData } from '@/utils/exportUtil'
 // 筛选条件自定义（2026-10-14 全面推广）：条件定义共享工厂 + 明细报表 API（取明细模式专属条件元数据）
@@ -326,7 +328,7 @@ const columns = [
   { prop: 'usedAmount', label: '已核销', width: 110, align: 'right', sortable: true, type: 'used' },
   { prop: 'remainAmount', label: '未核销', width: 110, align: 'right', sortable: true, type: 'remain' },
   { prop: 'status', label: '状态', width: 130, type: 'status', exportValue: (row) => statusLabel(row.status) },
-  { prop: 'createBy', label: '创建人', width: 100, sortable: true },
+  { prop: 'createBy', label: '创建人', width: 100, sortable: true, formatter: personFormatter },
   { prop: 'createTime', label: '创建时间', width: 160, sortable: true, exportValue: (row) => row.createTime ? dayjs(row.createTime).format('YYYY-MM-DD HH:mm:ss') : '' }
 ]
 const { columnSettingVisible, isColVisible, getColFixed, configVersion, sortedColumns } = useColumnSetting('SalePreReceiptList', columns)

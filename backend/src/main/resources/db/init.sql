@@ -2722,9 +2722,9 @@ INSERT INTO settlement_mode (settle_mode_code, settle_mode_name, settle_type, so
 INSERT INTO price_level (price_level_code, price_level_name, price_adjust_rate, sort_order, status) VALUES
 ('PL01', '标准价格', 0.0000, 1, '启用'),
 ('PL02', '零售价', 10.0000, 2, '启用'),
-('PL03', '批发价', -5.0000, 3, '启用'),
-('PL04', 'VIP价', -15.0000, 4, '启用'),
-('PL05', '代理价', -20.0000, 5, '启用');
+('PL03', '批发价', 0.0000, 3, '启用'),
+('PL04', 'VIP价', 0.0000, 4, '启用'),
+('PL05', '代理价', 0.0000, 5, '启用');
 
 -- 部门
 INSERT INTO department (dept_code, dept_name, parent_dept_id, dept_type, status) VALUES

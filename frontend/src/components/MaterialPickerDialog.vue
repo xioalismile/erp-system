@@ -40,6 +40,7 @@
       border
       row-key="materialId"
       @selection-change="onSelectionChange"
+      @header-dragend="onHeaderDragend"
     >
       <el-table-column type="selection" width="50" fixed="left" />
       <!-- 动态列：物料全部字段 + 全部自定义字段；默认精简列，其余在「列设置」里勾出 -->
@@ -155,7 +156,7 @@ const cf = useCustomFieldSearch('material')
 
 // 弹窗列定义 = 物料全部字段 + 全部自定义字段（列设置 page-key 全局共享，配一次全单据生效）
 const pickerColumnsWithCustom = computed(() => materialPickerColumns(mcf.allFields.value))
-const { columnSettingVisible, openColumnSetting, isColVisible, getColFixed, configVersion, sortedColumns } = useColumnSetting('MaterialPicker', pickerColumnsWithCustom)
+const { columnSettingVisible, openColumnSetting, isColVisible, getColFixed, configVersion, sortedColumns, onHeaderDragend } = useColumnSetting('MaterialPicker', pickerColumnsWithCustom)
 const visibleColumns = computed(() => sortedColumns.value.filter(col => isColVisible(col.prop)))
 /** 表格实际展示的行：应用调用方传入的排除规则（如 BOM 子件排除「成品」） */
 const visibleRows = computed(() => (props.excludeFn ? rows.value.filter(r => !props.excludeFn(r)) : rows.value))

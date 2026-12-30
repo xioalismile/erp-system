@@ -323,7 +323,7 @@
                 <pre v-else class="confirm-summary">{{ step.content }}</pre>
                 <div v-if="!step.confirmStatus" class="confirm-buttons">
                   <el-button type="primary" size="small" v-permission="perm('dlgConfirm')" :loading="step.confirming" @click="confirmWriteTool(step)"> {{ $tt('✓ 确认执行') }} </el-button>
-                  <el-button size="small" v-permission="perm('dlgCancel')" @click="cancelWriteTool(step)">{{ $tt("取消") }}</el-button>
+                  <el-button size="small" v-permission="perm('dlgCancel')" :disabled="step.confirming" @click="cancelWriteTool(step)">{{ $tt("取消") }}</el-button>
                   <span class="confirm-hint" v-if="AI_UI_V2">{{ $tt("也可以直接回复「确认」") }}</span>
                 </div>
                 <el-alert v-if="step.confirmStatus === 'confirmed'" :title="$tt('已确认执行')" type="success" :closable="false" show-icon />
@@ -1185,8 +1185,7 @@ function onWakeupEvent(e) {
     voiceRound = false
     voiceConfirmPending = false       // 由下面的固定话术播报，避免 cancelWriteTool 再念一遍
     resetVoiceConfirmState()
-    cancelWriteTool(pendingStep)
-    playCue('cancelled')
+    cancelWriteTool(pendingStep).then(ok => { if (ok) playCue('cancelled') })
     return
   }
   if (isVoiceEndPhrase(d.text)) {
@@ -3227,7 +3226,7 @@ const sendQuick = (text) => {
 
 // ===================== 写操作两段式确认（token，无需手输验证码） =====================
 const confirmWriteTool = async (step) => {
-  if (!step.confirmToken || step.confirming) return
+  if (!step.confirmToken || step.confirming || step.confirmStatus) return
   step.confirming = true
   resetVoiceConfirmState()   // 已拍板：停掉"等口头确认"的窗口（必须连状态一起复位，见函数注释）
   try {
@@ -3361,16 +3360,27 @@ const undoTask = async (msg) => {
 }
 
 const cancelWriteTool = async (step) => {
-  resetVoiceConfirmState()   // 已取消：连"等口头确认"的状态一起复位，否则会反复追问"请说确认或取消"
-  try {
-    await api.post('/ai/chat/cancel-tool', { token: step.confirmToken })
-  } catch (e) { /* 取消失败不阻塞 UI，后端5分钟自动过期 */ }
-  step.confirmStatus = 'cancelled'
-  const wasVoiced = voiceConfirmPending   // 本轮由语音发起：取消也要说一声，不能静默结束
+  if (!step.confirmToken || step.confirming || step.confirmStatus) return false
+  step.confirming = true
+  resetVoiceConfirmState()
+  const wasVoiced = voiceConfirmPending
   voiceConfirmPending = false
+  try {
+    const data = await api.post('/ai/chat/cancel-tool', { token: step.confirmToken })
+    if (!data?.success) throw new Error(data?.message || tt('取消未确认，请核对执行结果'))
+    step.confirmStatus = 'cancelled'
+  } catch (error) {
+    step.confirmStatus = 'failed'
+    step.confirmMessage = error?.message || tt('取消未确认，请核对执行结果')
+    if (wasVoiced) speakRoundResult(false, step.confirmMessage)
+    return false
+  } finally {
+    step.confirming = false
+  }
   messages.value.push({ role: 'bot', text: '已取消该操作，未做任何数据变更' })
   await scrollToBottom()
   if (wasVoiced) speakRoundResult(true, tt('已取消该操作，未做任何数据变更'))
+  return true
 }
 
 const scrollToBottom = async () => {

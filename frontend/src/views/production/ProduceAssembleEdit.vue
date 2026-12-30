@@ -192,13 +192,13 @@
               <span class="section-bar"></span>{{ $tt('单据追溯') }} </div>
             <div class="section-fields">
               <el-form-item :label="$tf('创建人')">
-                <el-input v-model="form.creator_str" readonly class="field-input" />
+                <el-input :model-value="displayUserName(form.creator)" readonly class="field-input" />
               </el-form-item>
               <el-form-item :label="$tf('创建时间')">
                 <el-input v-model="form.ctime" readonly class="field-input" />
               </el-form-item>
               <el-form-item :label="$tf('修改人')">
-                <el-input v-model="form.modifier_str" readonly class="field-input" />
+                <el-input :model-value="displayUserName(form.modifier)" readonly class="field-input" />
               </el-form-item>
               <el-form-item :label="$tf('修改时间')">
                 <el-input v-model="form.utime" readonly class="field-input" />
@@ -441,6 +441,7 @@ import { confirmSubmit, submitSuccessMessage } from '@/utils/submit-confirm'
 import { triggerListRefresh } from '@/composables/useAutoRefresh'
 import { useCopyBill } from '@/composables/useCopyBill'
 import { tt } from '@/i18n'
+import { displayUserName } from '@/utils/userDisplay'
 import { useMaterialCustomFields } from '@/composables/useMaterialCustomFields'
 // 物料库选择弹窗（通用件）：内置自定义字段搜索、全字段/自定义字段列、列设置全局共享 MaterialPicker
 import MaterialPickerDialog from '@/components/MaterialPickerDialog.vue'
@@ -837,7 +838,7 @@ const productColumns = [
   { prop: 'product_id', label: '物料编码', width: 160 },
   { prop: 'product_name', label: '物料名称', minWidth: 140 },
   { prop: 'specification', label: '规格型号', width: 120 },
-  { prop: 'unit', label: '单位', width: 60, align: 'center' },
+  { prop: 'unit', label: '单位', width: 90, align: 'center' },
   { prop: 'quantity', label: '数量', width: 100, editor: 'number', precision: 4, change: (row) => calcRow(row) },
   { prop: 'basic_quantity', label: '主单位数量', width: 110 },
   { prop: 'price', label: '参考单价', width: 100, editor: 'number', precision: 4, change: (row) => calcRow(row) },
@@ -856,7 +857,7 @@ const bomColumns = [
   { prop: 'product_id', label: '物料编码', width: 160 },
   { prop: 'product_name', label: '物料名称', minWidth: 140 },
   { prop: 'specification', label: '规格型号', width: 120 },
-  { prop: 'unit', label: '单位', width: 60, align: 'center' },
+  { prop: 'unit', label: '单位', width: 90, align: 'center' },
   { prop: 'quantity', label: '数量', width: 100, editor: 'number', precision: 4, change: (row) => calcBomRow(row) },
   { prop: 'basic_quantity', label: '主单位数量', width: 110 },
   // 计税口径（2026-10-09）：BOM 原料明细补「单价 / 含税价 / 不含税价 / 金额」列（原页不展示金额）

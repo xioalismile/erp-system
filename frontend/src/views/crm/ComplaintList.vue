@@ -74,7 +74,7 @@
 
     <!-- 投诉列表 -->
     <el-card shadow="never" style="margin-top:12px;">
-      <el-table :data="records" v-loading="loading" border stripe :key="configVersion" @sort-change="onSortChange">
+      <el-table :data="records" v-loading="loading" border stripe :key="configVersion" @sort-change="onSortChange" @header-dragend="onHeaderDragend">
         <!-- 动态列渲染：列顺序由列设置拖拽配置驱动（sortedColumns），单元格按 col.type 分支渲染 -->
         <template v-for="col in visibleSortedColumns" :key="col.prop">
           <el-table-column
@@ -316,7 +316,7 @@ const allColumns = [
   { prop: 'satisfactionScore', label: '满意度', width: 90, sortable: true, type: 'format', format: (row) => row.satisfactionScore != null ? row.satisfactionScore + '分' : '-' },
   { prop: 'handleDate', label: '处理日期', width: 120, sortable: true }
 ]
-const { columnSettingVisible, openColumnSetting, isColVisible, getColFixed, configVersion, sortedColumns } = useColumnSetting('crm-complaint', allColumns)
+const { columnSettingVisible, openColumnSetting, isColVisible, getColFixed, configVersion, sortedColumns, onHeaderDragend } = useColumnSetting('crm-complaint', allColumns)
 // 可见且按列设置拖拽顺序排列的列（v-for 渲染用，避免 v-for+v-if 反模式）
 const visibleSortedColumns = computed(() => sortedColumns.value.filter(col => isColVisible(col.prop)))
 const { docCodeDisabled, docCodePlaceholder, autoFillDocCodeOnCreate } = useAutoDocCode('COMPLAINT')

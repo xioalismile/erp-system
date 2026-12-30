@@ -401,7 +401,7 @@ public class PurchaseInvoiceServiceImpl extends AbstractBillService<PurchaseInvo
 
     /**
      * 金额模式来源校验（对齐金蝶「发票只校验金额」）：
-     * 同一来源明细「本次开票金额合计 + 已生效发票已开金额」不得超过来源明细的价税合计。
+     * 同一来源明细「本次开票金额合计 + 其他未作废发票已占金额（含草稿/待审核/已生效）」不得超过来源明细的价税合计。
      * 来源：采购订单 → 订单明细；采购入库单 → 入库明细；红字（采购退货单）不校验金额。
      */
     private void validateSourceAmounts(PurchaseInvoice invoice, List<PurchaseInvoiceItem> items) {
@@ -453,12 +453,49 @@ public class PurchaseInvoiceServiceImpl extends AbstractBillService<PurchaseInvo
         }
     }
 
-    /** 某来源单某行的「已生效发票已开金额」合计（排除当前发票自身；红字发票金额为负自动抵扣） */
+    @Override
+    public Map<String, BigDecimal> getSourceRemainingAmounts(String sourceType, Long sourceId) {
+        Map<String, BigDecimal> result = new java.util.LinkedHashMap<>();
+        if (sourceType == null || sourceId == null) return result;
+        if ("采购订单".equals(sourceType)) {
+            PurchaseOrder order = purchaseOrderMapper.selectById(sourceId);
+            if (order == null) return result;
+            List<PurchaseOrderItem> rows = purchaseOrderItemMapper.selectList(
+                    new QueryWrapper<PurchaseOrderItem>().eq("order_id", sourceId));
+            for (PurchaseOrderItem row : rows) {
+                if (row == null || row.getLineNo() == null) continue;
+                BigDecimal sourceTotal = nvl(row.getNetAmount());
+                BigDecimal invoiced = sumInvoicedAmount(order.getOrderNo(), row.getLineNo(), null);
+                result.put(String.valueOf(row.getLineNo()), sourceTotal.subtract(invoiced).max(BigDecimal.ZERO));
+            }
+        } else if ("采购入库单".equals(sourceType)) {
+            PurchaseInbound inbound = purchaseInboundMapper.selectById(sourceId);
+            if (inbound == null) return result;
+            List<PurchaseInboundItem> rows = purchaseInboundItemMapper.selectList(
+                    new QueryWrapper<PurchaseInboundItem>().eq("receipt_id", sourceId));
+            for (PurchaseInboundItem row : rows) {
+                if (row == null || row.getLineNo() == null) continue;
+                BigDecimal sourceTotal = nvl(row.getNetAmount());
+                BigDecimal invoiced = sumInvoicedAmount(inbound.getReceiptNo(), row.getLineNo(), null);
+                result.put(String.valueOf(row.getLineNo()), sourceTotal.subtract(invoiced).max(BigDecimal.ZERO));
+            }
+        } else if ("采购退货单".equals(sourceType)) {
+            List<PurchaseReturnItem> rows = purchaseReturnItemMapper.selectList(
+                    new QueryWrapper<PurchaseReturnItem>().eq("return_id", sourceId));
+            for (PurchaseReturnItem row : rows) {
+                if (row == null || row.getLineNo() == null) continue;
+                result.put(String.valueOf(row.getLineNo()), nvl(row.getNetAmount()));
+            }
+        }
+        return result;
+    }
+
+    /** 某来源单某行的「被其他发票占用金额」合计（含草稿/待审核/已生效，已作废/已取消释放；排除当前发票自身） */
     private BigDecimal sumInvoicedAmount(String sourceBillNo, Integer sourceRowNo, Long excludeInvoiceId) {
         QueryWrapper<PurchaseInvoiceItem> qw = new QueryWrapper<>();
         qw.eq("source_bill_no", sourceBillNo);
         if (sourceRowNo != null) qw.eq("source_row_no", sourceRowNo);
-        qw.inSql("invoice_id", "select invoice_id from purchase_invoice where status = '已生效'");
+        qw.inSql("invoice_id", "select invoice_id from purchase_invoice where status is null or status not in ('已作废','作废','已取消')");
         if (excludeInvoiceId != null) qw.ne("invoice_id", excludeInvoiceId);
         BigDecimal sum = BigDecimal.ZERO;
         for (PurchaseInvoiceItem it : itemMapper.selectList(qw)) {
@@ -718,7 +755,12 @@ public class PurchaseInvoiceServiceImpl extends AbstractBillService<PurchaseInvo
                 throw new BusinessException("第" + lineNo + "行物料[" + matInfo + "]关联单位不存在(unitId=" + item.getUnitId() + ")，请重新选择单位");
             }
             BigDecimal qty = item.getQuantity() != null ? item.getQuantity() : BigDecimal.ZERO;
-            if (qty.compareTo(BigDecimal.ZERO) <= 0) {
+            if (sysParamValidator.isInvoiceAmountMode()) {
+                // 金额模式：数量允许为 0/空，只校验开票金额不为 0（与销售发票一致）
+                if (nvl(item.getNetAmount()).compareTo(BigDecimal.ZERO) == 0) {
+                    throw new BusinessException("第" + lineNo + "行物料[" + matInfo + "]开票金额不能为 0");
+                }
+            } else if (qty.compareTo(BigDecimal.ZERO) <= 0) {
                 throw new BusinessException("第" + lineNo + "行物料[" + matInfo + "]开票数量必须大于0");
             }
         }
@@ -768,17 +810,56 @@ public class PurchaseInvoiceServiceImpl extends AbstractBillService<PurchaseInvo
         applyInvoicedWriteback(invoice, true);
     }
 
-    /** 已开票数量回写（increase=true 增加，false 减少；金额模式不回写数量） */
+    /** 已开票数量回写（increase=true 增加，false 减少；金额模式不回写数量，改触发采购订单结案按已生效发票金额重算） */
     private void applyInvoicedWriteback(PurchaseInvoice invoice, boolean increase) {
-        if (sysParamValidator.isInvoiceAmountMode()) return;
         List<PurchaseInvoiceItem> items = itemMapper.selectList(
                 new QueryWrapper<PurchaseInvoiceItem>().eq("invoice_id", invoice.getInvoiceId()).orderByAsc("line_no"));
         if (items == null) return;
+        if (sysParamValidator.isInvoiceAmountMode()) {
+            // 金额模式：采购订单「已开票金额」由 PurchaseOrderService 按已生效采购发票事实计算，这里只触发结案重算
+            java.util.Set<Long> orderIds = new java.util.LinkedHashSet<>();
+            for (PurchaseInvoiceItem item : items) {
+                Long oid = resolveOrderIdForAmountRecalc(invoice, item);
+                if (oid != null) orderIds.add(oid);
+            }
+            for (Long oid : orderIds) {
+                try {
+                    purchaseOrderService.tryAutoClose(oid);
+                } catch (Exception e) {
+                    log.warn("采购发票{}后重算订单结案失败 orderId={}: {}", increase ? "生效" : "冲回", oid, e.getMessage());
+                }
+            }
+            return;
+        }
         for (PurchaseInvoiceItem item : items) {
             writebackOrderInvoicedQty(invoice, item, item.getQuantity(), increase);
         }
         log.info("采购发票{}影响: {} 已开票数量{}", increase ? "生效" : "冲回",
                 invoice.getInvoiceNo(), increase ? "增加" : "减少");
+    }
+
+    /** 金额模式下定位发票明细对应的采购订单ID（用于触发结案重算） */
+    private Long resolveOrderIdForAmountRecalc(PurchaseInvoice invoice, PurchaseInvoiceItem item) {
+        String st = invoice.getSourceType();
+        if ("采购退货单".equals(st)) {
+            Long[] ref = resolveRedInvoiceOrderRef(invoice, item);
+            return ref == null ? null : ref[0];
+        }
+        if (invoice.getSourceBillNo() == null || invoice.getSourceBillNo().isBlank()) return null;
+        if ("采购订单".equals(st)) {
+            PurchaseOrder order = purchaseOrderMapper.selectOne(new QueryWrapper<PurchaseOrder>()
+                    .eq("order_no", invoice.getSourceBillNo()).last("LIMIT 1"));
+            return order == null ? null : order.getOrderId();
+        }
+        if ("采购入库单".equals(st)) {
+            PurchaseInbound receipt = purchaseInboundMapper.selectOne(new QueryWrapper<PurchaseInbound>()
+                    .eq("receipt_no", invoice.getSourceBillNo()).last("LIMIT 1"));
+            if (receipt == null || receipt.getSourceBillNo() == null) return null;
+            PurchaseOrder order = purchaseOrderMapper.selectOne(new QueryWrapper<PurchaseOrder>()
+                    .eq("order_no", receipt.getSourceBillNo()).last("LIMIT 1"));
+            return order == null ? null : order.getOrderId();
+        }
+        return null;
     }
 
     /**
@@ -804,6 +885,8 @@ public class PurchaseInvoiceServiceImpl extends AbstractBillService<PurchaseInvo
                 .set("updated_at", LocalDateTime.now())
                 .set("updated_by", operator);
         update(uw);
+        // 金额口径：基类 onReverseApproved 钩子先于状态落库执行，事实统计需在状态已改为草稿后再重算一次采购订单结案
+        if (sysParamValidator.isInvoiceAmountMode()) applyInvoicedWriteback(invoice, false);
         log.info("采购发票重置草稿: {} 操作人: {}", invoice.getInvoiceNo(), operator);
     }
 

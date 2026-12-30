@@ -533,7 +533,7 @@ const detailColumns = [
   { prop: 'materialCode', label: '商品编号', width: 130 },
   ...BILL_STOCK_COLUMNS,
   { prop: 'specification', label: '规格', width: 110, type: 'text' },
-  { prop: 'unit', label: '单位', width: 60, align: 'center', type: 'text' },
+  { prop: 'unit', label: '单位', width: 90, align: 'center', type: 'text' },
   { prop: 'quantity', label: '数量', width: 90, editor: 'number', precision: 4 },
   { prop: 'unitPrice', label: '单价', width: 90, editor: 'number', precision: 4 },
   { prop: 'priceWithTax', label: '含税价', width: 95, align: 'right', type: 'amount4' },
@@ -547,7 +547,9 @@ const detailColumns = [
   { prop: 'avgCost', label: '成本', width: 85, align: 'right', type: 'amount4' },
   { prop: 'batchNo', label: '批次号', width: 120, editor: 'text' },
   { prop: 'sourceBillNo', label: '来源单号', minWidth: 160, type: 'sourceLink' },
-  { prop: 'sourceLineNo', label: '来源行号', width: 80, align: 'center', type: 'text' }
+  { prop: 'sourceLineNo', label: '来源行号', width: 80, align: 'center', type: 'text' },
+  { prop: 'turnedOrderQuantity', label: '已下单数量', width: 100, align: 'right', type: 'text' },
+  { prop: 'remainingOrderQuantity', label: '剩余可下单', width: 100, align: 'right', type: 'text' },
 ]
 // 汇总区（通用组件按此渲染，与销售/库存单据同一套口径）
 const summaryItems = computed(() => {

@@ -72,6 +72,7 @@
               :key="c.prop"
               :prop="c.prop"
               :label="$tf(c.label)"
+              :width="opColWidth.getColWidth(c.prop) || undefined"
               :align="c.num ? 'right' : 'left'"
             >
               <template #default>{{ c.value }}</template>
@@ -107,7 +108,7 @@
                 />
               </template>
             </el-table-column>
-            <el-table-column v-for="c in matShownCols" :key="c.prop" :prop="c.prop" :label="$tf(c.label)">
+            <el-table-column v-for="c in matShownCols" :key="c.prop" :prop="c.prop" :label="$tf(c.label)" :width="matColWidth.getColWidth(c.prop) || undefined">
               <template #default>{{ c.value }}</template>
             </el-table-column>
           </el-table>
@@ -578,7 +579,7 @@
         <el-table-column :label="$tf('下限/上限')" width="130" align="center">
           <template #default="{ row }">{{ row.lowerLimit ?? '' }} / {{ row.upperLimit ?? '' }}</template>
         </el-table-column>
-        <el-table-column prop="unit" :label="$tf('单位')" width="70" />
+        <el-table-column prop="unit" :label="$tf('单位')" width="90" />
         <el-table-column :label="$tf('必填')" width="70" align="center">
           <template #default="{ row }">{{ row.isRequired === 1 ? $tt('是') : $tt('否') }}</template>
         </el-table-column>

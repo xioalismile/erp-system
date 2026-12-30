@@ -568,7 +568,7 @@ const detailColumns = [
   { prop: 'materialCode', label: '商品编号', width: 130 },
   ...BILL_STOCK_COLUMNS,
   { prop: 'specification', label: '规格', width: 120 },
-  { prop: 'unit', label: '单位', width: 70, align: 'center' },
+  { prop: 'unit', label: '单位', width: 90, align: 'center' },
   { prop: 'quantity', label: '数量', width: 100, editor: 'number', precision: 4, change: (row) => calcRow(row) },
   { prop: 'qualifiedQuantity', label: '合格数量', width: 100, editor: 'number', precision: 4, change: () => calcSummary() },
   { prop: 'rejectedQuantity', label: '不合格数量', width: 100, editor: 'number', precision: 4, change: () => calcSummary() },

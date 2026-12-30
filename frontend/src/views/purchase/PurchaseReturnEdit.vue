@@ -344,7 +344,7 @@
           <div class="block-title">{{ $tt("单据信息") }}</div>
           <div class="sum-line">
             <span class="label">{{ $tt("审核人：") }}</span>
-            <span class="value">{{ form.approvedBy }}</span>
+            <span class="value">{{ displayUserName(form.approvedBy) }}</span>
           </div>
           <div class="sum-line">
             <span class="label">{{ $tt("审核日期：") }}</span>
@@ -352,7 +352,7 @@
           </div>
           <div class="sum-line">
             <span class="label">{{ $tt("制单人：") }}</span>
-            <span class="value">{{ form.createdBy || '—' }}</span>
+            <span class="value">{{ displayUserName(form.createdBy) || '—' }}</span>
           </div>
           <div class="sum-line">
             <span class="label">{{ $tt("制单日期：") }}</span>
@@ -520,6 +520,7 @@ import { isBillLinkRegistered } from '@/api/billLink'
 import { useBillActions } from '@/composables/useBillActions'
 import { useCopyBill } from '@/composables/useCopyBill'
 import { tt } from '@/i18n'
+import { displayUserName } from '@/utils/userDisplay'
 import { useMaterialCustomFields } from '@/composables/useMaterialCustomFields'
 import { usePagePerm } from '@/utils/pagePerm'
 
@@ -572,7 +573,7 @@ const detailColumns = [
   { prop: 'materialCode', label: '商品编号', width: 130 },
   ...BILL_STOCK_COLUMNS,
   { prop: 'model', label: '规格', width: 110, type: 'text' },
-  { prop: 'unit', label: '单位', width: 60, align: 'center', type: 'text' },
+  { prop: 'unit', label: '单位', width: 90, align: 'center', type: 'text' },
   { prop: 'quantity', label: '数量', width: 90, editor: 'number', precision: 4 },
   { prop: 'unitPrice', label: '单价', width: 90, editor: 'number', precision: 4 },
   { prop: 'priceWithTax', label: '含税价', width: 95, align: 'right', type: 'amount4' },
@@ -590,7 +591,9 @@ const detailColumns = [
   { prop: 'expiryDate', label: '有效期至', width: 130 },
   { prop: 'binId', label: '货位', width: 140 },
   { prop: 'remark', label: '行备注', width: 140 },
-  { prop: 'sourceBillNo', label: '来源单号', minWidth: 140, type: 'sourceLink' }
+  { prop: 'sourceBillNo', label: '来源单号', minWidth: 140, type: 'sourceLink' },
+  { prop: 'turnedInvoiceQuantity', label: '已开票数量', width: 100, align: 'right', type: 'text' },
+  { prop: 'remainingInvoiceQuantity', label: '剩余可开票', width: 100, align: 'right', type: 'text' },
 ]
 // 汇总区（通用组件 BillItemsTable 按此渲染；「合计数量」行由组件按 totalQty 渲染，金额口径与迁移前一致）
 const summaryItems = computed(() => {

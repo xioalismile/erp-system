@@ -79,7 +79,7 @@
 
     <!-- 客户列表 -->
     <el-card shadow="never" style="margin-top:12px;">
-      <el-table :data="sortedCustomers" v-loading="loading" border stripe @sort-change="onSortChange" @selection-change="onSelectionChange" :key="configVersion">
+      <el-table :data="sortedCustomers" v-loading="loading" border stripe @sort-change="onSortChange" @selection-change="onSelectionChange" @header-dragend="onHeaderDragend" :key="configVersion">
         <el-table-column type="selection" width="50" />
         <el-table-column label="" width="50" align="center" fixed="left">
           <template #default="{ row }">
@@ -354,7 +354,9 @@
           <el-col :span="8">
             <el-form-item :label="$tf('默认价格等级ID')">
               <el-select v-model="formData.defaultPriceLevelId" :placeholder="$tt('请选择价格等级')" filterable clearable style="width:100%">
-                <el-option v-for="opt in priceLevelOptions" :key="opt.value" :label="$tf(opt.label)" :value="opt.value" />
+                <el-option v-for="opt in visiblePriceLevels(priceLevelOptions, formData.defaultPriceLevelId)" :key="opt.priceLevelId"
+                  :label="$tf(opt.priceLevelName) + (canPickLevel(opt) ? '' : $tt('（已停用）'))"
+                  :disabled="!canPickLevel(opt)" :value="opt.priceLevelId" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -553,6 +555,7 @@ import { listAllEmployee } from '@/api/basedata/employee'
 import { listAllCurrency } from '@/api/basedata/currency'
 import { listAllPaymentTerm } from '@/api/basedata/payment-term'
 import { listAllPriceLevel } from '@/api/basedata/price-level'
+import { canPickLevel, visiblePriceLevels } from '@/utils/priceLevelChoice'
 import { parseUrls } from '@/api/common/upload'
 import ColumnSettingDrawer from '@/components/ColumnSettingDrawer.vue'
 import AuditColumns from '@/components/AuditColumns.vue'
@@ -588,7 +591,7 @@ const allColumns = [
   { prop: 'isBlacklist', label: '黑名单', width: 80, align: 'center', type: 'tag', tagType: (row) => (row.isBlacklist === 1 ? 'danger' : 'success'), tagText: (row) => (row.isBlacklist === 1 ? '黑名单' : '正常') },
   { prop: 'remark', label: '备注', minWidth: 120, sortable: true, tooltip: true }
 ]
-const { columnSettingVisible, openColumnSetting, isColVisible, getColFixed, configVersion, sortedColumns } = useColumnSetting('crm-customer', allColumns)
+const { columnSettingVisible, openColumnSetting, isColVisible, getColFixed, configVersion, sortedColumns, onHeaderDragend } = useColumnSetting('crm-customer', allColumns)
 // 可见且按列设置拖拽顺序排列的列（v-for 渲染用，避免 v-for+v-if 反模式）
 const visibleSortedColumns = computed(() => sortedColumns.value.filter(col => isColVisible(col.prop)))
 
@@ -849,7 +852,9 @@ const handleSave = async () => {
   saving.value = true
   try {
     if (isEdit.value) {
-      await updateCustomer(formData.customerId, formData)
+      await updateCustomer(formData.customerId, {
+        ...formData, defaultPriceLevelId: formData.defaultPriceLevelId ?? null
+      })
     } else {
       await saveCustomer(formData)
     }
@@ -1166,8 +1171,7 @@ async function loadDropdownOptions() {
   } catch (e) { console.warn('加载付款条件失败', e) }
   try {
     const plList = await listAllPriceLevel()
-    priceLevelOptions.value = (Array.isArray(plList) ? plList : (plList?.records || []))
-      .map(p => ({ value: p.priceLevelId, label: p.priceLevelName }))
+    priceLevelOptions.value = Array.isArray(plList) ? plList : (plList?.records || [])
   } catch (e) { console.warn('加载价格等级失败', e) }
 }
 

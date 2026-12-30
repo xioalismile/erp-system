@@ -71,12 +71,19 @@ public class TenantContextResolver {
         try {
             Long tenantId;
             try {
-                tenantId = jwtUtil.parseTenantId(header.substring(7));
+                String token = header.substring(7);
+                // 同机多实例：别的实例签发的令牌不建立租户上下文（Filter 据此回 401）
+                if (!jwtUtil.isInstanceTokenMatch(token)) {
+                    request.setAttribute(LOGIN_INVALID_ATTR, Boolean.TRUE);
+                    return false;
+                }
+                tenantId = jwtUtil.parseTenantId(token);
             } catch (io.jsonwebtoken.JwtException | IllegalArgumentException invalid) {
                 // 只标记凭据解析失败。有效登录尚未选公司、租户不可用仍走原有租户拦截。
                 request.setAttribute(LOGIN_INVALID_ATTR, Boolean.TRUE);
                 return false;
-            }            if (tenantId == null) {
+            }
+            if (tenantId == null) {
                 return false;
             }
             TenantContextHolder.setTenantId(tenantId);

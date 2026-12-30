@@ -25,6 +25,7 @@ import { useRoute } from 'vue-router'
 import { getMaterialCategory, saveMaterialCategory, updateMaterialCategory, listAllMaterialCategory } from '@/api/basedata/material-category'
 
 const route = useRoute()
+const initialParentId = route.query.parentId
 
 function buildCategoryTree(list, excludeId) {
   const map = {}
@@ -61,7 +62,7 @@ const optionLoaders = {
   parentId: async () => {
     const list = await listAllMaterialCategory()
     const arr = Array.isArray(list) ? list : (list?.records || [])
-    const editId = window.location.pathname.split('/').pop()
+    const editId = String(route.params.id || '')
     const excludeId = /^\d+$/.test(editId) ? Number(editId) : null
     return buildCategoryTree(arr, excludeId)
   }
@@ -83,8 +84,8 @@ const sections = [
     title: '层级与排序',
     subtitle: '分类的层级和排序',
     fields: [
-      { prop: 'categoryLevel', label: '分类层级', type: 'number', default: 1 },
-      { prop: 'sortOrder', label: '排序', type: 'number', default: 0 }
+      { prop: 'categoryLevel', label: '分类层级', type: 'number', default: 1, disabled: true },
+      { prop: 'sortOrder', label: '排序', type: 'number', integer: true, default: 0 }
     ]
   },
   {
@@ -99,54 +100,58 @@ const sections = [
   }
 ]
 
-function onSelectChange({ field, value, form }) {
-  if (field.prop === 'parentId') {
-    if (value) {
-      findLevel(value).then(parentLevel => {
-        form.categoryLevel = parentLevel + 1
-      })
-    } else {
-      form.categoryLevel = 1
+// 只作预览，保存由服务端按实际父链重算。过期的请求不能覆盖新选择。
+async function refreshLevel(form, parentId) {
+  if (!parentId) {
+    form.categoryLevel = 1
+    return
+  }
+  try {
+    const list = await listAllMaterialCategory()
+    if (String(form.parentId) !== String(parentId)) return
+    const byId = new Map((Array.isArray(list) ? list : list?.records || []).map(c => [String(c.categoryId), c]))
+    const seen = new Set()
+    let id = parentId
+    while (id && Number(id) !== 0) {
+      const key = String(id)
+      if (seen.has(key) || !byId.has(key)) {
+        form.categoryLevel = undefined
+        return
+      }
+      seen.add(key)
+      id = byId.get(key).parentId
     }
+    form.categoryLevel = seen.size + 1
+  } catch {
+    if (String(form.parentId) === String(parentId)) form.categoryLevel = undefined
   }
 }
 
-async function findLevel(categoryId) {
-  const list = await listAllMaterialCategory()
-  const arr = Array.isArray(list) ? list : (list?.records || [])
-  const map = {}
-  arr.forEach(c => { map[c.categoryId] = c })
-  let level = 0
-  let current = map[categoryId]
-  while (current) {
-    level++
-    current = current.parentId ? map[current.parentId] : null
+function onSelectChange({ field, value, form }) {
+  if (field.prop === 'parentId') {
+    // 清空用 0 明确表示回到根，避免 undefined 在序列化时丢失。
+    form.parentId = value || 0
+    return refreshLevel(form, form.parentId)
   }
-  return level
 }
 
 async function fetchData(id) {
   return await getMaterialCategory(id)
 }
 async function onSave(data, isEdit) {
-  if (isEdit) await updateMaterialCategory(data)
-  else await saveMaterialCategory(data)
+  if (isEdit) return updateMaterialCategory(data)
+  return saveMaterialCategory(data)
 }
 
 // 新建模式初始化：从列表页"新增子分类"跳转时，自动带入上级分类与层级
 async function onCreateInit(form, isEdit) {
   if (isEdit) return
-  const parentId = route.query.parentId
+  const parentId = initialParentId
   if (parentId) {
     const pid = Number(parentId)
     if (!Number.isNaN(pid)) {
       form.parentId = pid
-      try {
-        const parentLevel = await findLevel(pid)
-        form.categoryLevel = parentLevel + 1
-      } catch (e) {
-        // 忽略层级计算失败
-      }
+      await refreshLevel(form, pid)
     }
   }
 }

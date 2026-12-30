@@ -97,7 +97,7 @@
               :fixed="getColFixed(col.prop)"
             >
               <template v-if="col.type" #default="{ row }">
-                <template v-if="col.type === 'username'">{{ row.username || $tt('用户#') + row.user_id }}</template>
+                <template v-if="col.type === 'username'">{{ displayUserName(row.username) || displayUserById(row.user_id) || ($tt('用户#') + row.user_id) }}</template>
                 <template v-else-if="col.type === 'number'">{{ fmt(row[col.prop]) }}</template>
                 <template v-else-if="col.type === 'creditBalance'">
                   <span :class="['quota-val', row.creditOwner === 'USER' ? 'custom' : 'tenant']">{{ fmt(row.creditBalance) }}</span>
@@ -127,7 +127,7 @@
     <el-dialog v-model="dialogVisible" :title="$tf($tt('分配积分'))" width="480px" destroy-on-close>
       <el-form label-width="96px">
         <el-form-item :label="$tf('员工')">
-          <span class="dialog-user">{{ dialogRow.username || ($tt('用户#') + dialogRow.user_id) }}</span>
+          <span class="dialog-user">{{ displayUserName(dialogRow.username) || displayUserById(dialogRow.user_id) || ($tt('用户#') + dialogRow.user_id) }}</span>
         </el-form-item>
         <el-form-item :label="$tf('当前归属')">
           <el-tag :type="dialogRow.creditOwner === 'USER' ? 'primary' : 'warning'" size="small">
@@ -164,6 +164,7 @@ import ColumnSettingDrawer from '@/components/ColumnSettingDrawer.vue'
 import { useColumnSetting } from '@/composables/useColumnSetting'
 import { getTokenUsageStats, allocateUserCredit, reclaimUserCredit } from '@/api/ai/tokenUsage'
 import { tt } from '@/i18n'
+import { displayUserName, displayUserById } from '@/utils/userDisplay'
 
 const now = new Date()
 const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`

@@ -7,7 +7,16 @@ import com.erp.basedata.mapper.WarehouseMapper;
 import org.springframework.stereotype.Service;
 
 @Service
+@lombok.RequiredArgsConstructor
 public class WarehouseServiceImpl extends ServiceImpl<WarehouseMapper, Warehouse> implements WarehouseService {
+
+    // 两个建档入口共用同一取号及防重逻辑。
+    private final com.erp.inventory.service.WarehouseService inventoryWarehouseService;
+
+    @Override
+    public boolean save(Warehouse entity) {
+        return inventoryWarehouseService.save(entity);
+    }
 
     @Override
     public Warehouse getByCode(String stockCode) {

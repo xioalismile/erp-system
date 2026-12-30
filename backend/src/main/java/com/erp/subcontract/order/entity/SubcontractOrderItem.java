@@ -100,4 +100,18 @@ public class SubcontractOrderItem extends com.erp.common.bill.BillItemUnitFields
     /** 供料方式（2026-09-20 补列：消除"前端可选但不落库"） */
     @TableField("supply_type")
     private String supplyType;
+
+    /** 数量台账标准字段（全系统统一公式维护） */
+    @TableField("turned_pick_quantity")
+    private BigDecimal turnedPickQuantity;
+
+    @TableField("remaining_pick_quantity")
+    private BigDecimal remainingPickQuantity;
+
+    @TableField("turned_inbound_quantity")
+    private BigDecimal turnedInboundQuantity;
+
+    @TableField("remaining_inbound_quantity")
+    private BigDecimal remainingInboundQuantity;
+
 }

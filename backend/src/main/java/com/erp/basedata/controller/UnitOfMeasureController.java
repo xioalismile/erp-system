@@ -8,6 +8,8 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Set;
 
 import java.util.List;
+import java.util.Map;
+import com.erp.basedata.support.ArchiveReferences;
 
 /**
  * 计量单位 Controller
@@ -19,8 +21,16 @@ public class UnitOfMeasureController extends BaseCrudController<UnitOfMeasure, L
 
     private final UnitOfMeasureService unitOfMeasureService;
 
-    public UnitOfMeasureController(UnitOfMeasureService unitOfMeasureService) {
+    private final ArchiveReferences references;
+
+    public UnitOfMeasureController(UnitOfMeasureService unitOfMeasureService, ArchiveReferences references) {
         this.unitOfMeasureService = unitOfMeasureService;
+        this.references = references;
+    }
+
+    @Override
+    protected Map<Long, String> deletionBlockReasons(List<Long> ids, boolean executing) {
+        return references.blocked(ArchiveReferences.Kind.UNIT, ids, executing);
     }
 
     @Override

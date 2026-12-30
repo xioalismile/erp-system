@@ -1,6 +1,7 @@
 package com.erp.basedata.controller;
 
 import com.erp.basedata.entity.PriceLevel;
+import com.erp.basedata.mapper.PriceLevelMapper;
 import com.erp.basedata.service.PriceLevelService;
 import com.baomidou.mybatisplus.extension.service.IService;
 import org.springframework.web.bind.annotation.*;
@@ -18,8 +19,17 @@ public class PriceLevelController extends BaseCrudController<PriceLevel, Long> {
 
     private final PriceLevelService priceLevelService;
 
-    public PriceLevelController(PriceLevelService priceLevelService) {
+    private final PriceLevelMapper levels;
+
+    public PriceLevelController(PriceLevelService priceLevelService, PriceLevelMapper levels) {
         this.priceLevelService = priceLevelService;
+        this.levels = levels;
+    }
+
+    @Override
+    protected String deletionBlockReason(Long id, boolean executing) {
+        if (executing && levels.lockForDeletion(id) == null) return "价格等级不存在或已删除";
+        return levels.hasReferences(id) ? "价格等级已被客户或销售单据引用，不能删除，可改为停用" : null;
     }
 
     @Override

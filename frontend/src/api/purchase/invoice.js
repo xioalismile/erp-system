@@ -8,6 +8,10 @@ export function getPurchaseInvoiceDashboard() { return request.get(`${BASE}/dash
 
 export function listPurchaseInvoice(params) { return request.get(BASE, { params }) }
 export function getPurchaseInvoice(id) { return request.get(`${BASE}/${id}`) }
+// 发票选单/下推：来源单各行剩余可开金额（来源行号 → 剩余金额）
+export function getPurchaseInvoiceSourceRemaining(sourceType, sourceId) {
+  return request.get(`${BASE}/source-remaining`, { params: { sourceType, sourceId } })
+}
 export function savePurchaseInvoice(data) { return request.post(BASE, data) }
 export function updatePurchaseInvoice(id, data) { return request.put(`${BASE}/${id}`, data) }
 export function submitPurchaseInvoice(id) { return request.post(`${BASE}/${id}/submit`) }

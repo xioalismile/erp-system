@@ -9,6 +9,8 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Set;
 
 import java.util.List;
+import java.util.Map;
+import com.erp.basedata.support.ArchiveReferences;
 
 /**
  * 币种 Controller
@@ -20,8 +22,16 @@ public class CurrencyController extends BaseCrudController<Currency, Long> {
 
     private final CurrencyService currencyService;
 
-    public CurrencyController(CurrencyService currencyService) {
+    private final ArchiveReferences references;
+
+    public CurrencyController(CurrencyService currencyService, ArchiveReferences references) {
         this.currencyService = currencyService;
+        this.references = references;
+    }
+
+    @Override
+    protected Map<Long, String> deletionBlockReasons(List<Long> ids, boolean executing) {
+        return references.blocked(ArchiveReferences.Kind.CURRENCY, ids, executing);
     }
 
     @Override
@@ -59,23 +69,14 @@ public class CurrencyController extends BaseCrudController<Currency, Long> {
         );
     }
 
-    /**
-     * 币种下拉列表：**基础币种（人民币）永远排第一**（2026-09-19 修正）。
-     *
-     * <p>背景（用户实测反馈）：销售订单等 14+ 个编辑页新建时默认币种取的是 {@code currencies[0]}，
-     * 而基类的 {@code /list} 是按 {@code currency_code} 升序 → 排序结果其实是"按字母"。
-     * 本库 CNY 恰好排第一所以看着是对的，但客户库里只要有 AUD/CAD 之类的编码，
-     * 默认币种就会变成外币（用户预期："系统默认的币种就是人民币"）。</p>
-     *
-     * <p>现在统一改为：基础币种优先（{@code is_base_currency DESC}），其余按 id 升序。
-     * 一处后端改动，前端 14+ 个编辑页零改动即拿到正确默认值；下拉里人民币也在最上面。</p>
-     */
+    /** 保留历史单据所需的停用项，启用的本位币排最前，空标志不再抢占首位。 */
     @Override
     @GetMapping("/list")
     public Result<List<Currency>> list(@RequestParam(required = false) String status) {
         QueryWrapper<Currency> qw = new QueryWrapper<>();
         if (status != null && !status.isBlank()) qw.eq("status", status);
-        qw.orderByDesc("is_base_currency").orderByAsc("currency_id");
+        qw.last("ORDER BY CASE WHEN status IN ('启用','正常','active','enabled','1') THEN 0 ELSE 1 END, "
+                + "CASE WHEN is_base_currency = 1 THEN 0 ELSE 1 END, currency_id");
         return Result.success(currencyService.list(qw));
     }
 }

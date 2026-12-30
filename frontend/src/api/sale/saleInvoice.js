@@ -8,6 +8,10 @@ export function getSaleInvoiceDashboard() { return request.get(`${BASE}/dashboar
 
 export function listSaleInvoice(params) { return request.get(BASE, { params }) }
 export function getSaleInvoice(id) { return request.get(`${BASE}/${id}`) }
+// 发票选单/下推：来源单各行剩余可开金额（来源明细ID → 剩余金额）
+export function getSaleInvoiceSourceRemaining(sourceType, sourceId) {
+  return request.get(`${BASE}/source-remaining`, { params: { sourceType, sourceId } })
+}
 // 收款选单：按发票 ID 批量取明细行（一次请求替代逐单详情）
 export function getSaleInvoiceItemsBatch(ids) {
   const list = (ids || []).filter(id => id != null)

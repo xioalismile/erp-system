@@ -46,6 +46,7 @@
     <template v-for="col in visibleSortedColumns" :key="col.prop">
       <el-table-column
         :prop="col.prop"
+        :formatter="col.formatter"
         :label="$tf(col.label)"
         :width="col.width"
         :min-width="col.minWidth"
@@ -465,6 +466,7 @@ import { listAllWorkCenter, quickSaveWorkCenter } from '@/api/production/workCen
 import { exportListAsSeen } from '@/utils/exportUtil'
 import BillListPage from '@/components/bill/BillListPage.vue'
 import AuditColumns from '@/components/AuditColumns.vue'
+import { personFormatter } from '@/utils/userDisplay'
 import MaterialPickerDialog from '@/components/MaterialPickerDialog.vue'
 import { useColumnSetting } from '@/composables/useColumnSetting'
 import { Plus, Download, Link } from '@element-plus/icons-vue'
@@ -546,7 +548,7 @@ const columns = [
   { prop: 'materialId', exportProp: 'materialNames', label: '物料', width: 240, sortable: true, type: 'material' },
   { prop: 'totalWorkHours', label: '总工时', width: 120, align: 'right', sortable: true },
   { prop: 'status', label: '状态', width: 100, sortable: true, type: 'status' },
-  { prop: 'createdBy', label: '制单人', width: 100, sortable: true },
+  { prop: 'createdBy', label: '制单人', width: 100, sortable: true, formatter: personFormatter },
   { prop: 'createdAt', label: '制单时间', width: 160, sortable: true }
 ]
 const { columnSettingVisible, isColVisible, getColFixed, configVersion, sortedColumns } = useColumnSetting('RoutingList', columns)

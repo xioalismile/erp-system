@@ -42,7 +42,7 @@
           <el-tag :type="row.shareScope === '共享' ? 'warning' : 'info'" size="small">{{ row.shareScope }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="createdBy" :label="$tf('创建人')" width="100" show-overflow-tooltip />
+      <el-table-column prop="createdBy" :label="$tf('创建人')" width="100" show-overflow-tooltip :formatter="personFormatter" />
       <el-table-column prop="createdAt" :label="$tf('创建时间')" width="160" show-overflow-tooltip>
         <template #default="{ row }">{{ formatTime(row.createdAt) }}</template>
       </el-table-column>
@@ -69,6 +69,7 @@ import { ElMessage } from 'element-plus'
 import { useAutoRefresh, triggerListRefresh } from '@/composables/useAutoRefresh'
 import { Search, Plus } from '@element-plus/icons-vue'
 import { listDashboards } from '@/api/report/customDashboard'
+import { personFormatter } from '@/utils/userDisplay'
 
 const router = useRouter()
 

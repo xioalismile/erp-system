@@ -48,7 +48,7 @@ async function fetchData(id) {
   return await getCurrency(id)
 }
 async function onSave(data, isEdit) {
-  if (isEdit) await updateCurrency(data)
-  else await saveCurrency(data)
+  if (isEdit) return updateCurrency(data)
+  return saveCurrency(data)
 }
 </script>

@@ -271,6 +271,7 @@ async function onSave(data, isEdit) {
     }
   }
   if (data) syncFrom(data)
+  return data.employeeId
 }
 
 const resetPwdVisible = ref(false)

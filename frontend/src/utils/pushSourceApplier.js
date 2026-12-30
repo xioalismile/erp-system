@@ -12,11 +12,15 @@
 // 第 5 个参数 itemsField（可选，默认 'items'）：源单「明细数组」所在字段名
 //   生产工单详情返回的是 materials / products，没有 items，需要显式传入
 // ====================================================================
-import { getRelation } from '@/utils/pushRelations'
+import { getRelation, DOC_BACKEND_TYPE } from '@/utils/pushRelations'
+import { getQuantityFields } from '@/api/billLink'
 import { getGetApi } from '@/utils/pushApiRegistry'
 import { listEnabledDefinition, getFieldValues, batchGetFieldValues } from '@/api/system/customField'
 import { copyCustomFieldValues } from '@/composables/useCustomField'
 import { expandSubstitutePlans } from '@/utils/substitutePlanExpand'
+import { useSysConfig } from '@/composables/useSysConfig'
+import { getSaleInvoiceSourceRemaining } from '@/api/sale/saleInvoice'
+import { getPurchaseInvoiceSourceRemaining } from '@/api/purchase/invoice'
 
 // 2026-11-14：下推带自定义字段（表头＋明细）
 // 口径：源单与目标单都按设置中心的实体标识取字段定义与值，字段标识相同直接复制；
@@ -113,6 +117,42 @@ export async function applyPushSource(route, targetType, form, itemsSetter, item
 
   try {
     const fullDoc = await getApi(srcId)
+    // 全系统标准数量字段（后端统一公式，含草稿/待审核占用）：
+    // 下推带入数量一律取「剩余可下推数量」，不再读各链路 mapper 里写死的源单原数量
+    // 2026-12-28：开票默认金额口径（只校验金额、不管数量）——按金额开票时数量不参与剩余判断，
+    //            若仍按数量剩余过滤，部分金额开票（数量已带满）后再次下推会带入空明细
+    const { getConfig } = useSysConfig()
+    const invoiceAmountMode = String(getConfig('sys.invoice.entry.mode', 'amount')) !== 'qty_price'
+    const amountInvoiceTarget = invoiceAmountMode
+      && (targetType === 'SaleInvoice' || targetType === 'PurchaseInvoice')
+    let qf = null
+    let invoiceRemaining = null
+    if (amountInvoiceTarget) {
+      const sourceTypeName = {
+        SaleOrder: '销售订单', SaleDelivery: '销售出库单', SaleReturn: '销售退货单',
+        PurchaseOrder: '采购订单', PurchaseInbound: '采购入库单', PurchaseReturn: '采购退货单'
+      }[srcType]
+      if (sourceTypeName) {
+        try {
+          invoiceRemaining = targetType === 'SaleInvoice'
+            ? await getSaleInvoiceSourceRemaining(sourceTypeName, srcId)
+            : await getPurchaseInvoiceSourceRemaining(sourceTypeName, srcId)
+        } catch (e) {
+          invoiceRemaining = null
+        }
+      }
+    } else {
+      try { qf = await getQuantityFields(DOC_BACKEND_TYPE[srcType], srcId) } catch (e) { qf = null }
+    }
+    const qtyTargetCode = DOC_BACKEND_TYPE[targetType]
+    const remainingOf = (srcRow) => {
+      if (!qf || !qtyTargetCode || !qf.items) return null
+      const k = Object.keys(srcRow || {}).find(x => /ItemId$/.test(x))
+      const itemId = k && srcRow[k] != null ? srcRow[k] : (srcRow && srcRow.id != null ? srcRow.id : null)
+      const per = itemId != null ? qf.items[String(itemId)] : null
+      const cell = per ? per[qtyTargetCode] : null
+      return cell && cell.remainingQuantity != null ? Number(cell.remainingQuantity) : null
+    }
     const mappedForm = relation.fieldMapper(fullDoc)
     // 将映射后的表头字段合并到 form (不覆盖 null/undefined)
     Object.keys(mappedForm).forEach(k => {
@@ -138,14 +178,31 @@ export async function applyPushSource(route, targetType, form, itemsSetter, item
       const mapped = typeof relation.itemMapper === 'function'
         ? relation.itemMapper(it, fullDoc)
         : { ...it }
-      if (mapped && (mapped.remark == null || mapped.remark === '')) {
+      if (!mapped) return { src: it, mapped: null }
+      if (amountInvoiceTarget) {
+        const key = targetType === 'PurchaseInvoice'
+          ? (mapped.sourceLineNo != null ? String(mapped.sourceLineNo) : null)
+          : (mapped.sourceItemId != null ? String(mapped.sourceItemId) : null)
+        const remainAmt = key != null && invoiceRemaining ? invoiceRemaining[key] : null
+        if (remainAmt != null) {
+          if (Number(remainAmt) <= 0) return { src: it, mapped: null }
+          mapped._remainingInvoiceAmount = Number(remainAmt)
+        }
+      } else {
+        const remain = remainingOf(it)
+        if (remain != null) {
+          if (remain <= 0) return { src: it, mapped: null }
+          mapped.quantity = remain
+        }
+      }
+      if (mapped.remark == null || mapped.remark === '') {
         const srcRemark = it && it.remark != null && it.remark !== ''
           ? it.remark
           : ((it && it.rowRemark) || '')
         if (srcRemark) mapped.remark = srcRemark
       }
       return { src: it, mapped }
-    }).filter(p => p.mapped) // itemMapper 返回 null = 该行无可下推数量（如已全部开票），跳过不带入
+    }).filter(p => p.mapped) // mapped 为 null = 该行剩余可下推 ≤ 0（或已全部开票），跳过不带入
     // 替换发货（2026-11-27）：销售订单→销售出库时，按行上的替换发货指示展开成 原货品行 + 替代行；
     // 自定义字段仍按源订单行复制到每个拆分行。
     let itemPairs = mappedPairs

@@ -353,7 +353,7 @@
           <div class="block-title">{{ $tt("单据信息") }}</div>
           <div class="sum-line">
             <span class="label">{{ $tt("制单人：") }}</span>
-            <span class="value">{{ form.createdBy || '—' }}</span>
+            <span class="value">{{ displayUserName(form.createdBy) || '—' }}</span>
           </div>
           <div class="sum-line">
             <span class="label">{{ $tt("制单日期：") }}</span>
@@ -361,7 +361,7 @@
           </div>
           <div class="sum-line">
             <span class="label">{{ $tt("审核人：") }}</span>
-            <span class="value">{{ form.approvedBy }}</span>
+            <span class="value">{{ displayUserName(form.approvedBy) }}</span>
           </div>
           <div class="sum-line">
             <span class="label">{{ $tt("审核日期：") }}</span>
@@ -369,7 +369,7 @@
           </div>
           <div class="sum-line">
             <span class="label">{{ $tt("修改人：") }}</span>
-            <span class="value">{{ form.updatedBy || '—' }}</span>
+            <span class="value">{{ displayUserName(form.updatedBy) || '—' }}</span>
           </div>
           <div class="sum-line">
             <span class="label">{{ $tt("修改日期：") }}</span>
@@ -539,6 +539,7 @@ import { isBillLinkRegistered } from '@/api/billLink'
 import { useBillActions } from '@/composables/useBillActions'
 import { useCopyBill } from '@/composables/useCopyBill'
 import { tt } from '@/i18n'
+import { displayUserName } from '@/utils/userDisplay'
 import { useMaterialCustomFields } from '@/composables/useMaterialCustomFields'
 import { usePagePerm } from '@/utils/pagePerm'
 
@@ -595,7 +596,7 @@ const detailColumns = [
     optionsFn: () => warehouses.value, change: (row) => { row.binId = null } },
   ...BILL_STOCK_COLUMNS,
   { prop: 'model', label: '规格', width: 110, type: 'text' },
-  { prop: 'unit', label: '单位', width: 60, align: 'center', type: 'text' },
+  { prop: 'unit', label: '单位', width: 90, align: 'center', type: 'text' },
   { prop: 'quantity', label: '数量', width: 90, editor: 'number', precision: 4 },
   // 质检开启后展示（由入库质检回写，只读）
   { prop: 'qualifiedQuantity', label: '合格数量', width: 100, align: 'right', type: 'amount4', qcOnly: true },
@@ -615,7 +616,11 @@ const detailColumns = [
   { prop: 'binId', label: '货位', width: 140 },
   { prop: 'remark', label: '行备注', width: 140 },
   { prop: 'sourceBillNo', label: '来源单号', minWidth: 160, type: 'sourceLink' },
-  { prop: 'sourceRowNo', label: '来源行号', width: 80, align: 'center', type: 'text' }
+  { prop: 'sourceRowNo', label: '来源行号', width: 80, align: 'center', type: 'text' },
+  { prop: 'turnedReturnQuantity', label: '已退货数量', width: 100, align: 'right', type: 'text' },
+  { prop: 'remainingReturnQuantity', label: '剩余可退货', width: 100, align: 'right', type: 'text' },
+  { prop: 'turnedInvoiceQuantity', label: '已开票数量', width: 100, align: 'right', type: 'text' },
+  { prop: 'remainingInvoiceQuantity', label: '剩余可开票', width: 100, align: 'right', type: 'text' },
 ]
 // 批次字段联动：按物料批次管理显隐，规则控制自动生成与只读
 const { loadBatchSetting, applyBatchRule, batchVisible, batchDisabled, backfillLotControl } = useBatchField()

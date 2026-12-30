@@ -907,9 +907,11 @@
     <BatchLabelPrintDialog v-model="opBatchVisible" type="WORK_OPERATION" :ids="opCardBatchIds" />
       </el-tab-pane>
 
+      <!-- BATCH:ON:START -->
       <el-tab-pane v-if="form.orderId" :label="$tf('批生产记录')" name="batchrecord">
         <BatchRecordPanel v-if="topTab === 'batchrecord'" :work-order-id="form.orderId" />
       </el-tab-pane>
+      <!-- BATCH:ON:END -->
 
       <el-tab-pane v-if="billLinkRegistered" :label="$tf('来源单据')" name="source" :disabled="!form.orderId">
         <BillLinkPanel v-if="topTab === 'source'" bill-type="PRODUCTION_ORDER" :bill-id="form.orderId" mode="source" />
@@ -973,8 +975,10 @@ import OperationChildDialog from '@/components/production/OperationChildDialog.v
 import { listWorkOrderOperation, deleteWorkOrderOperation } from '@/api/production/workOrderOperation'
 import ApprovalFlowTimeline from '@/components/bill/ApprovalFlowTimeline.vue'
 import BillLinkPanel from '@/components/bill/BillLinkPanel.vue'
+/* BATCH:ON:START */
 // 化妆品批记录完整闭环（2026-11-06）：工单详情「批生产记录」页签
 import BatchRecordPanel from '@/components/production/BatchRecordPanel.vue'
+/* BATCH:ON:END */
 import BillItemsTable from '@/components/bill/BillItemsTable.vue'
 import UnitPickerCell from '@/components/bill/UnitPickerCell.vue'
 import MaterialPickerDialog from '@/components/MaterialPickerDialog.vue'
@@ -1098,8 +1102,10 @@ const productColumns = [
   { prop: 'routingId', label: '工艺路线', width: 220 },
   { prop: 'operationCount', label: '工序', width: 110, align: 'center' },
   { prop: 'quantity', label: '计划数量', width: 140, align: 'right' },
-  { prop: 'unitName', label: '单位', width: 80, align: 'center' },
-  { prop: 'sourceNo', label: '来源单号', minWidth: 140 }
+  { prop: 'unitName', label: '单位', width: 90, align: 'center' },
+  { prop: 'sourceNo', label: '来源单号', minWidth: 140 },
+  { prop: 'turnedReceiptQuantity', label: '已入库数量', width: 100, align: 'right', type: 'text' },
+  { prop: 'remainingReceiptQuantity', label: '剩余可入库', width: 100, align: 'right', type: 'text' },
 ]
 const materialColumns = [
   { prop: 'materialMainImage', label: '图片', width: 70, align: 'center' },
@@ -1118,7 +1124,9 @@ const materialColumns = [
   { prop: 'priceWithoutTax', label: '不含税价', width: 95, align: 'right', type: 'amount4' },
   { prop: 'totalCost', label: '金额', width: 100, align: 'right', type: 'amount2' },
   { prop: 'issuedQty', label: '已领料', width: 100, align: 'right' },
-  { prop: 'warehouseName', label: '仓库', width: 110 }
+  { prop: 'warehouseName', label: '仓库', width: 110 },
+  { prop: 'turnedPickQuantity', label: '已领料数量', width: 100, align: 'right', type: 'text' },
+  { prop: 'remainingPickQuantity', label: '剩余可领料', width: 100, align: 'right', type: 'text' },
 ]
 
 const route = useRoute()

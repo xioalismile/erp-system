@@ -135,7 +135,16 @@ public class WritePreviewService {
                 row.put("extra", nvl(info.extra));
                 row.put("check", nvl(info.check));
                 row.put("tone", info.tone);
-            } else if (tool.startsWith("create_") || tool.startsWith("update_")) {
+            } else if (tool.startsWith("update_")) {
+                String intent = intentOfCrudTool(tool);
+                EntityCrudConfig config = aiCrudAgentService.getEntityConfigForPreview(intent);
+                Object target = aiCrudAgentService.findEntityForPreview(intent, sp);
+                row.put("code", target == null || config == null ? "-" : nvl(val(safeRead(target, config.getCodeField()))));
+                row.put("name", target == null || config == null ? "-" : nvl(val(safeRead(target, config.getNameField()))));
+                row.put("extra", firstScalarSummary(sp));
+                row.put("check", target == null ? "未找到记录" : "执行时再次检查权限");
+                row.put("tone", target == null ? "danger" : "info");
+            } else if (tool.startsWith("create_")) {
                 Map<String, Object> data = dataOf(sp);
                 row.put("code", nvl(firstNonEmpty(str(data.get("materialCode")), str(data.get("customerCode")),
                         str(data.get("supplierCode")), str(data.get("categoryCode")), str(data.get("code")), "-")));
@@ -436,8 +445,9 @@ public class WritePreviewService {
             info.check = err;
             info.tone = "danger";
         } else {
-            info.check = "可删除";
-            info.tone = "success";
+            boolean checked = entity instanceof Material || entity instanceof Customer || entity instanceof Supplier;
+            info.check = checked ? "引用检查通过，执行时复核" : "待业务删除流程校验";
+            info.tone = checked ? "success" : "warning";
         }
         return info;
     }
@@ -500,7 +510,8 @@ public class WritePreviewService {
                 return referenceCheckService.checkSupplier(s.getSupplierId());
             }
         } catch (Exception e) {
-            log.debug("[AI确认预览] 引用校验失败: {}", e.getMessage());
+            log.warn("[AI确认预览] 引用校验暂时不可用");
+            return "引用检查未完成，请稍后重试";
         }
         return null;
     }
@@ -582,6 +593,7 @@ public class WritePreviewService {
         for (Map.Entry<String, Object> e : map.entrySet()) {
             if ("data".equals(e.getKey()) && e.getValue() instanceof Map<?, ?> dm) {
                 for (Map.Entry<?, ?> de : dm.entrySet()) {
+                    if (isSensitiveKey(String.valueOf(de.getKey()))) continue;
                     Object v = de.getValue();
                     if (v == null || v instanceof Map<?, ?> || v instanceof List<?>) continue;
                     String sv = String.valueOf(v);

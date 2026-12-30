@@ -47,7 +47,7 @@
     <div v-if="isEdit && hasAuditInfo" class="audit-info-bar">
       <div class="audit-item">
         <span class="audit-label">{{ $tt("创建人：") }}</span>
-        <span class="audit-value">{{ form.createdBy || '-' }}</span>
+        <span class="audit-value">{{ displayUserName(form.createdBy) || '-' }}</span>
       </div>
       <div class="audit-item">
         <span class="audit-label">{{ $tt("创建时间：") }}</span>
@@ -55,7 +55,7 @@
       </div>
       <div class="audit-item">
         <span class="audit-label">{{ $tt("修改人：") }}</span>
-        <span class="audit-value">{{ form.updatedBy || '-' }}</span>
+        <span class="audit-value">{{ displayUserName(form.updatedBy) || '-' }}</span>
       </div>
       <div class="audit-item">
         <span class="audit-label">{{ $tt("修改时间：") }}</span>
@@ -63,7 +63,7 @@
       </div>
       <div class="audit-item" v-if="form.approvedBy">
         <span class="audit-label">{{ $tt("审核人：") }}</span>
-        <span class="audit-value">{{ form.approvedBy }}</span>
+        <span class="audit-value">{{ displayUserName(form.approvedBy) }}</span>
       </div>
       <div class="audit-item" v-if="form.approvedAt">
         <span class="audit-label">{{ $tt("审核时间：") }}</span>
@@ -241,7 +241,7 @@
               <el-table-column prop="materialCode" :label="$tf('子件编码')" width="120" />
               <el-table-column prop="materialName" :label="$tf('子件名称')" min-width="120" />
               <el-table-column prop="specification" :label="$tf('规格')" width="100" />
-              <el-table-column prop="unitName" :label="$tf('单位')" width="70" />
+              <el-table-column prop="unitName" :label="$tf('单位')" width="90" />
               <el-table-column prop="quantity" :label="$tf('用量')" width="100" />
               <el-table-column prop="scrapRate" :label="$tf('损耗率(%)')" width="90" />
             </el-table>
@@ -352,7 +352,7 @@
             <el-table-column prop="materialCode" :label="$tf('物料编码')" width="140" />
             <el-table-column prop="materialName" :label="$tf('物料名称')" min-width="160" />
             <el-table-column prop="specification" :label="$tf('规格')" width="120" />
-            <el-table-column prop="unit" :label="$tf('单位')" width="80" />
+            <el-table-column prop="unit" :label="$tf('单位')" width="90" />
             <el-table-column :label="$tf('汇总数量')" width="120">
               <template #default="{ row }">
                 <span style="color:#409EFF;font-weight:600;">{{ row.totalQuantity }}</span>
@@ -450,6 +450,7 @@ import { useBillActions } from '@/composables/useBillActions'
 import { useCopyBill } from '@/composables/useCopyBill'
 import BillActions from '@/components/bill/BillActions.vue'
 import { tt } from '@/i18n'
+import { displayUserName } from '@/utils/userDisplay'
 import { useMaterialCustomFields, materialArchiveRowFields } from '@/composables/useMaterialCustomFields'
 // 物料下拉的输入过滤 + 背景提示文字（通用件）
 import { filterMaterials, buildMaterialPlaceholder } from '@/utils/materialFilter'
@@ -467,7 +468,7 @@ const detailColumns = [
   { prop: 'childBomCode', label: '子件BOM编号', width: 170, type: 'childBom' },
   { prop: 'modelNo', label: '型号', width: 110, editor: 'text' },
   { prop: 'specProperty', label: '规格属性', width: 100, editor: 'text' },
-  { prop: 'unitId', label: '单位', width: 80, editor: 'select', nameProp: 'unitName', options: () => units.value.map(u => ({ value: u.unitId, label: u.unitName })) },
+  { prop: 'unitId', label: '单位', width: 90, editor: 'select', nameProp: 'unitName', options: () => units.value.map(u => ({ value: u.unitId, label: u.unitName })) },
   { prop: 'quantity', label: '用量', width: 110, editor: 'number', precision: 4, min: 0 },
   { prop: 'qtyType', label: '用量类型', width: 100, editor: 'select', options: [{ value: '变动', label: '变动' }, { value: '固定', label: '固定' }] },
   { prop: 'scrapRate', label: '损耗率(%)', width: 100, editor: 'number', precision: 2, min: 0, max: 100 },

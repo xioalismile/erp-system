@@ -72,6 +72,7 @@
     <template v-for="col in visibleSortedColumns" :key="col.prop">
       <el-table-column
         :prop="col.prop"
+        :formatter="col.formatter"
         :label="$tf(col.label)"
         :width="col.width"
         :min-width="col.minWidth"
@@ -138,6 +139,7 @@ import BillListPage from '@/components/bill/BillListPage.vue'
 import { listAllMaterial } from '@/api/basedata/material'
 import ColumnSettingDrawer from '@/components/ColumnSettingDrawer.vue'
 import AuditColumns from '@/components/AuditColumns.vue'
+import { personFormatter } from '@/utils/userDisplay'
 import { useColumnSetting } from '@/composables/useColumnSetting'
 import { resolveBillRoute } from '@/utils/billRoute'
 import {
@@ -193,7 +195,7 @@ const staticColumns = [
   { prop: 'unitCost', label: '单位成本', width: 110, align: 'right', type: 'cost' },
   { prop: 'sourceBillType', label: '来源单据类型', minWidth: 140 },
   { prop: 'sourceBillNo', label: '来源单据号', minWidth: 160 },
-  { prop: 'createdBy', label: '操作人', width: 120 },
+  { prop: 'createdBy', label: '操作人', width: 120, formatter: personFormatter },
   { prop: 'remark', label: '备注', minWidth: 140 }
 ]
 // 自定义字段列定义（onMounted 后异步填充，空时退化为纯静态列）

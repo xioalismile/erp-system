@@ -68,6 +68,47 @@ public class BillPushStatusService {
         return new LinkedHashMap<>();
     }
 
+    /** 当前是否按发票金额口径（缺省/未设=金额口径，仅 qty_price 为旧数量口径） */
+    private boolean invoiceAmountMode() {
+        try {
+            List<String> vals = jdbcTemplate.queryForList(
+                    "select config_value from sys_config where config_key = 'sys.invoice.entry.mode'", String.class);
+            String v = vals.isEmpty() ? null : vals.get(0);
+            return v == null || !"qty_price".equalsIgnoreCase(v.trim());
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
+    /** 来源单据金额合计（明细 net_amount 之和；取不到按表头 amountCol） */
+    private BigDecimal sourceAmountOf(BillLinkRegistry.DocDef src, Long id) {
+        try {
+            if (src.itemTable != null && src.itemFkCol != null) {
+                BigDecimal v = jdbcTemplate.queryForObject(
+                        "select coalesce(sum(net_amount),0) from " + src.itemTable + " where " + src.itemFkCol + " = ?",
+                        BigDecimal.class, id);
+                if (v != null) return v;
+            }
+        } catch (Exception ignore) { /* 某些源明细表无 net_amount 时退回表头 */ }
+        try {
+            if (src.amountCol != null) {
+                BigDecimal v = jdbcTemplate.queryForObject(
+                        "select coalesce(" + src.amountCol + ",0) from " + src.table + " where " + src.pkCol + " = ?",
+                        BigDecimal.class, id);
+                if (v != null) return v;
+            }
+        } catch (Exception ignore) { /* 忽略 */ }
+        return BigDecimal.ZERO;
+    }
+
+    /** 金额型状态（开票，金额口径）：已生效开票金额 >= 来源金额 → FULL；有下游未覆盖 → PARTIAL */
+    private String invoiceAmountState(int billCount, BigDecimal effectiveAmount, BigDecimal sourceAmount) {
+        if (billCount == 0) return STATE_NONE;
+        if (sourceAmount != null && sourceAmount.signum() > 0
+                && effectiveAmount != null && effectiveAmount.compareTo(sourceAmount) >= 0) return STATE_FULL;
+        return STATE_PARTIAL;
+    }
+
     /**
      * 通用下推目标汇总（2026-10-31，覆盖所有登记了来源→去向的单据）：
      * 用 BillLinkRegistry 的 TargetDef SQL 取下游表头/明细，按“已生效 + 草稿/待审核”数量汇总；
@@ -109,6 +150,8 @@ public class BillPushStatusService {
             }
 
             if (sourceNo != null && !targets.isEmpty()) {
+                boolean amountMode = invoiceAmountMode();
+                BigDecimal sourceAmount = amountMode ? sourceAmountOf(src, id) : BigDecimal.ZERO;
                 for (BillLinkRegistry.TargetDef td : targets) {
                     try {
                         List<Map<String, Object>> heads = jdbcTemplate.queryForList(td.sql, sourceNo);
@@ -116,11 +159,21 @@ public class BillPushStatusService {
                         int pendingCount = 0;
                         BigDecimal effectiveQty = BigDecimal.ZERO;
                         BigDecimal draftQty = BigDecimal.ZERO;
+                        BigDecimal effectiveAmt = BigDecimal.ZERO;
+                        BigDecimal draftAmt = BigDecimal.ZERO;
+                        boolean invoiceAmountTarget = amountMode
+                                && ("SALE_INVOICE".equals(td.docType) || "PURCHASE_INVOICE".equals(td.docType));
                         for (Map<String, Object> head : heads) {
                             Object st = head.get("st");
                             if (BillStatusUtils.isVoided(st) || "已取消".equals(String.valueOf(st))) continue;
                             billCount++;
-                            if (!BillStatusUtils.isApprovedClass(st)) pendingCount++;
+                            boolean approved = BillStatusUtils.isApprovedClass(st);
+                            if (!approved) pendingCount++;
+                            if (invoiceAmountTarget) {
+                                BigDecimal amt = toDec(head.get("amt"));
+                                if (approved) effectiveAmt = effectiveAmt.add(amt);
+                                else draftAmt = draftAmt.add(amt);
+                            }
                             if (td.detailSql == null) continue;
                             Long hid = toLong(head.get("id"));
                             if (hid == null) continue;
@@ -155,6 +208,9 @@ public class BillPushStatusService {
                             state = STATE_NONE;
                         } else if (td.detailSql == null) {
                             state = STATE_FULL;
+                        } else if (invoiceAmountTarget) {
+                            // 金额口径：开票是否完成看已生效开票金额，不看数量（录入数量可能为 0 或与订单不同）
+                            state = invoiceAmountState(billCount, effectiveAmt, sourceAmount);
                         } else if (sourceQty.signum() > 0 && netQty.signum() > 0) {
                             state = netQty.compareTo(sourceQty) >= 0 ? STATE_FULL : STATE_PARTIAL;
                         } else {
@@ -167,6 +223,13 @@ public class BillPushStatusService {
                         st.put("effectiveQty", effectiveQty);
                         st.put("draftQty", draftQty);
                         st.put("sourceQty", sourceQty);
+                        if (invoiceAmountTarget) {
+                            st.put("effectiveAmount", effectiveAmt);
+                            st.put("draftAmount", draftAmt);
+                            st.put("sourceAmount", sourceAmount);
+                            st.put("remainingAmount", STATE_FULL.equals(state) ? BigDecimal.ZERO
+                                    : sourceAmount.subtract(effectiveAmt).max(BigDecimal.ZERO));
+                        }
                         st.put("remainingQty", STATE_FULL.equals(state)
                                 ? BigDecimal.ZERO
                                 : sourceQty.subtract(netQty).max(BigDecimal.ZERO));
@@ -207,6 +270,18 @@ public class BillPushStatusService {
                 "select order_id, coalesce(sum(quantity),0) as q from sale_order_item where order_id in ("
                         + ph + ") group by order_id", idArgs)) {
             orderQtyOf.put(((Number) r.get("order_id")).longValue(), toDec(r.get("q")));
+        }
+        boolean amountMode = invoiceAmountMode();
+        Map<Long, BigDecimal> orderNetOf = new LinkedHashMap<>();
+        Map<Long, BigDecimal> turnedInvoiceAmtOf = new LinkedHashMap<>();
+        if (amountMode) {
+            for (Map<String, Object> r : jdbcTemplate.queryForList(
+                    "select order_id, coalesce(sum(net_amount),0) as net, coalesce(sum(turned_invoice_amount),0) as inv"
+                            + " from sale_order_item where order_id in (" + ph + ") group by order_id", idArgs)) {
+                Long oid = ((Number) r.get("order_id")).longValue();
+                orderNetOf.put(oid, toDec(r.get("net")));
+                turnedInvoiceAmtOf.put(oid, toDec(r.get("inv")));
+            }
         }
 
         // 2) 发货情况：销售出库单（行级按明细来源主键勾稽；表头级兜底：明细没记来源主键但表头记了来源单号 → 只计张数）
@@ -303,7 +378,24 @@ public class BillPushStatusService {
                         .subtract(approvedReturnQtyOfOrder(id)).max(BigDecimal.ZERO);
             }
             m.put("delivery", qtyState(deliveryAgg, orderQtyOf.get(id)));
-            m.put("invoice", qtyState(invoice.map.get(id), orderQtyOf.get(id)));
+            if (amountMode) {
+                // 金额口径：开票完成看已生效开票金额（含红票冲减），不看数量；部分金额开票后仍可继续下推开票
+                Agg.PerOrder invAgg = invoice.map.get(id);
+                int invBillCount = invAgg == null ? 0 : invAgg.billCount;
+                BigDecimal orderNet = orderNetOf.getOrDefault(id, BigDecimal.ZERO);
+                BigDecimal turnedAmt = turnedInvoiceAmtOf.getOrDefault(id, BigDecimal.ZERO);
+                Map<String, Object> invState = new LinkedHashMap<>();
+                invState.put("state", invoiceAmountState(invBillCount, turnedAmt, orderNet));
+                invState.put("billCount", invBillCount);
+                invState.put("pendingCount", invAgg == null ? 0 : invAgg.pendingBills);
+                invState.put("effectiveAmount", turnedAmt);
+                invState.put("sourceAmount", orderNet);
+                invState.put("remainingAmount", invoiceAmountState(invBillCount, turnedAmt, orderNet).equals(STATE_FULL)
+                        ? BigDecimal.ZERO : orderNet.subtract(turnedAmt).max(BigDecimal.ZERO));
+                m.put("invoice", invState);
+            } else {
+                m.put("invoice", qtyState(invoice.map.get(id), orderQtyOf.get(id)));
+            }
             ProdAgg pa = prodOf.get(id);
             Map<String, Object> prod = new LinkedHashMap<>();
             if (pa == null || pa.billCount == 0) {

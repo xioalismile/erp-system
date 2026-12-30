@@ -40,6 +40,10 @@ public class BillCurrencyDefaultAspect {
     public Object fillBeforeInsert(ProceedingJoinPoint pjp) throws Throwable {
         Object[] args = pjp.getArgs();
         if (args.length > 0 && args[0] != null) {
+            // 币种档案自身的主键也叫 currencyId，不能被当成单据币种引用覆盖
+            if (args[0] instanceof Currency) {
+                return pjp.proceed();
+            }
             try {
                 fillCurrency(args[0]);
             } catch (Exception e) {

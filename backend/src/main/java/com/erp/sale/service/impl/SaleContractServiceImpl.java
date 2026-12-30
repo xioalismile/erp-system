@@ -68,6 +68,9 @@ import java.util.Set;
 
 public class SaleContractServiceImpl extends AbstractBillService<SaleContractMapper, SaleContract>
         implements SaleContractService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.basedata.mapper.PriceLevelMapper priceLevelMapper;
+
 
     static {
         // 列表页「表头字段过滤」白名单（2026-10-14 列表页筛选条件自定义 全面推广：销售合同）。
@@ -269,8 +272,12 @@ public class SaleContractServiceImpl extends AbstractBillService<SaleContractMap
     @Transactional
     public void saveContractWithItems(SaleContract contract, List<SaleContractItem> items) {
         boolean isNew = contract.getContractId() == null;
+        if (isNew && contract.getPriceLevelId() != null) priceLevelMapper.checkAssignment(contract.getPriceLevelId(), null);
         if (!isNew) {
             SaleContract existing = getById(contract.getContractId());
+            if (contract.getPriceLevelId() != null) {
+                priceLevelMapper.checkAssignment(contract.getPriceLevelId(), existing == null ? null : existing.getPriceLevelId());
+            }
             if (existing != null) {
                 BillStatusUtils.assertDirectModifiable("销售合同", existing.getContractNo(), existing.getStatus(), existing.getCloseStatus());
             }

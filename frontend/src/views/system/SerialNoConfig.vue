@@ -101,7 +101,7 @@
         <div>
           <h3 class="section-title">{{ keyword ? $tt('搜索结果') : currentDomainLabel + $tt(' · 编号规则') }}</h3>
           <p v-if="keyword" class="section-desc">{{ $tt('跨全部分组匹配「') }}{{ keyword }}」</p>
-          <p v-else-if="activeDomain === 'basic'" class="section-desc">{{ $tt("基础资料编号规则；物料未命中分类规则时，回退使用") }} <b>{{ $tt("物料档案（MAT）") }}</b> {{ $tt("兜底规则") }}</p>
+          <p v-else-if="activeDomain === 'basic'" class="section-desc">{{ $tt("基础资料编号规则；物料未命中分类规则时，回退使用") }} <b>{{ $tt("物料档案（MD_MATERIAL）") }}</b> {{ $tt("兜底规则") }}</p>
           <p v-else class="section-desc">{{ $tt("当前分组的单据编号规则，均支持实时预览与测试生成") }}</p>
         </div>
         <el-tooltip :content="$tt('列设置')" placement="top">
@@ -126,8 +126,7 @@
                 <el-link type="primary" :underline="false" class="code-text" @click="openEdit(row)">{{ row.docType }}</el-link>
               </template>
               <template v-else-if="col.type === 'docName'">
-                <span class="doc-name">{{ row.docName }}</span>
-                <el-tag v-if="row.docType === 'MD_MATERIAL'" size="small" type="warning" style="margin-left: 6px">{{ $tt("兜底") }}</el-tag>
+                <span class="doc-name">{{ ruleLabel(row) }}</span>
               </template>
               <span v-else-if="col.type === 'preview'" class="preview-no">
                 <span class="pv-prefix">{{ row.prefix }}</span>
@@ -161,7 +160,7 @@
       <el-form :model="form" :rules="formRules" ref="formRef" label-width="96px" class="edit-form">
         <div class="dlg-grid">
           <el-form-item :label="$tf('单据名称')">
-            <el-input v-model="form.docName" disabled />
+            <el-input :model-value="ruleLabel(form)" disabled />
           </el-form-item>
           <el-form-item :label="$tf('编号前缀')" prop="prefix">
             <el-input v-model="form.prefix" :placeholder="$tt('如：SO')" maxlength="20" />
@@ -258,7 +257,7 @@
     <el-dialog :title="$tf($tt('测试生成编号'))" v-model="testDialogVisible" width="480px">
       <el-form label-width="90px">
         <el-form-item :label="$tf('单据')">
-          <span>{{ testRow?.docName }}（<span class="code-text">{{ testRow?.docType }}</span>）</span>
+          <span>{{ ruleLabel(testRow) }}（<span class="code-text">{{ testRow?.docType }}</span>）</span>
         </el-form-item>
         <el-form-item :label="$tf('生成数量')">
           <el-input-number v-model="testCount" :min="1" :max="100" controls-position="right" />
@@ -297,6 +296,9 @@ import {
 import { listCodeRule, saveCodeRule } from '@/api/basedata/material-code-rule'
 import { listAllMaterialCategory } from '@/api/basedata/material-category'
 import { tt } from '@/i18n'
+import { serialRuleLabel } from '@/utils/serialRuleLabel'
+
+const ruleLabel = row => serialRuleLabel(row, tt)
 
 /* ═══ 业务域分组（纯前端展示逻辑，未识别类型落入"其他"） ═══ */
 const DOMAINS = [
@@ -385,7 +387,7 @@ const visibleRules = computed(() => {
   const kw = keyword.value.trim().toLowerCase()
   if (kw) {
     return tableData.value.filter(r =>
-      [r.docType, r.docName, r.prefix].some(v => String(v || '').toLowerCase().includes(kw))
+      [r.docType, r.docName, ruleLabel(r), r.prefix].some(v => String(v || '').toLowerCase().includes(kw))
     )
   }
   return tableData.value.filter(r => domainOf(r.docType) === activeDomain.value)
@@ -462,7 +464,7 @@ function switchDomain(key) {
 async function onEnabledChange(val, row) {
   try {
     await updateSerialNoConfig({ ...row, enabled: val })
-    ElMessage.success(`${val === 1 ? tt('已启用') : tt('已停用')}「${row.docName}${tt("」编号规则")}`)
+    ElMessage.success(`${val === 1 ? tt('已启用') : tt('已停用')}「${ruleLabel(row)}${tt("」编号规则")}`)
   } catch (e) {
     row.enabled = val === 1 ? 0 : 1
   }
@@ -471,7 +473,7 @@ async function onEnabledChange(val, row) {
 async function onAutoGenerateChange(val, row) {
   try {
     await updateSerialNoConfig({ ...row, autoGenerate: val })
-    ElMessage.success(`「${row.docName}${tt("」已切换为")}${val === 1 ? tt('自动生成') : tt('手动录入')}${tt("编号")}`)
+    ElMessage.success(`「${ruleLabel(row)}${tt("」已切换为")}${val === 1 ? tt('自动生成') : tt('手动录入')}${tt("编号")}`)
   } catch (e) {
     row.autoGenerate = val === 1 ? 0 : 1
   }

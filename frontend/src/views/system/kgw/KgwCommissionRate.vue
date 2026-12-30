@@ -47,7 +47,7 @@
               </div>
               <div class="cv-item">
                 <span class="cv-label">{{ $tt("创建人 / 时间") }}</span>
-                <span class="cv-value">{{ currentVersion.createdBy }} · {{ currentVersion.createdAt }}</span>
+                <span class="cv-value">{{ displayUserName(currentVersion.createdBy) }} · {{ currentVersion.createdAt }}</span>
               </div>
             </div>
           </template>
@@ -84,7 +84,7 @@
             </template>
           </el-table-column>
           <el-table-column prop="remark" :label="$tf('备注')" min-width="160" show-overflow-tooltip sortable="custom" />
-          <el-table-column prop="createdBy" :label="$tf('创建人')" width="100" sortable="custom" />
+          <el-table-column prop="createdBy" :label="$tf('创建人')" width="100" sortable="custom" :formatter="personFormatter" />
           <el-table-column prop="createdAt" :label="$tf('创建时间')" width="170" sortable="custom" />
         </el-table>
         <el-pagination
@@ -161,6 +161,7 @@ import {
 } from '@/api/system/commissionRate'
 import { useTableSort } from '@/composables/useTableSort'
 import { tt } from '@/i18n'
+import { displayUserName, personFormatter } from '@/utils/userDisplay'
 const { handleSortChange, getSortParams } = useTableSort()
 
 

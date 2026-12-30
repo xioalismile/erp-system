@@ -22,9 +22,6 @@ public class MaterialCategoryController extends BaseCrudController<MaterialCateg
     private final MaterialCategoryService materialCategoryService;
     private final DataScopeResolver dataScopeResolver;
 
-    @org.springframework.beans.factory.annotation.Autowired
-    private com.erp.masterdata.service.BaseDataDedupService baseDataDedupService;
-
     public MaterialCategoryController(MaterialCategoryService materialCategoryService,
                                       DataScopeResolver dataScopeResolver) {
         this.materialCategoryService = materialCategoryService;
@@ -68,29 +65,7 @@ public class MaterialCategoryController extends BaseCrudController<MaterialCateg
     @Override
     protected List<String> getSearchFields() { return List.of("category_code", "category_name"); }
 
-    /** 新增：同级（同一父分类下）编码唯一 + 名称查重（按设置中心范围） */
-    @Override
-    @PostMapping
-    public Result<MaterialCategory> save(@RequestBody MaterialCategory entity) {
-        if (baseDataDedupService != null) {
-            String dupErr = baseDataDedupService.validate(entity, null);
-            if (dupErr != null) return Result.error(409, dupErr);
-        }
-        materialCategoryService.save(entity);
-        return Result.success(entity);
-    }
-
-    /** 编辑：同级编码/名称查重（排除自身） */
-    @Override
-    @PutMapping
-    public Result<Void> update(@RequestBody MaterialCategory entity) {
-        if (baseDataDedupService != null) {
-            String dupErr = baseDataDedupService.validate(entity, entity.getCategoryId());
-            if (dupErr != null) return Result.error(409, dupErr);
-        }
-        materialCategoryService.updateById(entity);
-        return Result.success();
-    }
+    // 新增与编辑复用 BaseCrudController 的查重、数据范围和失败处理。
 
     /**
      * 返回全量物料分类列表，前端依据 parent_id 构建树

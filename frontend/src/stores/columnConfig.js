@@ -1,13 +1,20 @@
 // ====================================================================
-// 列设置 Store - 管理各页面表格列的显隐、顺序、固定方式
+// 列设置 Store - 管理各页面表格列的显隐、顺序、固定方式、列宽
 // 配置持久化到 localStorage，按 pageKey 维度存储
-// 结构: { [pageKey]: { columns: { [prop]: { visible, fixed, order } } } }
+// 结构: { [pageKey]: { columns: { [prop]: { visible, fixed, order, width } } } }
 // version: 全局版本号，每次 setPageConfig/batchUpdateOrder 等写入操作自增
 //          业务页面通过 isColumnVisible getter 读取 version 触发响应式依赖收集
 //          从而在保存配置后表格立即重新渲染
+//
+// 多页签/多窗口安全（2026-12-28）：
+//   以前每个页签都在内存里持有一份 config 快照，写盘时整份覆盖 localStorage。
+//   旧页签做任意一次 persist（拖列宽、保存别的页的列设置、切视图模式…）都会把
+//   别的页签刚保存的顺序/列宽覆盖回旧值 → 表现为「调好的列顺序/列宽自动恢复默认」。
+//   现在：① 每次写操作先读最新存储，只改目标 pageKey 再整份落盘；
+//        ② 监听 storage 事件，别的页签写入后本页签内存同步更新，不会再用旧快照回写。
 // ====================================================================
 import { defineStore } from 'pinia'
-import { scopedGetJSON, scopedSetJSON, scopedGet, scopedSet } from '@/utils/userScopedStorage'
+import { scopedGetJSON, scopedSetJSON, scopedGet, scopedSet, scopedKey } from '@/utils/userScopedStorage'
 
 // 存储基名；真实 key = `columnConfig::v1::u<用户>@t<公司>`（见 utils/userScopedStorage.js）
 const STORAGE_KEY = 'columnConfig'
@@ -15,6 +22,30 @@ const STORAGE_KEY = 'columnConfig'
 function loadFromStorage() {
   // 按「用户 + 公司」隔离读取：同一台电脑换用户 / 多租户切公司后，不得继承别人的列设置
   return scopedGetJSON(STORAGE_KEY, {})
+}
+
+function normalizeConfig(cfg) {
+  return (cfg && typeof cfg === 'object' && !Array.isArray(cfg)) ? cfg : {}
+}
+
+function parseStoredConfig(raw) {
+  if (!raw) return {}
+  try {
+    return normalizeConfig(JSON.parse(raw))
+  } catch (_) {
+    return {}
+  }
+}
+
+/** 跨页签同步只绑定一次（每个窗口一个监听器） */
+let crossTabBound = false
+function bindCrossTabSync(store) {
+  if (crossTabBound || typeof window === 'undefined') return
+  crossTabBound = true
+  window.addEventListener('storage', (e) => {
+    if (!e || e.key !== scopedKey(STORAGE_KEY)) return
+    store.applyExternalConfig(parseStoredConfig(e.newValue))
+  })
 }
 
 /**
@@ -30,8 +61,8 @@ function loadGlobalDefaultView() {
 
 export const useColumnConfigStore = defineStore('columnConfig', {
   state: () => ({
-    // { [pageKey]: { columns: { [prop]: { visible, fixed, order } } } }
-    config: loadFromStorage(),
+    // { [pageKey]: { columns: { [prop]: { visible, fixed, order, width } } } }
+    config: normalizeConfig(loadFromStorage()),
     // 全局版本号：每次配置变更自增，用于触发 getter 响应式更新
     version: 0,
     // 全站默认视图（2026-10-14 双视图二期）：设置中心 → 系统参数 → 基础设置「列表默认视图」。
@@ -40,7 +71,7 @@ export const useColumnConfigStore = defineStore('columnConfig', {
     globalDefaultView: loadGlobalDefaultView()
   }),
   getters: {
-    // 获取某页面的列配置对象 { [prop]: { visible, fixed, order } }
+    // 获取某页面的列配置对象 { [prop]: { visible, fixed, order, width } }
     // 未配置时返回空对象（调用方应使用默认值兜底）
     getPageConfig: (state) => (pageKey) => {
       // 访问 version 触发响应式依赖收集，保证保存后 getter 重新计算
@@ -81,6 +112,25 @@ export const useColumnConfigStore = defineStore('columnConfig', {
     _bumpVersion() {
       this.version++
     },
+    /** 绑定跨页签同步（main.js 启动时调用一次） */
+    initCrossTabSync() {
+      bindCrossTabSync(this)
+    },
+    /** 别的页签写入后由 storage 事件调用：同步内存并通知界面刷新 */
+    applyExternalConfig(cfg) {
+      this.config = normalizeConfig(cfg)
+      this._bumpVersion()
+    },
+    /** 写操作前先取存储里的最新整份配置，避免拿本页签旧快照覆盖别的页签的修改 */
+    _loadLatest() {
+      return normalizeConfig(loadFromStorage())
+    },
+    /** 写回内存并落盘（_loadLatest 之后调用） */
+    _commit(latest, bumpVersion = true) {
+      this.config = normalizeConfig(latest)
+      if (bumpVersion) this._bumpVersion()
+      this.persist()
+    },
     // 设置某页面完整的列配置
     // columnsCfg: { [prop]: { visible, fixed, order } }
     //
@@ -88,26 +138,27 @@ export const useColumnConfigStore = defineStore('columnConfig', {
     // 否则用户在列设置里点一次「保存」就会把辛苦拖好的列宽冲掉（2026-09-22 新增列宽持久化时特意处理）。
     setPageConfig(pageKey, columnsCfg) {
       if (!pageKey) return
-      const prev = this.config[pageKey]?.columns || {}
+      const latest = this._loadLatest()
+      const prev = latest[pageKey]?.columns || {}
       const merged = {}
       Object.keys(columnsCfg || {}).forEach(prop => {
         merged[prop] = { ...columnsCfg[prop] }
         if (prev[prop] && prev[prop].width !== undefined) merged[prop].width = prev[prop].width
       })
       // 视图模式（2026-10-12 列表页明细模式）：与列配置同存一条记录，保存列设置时不能把它冲掉
-      this.config[pageKey] = { columns: merged, viewMode: this.config[pageKey]?.viewMode }
-      this._bumpVersion()
-      this.persist()
+      latest[pageKey] = { columns: merged, viewMode: latest[pageKey]?.viewMode }
+      this._commit(latest)
     },
     // 视图模式（2026-10-12）：'summary' 汇总（默认，= 改版前列表） / 'detail' 明细（一行一条明细）
     // 与列设置同走「用户+公司」隔离存储；两种模式各存一套列配置（明细列存 pageKey::detail 下）
     setViewMode(pageKey, mode) {
       if (!pageKey) return
+      const latest = this._loadLatest()
       const normalized = mode === 'detail' ? 'detail' : 'summary'
-      if (!this.config[pageKey]) this.config[pageKey] = { columns: {} }
-      this.config[pageKey].viewMode = normalized
-      this._bumpVersion()
-      this.persist()
+      if (!latest[pageKey]) latest[pageKey] = { columns: {} }
+      if (!latest[pageKey].columns) latest[pageKey].columns = {}
+      latest[pageKey].viewMode = normalized
+      this._commit(latest)
     },
     // 全站默认视图（2026-10-14 双视图二期）：设置中心「列表默认视图」装载后写入。
     // 2026-10-18：同时按「公司」缓存到本地 —— 刷新后首屏直接使用该值（不必等接口），
@@ -125,75 +176,80 @@ export const useColumnConfigStore = defineStore('columnConfig', {
     //   各表格容器都把 configVersion 绑在 el-table 的 :key 上（列显隐/顺序变化时强制重建表格）。
     //   若列宽也自增版本号，用户每拖一下表头就会触发一次表格重建 → 刚拖好的宽度当场被抹回默认
     //   （2026-09-22 实测：拖完宽度不变，刷新后才生效）。列宽由 el-table 自身布局维护，
-    //   不需要 Vue 侧重渲染；下次打开页面时由 applySavedWidths() 统一套用即可。
+    //   不需要 Vue 侧重渲染；列定义里会合并已保存宽度（useColumnSetting/useColumnConfig），
+    //   重建后自动按记忆宽度渲染。
     setColumnWidth(pageKey, prop, width) {
       if (!pageKey || !prop) return
-      if (!this.config[pageKey]) this.config[pageKey] = { columns: {} }
-      if (!this.config[pageKey].columns[prop]) this.config[pageKey].columns[prop] = {}
-      if (width === null || width === undefined) delete this.config[pageKey].columns[prop].width
-      else this.config[pageKey].columns[prop].width = width
-      this.persist()
+      const latest = this._loadLatest()
+      if (!latest[pageKey]) latest[pageKey] = { columns: {} }
+      if (!latest[pageKey].columns) latest[pageKey].columns = {}
+      if (!latest[pageKey].columns[prop]) latest[pageKey].columns[prop] = {}
+      if (width === null || width === undefined) delete latest[pageKey].columns[prop].width
+      else latest[pageKey].columns[prop].width = width
+      this._commit(latest, false)
     },
     // 清除某页面全部列宽记忆（列设置里的「恢复默认列宽」）
     resetColumnWidths(pageKey) {
       if (!pageKey) return
-      const cols = this.config[pageKey]?.columns
+      const latest = this._loadLatest()
+      const cols = latest[pageKey]?.columns
       if (!cols) return
       Object.keys(cols).forEach(prop => { delete cols[prop].width })
-      this._bumpVersion()
-      this.persist()
+      this._commit(latest)
     },
     // 设置单列显隐
     setColumnVisible(pageKey, prop, visible) {
       if (!pageKey || !prop) return
-      if (!this.config[pageKey]) this.config[pageKey] = { columns: {} }
-      if (!this.config[pageKey].columns[prop]) this.config[pageKey].columns[prop] = {}
-      this.config[pageKey].columns[prop].visible = visible
-      this._bumpVersion()
-      this.persist()
+      const latest = this._loadLatest()
+      if (!latest[pageKey]) latest[pageKey] = { columns: {} }
+      if (!latest[pageKey].columns) latest[pageKey].columns = {}
+      if (!latest[pageKey].columns[prop]) latest[pageKey].columns[prop] = {}
+      latest[pageKey].columns[prop].visible = visible
+      this._commit(latest)
     },
     // 设置单列固定方式（false | 'left' | 'right'）
     setColumnFixed(pageKey, prop, fixed) {
       if (!pageKey || !prop) return
-      if (!this.config[pageKey]) this.config[pageKey] = { columns: {} }
-      if (!this.config[pageKey].columns[prop]) this.config[pageKey].columns[prop] = {}
-      this.config[pageKey].columns[prop].fixed = fixed
-      this._bumpVersion()
-      this.persist()
+      const latest = this._loadLatest()
+      if (!latest[pageKey]) latest[pageKey] = { columns: {} }
+      if (!latest[pageKey].columns) latest[pageKey].columns = {}
+      if (!latest[pageKey].columns[prop]) latest[pageKey].columns[prop] = {}
+      latest[pageKey].columns[prop].fixed = fixed
+      this._commit(latest)
     },
     // 设置单列顺序
     setColumnOrder(pageKey, prop, order) {
       if (!pageKey || !prop) return
-      if (!this.config[pageKey]) this.config[pageKey] = { columns: {} }
-      if (!this.config[pageKey].columns[prop]) this.config[pageKey].columns[prop] = {}
-      this.config[pageKey].columns[prop].order = order
-      this._bumpVersion()
-      this.persist()
+      const latest = this._loadLatest()
+      if (!latest[pageKey]) latest[pageKey] = { columns: {} }
+      if (!latest[pageKey].columns) latest[pageKey].columns = {}
+      if (!latest[pageKey].columns[prop]) latest[pageKey].columns[prop] = {}
+      latest[pageKey].columns[prop].order = order
+      this._commit(latest)
     },
     // 批量更新列顺序（拖拽完成后调用）
     // orderedProps: ['orderNo', 'orderDate', ...] 按新顺序排列的 prop 数组
     batchUpdateOrder(pageKey, orderedProps) {
       if (!pageKey || !Array.isArray(orderedProps)) return
-      if (!this.config[pageKey]) this.config[pageKey] = { columns: {} }
+      const latest = this._loadLatest()
+      if (!latest[pageKey]) latest[pageKey] = { columns: {} }
+      if (!latest[pageKey].columns) latest[pageKey].columns = {}
       orderedProps.forEach((prop, idx) => {
-        if (!this.config[pageKey].columns[prop]) this.config[pageKey].columns[prop] = {}
-        this.config[pageKey].columns[prop].order = idx
+        if (!latest[pageKey].columns[prop]) latest[pageKey].columns[prop] = {}
+        latest[pageKey].columns[prop].order = idx
       })
-      this._bumpVersion()
-      this.persist()
+      this._commit(latest)
     },
     // 重置某页面为默认配置
     resetPage(pageKey) {
       if (!pageKey) return
-      delete this.config[pageKey]
-      this._bumpVersion()
-      this.persist()
+      const latest = this._loadLatest()
+      delete latest[pageKey]
+      this._commit(latest)
     },
     // 重置全部配置
     resetAll() {
-      this.config = {}
-      this._bumpVersion()
-      this.persist()
+      this._commit({})
     },
     persist() {
       scopedSetJSON(STORAGE_KEY, this.config)
@@ -204,7 +260,7 @@ export const useColumnConfigStore = defineStore('columnConfig', {
      * 由 utils/sessionCacheReset.js 在登出/登录/切公司时统一调用。
      */
     reloadForScope() {
-      this.config = loadFromStorage()
+      this.config = normalizeConfig(loadFromStorage())
       // 全站默认视图按「公司」缓存：切公司后必须先回到新公司的缓存值，
       // 再等列表页从后端装载（否则会短暂沿用上一家公司/上一个默认值）
       this.globalDefaultView = loadGlobalDefaultView()

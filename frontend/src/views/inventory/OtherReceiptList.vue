@@ -56,6 +56,7 @@
     <template v-for="col in visibleSortedColumns" :key="col.prop">
       <el-table-column
         :prop="col.prop"
+        :formatter="col.formatter"
         :label="$tf(col.label)"
         :width="col.width"
         :min-width="col.minWidth"
@@ -208,6 +209,7 @@ import { Printer, ArrowLeft, Search, Plus, Link, EditPen, CircleCheck, Lock, Clo
 import PrintPreviewDialog from '@/components/PrintPreviewDialog.vue'
 import ColumnSettingDrawer from '@/components/ColumnSettingDrawer.vue'
 import AuditColumns from '@/components/AuditColumns.vue'
+import { personFormatter } from '@/utils/userDisplay'
 import { exportListAsSeen, downloadTemplate as downloadTemplateUtil, importData } from '@/utils/exportUtil'
 import { useColumnSetting } from '@/composables/useColumnSetting'
 import { useTableSort } from '@/composables/useTableSort'
@@ -282,7 +284,7 @@ const columns = [
   { prop: 'warehouseId', label: '仓库', width: 140, tooltip: true, type: 'warehouse' },
   { prop: 'totalAmount', label: '总金额', width: 120, align: 'right', sortable: true, type: 'amount2' },
   { prop: 'status', label: '状态', width: 100, align: 'center', type: 'status' },
-  { prop: 'createdBy', label: '制单人', width: 100, sortable: true },
+  { prop: 'createdBy', label: '制单人', width: 100, sortable: true, formatter: personFormatter },
   { prop: 'createdAt', label: '制单时间', width: 160, sortable: true }
 ]
 const { columnSettingVisible, openColumnSetting, isColVisible, getColFixed, configVersion, sortedColumns } = useColumnSetting('OtherReceiptList', columns)

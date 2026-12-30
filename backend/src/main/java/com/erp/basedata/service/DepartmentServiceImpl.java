@@ -34,6 +34,9 @@ public class DepartmentServiceImpl extends ServiceImpl<DepartmentMapper, Departm
 
     @Override
     public boolean save(Department entity) {
+        if (entity.getDeptName() == null || entity.getDeptName().isBlank()) {
+            throw new BusinessException("部门名称不能为空");
+        }
         if (entity.getDeptCode() == null || entity.getDeptCode().isBlank()) {
             // 设置中心已关闭自动生成时，要求手动输入编码，不再兜底自动生成
             if (!serialNoService.isAutoGenerate("BD_DEPARTMENT")) {
@@ -67,5 +70,13 @@ public class DepartmentServiceImpl extends ServiceImpl<DepartmentMapper, Departm
         } catch (Exception e) {
             return null;
         }
+    }
+
+    @Override
+    public boolean updateById(Department entity) {
+        if (entity.getDeptName() != null && entity.getDeptName().isBlank()) {
+            throw new BusinessException("部门名称不能为空");
+        }
+        return super.updateById(entity);
     }
 }

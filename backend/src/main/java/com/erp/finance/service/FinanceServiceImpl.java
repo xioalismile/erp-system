@@ -1535,6 +1535,9 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
         if (!"草稿".equals(st) && !"DRAFT".equals(st) && !"待确认".equals(st)) {
             throw new BusinessException("只有草稿状态可提交，当前状态: " + st);
         }
+        // 提交前严格校验（审批开启时也必须先过校验，不能把空金额/超额核销送进待审核）
+        loadReceiptDetails(receipt);
+        validateReceiptAmount(receipt);
         if (approvalGateHelper.needApproval("PAYMENT_RECEIPT")) {
             // 开启审批：落「待审核」并进审批引擎建待办（无可用审批流程时 startApproval 抛错 → 整事务回滚，单据留草稿）
             receipt.setStatus("待审核");
@@ -1709,44 +1712,60 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
         return new BigDecimal[]{cash, preOffset, demand};
     }
 
-    /** 收款金额校验：核销需求 ≤ 实收现金 + 预收款冲抵；收付款明细与核销明细不允许 0 金额行 */
+    /** 收款金额校验：明细金额非空非零、核销需求 ≤ 收款明细可用资金（超出报核销金额不对，少收走多收转预收） */
     private void validateReceiptAmount(PaymentReceipt receipt) {
         BigDecimal[] a = receiptAmounts(receipt);
-        // 提交/确认时不允许 0 金额行：收款明细（现金行、预收冲抵行）与核销明细都校验
         boolean hasValidReceipt = false;
         if (receipt.getItems() != null) {
             for (PaymentReceiptItem it : receipt.getItems()) {
-                if (money(it.getAmount()).signum() <= 0) {
+                if (it.getAmount() == null) {
+                    throw new BusinessException("收款明细金额不能为空");
+                }
+                if (it.getAmount().signum() <= 0) {
                     throw new BusinessException("收款明细存在金额为 0 的行，请填写金额或删除该行后再提交");
                 }
                 hasValidReceipt = true;
             }
         }
+        boolean hasNegativeWriteoff = false;
         if (receipt.getWriteOffItems() != null) {
             for (BillWriteoffDetail d : receipt.getWriteOffItems()) {
-                BigDecimal amt = money(d.getWriteoffAmount());
-                if (amt.signum() < 0) {
-                    throw new BusinessException("核销金额不能为负数，请通过原单冲回");
+                if (d.getWriteoffAmount() == null) {
+                    throw new BusinessException("预收款单".equals(d.getSourceType())
+                            ? "收款明细金额不能为空" : "核销明细金额不能为空");
                 }
-                if (amt.signum() == 0) {
-                    if ("预收款单".equals(d.getSourceType())) {
+                if (d.getWriteoffAmount().signum() < 0) {
+                    hasNegativeWriteoff = true;
+                }
+                if ("预收款单".equals(d.getSourceType())) {
+                    if (d.getWriteoffAmount().signum() == 0) {
                         throw new BusinessException("收款明细存在金额为 0 的行，请填写金额或删除该行后再提交");
                     }
-                    throw new BusinessException(String.format(
-                            "核销明细[%s]本次核销金额必须大于 0，请填写金额或删除该行后再提交", d.getSourceNo()));
+                    hasValidReceipt = true;
                 }
-                if ("预收款单".equals(d.getSourceType())) hasValidReceipt = true;
             }
+        }
+        if (hasNegativeWriteoff) {
+            throw new BusinessException("核销金额不能为负数，请通过原单冲回");
         }
         if (!hasValidReceipt) {
             throw new BusinessException("收款金额不能为 0，请填写收款明细后再提交");
         }
         if (a[1].compareTo(a[2]) > 0) throw new BusinessException("预收抵扣不能超过本次应核销金额");
         BigDecimal available = a[0].add(a[1]);
+        // 核销明细合计 > 收款明细合计：超额（如收款 100 手工填成 101），先于 0 行校验拦截
         if (a[2].compareTo(available) > 0) {
-            throw new BusinessException(String.format(
-                    "核销金额超过收款可用金额：可用(实收%.2f + 预收冲抵%.2f)=%.2f，需核销%.2f",
-                    a[0], a[1], available, a[2]));
+            throw new BusinessException("核销金额不对请检查");
+        }
+        // 核销需求 < 收款明细合计属于多收，提交放行，确认时由 createOveragePreReceipt 自动转预收款单
+        if (receipt.getWriteOffItems() != null) {
+            for (BillWriteoffDetail d : receipt.getWriteOffItems()) {
+                if ("预收款单".equals(d.getSourceType())) continue;
+                if (money(d.getWriteoffAmount()).signum() == 0) {
+                    throw new BusinessException(String.format(
+                            "核销明细[%s]本次核销金额必须大于 0，请填写金额或删除该行后再提交", d.getSourceNo()));
+                }
+            }
         }
     }
 
@@ -2772,6 +2791,9 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
         if (!"草稿".equals(st) && !"DRAFT".equals(st) && !"待确认".equals(st)) {
             throw new BusinessException("只有草稿状态可提交，当前状态: " + st);
         }
+        // 提交前严格校验（审批开启时也必须先过校验，不能把空金额/超额核销送进待审核）
+        loadVoucherDetails(voucher);
+        validateVoucherAmount(voucher);
         if (approvalGateHelper.needApproval("PAYMENT_VOUCHER")) {
             // 开启审批：落「待审核」并进审批引擎建待办（无可用审批流程时 startApproval 抛错 → 整事务回滚，单据留草稿）
             voucher.setStatus("待审核");
@@ -2939,43 +2961,59 @@ public class FinanceServiceImpl extends ServiceImpl<AccountsReceivableMapper, Ac
         return new BigDecimal[]{cash, preOffset, demand};
     }
 
-    /** 付款金额校验：核销需求 ≤ 实付现金 + 预付款冲抵；付款明细与核销明细不允许 0 金额行 */
+    /** 付款金额校验：明细金额非空非零、核销需求 ≤ 付款明细可用资金（超出报核销金额不对，少付走多付转预付） */
     private void validateVoucherAmount(PaymentVoucher voucher) {
         BigDecimal[] a = voucherAmounts(voucher);
-        // 提交/确认时不允许 0 金额行：付款明细（现金行、预付冲抵行）与应付单核销明细都校验
         boolean hasValidPay = false;
         if (voucher.getItems() != null) {
             for (PaymentVoucherItem it : voucher.getItems()) {
-                if (money(it.getAmount()).signum() <= 0) {
+                if (it.getAmount() == null) {
+                    throw new BusinessException("付款明细金额不能为空");
+                }
+                if (it.getAmount().signum() <= 0) {
                     throw new BusinessException("付款明细存在金额为 0 的行，请填写金额或删除该行后再提交");
                 }
                 hasValidPay = true;
             }
         }
+        boolean hasNegativeWriteoff = false;
         if (voucher.getWriteOffItems() != null) {
             for (BillWriteoffDetail d : voucher.getWriteOffItems()) {
-                BigDecimal amt = money(d.getWriteoffAmount());
-                if (amt.signum() < 0) {
-                    throw new BusinessException("核销金额不能为负数，请通过原单冲回");
+                if (d.getWriteoffAmount() == null) {
+                    throw new BusinessException("预付款单".equals(d.getSourceType())
+                            ? "付款明细金额不能为空" : "核销明细金额不能为空");
                 }
-                if (amt.signum() == 0) {
-                    if ("预付款单".equals(d.getSourceType())) {
+                if (d.getWriteoffAmount().signum() < 0) {
+                    hasNegativeWriteoff = true;
+                }
+                if ("预付款单".equals(d.getSourceType())) {
+                    if (d.getWriteoffAmount().signum() == 0) {
                         throw new BusinessException("付款明细存在金额为 0 的行，请填写金额或删除该行后再提交");
                     }
-                    throw new BusinessException(String.format(
-                            "核销明细[%s]本次付款金额必须大于 0，请填写金额或删除该行后再提交", d.getSourceNo()));
+                    hasValidPay = true;
                 }
-                if ("预付款单".equals(d.getSourceType())) hasValidPay = true;
             }
+        }
+        if (hasNegativeWriteoff) {
+            throw new BusinessException("核销金额不能为负数，请通过原单冲回");
         }
         if (!hasValidPay) {
             throw new BusinessException("付款金额不能为 0，请填写付款明细后再提交");
         }
         BigDecimal available = a[0].add(a[1]);
-        if (a[2].compareTo(available.add(new BigDecimal("0.01"))) > 0) {
-            throw new BusinessException(String.format(
-                    "核销金额超过付款可用金额：可用(实付%.2f + 预付冲抵%.2f)=%.2f，需核销%.2f",
-                    a[0], a[1], available, a[2]));
+        // 核销明细合计 > 付款明细合计：超额，先于 0 行校验拦截
+        if (a[2].compareTo(available) > 0) {
+            throw new BusinessException("核销金额不对请检查");
+        }
+        // 核销需求 < 付款明细合计属于多付，确认时由 createOveragePrePayment 自动转预付款单
+        if (voucher.getWriteOffItems() != null) {
+            for (BillWriteoffDetail d : voucher.getWriteOffItems()) {
+                if ("预付款单".equals(d.getSourceType())) continue;
+                if (money(d.getWriteoffAmount()).signum() == 0) {
+                    throw new BusinessException(String.format(
+                            "核销明细[%s]本次付款金额必须大于 0，请填写金额或删除该行后再提交", d.getSourceNo()));
+                }
+            }
         }
     }
 

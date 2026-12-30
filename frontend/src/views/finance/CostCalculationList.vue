@@ -79,6 +79,7 @@
         max-height="600"
         v-loading="reportLoading"
         :key="configVersion"
+        @header-dragend="onHeaderDragend"
       >
         <el-table-column type="index" label="#" width="50" />
         <!-- 动态列渲染：列顺序由列设置拖拽配置驱动（sortedColumns），单元格按 col.type 分支渲染 -->
@@ -186,7 +187,7 @@ const columns = [
   { prop: 'materialCode', label: '物料编码', width: 120, fixed: true, type: 'code' },
   { prop: 'materialName', label: '物料名称', minWidth: 140, fixed: true, type: 'customer' },
   { prop: 'specification', label: '规格型号', width: 120 },
-  { prop: 'unit', label: '单位', width: 70, align: 'center' },
+  { prop: 'unit', label: '单位', width: 90, align: 'center' },
   { prop: 'beginQuantity', label: '期初数量', width: 100, align: 'right', type: 'num4' },
   { prop: 'beginAmount', label: '期初金额', width: 120, align: 'right', type: 'num2' },
   { prop: 'inQuantity', label: '本期入库数量', width: 100, align: 'right', type: 'num4' },
@@ -200,7 +201,7 @@ const columns = [
   { prop: 'manufacturingOverhead', label: '制造费用', width: 110, align: 'right', type: 'costOverhead' },
   { prop: 'unitCost', label: '单位成本', width: 120, align: 'right', type: 'unitCost' }
 ]
-const { columnSettingVisible, openColumnSetting, isColVisible, getColFixed, configVersion, sortedColumns } = useColumnSetting('CostCalculationList', columns)
+const { columnSettingVisible, openColumnSetting, isColVisible, getColFixed, configVersion, sortedColumns, onHeaderDragend } = useColumnSetting('CostCalculationList', columns)
 // 可见且按列设置拖拽顺序排列的列（v-for 渲染用，避免 v-for+v-if 反模式）
 const visibleSortedColumns = computed(() => sortedColumns.value.filter(col => isColVisible(col.prop)))
 

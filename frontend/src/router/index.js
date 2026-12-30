@@ -255,9 +255,11 @@ const routes = [
       // 第 16 期：车间进度跟踪从排程看板拆出为独立页；route_path 与 sys_menu / menuConfig.js 严格一致
       { path: 'production/progress-tracking', name: 'ProductionProgressTracking', component: () => import('../views/production/ProductionProgressTracking.vue'), meta: { title: '车间进度跟踪' } },
       { path: 'production/receipts', name: 'ProductionReceipts', component: () => import('../views/production/ProductionReceiptList.vue'), meta: { title: '生产入库单' } },
+      /* BATCH:ON:START */
       // 化妆品批记录完整闭环（2026-11-06）：批记录中心（总查询门面）+ 批次追溯树
       { path: 'production/batch-record-center', name: 'BatchRecordCenter', component: () => import('../views/production/BatchRecordCenter.vue'), meta: { title: '批记录中心' } },
       { path: 'production/batch-record-center/trace/:batchId', name: 'BatchTraceView', component: () => import('../views/production/BatchTraceView.vue'), meta: { title: '批次追溯', hidden: true } },
+      /* BATCH:ON:END */
       { path: 'production/returns', name: 'ProductionReturns', component: () => import('../views/production/ProductionReturnList.vue'), meta: { title: '生产退料单' } },
       { path: 'production/supplements', name: 'ProductionSupplements', component: () => import('../views/production/ProductionSupplementList.vue'), meta: { title: '生产补料单' } },
       { path: 'production/supplements/edit', name: 'ProductionSupplementNew', component: () => import('../views/production/ProductionSupplementEdit.vue'), meta: { title: '新增生产补料单' } },
@@ -420,6 +422,22 @@ const routes = [
     ]
   }
 ]
+
+// 基础资料「新增档案」页与「编辑档案」页共用同一个 .vue 组件（如 MaterialEdit.vue）。
+// 给新增路由的组件定义单独命名（= route.name），keep-alive 的 include 才能把新增页与编辑页当成
+// 两个实例分别缓存：新增页未保存时切走保留输入，关闭/放弃/保存成功后释放缓存。
+for (const group of routes) {
+  for (const r of (group.children || [])) {
+    if (/^basedata\/[^/]+\/new$/.test(r.path || '') && typeof r.component === 'function') {
+      const loader = r.component
+      const routeName = r.name
+      r.component = () => loader().then(mod => {
+        const def = (mod && mod.default) ? mod.default : mod
+        return { ...def, name: routeName }
+      })
+    }
+  }
+}
 
 const router = createRouter({
   history: createWebHistory(),
@@ -660,6 +678,10 @@ router.beforeEach((to, from, next) => {
         if (r.components && Object.keys(r.components).length > 0) {
           const p = (r.path || '').replace(/\/+$/, '') || '/'
           pageRoutePaths.add(p)
+          // 动态参数路由登记静态前缀（如 /sample/edit/:id → /sample/edit、/freesample/edit/:id? → /freesample/edit），
+          // 供编辑/新增页按菜单授权前缀放行
+          const staticBase = p.replace(/\/:[^/]+/g, '').replace(/\/+$/, '')
+          if (staticBase && staticBase !== p) pageRoutePaths.add(staticBase)
         }
       }
       const grantedPaths = new Set()
@@ -667,6 +689,11 @@ router.beforeEach((to, from, next) => {
         if (raw == null) continue
         const base = String(raw).split('?')[0].replace(/\/+$/, '') || '/'
         grantedPaths.add(base)
+      }
+      // 列表与编辑路由不同名的模块（打样 /sample/list → /sample/edit、免费样品 /freesample/list → /freesample/edit）：
+      // 菜单只登记列表路径，拥有该列表菜单即可进入同级的编辑/新增页
+      for (const p of Array.from(grantedPaths)) {
+        if (p.endsWith('/list')) grantedPaths.add(p.slice(0, -5) + '/edit')
       }
 
       const currentPath = (to.path || '/').replace(/\/+$/, '') || '/'

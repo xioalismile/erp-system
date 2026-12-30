@@ -40,6 +40,8 @@ export function useColumnConfig(pageKey, originalColumns) {
         visible: u.visible !== undefined ? u.visible : true,
         fixed: u.fixed !== undefined ? u.fixed : (col.fixed ?? false),
         order: u.order !== undefined ? u.order : idx,
+        // 列宽记忆（2026-12-28）：用户拖拽保存过的宽度优先，模板 :width="col.width" 直接生效
+        width: (typeof u.width === 'number' && u.width > 0) ? u.width : col.width,
         isConfigurable: !isSpecial
       }
     }).sort((a, b) => (a.order ?? 0) - (b.order ?? 0))

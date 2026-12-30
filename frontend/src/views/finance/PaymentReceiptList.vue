@@ -61,6 +61,7 @@
         <template v-for="col in visibleSortedColumns" :key="col.prop">
           <el-table-column
             :prop="col.prop"
+            :formatter="col.formatter"
             :label="$tf(col.label)"
             :width="col.width"
             :min-width="col.minWidth"
@@ -80,7 +81,7 @@
                   <div class="customer-name">{{ row[col.prop] }}</div>
                 </div>
               </div>
-              <span v-else-if="col.type === 'cashier'">{{ row.cashierName || row.createdBy || '-' }}</span>
+              <span v-else-if="col.type === 'cashier'">{{ row.cashierName || displayUserName(row.createdBy) || '-' }}</span>
               <span v-else-if="col.type === 'currency'">{{ getCurrencyCode(row.currencyId) }}</span>
               <span v-else-if="col.type === 'amount'" class="amount-text">¥{{ Number(row[col.prop] || 0).toFixed(2) }}</span>
               <span v-else-if="col.type === 'net'" class="net-amount">¥{{ Number(row[col.prop] || 0).toFixed(2) }}</span>
@@ -216,6 +217,7 @@ import { listAllCurrency } from '@/api/basedata/currency'
 import BillListPage from '@/components/bill/BillListPage.vue'
 import BillHeaderActions from '@/components/bill/BillHeaderActions.vue'
 import AuditColumns from '@/components/AuditColumns.vue'
+import { personFormatter, displayUserName } from '@/utils/userDisplay'
 import { useColumnSetting } from '@/composables/useColumnSetting'
 import { exportListAsSeen, downloadTemplate as downloadTemplateUtil, importData } from '@/utils/exportUtil'
 // 筛选条件自定义（2026-10-14 全面推广）：条件定义共享工厂 + 明细报表 API（取明细模式专属条件元数据）
@@ -298,7 +300,7 @@ const columns = [
   { prop: 'sourceType', label: '来源', width: 110, type: 'sourceType' },
   { prop: 'sourceBillNo', label: '来源单号', minWidth: 160 },
   { prop: 'approvalStatus', label: '审核', width: 100, type: 'approval' },
-  { prop: 'createdBy', label: '创建人', width: 100, sortable: true },
+  { prop: 'createdBy', label: '创建人', width: 100, sortable: true, formatter: personFormatter },
   { prop: 'createdAt', label: '创建时间', width: 160, sortable: true }
 ]
 const { columnSettingVisible, openColumnSetting, isColVisible, getColFixed, configVersion, sortedColumns } = useColumnSetting('PaymentReceiptList', columns)

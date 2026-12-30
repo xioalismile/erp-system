@@ -696,7 +696,6 @@ field_permission_schema.sql
 -- 202：版本划分模块级同步（2026-12-03）：按 route_path 模块归属重刷 STANDARD/CRM/ULTIMATE/通用，
 --      并补齐版本管理员菜单授权；179 批记录中心菜单补 ULTIMATE。
 --      121 不执行；只用于多租户主库/模板/租户库。
-202_version_module_sync.sql
 
 -- 204：版本划分重构（2026-12-17）：sys_menu.version 改多选版本集合（STANDARD,CRM,ULTIMATE 逗号分隔），
 --      按勾选清单逐条重刷 194 条路由 + 售后维修按钮码；NULL=仅开发版可见（平台管理/电商平台）；
@@ -708,3 +707,9 @@ field_permission_schema.sql
 --      应用启动时 SchemaUpgradeEnsurer.ensureAvgCostPrecision 三库兜底。
 --      同内容文件另存 deploy/sql/205_fix_avg_cost_precision.sql（守则04 编号体系）。
 205_fix_avg_cost_precision.sql
+
+-- 207：发票录入口径默认按发票金额（2026-12-28）：对齐金蝶「发票只校验金额」，
+--      缺行种入 amount、已为旧默认 qty_price 的改为 amount；幂等。
+--      启动兜底 SchemaUpgradeEnsurer.ensureInvoiceEntryModeSetting（缺行补 amount，不动已改值）。
+--      同内容文件另存 deploy/sql/207_invoice_entry_mode_amount.sql（守则04 编号体系）。
+207_invoice_entry_mode_amount.sql

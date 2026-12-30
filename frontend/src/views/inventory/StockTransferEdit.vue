@@ -500,7 +500,7 @@ const detailColumns = [
     optionsFn: (row) => getLocationsByStock(row.toStockId || form.toStockId).map(l => ({ value: l.binId, label: l.binName })) },
   ...BILL_STOCK_COLUMNS,
   { prop: 'specification', label: '规格', width: 110, type: 'text' },
-  { prop: 'unit', label: '单位', width: 60, align: 'center', type: 'text' },
+  { prop: 'unit', label: '单位', width: 90, align: 'center', type: 'text' },
   { prop: 'discountAmount', label: '折扣额', width: 85, align: 'right', type: 'amount2', cellClass: 'discount-text' },
   { prop: 'amount', label: '金额', width: 85, align: 'right', type: 'amount2' },
   { prop: 'taxAmount', label: '税额', width: 85, align: 'right', type: 'amount2' },

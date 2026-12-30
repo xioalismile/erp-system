@@ -37,6 +37,20 @@ public class BillActionPermissionResolver {
     /** sys_config 开关：单据动作权限判定模式（menu=按菜单权限；action=按角色按钮权限） */
     private static final String CONFIG_KEY_MODE = "ai.bill.permission.mode";
     private static final String MODE_MENU = "menu";
+    private static final Map<String, String> MENU_PATHS = Map.ofEntries(
+            Map.entry("PRODUCE_ASSEMBLE", "/production/assemble"),
+            Map.entry("PRODUCE_DISASSEMBLE", "/production/disassemble")
+    );
+
+    private static final Map<String, String> DELETE_PATHS = Map.ofEntries(
+            Map.entry("SUBCONTRACT_ORDER", "/subcontract/orders"),
+            Map.entry("PRODUCTION_RECEIPT", "/production/receipts"),
+            Map.entry("SUBCONTRACT_DELIVERY", "/subcontract/picks"),
+            Map.entry("SUBCONTRACT_RECEIPT", "/subcontract/inbounds"),
+            Map.entry("SUBCONTRACT_RETURN", "/subcontract/returns"),
+            Map.entry("SUBCONTRACT_SUPPLEMENT", "/subcontract/supplements")
+    );
+
     private static final String MODE_ACTION = "action";
 
     private final SysConfigService sysConfigService;
@@ -137,6 +151,26 @@ public class BillActionPermissionResolver {
     public String check(String billType, String action, AiDataScope scope) {
         if (scope == null || scope.getUserId() == null) {
             return "无法获取用户权限上下文，已拒绝执行";
+        }
+        if (billType == null) return "缺少单据类型";
+        String path = MENU_PATHS.get(billType);
+        if (path == null && "delete".equals(action)) path = DELETE_PATHS.get(billType);
+        if (("submit".equals(action) && "PRODUCTION_RECEIPT".equals(billType))
+                || ("reopen".equals(action) && List.of("MATERIAL_REQUISITION", "PRODUCTION_RETURN",
+                "PRODUCTION_SUPPLEMENT").contains(billType))) {
+            if (scope.getUsername() == null || scope.getUsername().isBlank()) return "缺少当前操作人";
+            path = "/" + MENU_CODE.get(billType).replace(':', '/');
+        }
+        // 新入口要求同一页面的菜单与动作同时授权。不能从管理员角色、模块码或空按钮列表推定授权。
+        if (path != null) {
+            if (scope.getRoles() == null || scope.getRoles().isEmpty()
+                    || (action != null && scope.getRoles().stream().allMatch("VIEWER"::equals)))
+                return "当前账号缺少操作权限";
+            if (!scope.hasMenuPath(path)) return "当前账号没有该单据页面权限";
+            String suffix = action == null ? "query" : BillActionRegistry.ACTION_BUTTON_SUFFIX.get(action);
+            if (suffix == null) return "请使用该单据的专用业务流程";
+            String button = path.substring(1).replace('/', ':') + ":" + suffix;
+            return scope.hasPermission(button) ? null : "当前账号缺少单据按钮权限 " + button;
         }
         if (scope.hasPermission("*") || scope.isAdmin()) {
             log.info("[AI单据动作] 权限判定 mode={} billType={} action={} → 放行（{}）",

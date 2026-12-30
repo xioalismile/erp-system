@@ -43,7 +43,7 @@ INSERT INTO sys_menu (menu_id, menu_code, menu_name, parent_menu_id, menu_type, 
 (50, 'subcontract', '委外管理', NULL, 'CATALOG', 'Connection', '/subcontract', 'Layout', 1, 50, NULL, '启用', 'ULTIMATE'),
 
 -- 打样管理
-(60, 'sample', '打样管理', NULL, 'CATALOG', 'Files', '/sample', 'Layout', 1, 60, NULL, '启用', 'ULTIMATE'),
+(60, 'sample', '打样管理', NULL, 'CATALOG', 'Files', '/sample', 'Layout', 1, 60, NULL, '启用', 'STANDARD,CRM,ULTIMATE'),
 
 -- 财务管理（版本划分重构 2026-10-10：财务纳入标准版 → 标 STANDARD）
 (70, 'finance', '财务管理', NULL, 'CATALOG', 'TrendCharts', '/finance', 'Layout', 1, 70, NULL, '启用', 'STANDARD');
@@ -176,8 +176,8 @@ INSERT INTO sys_menu (menu_id, menu_code, menu_name, parent_menu_id, menu_type, 
 
 -- ==================== 打样管理子菜单 ====================
 INSERT INTO sys_menu (menu_id, menu_code, menu_name, parent_menu_id, menu_type, icon, route_path, component_path, is_visible, sort_order, permission_code, status, version) VALUES
-(1000, 'sample_list', '打样单', 60, 'MENU', NULL, '/sample/list', 'views/sample/List', 1, 1, 'sample:list', '启用', 'ULTIMATE'),
-(1001, 'freesample_list', '免费样品订单', 60, 'MENU', NULL, '/freesample/list', 'views/freesample/List', 1, 2, 'freesample:list', '启用', 'ULTIMATE');
+(1000, 'sample_list', '打样单', 60, 'MENU', NULL, '/sample/list', 'views/sample/List', 1, 1, 'sample:list', '启用', 'STANDARD,CRM,ULTIMATE'),
+(1001, 'freesample_list', '免费样品订单', 60, 'MENU', NULL, '/freesample/list', 'views/freesample/List', 1, 2, 'freesample:list', '启用', 'STANDARD,CRM,ULTIMATE');
 
 -- ==================== 财务管理子菜单 ====================
 -- 版本划分重构（2026-10-10）：应收/应付/预收/预付/收付款/成本核算/报表 → 标准版；

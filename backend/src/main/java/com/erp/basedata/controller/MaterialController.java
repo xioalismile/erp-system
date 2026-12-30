@@ -162,6 +162,7 @@ public class MaterialController extends BaseCrudController<Material, Long> {
     @Override
     @PostMapping
     public Result<Material> save(@RequestBody Material entity) {
+        if (entity.getBaseUnitId() == null) return Result.error(400, "请选择基本单位");
         // 字段权限兜底（限定页面可填字段）：角色配了必填却绕过前端直接提交 → 拒绝保存
         fieldRequiredPermissionService.validateStaticRequiredOrThrow(entity, "material", "物料档案", FILLABLE_LABELS);
         // 编码为空时尝试自动生成：总开关必须最先校验（关闭后规则/通用流水都不许再取号），

@@ -14,12 +14,12 @@
       </div>
       <div class="header-actions">
         <slot name="header-extras"></slot>
-        <el-button v-if="showChangeRecord" v-permission="perm('view')" size="small" @click="changeRecordVisible = true">
+        <el-button data-no-dirty v-if="showChangeRecord" v-permission="perm('view')" size="small" @click="changeRecordVisible = true">
           <el-icon><Memo /></el-icon>{{ $tt('操作日志') }}
         </el-button>
-        <el-button v-permission="perm('dlgCancel')" @click="goBack">{{ $tt('取消') }}</el-button>
-        <el-button v-permission="perm('saveDraft')" :loading="saving" @click="saveDraft">{{ $tt('保存为草稿') }}</el-button>
-        <el-button type="primary" v-permission="perm('saveAndBack')" :loading="saving" @click="saveAndBack">{{ $tt('保存并返回') }}</el-button>
+        <el-button data-no-dirty v-permission="perm('dlgCancel')" @click="goBack">{{ $tt('取消') }}</el-button>
+        <el-button data-no-dirty v-permission="perm('saveDraft')" :loading="saving" @click="saveDraft">{{ $tt('保存为草稿') }}</el-button>
+        <el-button data-no-dirty type="primary" v-permission="perm('saveAndBack')" :loading="saving" @click="saveAndBack">{{ $tt('保存并返回') }}</el-button>
       </div>
     </div>
 
@@ -74,6 +74,7 @@
                 :key="opt.value"
                 :label="$tf(opt.label)"
                 :value="opt.value"
+                :disabled="!!opt.disabled"
               />
             </el-select>
             <!-- 数字输入 -->
@@ -82,7 +83,7 @@
               v-model="form[field.prop]"
               :precision="field.precision"
               :min="field.min !== undefined ? field.min : 0"
-              :step="0.1"
+              :step="field.integer ? 1 : 0.1"
               :disabled="isControlDisabled(field)"
               controls-position="right"
               style="width:100%"
@@ -242,7 +243,9 @@ watch(() => props.pageKey, (newKey, oldKey) => {
 const router = useRouter()
 const route = useRoute()
 
-const isEdit = computed(() => !!route.params.id)
+// 新增页被缓存时，useRoute 会指向其他标签。该实例只负责创建时的地址。
+const archiveNew = /^\/basedata\/[^/]+\/new\/?$/.test(route.path)
+const isEdit = computed(() => !archiveNew && !!route.params.id)
 
 const changeRecordVisible = ref(false)
 const changeRecordBillNo = computed(() => {
@@ -383,6 +386,8 @@ function getDefault(field) {
 }
 
 const form = reactive({})
+// 主档已创建而后续写入失败时，禁止在新增页再次插入。
+const pendingCreate = ref(false)
 // 初始化默认值
 allFields.value.forEach(f => {
   form[f.prop] = getDefault(f)
@@ -441,26 +446,27 @@ async function loadCustomFields() {
 
 // 判断字段是否是编码字段且已禁用（自动编码场景）
 function isDocCodeFieldDisabled(field) {
-  if (!props.autoDocCodeField || !docCodeDisabled.value) return false
+  if (isEdit.value || !props.autoDocCodeField || !docCodeDisabled.value) return false
   return field.prop === props.autoDocCodeField
 }
 
 // 编码字段占位符：按自动编号配置动态显示（自动模式"保存后自动生成"，手动模式"请输入编号"）
 function docFieldPlaceholder(field) {
-  if (props.autoDocType && props.autoDocCodeField && field.prop === props.autoDocCodeField) {
+  if (!isEdit.value && props.autoDocType && props.autoDocCodeField && field.prop === props.autoDocCodeField) {
     return docCodePlaceholder.value
   }
   return field.placeholder ? tt(field.placeholder) : tt('请输入')
 }
 
 // 监听路由路径变化：从编辑跳到新增时重置表单，从新增跳到编辑时加载数据
-watch(() => route.fullPath, async () => {
+watch(() => archiveNew ? null : route.fullPath, async () => {
   // 确保自定义字段已加载
   if (props.customFieldEntity && customFieldSections.value.length === 0) {
     await loadCustomFields()
   }
+  pendingCreate.value = false
   // 每次路由变化时，根据是否有id决定行为
-  if (route.params.id) {
+  if (!archiveNew && route.params.id) {
     loadData()
   } else {
     // 新增模式：重置表单
@@ -533,12 +539,16 @@ watch(form, () => {
 }, { deep: true })
 
 // 校验必填项（口径与界面星号完全同源：凡是打了 * 的字段，这里一律拦）
+function isBlankInput(value) {
+  return value == null || (typeof value === 'string' && value.trim() === '')
+}
+
 function validate() {
   const missing = []
   allFields.value.forEach(f => {
     if (!isFieldRequiredDisplay(f)) return
     const val = form[f.prop]
-    if (val === '' || val === null || val === undefined) {
+    if (isBlankInput(val)) {
       missing.push(f.label)
     }
   })
@@ -566,91 +576,81 @@ function extractSavedId(saved) {
   return saved
 }
 
-async function saveAndBack() {
+// 占位仅用于本次草稿请求。失败、取消、重试都不能污染用户正在编辑的表单。
+function buildDraftPayload() {
+  const payload = { ...form }
+  const now = new Date()
+  const pad = n => String(n).padStart(2, '0')
+  const ts = [now.getFullYear(), now.getMonth() + 1, now.getDate(), now.getHours(), now.getMinutes(), now.getSeconds()].map(pad).join('')
+  const rand = String(Math.floor(Math.random() * 1000)).padStart(3, '0')
+  for (const f of allFields.value) {
+    if (!isFieldRequiredRaw(f) || !isBlankInput(payload[f.prop])) continue
+    if (isDocCodeFieldDisabled(f)) continue
+    if (/Code$|No$/.test(f.prop)) payload[f.prop] = 'DRAFT-' + ts + '-' + rand
+    else if (/Name$|Title$/.test(f.prop)) payload[f.prop] = '（草稿）' + ts
+    else if (f.default !== undefined && f.default !== '') payload[f.prop] = f.default
+    else if (f.type === 'select' && f.options?.length) payload[f.prop] = f.options[0].value
+  }
+  return payload
+}
+
+async function persist(draft) {
   if (saving.value) return
-  if (!validate()) return
+  if (pendingCreate.value) {
+    ElMessage.warning(tt('主档已保存，请返回列表打开原记录补全自定义字段，勿重复新增'))
+    return
+  }
+  if (!draft && !validate()) return
+  // 录入时保留原值，避免在提交前静默舍入天数和排序号。
+  const invalidInteger = allFields.value.find(field => {
+    const value = form[field.prop]
+    if (!field.integer || isBlankInput(value)) return false
+    const n = Number(value)
+    return !Number.isInteger(n) || n < 0 || n > 2147483647
+  })
+  if (invalidInteger) {
+    ElMessage.warning(tt(invalidInteger.label) + tt('须为 0 到 2147483647 之间的整数'))
+    return
+  }
   saving.value = true
+  const editing = isEdit.value
+  const path = route.fullPath
   try {
-    const saved = await props.onSave({ ...form }, isEdit.value)
-    // 新增模式：用返回的新 id 补进 form，否则下面 `form[idField]` 为空 → 新建时自定义字段值永远不会保存
-    if (props.customFieldEntity && !form[props.idField]) {
-      const id = extractSavedId(saved)
-      if (id) form[props.idField] = id
+    const payload = draft ? buildDraftPayload() : { ...form }
+    const entity = props.customFieldEntity
+    const idField = props.idField
+    const formulas = customFormulaFields.value
+    const keys = entity ? [...customFieldMap.value.keys()] : []
+    const values = Object.fromEntries(keys.map(key => [key, payload[key]]))
+    const saved = await props.onSave(payload, editing)
+    if (keys.length) {
+      if (!editing && path === route.fullPath) pendingCreate.value = true
+      const id = editing ? payload[idField] : extractSavedId(saved)
+      if (!id || !['number', 'string'].includes(typeof id) || !String(id).trim()) {
+        throw new Error(tt('主档已保存，但缺少记录 ID，自定义字段未保存。请返回列表重新打开'))
+      }
+      try {
+        await saveCustomFieldValues(entity, id, values, formulas)
+      } catch (error) {
+        throw new Error(tt('主档已保存，自定义字段保存失败。请返回列表重新打开') + (error?.message ? '。' + error.message : ''))
+      }
     }
-    // 保存自定义字段值（编辑模式下，新增模式由 onSave 返回 id 后处理）
-    if (props.customFieldEntity && form[props.idField]) {
-      // 收集自定义字段值
-      const cfValues = {}
-      customFieldMap.value.forEach((def, key) => {
-        cfValues[key] = form[key]
-      })
-      await saveCustomFieldValues(props.customFieldEntity, form[props.idField], cfValues, customFormulaFields.value)
-    }
+    if (path !== route.fullPath) return
     ElMessage.success(tt('保存成功'))
     goBack()
   } catch (e) {
-    // 业务校验异常（如用户名被占用）必须告知用户，否则表现为"按钮点了没反应"
-    ElMessage.error(e && e.message ? e.message : tt('保存失败，请检查填写内容'))
+    ElMessage.error(e?.message || tt('保存失败，请检查填写内容'))
   } finally {
     saving.value = false
   }
 }
 
-async function saveDraft() {
-  // 草稿保存只跳过「保存并返回」的必填校验，不改动档案状态（新增沿用字段默认值、编辑保持原状态）
-  // 草稿模式不校验必填项，只记录内容
-  // 但数据库NOT NULL字段（如编码、名称）为空时INSERT会失败，
-  // 这里静默填充草稿占位值以保证保存成功，用户后续可在"保存并返回"时修改
-  const now = new Date()
-  const pad = n => String(n).padStart(2, '0')
-  const ts = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
-  const rand = String(Math.floor(Math.random() * 1000)).padStart(3, '0')
-  allFields.value.forEach(f => {
-    // 草稿模式不校验必填，但对"静态必填 OR 权限必填"的字段仍要填占位值，
-    // 避免 NOT NULL 列 INSERT 失败（这里用 isFieldRequiredRaw：即便该字段当前不可编辑，也要兜底）
-    if (!isFieldRequiredRaw(f)) return
-    const val = form[f.prop]
-    if (val !== '' && val !== null && val !== undefined) return
-    // 编码/编号字段：生成唯一草稿编码
-    if (/Code$|No$/.test(f.prop)) {
-      form[f.prop] = `DRAFT-${ts}-${rand}`
-    }
-    // 名称字段：使用草稿占位
-    else if (/Name$|Title$/.test(f.prop)) {
-      form[f.prop] = `（草稿）${ts}`
-    }
-    // 其他必填字段：优先使用字段默认值
-    else if (f.default !== undefined && f.default !== '') {
-      form[f.prop] = f.default
-    }
-    // select类型且无默认值：使用第一个选项
-    else if (f.type === 'select' && f.options && f.options.length > 0) {
-      form[f.prop] = f.options[0].value
-    }
-  })
-  try {
-    if (saving.value) return
-    saving.value = true
-    const saved = await props.onSave({ ...form }, isEdit.value)
-    if (props.customFieldEntity && !form[props.idField]) {
-      const id = extractSavedId(saved)
-      if (id) form[props.idField] = id
-    }
-    if (props.customFieldEntity && form[props.idField]) {
-      const cfValues = {}
-      customFieldMap.value.forEach((def, key) => {
-        cfValues[key] = form[key]
-      })
-      await saveCustomFieldValues(props.customFieldEntity, form[props.idField], cfValues, customFormulaFields.value)
-    }
-    ElMessage.success(tt('保存成功'))
-    goBack()
-  } catch (e) {
-    // 草稿保存失败同样需要告知用户
-    ElMessage.error(e && e.message ? e.message : tt('保存失败，请检查填写内容'))
-  } finally {
-    saving.value = false
-  }
+function saveAndBack() {
+  return persist(false)
+}
+
+function saveDraft() {
+  return persist(true)
 }
 
 onMounted(() => {

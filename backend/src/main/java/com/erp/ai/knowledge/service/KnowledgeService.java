@@ -10,6 +10,7 @@ import com.erp.tenant.TenantContextHolder;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -33,7 +34,10 @@ public class KnowledgeService {
     private final EmbeddingService embeddingService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    private static final String STORAGE_DIR = "D:/erp/deploy/knowledge-files";
+    /** 知识库文件目录：每实例独立配置（erp.knowledge-dir / ERP_KNOWLEDGE_DIR），默认保持旧目录 */
+    @Value("${erp.knowledge-dir:D:/erp/deploy/knowledge-files}")
+    private String storageDir;
+
     private final ExecutorService executor = Executors.newFixedThreadPool(2);
 
     public List<KnowledgeDoc> list(String module) {
@@ -53,7 +57,7 @@ public class KnowledgeService {
             throw new IllegalArgumentException("文件大小不能超过20MB");
         }
 
-        File dir = new File(STORAGE_DIR);
+        File dir = new File(storageDir);
         if (!dir.exists()) dir.mkdirs();
         String storedName = UUID.randomUUID() + "." + ext;
         File dest = new File(dir, storedName);

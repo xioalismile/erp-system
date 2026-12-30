@@ -298,7 +298,7 @@
             <el-tag v-if="row.materialType" size="small" :type="isRawType(row.materialType) ? 'warning' : 'success'">{{ $dt(row.materialType) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="unit" :label="$tf('单位')" width="70" />
+        <el-table-column prop="unit" :label="$tf('单位')" width="90" />
         <el-table-column :label="$tf('单件用量')" width="90" align="right">
           <template #default="{ row }">{{ row.usageQuantity == null ? '' : formatNum(row.usageQuantity) }}</template>
         </el-table-column>

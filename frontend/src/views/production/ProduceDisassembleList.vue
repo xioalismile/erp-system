@@ -68,6 +68,7 @@
         <template v-for="col in visibleSortedColumns" :key="col.prop">
           <el-table-column
             :prop="col.prop"
+            :formatter="col.formatter"
             :label="$tf(col.label)"
             :width="col.width"
             :min-width="col.minWidth"
@@ -126,6 +127,7 @@ import BillListPage from '@/components/bill/BillListPage.vue'
 import BillHeaderActions from '@/components/bill/BillHeaderActions.vue'
 import BillImportDialog from '@/components/bill/BillImportDialog.vue'
 import AuditColumns from '@/components/AuditColumns.vue'
+import { personFormatter } from '@/utils/userDisplay'
 import { useColumnSetting } from '@/composables/useColumnSetting'
 import { Plus, Download, Link } from '@element-plus/icons-vue'
 
@@ -194,7 +196,7 @@ const columns = [
   { prop: 'wh_name_bom', label: '原料仓库', width: 120, sortable: true },
   { prop: 'amount', label: '单据金额', width: 130, align: 'right', sortable: true, type: 'amount2' },
   { prop: 'status', label: '状态', width: 100, sortable: true, type: 'status', exportValue: (row) => getStatusText(row.status) },
-  { prop: 'creator_str', label: '创建人', width: 100, sortable: true },
+  { prop: 'creator', label: '创建人', width: 100, sortable: true, formatter: personFormatter },
   { prop: 'ctime', label: '创建时间', width: 160, sortable: true, exportValue: (row) => row.ctime ? dayjs(row.ctime).format('YYYY-MM-DD HH:mm:ss') : '' }
 ]
 const { columnSettingVisible, openColumnSetting, isColVisible, getColFixed, configVersion, sortedColumns } = useColumnSetting('ProduceDisassembleList', columns)

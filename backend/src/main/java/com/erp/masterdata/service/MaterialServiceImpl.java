@@ -3,6 +3,7 @@ package com.erp.masterdata.service;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.erp.config.BusinessException;
+import com.erp.basedata.support.ArchiveReferences;
 import com.erp.masterdata.entity.Material;
 import com.erp.masterdata.mapper.MaterialMapper;
 import com.erp.serialno.service.SysSerialNoConfigService;
@@ -24,6 +25,7 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
     private final com.erp.basedata.service.MaterialUnitConversionService materialUnitConversionService;
     /** 批次管理启用/取消的业务校验（2026-12-02，按金蝶/用友口径） */
     private final org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+    private final ArchiveReferences references;
 
     @Override
     public Material getByCode(String materialCode) {
@@ -41,6 +43,8 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
     @Override
     @org.springframework.transaction.annotation.Transactional(rollbackFor = Exception.class)
     public boolean save(Material entity) {
+        if (entity.getBaseUnitId() == null) throw new BusinessException("请选择基本单位");
+        references.checkAssignment(ArchiveReferences.Kind.UNIT, entity.getBaseUnitId(), null);
         // 与物料编辑页默认值同口径：绕过页面写入（小楷、导入）也必须落默认状态与保密标志
         if (entity.getStatus() == null || entity.getStatus().isBlank()) {
             entity.setStatus("正常");
@@ -80,6 +84,9 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
         // 批次管理启用/取消（2026-12-02，按金蝶/用友口径）：已发生业务或有库存的物料不能中途切换，
         // 否则历史无批次库存无法正常出库；标准处理是清空库存后启用、新建物料转移或批次调整/形态转换。
         Material existing = getById(entity.getMaterialId());
+        if (existing != null) {
+            references.checkAssignment(ArchiveReferences.Kind.UNIT, entity.getBaseUnitId(), existing.getBaseUnitId());
+        }
         if (existing != null && entity.getIsLotControl() != null
                 && !java.util.Objects.equals(existing.getIsLotControl(), entity.getIsLotControl())) {
             Long ledgerCount = jdbcTemplate.queryForObject(

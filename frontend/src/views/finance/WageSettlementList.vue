@@ -103,7 +103,7 @@
             <el-tag :type="statusTagType(row.status)" size="small" effect="light">{{ $dt(row.status) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="createdBy" :label="$tt('制单人')" width="110" />
+        <el-table-column prop="createdBy" :label="$tt('制单人')" width="110" :formatter="personFormatter" />
         <el-table-column :label="$tt('制单时间')" width="170">
           <template #default="{ row }">{{ row.createdAt || '' }}</template>
         </el-table-column>
@@ -193,6 +193,7 @@ import { useColumnSetting } from '@/composables/useColumnSetting'
 import { stdDefs, fld, detailFilterDefsOf } from '@/config/billFilterDefs'
 import { createBillDetailReportApi } from '@/api/report/billDetailReport'
 import { tt } from '@/i18n'
+import { personFormatter } from '@/utils/userDisplay'
 import { exportReportAsSeen } from '@/utils/csvExport'
 
 // 汇总列定义（列设置 + 动态渲染），每列都有值，不得空列

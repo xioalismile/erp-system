@@ -62,7 +62,7 @@ async function fetchData(id) {
   return await getDepartment(id)
 }
 async function onSave(data, isEdit) {
-  if (isEdit) await updateDepartment(data)
-  else await saveDepartment(data)
+  if (isEdit) return updateDepartment(data)
+  return saveDepartment(data)
 }
 </script>

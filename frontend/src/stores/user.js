@@ -13,6 +13,7 @@ import { clearSessionStorage, tokenHasTenant } from '@/utils/authState'
 // + 切换公司后重拉租户级配置（主题、界面尺寸、系统参数、字典、审批开关）。
 // 集中一处是为了不要再出现"某处忘了清"→ 用户实报的跨用户/跨公司串味缺陷。
 import { resetUserScopedCaches, refreshTenantScopedCaches } from '@/utils/sessionCacheReset'
+import { resetUserDisplayNames } from '@/utils/userDisplay'
 
 function safeParseArray(raw, fallback = []) {
   if (!raw) return fallback
@@ -180,6 +181,8 @@ export const useUserStore = defineStore('user', {
       this.isAdmin = false
       // 统一清干净全部登录/公司会话 key（含 tenantId/tenantCode/pendingTenants/userInfo 等）
       clearSessionStorage()
+      // 账号→员工姓名对照按公司维度缓存，退出/切公司必须重拉，避免显示上一个公司的姓名
+      resetUserDisplayNames()
       // 【顺序要紧】身份必须**先**清干净再清缓存：
       // 用户级偏好按「用户 + 公司」作用域重装，身份还在的话会把上一个用户的那份又装回来。
       resetUserScopedCaches()

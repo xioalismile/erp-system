@@ -289,6 +289,12 @@ public class BillActionRegistry {
     // ==================================================================
 
     private void buildActionMatrix() {
+        // 与各单据 Controller 同源，状态、下游引用和库存处理交给原业务服务。
+        for (String bt : new String[]{"PRODUCE_ASSEMBLE", "PRODUCE_DISASSEMBLE", "PRODUCTION_RECEIPT",
+                "SUBCONTRACT_DELIVERY", "SUBCONTRACT_RECEIPT", "SUBCONTRACT_RETURN", "SUBCONTRACT_SUPPLEMENT"}) {
+            act(bt, "delete", "deleteBill", L);
+        }
+
         // ---------- 销售报价单：close 为单参 ----------
         act("SALE_QUOTE", "submit", "submitForApproval", L);
         act("SALE_QUOTE", "approve", "approve", L, S);
@@ -355,7 +361,8 @@ public class BillActionRegistry {
         act("PRODUCTION_ORDER", "unvoid", "unvoidBill", L, S);
         act("PRODUCTION_ORDER", "delete", "deleteBill", L);
 
-        // ---------- 生产入库单：无 submit/closeOrder/delete ----------
+        // ---------- 生产入库单 ----------
+        act("PRODUCTION_RECEIPT", "submit", "submit", L, S);
         act("PRODUCTION_RECEIPT", "approve", "approve", L, S);
         act("PRODUCTION_RECEIPT", "reject", "reject", L, S, S);
         act("PRODUCTION_RECEIPT", "reverseApprove", "reverseApprove", L, S);
@@ -364,7 +371,10 @@ public class BillActionRegistry {
         act("PRODUCTION_RECEIPT", "void", "voidBill", L, S, S);
         act("PRODUCTION_RECEIPT", "unvoid", "unvoidBill", L, S);
 
-        // ---------- 生产领料单：无 closeOrder/reopen ----------
+        // ---------- 生产领退补料共用反结案流程 ----------
+        for (String bt : new String[]{"MATERIAL_REQUISITION", "PRODUCTION_RETURN", "PRODUCTION_SUPPLEMENT"}) {
+            act(bt, "reopen", "reopenOrder", L, S);
+        }
         act("MATERIAL_REQUISITION", "submit", "submitForApproval", L);
         act("MATERIAL_REQUISITION", "approve", "approve", L, S);
         act("MATERIAL_REQUISITION", "reject", "reject", L, S, S);
@@ -424,6 +434,7 @@ public class BillActionRegistry {
         }
 
         // ---------- 委外订单：无 closeOrder/delete；reopen 归一为 unclose(LS)；扩展 release/complete(单参) ----------
+        act("SUBCONTRACT_ORDER", "delete", "deleteOrder", L);
         act("SUBCONTRACT_ORDER", "submit", "submitForApproval", L);
         act("SUBCONTRACT_ORDER", "approve", "approve", L, S);
         act("SUBCONTRACT_ORDER", "reject", "reject", L, S, S);
@@ -847,6 +858,13 @@ public class BillActionRegistry {
      */
     public record ActionSpec(String method, String label, Class<?>[] paramTypes,
                              String argStyle, String actionCodeSuffix) {
+        public boolean needsExtraParams() {
+            if (paramTypes.length > 3) return true;
+            for (int i = 1; i < paramTypes.length; i++) {
+                if (paramTypes[i] != String.class) return true;
+            }
+            return false;
+        }
     }
 
     /**

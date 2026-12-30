@@ -52,7 +52,7 @@
           <el-table-column prop="totalQuantity" :label="$tf('合计用量')" width="110" align="right">
             <template #default="{ row }">{{ formatQty(row.totalQuantity) }}</template>
           </el-table-column>
-          <el-table-column prop="unit" :label="$tf('单位')" width="70" align="center">
+          <el-table-column prop="unit" :label="$tf('单位')" width="90" align="center">
             <template #default="{ row }">{{ row.unit || '' }}</template>
           </el-table-column>
         </el-table>
@@ -72,7 +72,7 @@
           <el-table-column prop="totalQuantity" :label="$tf('合计用量')" width="120" align="right">
             <template #default="{ row }">{{ formatQty(row.totalQuantity) }}</template>
           </el-table-column>
-          <el-table-column prop="unit" :label="$tf('单位')" width="70" align="center">
+          <el-table-column prop="unit" :label="$tf('单位')" width="90" align="center">
             <template #default="{ row }">{{ row.unit || '' }}</template>
           </el-table-column>
           <el-table-column prop="purchasePrice" :label="$tf('采购单价')" width="100" align="right">

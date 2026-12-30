@@ -15,7 +15,7 @@
       </span>
     </div>
 
-    <el-table :data="items" border size="small" style="width:100%" :key="configVersion">
+    <el-table :data="items" border size="small" style="width:100%" :key="configVersion" @header-dragend="onHeaderDragend">
       <el-table-column v-if="showIndex" type="index" label="#" width="50" align="center" fixed="left" />
       <template v-for="col in sortedColumns" :key="col.prop">
         <el-table-column
@@ -193,7 +193,7 @@ const showCol = (col) => !(col && col.floatOnly && !floatUnitEnabled.value)
 
 const {
   columnSettingVisible, openColumnSetting, isColVisible, getColFixed,
-  configVersion, sortedColumns, allColumns
+  configVersion, sortedColumns, allColumns, onHeaderDragend
 } = useColumnSetting(props.pageKey, detailColumns)
 
 /** 控件/图片列不用文本溢出提示 */

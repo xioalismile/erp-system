@@ -1,6 +1,7 @@
 import { ElMessage } from 'element-plus'
 import { tt } from '@/i18n'
 import { AUDIT_COLUMNS } from '@/utils/auditColumns'
+import { loadUserDisplayNames, withPersonDisplay } from '@/utils/userDisplay'
 
 const BASE_URL = '/api/export'
 
@@ -278,8 +279,10 @@ export async function exportListAsSeen({ entityName, columns, fetchPage, params,
   // 全站 45 个可见列导出页面都同时渲染审计列，故默认补在末尾，避免“页面有、导出没有”。
   const cols = includeAudit ? [...(columns || []), ...AUDIT_COLUMNS] : (columns || [])
   const fields = columnsToExportFields(cols)
+  // 导出与页面同口径：创建人/修改人/审核人等存的是账号，写盘前换成员工姓名
+  await loadUserDisplayNames()
   const rows = applyColumnExportValues(cols,
-    fetchPage ? await collectFilteredRows(fetchPage, params) : [])
+    (fetchPage ? await collectFilteredRows(fetchPage, params) : []).map(withPersonDisplay))
   return exportAsSeen(entityName, fields, rows, undefined, true)
 }
 
@@ -287,11 +290,12 @@ export async function exportListAsSeen({ entityName, columns, fetchPage, params,
  * 勾选导出沿用汇总页的列序、审计列和显示值。明细视图的行只代表部分明细，
  * 不能当成整个单据导出，改用去重后的单据主键查询。
  */
-export function exportSelectedAsSeen(entityName, columns, rows, ids) {
+export async function exportSelectedAsSeen(entityName, columns, rows, ids) {
   const cols = [...(columns || []), ...AUDIT_COLUMNS]
   const fields = columnsToExportFields(cols)
   if (!rows) return exportAsSeen(entityName, fields, ids)
-  return exportAsSeen(entityName, fields, applyColumnExportValues(cols, rows), undefined, true)
+  await loadUserDisplayNames()
+  return exportAsSeen(entityName, fields, applyColumnExportValues(cols, rows.map(withPersonDisplay)), undefined, true)
 }
 
 /**

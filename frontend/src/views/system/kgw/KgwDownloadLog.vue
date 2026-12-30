@@ -26,7 +26,7 @@
       </el-form>
       <el-table :data="logs" border size="small" v-loading="loading" style="margin-top:12px" @sort-change="onSortChange">
         <el-table-column prop="time"     :label="$tf('下载时间')"  width="180" sortable="custom" />
-        <el-table-column prop="operator" :label="$tf('操作人')"    width="120" sortable="custom" />
+        <el-table-column prop="operator" :label="$tf('操作人')"    width="120" sortable="custom" :formatter="personFormatter" />
         <el-table-column prop="fileName" :label="$tf('文件名')" sortable="custom">
           <template #default="{ row }">
             <el-link type="primary" @click="onReDownload(row)">{{ row.fileName }}</el-link>
@@ -56,6 +56,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { pageDownloadLog, clearDownloadLog } from '@/api/system/sysDownloadLog'
 import { useTableSort } from '@/composables/useTableSort'
 import { tt } from '@/i18n'
+import { personFormatter } from '@/utils/userDisplay'
 const { handleSortChange, getSortParams } = useTableSort()
 
 

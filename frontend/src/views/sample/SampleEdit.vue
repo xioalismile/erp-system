@@ -708,6 +708,8 @@ const itemColumns = [
   { prop: 'model', label: '规格型号', width: 140, type: 'text', materialArchive: true },
   { prop: 'unitId', label: '单位', width: 100, editor: 'select', clearable: false,
     optionsFn: () => unitOptions.value.map(u => ({ value: u.unitId, label: u.unitName })) },
+
+
   { prop: 'baseQty', label: '基本用量', width: 120, editor: 'number', precision: 6, change: (row) => calcItemAmount(row) },
   { prop: 'qtyType', label: '用量类型', width: 100, editor: 'select', clearable: false,
     options: [{ value: '固定', label: '固定' }, { value: '变动', label: '变动' }] },
@@ -720,7 +722,9 @@ const itemColumns = [
   { prop: 'priceWithoutTax', label: '不含税价', width: 95, align: 'right', type: 'amount4' },
   { prop: 'amount', label: '金额', width: 110, align: 'right', type: 'amount2' },
   { prop: 'netAmount', label: '价税合计', width: 110, align: 'right', type: 'amount2', cellClass: 'net-amount' },
-  { prop: 'remark', label: '备注', minWidth: 140, editor: 'text' }
+  { prop: 'remark', label: '备注', minWidth: 140, editor: 'text' },
+  { prop: 'turnedOrderQuantity', label: '已下单数量', width: 100, align: 'right', type: 'text' },
+  { prop: 'remainingOrderQuantity', label: '剩余可下单', width: 100, align: 'right', type: 'text' },
 ]
 
 // 合计数量（原页表格底部合计行的「合计」数量，与 getSummary 的 baseQty 合计同口径）→ 组件内置「合计数量」行

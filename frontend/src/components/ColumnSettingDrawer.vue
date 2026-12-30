@@ -158,27 +158,61 @@ onUnmounted(() => {
 const localColumns = ref([])
 const saving = ref(false)
 
-function initLocalColumns() {
-  const userCfg = store.getPageConfig(props.pageKey)
-  localColumns.value = props.columns.map((col, idx) => {
-    const isSpecial = col.type === 'selection' || col.type === 'index' || col.type === 'action' || col.prop === 'action'
-    const u = userCfg[col.prop] || {}
-    return {
-      prop: col.prop,
-      label: col.label || col.prop,
-      type: col.type,
-      // 无用户配置时：尊重列定义 defaultHidden（自定义字段 isListShow=0 默认不勾选）
-      visible: u.visible !== undefined ? u.visible : !(col.defaultHidden === true),
-      fixed: u.fixed !== undefined ? u.fixed : (col.fixed ?? false),
-      order: u.order !== undefined ? u.order : idx,
-      isConfigurable: !isSpecial
-    }
-  }).sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+function toLocalColumn(col, userCfg, idx) {
+  const isSpecial = col.type === 'selection' || col.type === 'index' || col.type === 'action' || col.prop === 'action'
+  const u = userCfg[col.prop] || {}
+  return {
+    prop: col.prop,
+    label: col.label || col.prop,
+    type: col.type,
+    // 无用户配置时：尊重列定义 defaultHidden（自定义字段 isListShow=0 默认不勾选）
+    visible: u.visible !== undefined ? u.visible : !(col.defaultHidden === true),
+    fixed: u.fixed !== undefined ? u.fixed : (col.fixed ?? false),
+    order: u.order !== undefined ? u.order : idx,
+    isConfigurable: !isSpecial
+  }
 }
 
-watch(() => [props.modelValue, props.columns], ([isOpen]) => {
+function initLocalColumns() {
+  const userCfg = store.getPageConfig(props.pageKey)
+  localColumns.value = (props.columns || [])
+    .map((col, idx) => toLocalColumn(col, userCfg, idx))
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+}
+
+/**
+ * 抽屉打开期间列清单发生变化（自定义字段列/明细列异步加载完成等）：
+ * 只把新增列追加到末尾，保留用户已经拖好的顺序与勾选，不再整表重置。
+ * 若列清单整体换成另一套（如切换汇总/明细视图），则重新按新配置初始化。
+ */
+function syncColumnsWhileOpen() {
+  const cols = props.columns || []
+  if (!localColumns.value.length) { initLocalColumns(); return }
+  const known = new Set(cols.map(c => c.prop))
+  const localProps = localColumns.value.map(c => c.prop)
+  if (!localProps.some(p => known.has(p))) { initLocalColumns(); return }
+  const kept = localColumns.value.filter(c => known.has(c.prop))
+  const keptProps = new Set(kept.map(c => c.prop))
+  const userCfg = store.getPageConfig(props.pageKey)
+  const added = []
+  cols.forEach((col, idx) => {
+    if (keptProps.has(col.prop)) return
+    const c = toLocalColumn(col, userCfg, idx)
+    c.order = kept.length + added.length
+    added.push(c)
+  })
+  localColumns.value = [...kept, ...added]
+}
+
+// 打开抽屉 / 切换页面键（汇总 ↔ 明细）时初始化
+watch(() => [props.modelValue, props.pageKey], ([isOpen]) => {
   if (isOpen) initLocalColumns()
 }, { immediate: true })
+
+// 打开期间列集合变化（异步列清单到位）→ 增量合并，不重置已调整的顺序
+watch(() => (props.columns || []).map(c => c.prop).join('\u0001'), () => {
+  if (props.modelValue) syncColumnsWhileOpen()
+})
 
 const allVisible = computed({
   get: () => localColumns.value.filter(c => c.isConfigurable).every(c => c.visible),

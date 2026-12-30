@@ -96,7 +96,7 @@
             </svg>
           </div>
           <div class="welcome-info-wrap">
-            <h2 class="welcome-title">{{ userInfo.username || $tt('您好') }}{{ $tt('，欢迎您来到设置中心') }}</h2>
+            <h2 class="welcome-title">{{ userInfo.realName || displayUserName(userInfo.username) || $tt('您好') }}{{ $tt('，欢迎您来到设置中心') }}</h2>
             <div class="info-card">
               <table class="info-table">
                 <tr><td class="info-label">{{ $tt("当前版本") }}</td><td class="info-value">{{ $tt("商贸版") }}</td></tr>
@@ -120,6 +120,7 @@
 
 <script setup>
 import { usePagePerm } from '@/utils/pagePerm'
+import { displayUserName } from '@/utils/userDisplay'
 const perm = usePagePerm('system:settings')
 import { ref, computed, markRaw, onMounted, nextTick, defineAsyncComponent } from 'vue'
 import { useRoute } from 'vue-router'

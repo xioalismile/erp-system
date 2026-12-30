@@ -116,7 +116,9 @@ import { ElMessage } from 'element-plus'
 import { tt } from '@/i18n'
 import { parseUrls } from '@/api/common/upload'
 import { getQcRecordItems } from '@/api/qc/qcRecord'
+/* BATCH:ON:START */
 import { listRecordCorrections, listSignatures, getBatchInspectionByBatch } from '@/api/production/batchRecord'
+/* BATCH:ON:END */
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
@@ -150,6 +152,7 @@ async function load () {
   let rid = props.recordId
   loading.value = true
   try {
+    /* BATCH:ON:START */
     if (!rid && props.batchId) {
       const res = await getBatchInspectionByBatch(props.batchId)
       record.value = res?.record || {}
@@ -158,14 +161,29 @@ async function load () {
     } else if (props.header && props.header.recordId === rid) {
       record.value = { ...props.header }
     }
+    /* BATCH:ON:END */
+    /* BATCH:OFF:START */
+    if (!rid && props.batchId) {
+      items.value = props.header?.items || []
+      return
+    } else if (props.header && props.header.recordId === rid) {
+      record.value = { ...props.header }
+    }
+    /* BATCH:OFF:END */
     if (!rid) {
       items.value = props.header?.items || []
       return
     }
     const [itemRes, sigRes, corrRes] = await Promise.all([
       getQcRecordItems(rid).catch(() => []),
+      /* BATCH:ON:START */
       listSignatures('qc_record', rid).catch(() => []),
-      listRecordCorrections('qc_record', rid).catch(() => [])
+      listRecordCorrections('qc_record', rid).catch(() => []),
+      /* BATCH:ON:END */
+      /* BATCH:OFF:START */
+      Promise.resolve([]),
+      Promise.resolve([]),
+      /* BATCH:OFF:END */
     ])
     items.value = Array.isArray(itemRes) ? itemRes : (props.header?.items || [])
     signatures.value = Array.isArray(sigRes) ? sigRes : []

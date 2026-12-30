@@ -35,7 +35,7 @@
         </template>
       </el-table-column>
       <el-table-column prop="updatedBy" :label="$tf('最近修改人')" width="140">
-        <template #default="{ row }">{{ row.updatedBy || '—' }}</template>
+        <template #default="{ row }">{{ displayUserName(row.updatedBy) || '—' }}</template>
       </el-table-column>
       <el-table-column prop="updatedAt" :label="$tf('修改时间')" width="170">
         <template #default="{ row }">{{ formatTime(row.updatedAt) }}</template>
@@ -63,6 +63,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { listFieldNames, saveFieldNames, resetFieldNames } from '@/api/system/fieldLabel'
 import { setFieldLabelOverrides, reloadFieldLabelsForScope } from '@/i18n'
 import { tt } from '@/i18n'
+import { displayUserName } from '@/utils/userDisplay'
 import { usePagePerm } from '@/utils/pagePerm'
 // 按钮权限：字段名称设置（保存/恢复默认；与后端「管理员或显式勾选」同源）
 const perm = usePagePerm('system:field-name')

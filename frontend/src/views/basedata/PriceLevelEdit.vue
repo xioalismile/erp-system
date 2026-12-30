@@ -18,6 +18,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import { tt } from '@/i18n'
 import BaseEdit from '@/components/BaseEdit.vue'
 import { getPriceLevel, savePriceLevel, updatePriceLevel } from '@/api/basedata/price-level'
 import { useAutoDocCode } from '@/composables/useAutoDocCode'
@@ -35,10 +36,10 @@ const sections = [
   },
   {
     title: '调整与状态',
-    subtitle: '价格调整和启用状态',
+    subtitle: '调整率填百分数，0 表示不调整，10 表示加价 10%。降价请使用折扣。',
     fields: [
-      { prop: 'priceAdjustRate', label: '价格调整率', type: 'number', precision: 4, default: 0 },
-      { prop: 'sortOrder', label: '排序', type: 'number', default: 0 },
+      { prop: 'priceAdjustRate', label: '价格调整率（%）', type: 'number', precision: 4, min: -Infinity, default: 0 },
+      { prop: 'sortOrder', label: '排序', type: 'number', integer: true, default: 0 },
       { prop: 'status', label: '状态', type: 'select', required: true, default: '启用', options: [
         { value: '启用', label: '启用' }, { value: '停用', label: '停用' }
       ] },
@@ -55,11 +56,19 @@ async function onCreateInit(form) {
   await autoFillDocCodeOnCreate(form, 'priceLevelCode')
 }
 
+// 不让通用数字框把负值直接截成 0。历史负值原样显示，只有原档案可以保留原值。
+const loadedRates = new Map()
 async function fetchData(id) {
-  return await getPriceLevel(id)
+  const data = await getPriceLevel(id)
+  loadedRates.set(String(id), Number(data?.priceAdjustRate))
+  return data
 }
 async function onSave(data, isEdit) {
-  if (isEdit) await updatePriceLevel(data)
-  else await savePriceLevel(data)
+  const rate = Number(data.priceAdjustRate)
+  if (rate < 0 && !(isEdit && loadedRates.get(String(data.priceLevelId)) === rate)) {
+    throw new Error(tt('价格调整率不能为负数，降价请使用折扣'))
+  }
+  if (isEdit) return updatePriceLevel(data)
+  return savePriceLevel(data)
 }
 </script>

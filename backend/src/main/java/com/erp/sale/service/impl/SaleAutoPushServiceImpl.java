@@ -33,6 +33,9 @@ import java.util.List;
 @Slf4j
 @Service
 public class SaleAutoPushServiceImpl implements SaleAutoPushService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.basedata.mapper.PriceLevelMapper priceLevelMapper;
+
 
     /** 设置中心开关：销售合同生效后自动生成销售订单 */
     public static final String CFG_CONTRACT_TO_ORDER = "sale.auto.push.contract.to.order";
@@ -155,7 +158,7 @@ public class SaleAutoPushServiceImpl implements SaleAutoPushService {
         o.setContactPhone(c.getContactPhone());
         o.setSalerId(c.getSalerId());
         o.setDepartmentId(c.getDepartmentId());
-        o.setPriceLevelId(c.getPriceLevelId());
+        if (c.getPriceLevelId() != null) o.setPriceLevelId(priceLevelMapper.selectableId(c.getPriceLevelId()));
         o.setCurrencyId(c.getCurrencyId());
         o.setExchangeRate(c.getExchangeRate());
         o.setDiscountRate(c.getDiscountRate());
@@ -226,7 +229,7 @@ public class SaleAutoPushServiceImpl implements SaleAutoPushService {
         c.setContactPhone(o.getContactPhone());
         c.setDepartmentId(o.getDepartmentId());
         c.setSalerId(o.getSalerId());
-        c.setPriceLevelId(o.getPriceLevelId());
+        if (o.getPriceLevelId() != null) c.setPriceLevelId(priceLevelMapper.selectableId(o.getPriceLevelId()));
         c.setCurrencyId(o.getCurrencyId());
         c.setExchangeRate(o.getExchangeRate());
         c.setDiscountRate(o.getDiscountRate());

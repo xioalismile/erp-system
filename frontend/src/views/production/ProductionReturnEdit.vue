@@ -422,7 +422,7 @@ const detailColumns = [
   { prop: 'materialCode', label: '商品编号', width: 130 },
   ...BILL_STOCK_COLUMNS,
   { prop: 'specification', label: '规格', width: 120 },
-  { prop: 'unit', label: '单位', width: 70, align: 'center' },
+  { prop: 'unit', label: '单位', width: 90, align: 'center' },
   { prop: 'sourceBillNo', label: '来源单号', minWidth: 140, type: 'sourceLink' },
   { prop: 'returnableQty', label: '可退数量', width: 100, align: 'right' },
   { prop: 'quantity', label: '退料数量', width: 120 },

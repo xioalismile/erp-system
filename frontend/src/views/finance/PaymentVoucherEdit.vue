@@ -910,7 +910,14 @@ function autoAllocateApWriteoff(force = false) {
 }
 
 function onApPayAmountChange(row) {
-  row.manual = true
+  if (row.thisPayAmount === null || row.thisPayAmount === undefined || row.thisPayAmount === '') {
+    // 清空手填金额 = 回到未填状态，由系统按顺序重新分配
+    row.manual = false
+  } else {
+    row.manual = true
+  }
+  // 手填行锁定后，剩余金额按顺序重新分给未填行；清空时同理
+  autoAllocateApWriteoff(false)
   calcTotal()
 }
 
@@ -949,14 +956,10 @@ function onClearWriteoff() {
   }).catch(() => {})
 }
 
-/** 提交前校验：付款明细与应付单核销 0 金额行、超未付余额、核销合计超可用资金均拦截 */
+/** 提交前校验：付款明细/核销明细金额不可为空或 0；核销合计超付款明细报“核销金额不对请检查” */
 function validateBeforeSubmit() {
   if (zeroPayCashRows.value.length > 0 || zeroPrePayRows.value.length > 0) {
-    ElMessage.warning(tt('付款明细存在金额为 0 的行，请填写金额或删除该行后再提交'))
-    return false
-  }
-  if (zeroApRows.value.length > 0) {
-    ElMessage.warning(tt('核销明细存在本次付款金额为 0 的行，请填写金额或删除该行后再提交'))
+    ElMessage.warning(tt('付款明细金额不能为空或为 0，请填写金额或删除该行后再提交'))
     return false
   }
   if (validPayRows.value.length === 0) {
@@ -967,8 +970,13 @@ function validateBeforeSubmit() {
     ElMessage.warning(tt('存在本次付款金额超过应付单未付余额的行，请调整后再提交'))
     return false
   }
+  // 核销明细合计 > 付款明细合计：超额，必须先于 0 行校验拦截
   if (apAllocationExceededAmount.value > 0) {
-    ElMessage.warning(`${tt('核销合计超过可用付款金额，超出 ')}¥${apAllocationExceededAmount.value.toFixed(2)}${tt('，请调整后再提交')}`)
+    ElMessage.warning(tt('核销金额不对请检查'))
+    return false
+  }
+  if (zeroApRows.value.length > 0) {
+    ElMessage.warning(tt('核销明细存在本次付款金额为空或为 0 的行，请填写金额或删除该行后再提交'))
     return false
   }
   return true

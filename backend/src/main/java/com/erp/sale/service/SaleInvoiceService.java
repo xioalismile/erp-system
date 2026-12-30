@@ -28,6 +28,9 @@ public interface SaleInvoiceService extends IService<SaleInvoice> {
 
     SaleInvoice getDetail(Long id);
 
+    /** 发票选单/下推：按来源单查询各行剩余可开金额（来源单明细ID → 剩余金额） */
+    java.util.Map<String, java.math.BigDecimal> getSourceRemainingAmounts(String sourceType, Long sourceId);
+
     /** 收款选单：按发票ID批量取明细行（带数据权限过滤，替代前端逐单请求详情） */
     List<SaleInvoiceItem> listItemsByInvoiceIds(List<Long> invoiceIds, com.erp.common.scope.DataScopeResolver.DataScopeContext scopeCtx);
 

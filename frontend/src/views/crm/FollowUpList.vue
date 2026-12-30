@@ -58,7 +58,7 @@
 
     <!-- 跟进记录列表 -->
     <el-card shadow="never" style="margin-top:12px;">
-      <el-table :data="records" v-loading="loading" border stripe @sort-change="onSortChange" :key="configVersion">
+      <el-table :data="records" v-loading="loading" border stripe @sort-change="onSortChange" @header-dragend="onHeaderDragend" :key="configVersion">
         <!-- 动态列渲染：列顺序由列设置拖拽配置驱动（sortedColumns），单元格按 col.type 分支渲染 -->
         <template v-for="col in visibleSortedColumns" :key="col.prop">
           <el-table-column
@@ -315,7 +315,7 @@ const allColumns = [
   { prop: 'nextFollowUpDate', label: '下次跟进日期', width: 130, sortable: true, type: 'custom' },
   { prop: 'followUpStaffId', label: '跟进人', width: 120, type: 'format', format: (row) => getEmployeeName(row.followUpStaffId) }
 ]
-const { columnSettingVisible, openColumnSetting, isColVisible, getColFixed, configVersion, sortedColumns } = useColumnSetting('crm-followup', allColumns)
+const { columnSettingVisible, openColumnSetting, isColVisible, getColFixed, configVersion, sortedColumns, onHeaderDragend } = useColumnSetting('crm-followup', allColumns)
 // 可见且按列设置拖拽顺序排列的列（v-for 渲染用，避免 v-for+v-if 反模式）
 const visibleSortedColumns = computed(() => sortedColumns.value.filter(col => isColVisible(col.prop)))
 

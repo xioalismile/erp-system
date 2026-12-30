@@ -21,7 +21,7 @@
               </div>
               <div class="popup-bill-meta">
                 <span v-if="b.partyName">{{ b.partyName }}</span>
-                <span v-if="b.creator">{{ $tt('提交人') }} {{ b.creator }}</span>
+                <span v-if="b.creator">{{ $tt('提交人') }} {{ displayUserName(b.creator) }}</span>
                 <span v-if="b.time">{{ b.time }}</span>
               </div>
             </div>
@@ -102,6 +102,7 @@ import { Close, Document, CircleCheck, Promotion } from '@element-plus/icons-vue
 import { getNotifications, markRead } from '@/api/system/notification'
 import { getSysConfigByGroup } from '@/api/system/sysConfig'
 import { approveBill, rejectBill, getBillSummary, getMyPendingApprovals } from '@/api/dashboard'
+import { displayUserName } from '@/utils/userDisplay'
 
 const EVENT_NOTIFICATION_INCREASE = 'erp:notification-increase'
 const EVENT_CONFIG_CHANGED = 'erp:popup-config-changed'

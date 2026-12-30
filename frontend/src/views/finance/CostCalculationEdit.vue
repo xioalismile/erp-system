@@ -325,7 +325,7 @@ const detailColumns = [
     ] },
   { prop: 'costName', label: '成本项目', width: 130, editor: 'text' },
   { prop: 'materialName', label: '商品', width: 120, editor: 'text' },
-  { prop: 'unit', label: '单位', width: 80, editor: 'text' },
+  { prop: 'unit', label: '单位', width: 90, editor: 'text' },
   { prop: 'quantity', label: '数量', width: 110, align: 'right', editor: 'number', precision: 4, min: 0, change: (row) => calcRowAmount(row) },
   { prop: 'unitPrice', label: '单价', width: 110, align: 'right', editor: 'number', precision: 4, min: 0, change: (row) => calcRowAmount(row) },
   { prop: 'priceWithTax', label: '含税价', width: 95, align: 'right', type: 'amount4' },

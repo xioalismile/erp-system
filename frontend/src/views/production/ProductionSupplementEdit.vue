@@ -429,7 +429,7 @@ const detailColumns = [
   { prop: 'materialCode', label: '商品编号', width: 130 },
   ...BILL_STOCK_COLUMNS,
   { prop: 'specification', label: '规格', width: 120 },
-  { prop: 'unit', label: '单位', width: 70, align: 'center' },
+  { prop: 'unit', label: '单位', width: 90, align: 'center' },
   { prop: 'sourceBillNo', label: '来源单号', minWidth: 140, type: 'sourceLink' },
   { prop: 'quantity', label: '补料数量', width: 120, editor: 'number', precision: 4, change: (row) => calcRow(row) },
   { prop: 'unitPrice', label: '单价', width: 110, editor: 'number', precision: 4, change: (row) => calcRow(row) },

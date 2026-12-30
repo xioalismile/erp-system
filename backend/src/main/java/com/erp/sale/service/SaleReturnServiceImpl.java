@@ -66,6 +66,9 @@ import java.util.Set;
 @RequiredArgsConstructor
 
 public class SaleReturnServiceImpl extends AbstractBillService<SaleReturnMapper, SaleReturn> implements SaleReturnService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.erp.basedata.mapper.PriceLevelMapper priceLevelMapper;
+
 
     static {
         // 列表页「表头字段过滤」白名单（2026-10-14 列表页筛选条件自定义 全面推广：销售退货）。
@@ -217,8 +220,12 @@ public class SaleReturnServiceImpl extends AbstractBillService<SaleReturnMapper,
     @Transactional
     public void saveReturnWithItems(SaleReturn saleReturn, List<SaleReturnItem> items) {
         boolean isNew = saleReturn.getReturnId() == null;
+        if (isNew && saleReturn.getPriceLevelId() != null) priceLevelMapper.checkAssignment(saleReturn.getPriceLevelId(), null);
         if (!isNew) {
             SaleReturn existing = getById(saleReturn.getReturnId());
+            if (saleReturn.getPriceLevelId() != null) {
+                priceLevelMapper.checkAssignment(saleReturn.getPriceLevelId(), existing == null ? null : existing.getPriceLevelId());
+            }
             if (existing != null) {
                 BillStatusUtils.assertDirectModifiable("销售退货单", existing.getReturnNo(), existing.getStatus(), existing.getCloseStatus());
             }
@@ -751,6 +758,11 @@ public class SaleReturnServiceImpl extends AbstractBillService<SaleReturnMapper,
             ii.setDiscountRate(ri.getDiscountRate() != null ? ri.getDiscountRate() : BigDecimal.ZERO);
             ii.setTaxRate(ri.getTaxRate() != null ? ri.getTaxRate() : BigDecimal.ZERO);
             ii.setTaxType(ri.getTaxType() != null ? ri.getTaxType() : 2);
+            // 金额随退货行带入：金额口径下红票按录入金额重算，缺这组值会算成 0 导致提交报“开票金额不能为 0”（2026-12-28）
+            ii.setDiscountAmount(ri.getDiscountAmount() != null ? ri.getDiscountAmount() : BigDecimal.ZERO);
+            ii.setAmount(ri.getAmount());
+            ii.setTaxAmount(ri.getTaxAmount());
+            ii.setNetAmount(ri.getNetAmount());
             // 源单指向退货单
             ii.setSourceBillType("销售退货单");
             ii.setSourceBillNo(saleReturn.getReturnNo());
@@ -843,6 +855,8 @@ public class SaleReturnServiceImpl extends AbstractBillService<SaleReturnMapper,
             saleReturn.setRemark((saleReturn.getRemark() != null ? saleReturn.getRemark() + " | " : "") + "取消原因: " + reason);
         }
         updateById(saleReturn);
+        billQuantityService.syncByTarget("SALE_RETURN", id);
+        recalcSourceOrders(id);
         log.info("销售退货单取消: {} 原因: {}", saleReturn.getReturnNo(), reason);
     }
 
@@ -885,6 +899,25 @@ public class SaleReturnServiceImpl extends AbstractBillService<SaleReturnMapper,
                 .set("approved_by", null)
                 .set("approved_at", null);
         update(uw);
+        billQuantityService.syncByTarget("SALE_RETURN", id);
+        recalcSourceOrders(id);
+    }
+
+    /** 退货单变化后重算来源销售订单的结案状态 */
+    private void recalcSourceOrders(Long returnId) {
+        try {
+            List<SaleReturnItem> items = itemMapper.selectList(
+                    new QueryWrapper<SaleReturnItem>().eq("return_id", returnId));
+            if (items == null) return;
+            java.util.Set<Long> orderIds = new java.util.LinkedHashSet<>();
+            for (SaleReturnItem it : items) {
+                Long[] ref = resolveOrderRef(it);
+                if (ref != null && ref[0] != null) orderIds.add(ref[0]);
+            }
+            for (Long oid : orderIds) saleOrderService.recalcOrderCloseStatus(oid);
+        } catch (Exception e) {
+            log.warn("退货单重算来源订单结案失败 returnId={}: {}", returnId, e.getMessage());
+        }
     }
 
     /** 重置草稿影响：负数回冲订单「已退货数量」+ 按冻结成本红字冲回库存（与审核逐字镜像） */

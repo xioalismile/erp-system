@@ -113,7 +113,7 @@
             <el-table-column :label="$tf('数据类型')" width="90" align="center">
               <template #default="{ row }">{{ dataTypeLabel(row.dataType) }}</template>
             </el-table-column>
-            <el-table-column prop="unit" :label="$tf('单位')" width="70" align="center" />
+            <el-table-column prop="unit" :label="$tf('单位')" width="90" align="center" />
             <el-table-column prop="sampleInterval" :label="$tf('采集频率')" width="90" align="center">
               <template #default="{ row }">{{ row.sampleInterval }}s</template>
             </el-table-column>
