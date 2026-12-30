@@ -197,6 +197,7 @@
   "工具 report_create_custom": "ReportCreateCustomTool.java",
   "工具 report_list_datasources": "ReportListDataSourcesTool.java",
   "工具 report_query": "ReportQueryTool.java",
+  "工具 setting_approval_assign": "SettingApprovalAssignTool.java",
   "工具 setting_approval_bill_toggle": "SettingApprovalBillToggleTool.java",
   "工具 setting_approval_flow_delete": "SettingApprovalFlowDeleteTool.java",
   "工具 setting_approval_flow_list": "SettingApprovalFlowListTool.java",

@@ -458,10 +458,6 @@ const detailColumns = [
   ...BILL_STOCK_COLUMNS,
   { prop: 'sourceBillNo', label: '来源单号', minWidth: 140, type: 'sourceLink' },
   { prop: 'unitName', label: '单位', width: 120 },
-  { prop: 'turnedPickQuantity', label: '已发料数量', width: 100, align: 'right', type: 'text' },
-  { prop: 'remainingPickQuantity', label: '剩余可发料', width: 100, align: 'right', type: 'text' },
-  { prop: 'turnedInboundQuantity', label: '已入库数量', width: 100, align: 'right', type: 'text' },
-  { prop: 'remainingInboundQuantity', label: '剩余可入库', width: 100, align: 'right', type: 'text' },
   { prop: 'baseQty', label: '应发数量', width: 140, editor: 'number', precision: 6 },
   { prop: 'actualQty', label: '实发数量', width: 140, editor: 'number', precision: 6 },
   { prop: 'supplyType', label: '供应方式', width: 140, editor: 'select', placeholder: '请选择', clearable: false,
@@ -470,7 +466,11 @@ const detailColumns = [
       { value: '客供料', label: '客供料' },
       { value: '不供料', label: '不供料' }
     ] },
-  { prop: 'remark', label: '备注', minWidth: 140, editor: 'text' }
+  { prop: 'remark', label: '备注', minWidth: 140, editor: 'text' },
+  { prop: 'turnedPickQuantity', label: '已发料数量', width: 100, align: 'right', type: 'text' },
+  { prop: 'remainingPickQuantity', label: '剩余可发料', width: 100, align: 'right', type: 'text' },
+  { prop: 'turnedInboundQuantity', label: '已入库数量', width: 100, align: 'right', type: 'text' },
+  { prop: 'remainingInboundQuantity', label: '剩余可入库', width: 100, align: 'right', type: 'text' },
 ]
 // 汇总区（通用组件按此渲染）：委外数量 / 加工单价 / 加工费总额；启用含税时追加「合计税额 / 价税合计」
 const summaryItems = computed(() => {

@@ -33,6 +33,9 @@ public interface PurchaseInvoiceService extends IService<PurchaseInvoice> {
 
     PurchaseInvoice getDetail(Long id);
 
+    /** 发票选单/下推：按来源单查询各行剩余可开金额（来源行号 → 剩余金额） */
+    java.util.Map<String, java.math.BigDecimal> getSourceRemainingAmounts(String sourceType, Long sourceId);
+
     /** 提交审核: 草稿 → 待审核 */
     void submit(Long id, String submitter);
 

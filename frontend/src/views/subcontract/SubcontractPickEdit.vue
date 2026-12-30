@@ -374,14 +374,14 @@ const detailColumns = [
   ...BILL_STOCK_COLUMNS,
   { prop: 'sourceBillNo', label: '来源单号', minWidth: 140, type: 'sourceLink' },
   { prop: 'unitName', label: '单位', width: 120 },
+  { prop: 'quantity', label: '数量', width: 140, editor: 'number', precision: 6, change: () => calcTotal() },
+  { prop: 'warehouseId', label: '仓库', width: 180, editor: 'select', placeholder: '选择仓库', clearable: false,
+    options: () => (warehouseOptions.value || []).map(w => ({ value: w.stockId, label: w.stockName })) },
+  { prop: 'remark', label: '备注', minWidth: 140, editor: 'text' },
   { prop: 'turnedReturnQuantity', label: '已退料数量', width: 100, align: 'right', type: 'text' },
   { prop: 'remainingReturnQuantity', label: '剩余可退料', width: 100, align: 'right', type: 'text' },
   { prop: 'turnedSupplementQuantity', label: '已补料数量', width: 100, align: 'right', type: 'text' },
   { prop: 'remainingSupplementQuantity', label: '剩余可补料', width: 100, align: 'right', type: 'text' },
-  { prop: 'quantity', label: '数量', width: 140, editor: 'number', precision: 6, change: () => calcTotal() },
-  { prop: 'warehouseId', label: '仓库', width: 180, editor: 'select', placeholder: '选择仓库', clearable: false,
-    options: () => (warehouseOptions.value || []).map(w => ({ value: w.stockId, label: w.stockName })) },
-  { prop: 'remark', label: '备注', minWidth: 140, editor: 'text' }
 ]
 // 汇总区（通用组件按此渲染，口径与迁移前逐项一致：明细行数 + 总数量）
 const summaryItems = computed(() => [

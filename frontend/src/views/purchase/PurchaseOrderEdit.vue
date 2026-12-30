@@ -593,10 +593,6 @@ const detailColumns = [
   ...BILL_STOCK_COLUMNS,
   { prop: 'specification', label: '规格', width: 110, type: 'text' },
   { prop: 'unit', label: '单位', width: 90, align: 'center', type: 'text' },
-  { prop: 'turnedInputQuantity', label: '已入库数量', width: 100, align: 'right', type: 'text' },
-  { prop: 'remainingInputQuantity', label: '剩余可入库', width: 100, align: 'right', type: 'text' },
-  { prop: 'turnedInvoiceQuantity', label: '已开票数量', width: 100, align: 'right', type: 'text' },
-  { prop: 'remainingInvoiceQuantity', label: '剩余可开票', width: 100, align: 'right', type: 'text' },
   { prop: 'stockId', label: '仓库', width: 120, editor: 'select', clearable: false,
     optionsFn: () => warehouseOptions.value, change: (row) => { row.binId = null } },
   { prop: 'quantity', label: '数量', width: 90, editor: 'number', precision: 4 },
@@ -615,7 +611,11 @@ const detailColumns = [
   { prop: 'productionDate', label: '生产日期', width: 130 },
   { prop: 'expiryDate', label: '有效期至', width: 130 },
   { prop: 'sourceBillNo', label: '来源单号', minWidth: 160, type: 'sourceLink' },
-  { prop: 'sourceLineNo', label: '来源行号', width: 80, align: 'center', type: 'text' }
+  { prop: 'sourceLineNo', label: '来源行号', width: 80, align: 'center', type: 'text' },
+  { prop: 'turnedInputQuantity', label: '已入库数量', width: 100, align: 'right', type: 'text' },
+  { prop: 'remainingInputQuantity', label: '剩余可入库', width: 100, align: 'right', type: 'text' },
+  { prop: 'turnedInvoiceQuantity', label: '已开票数量', width: 100, align: 'right', type: 'text' },
+  { prop: 'remainingInvoiceQuantity', label: '剩余可开票', width: 100, align: 'right', type: 'text' },
 ]
 // 汇总区（通用组件按此渲染，与销售/库存单据同一套口径）
 const summaryItems = computed(() => {

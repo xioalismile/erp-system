@@ -42,6 +42,7 @@ import com.erp.common.util.SortHelper;
 import com.erp.common.util.TaxAmountUtils;
 
 import java.math.BigDecimal;
+import org.springframework.jdbc.core.JdbcTemplate;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -154,6 +155,7 @@ public class PurchaseOrderServiceImpl
 
     private final PurchaseOrderItemMapper itemMapper;
     private final MaterialCostService materialCostService;
+    @Autowired private JdbcTemplate jdbcTemplate;
     /**
      * 采购价格策略：提交时按"策略价"校验（2026-09-20 价格策略修复）。
      * @Lazy 打破潜在构造期环（价格策略侧依赖通用级联删除组件）。
@@ -598,6 +600,10 @@ public class PurchaseOrderServiceImpl
             if (item.getInvoicedQuantity() != null && item.getInvoicedQuantity().compareTo(BigDecimal.ZERO) > 0) {
                 throw new BusinessException("订单已有开票记录，不可重置草稿");
             }
+            if (sysParamValidator.isInvoiceAmountMode()
+                    && effectiveInvoicedAmount(order.getOrderNo(), item.getLineNo()).signum() > 0) {
+                throw new BusinessException("订单已有开票记录，不可重置草稿");
+            }
         }
         // 显式置空 approved_by/approved_at（兼容MyBatis NOT_NULL策略）
         super.reverseApprove(id, operator);
@@ -656,16 +662,25 @@ public class PurchaseOrderServiceImpl
                 new QueryWrapper<PurchaseOrderItem>().eq("order_id", orderId).orderByAsc("line_no"));
         if (items == null || items.isEmpty()) return;
         boolean allDone = true;
+        boolean amountMode = sysParamValidator.isInvoiceAmountMode();
         for (PurchaseOrderItem item : items) {
             BigDecimal qty = nvl(item.getQuantity());
             BigDecimal netReceived = nvl(item.getReceivedQuantity()).subtract(nvl(item.getTurnedReturnQuantity()));
-            BigDecimal netInvoiced = nvl(item.getInvoicedQuantity());
             int detail = qty.signum() > 0 && netReceived.compareTo(qty) >= 0 ? 1 : 0;
             if (item.getDetailCloseStatus() == null || item.getDetailCloseStatus() != detail) {
                 item.setDetailCloseStatus(detail);
                 itemMapper.updateById(item);
             }
-            boolean lineDone = qty.signum() > 0 && netReceived.compareTo(qty) >= 0 && netInvoiced.compareTo(qty) >= 0;
+            boolean invoiceDone;
+            if (amountMode) {
+                // 金额口径（新默认）：开票是否完成按「已生效采购发票金额 ≥ 订单行价税合计」事实计算
+                BigDecimal lineNet = nvl(item.getNetAmount());
+                invoiceDone = lineNet.signum() > 0
+                        && effectiveInvoicedAmount(order.getOrderNo(), item.getLineNo()).compareTo(lineNet) >= 0;
+            } else {
+                invoiceDone = nvl(item.getInvoicedQuantity()).compareTo(qty) >= 0;
+            }
+            boolean lineDone = qty.signum() > 0 && netReceived.compareTo(qty) >= 0 && invoiceDone;
             if (!lineDone) allDone = false;
         }
         boolean wasClosed = (order.getCloseStatus() != null && order.getCloseStatus() == 1)
@@ -792,6 +807,40 @@ public class PurchaseOrderServiceImpl
         recalcPurchaseOrderCloseStatus(orderId);
         log.info("采购订单明细勾稽更新(统一公式): 订单ID={}, 明细ID={}, 类型={}, 触发数量={}",
                 orderId, orderItemId, turnType, currentQty);
+    }
+
+    /**
+     * 金额口径下采购订单行「已生效开票金额」（事实计算，不落库）：
+     * 订单直开 + 经入库开票 − 红字（采购退货单）冲减；只统计 status='已生效'。
+     */
+    private BigDecimal effectiveInvoicedAmount(String orderNo, Integer lineNo) {
+        if (orderNo == null || lineNo == null || jdbcTemplate == null) return BigDecimal.ZERO;
+        try {
+            BigDecimal v = jdbcTemplate.queryForObject(
+                    "SELECT COALESCE((SELECT SUM(CASE WHEN h.is_red_invoice = 1 THEN -COALESCE(ii.net_amount,0) ELSE COALESCE(ii.net_amount,0) END)"
+                    + " FROM purchase_invoice_item ii JOIN purchase_invoice h ON h.invoice_id = ii.invoice_id"
+                    + " WHERE h.status = '已生效' AND h.source_bill_type = '采购订单' AND h.source_bill_no = ? AND ii.source_row_no = ?), 0)"
+                    + " + COALESCE((SELECT SUM(COALESCE(ii.net_amount,0))"
+                    + " FROM purchase_invoice_item ii JOIN purchase_invoice h ON h.invoice_id = ii.invoice_id"
+                    + " JOIN purchase_receipt i ON i.receipt_no = h.source_bill_no"
+                    + " JOIN purchase_receipt_item pii ON pii.receipt_id = i.receipt_id AND pii.line_no = ii.source_row_no"
+                    + " WHERE h.status = '已生效' AND h.source_bill_type = '采购入库单' AND i.source_bill_no = ? AND pii.source_row_no = ?), 0)"
+                    + " - COALESCE((SELECT SUM(COALESCE(ii.net_amount,0))"
+                    + " FROM purchase_invoice_item ii JOIN purchase_invoice h ON h.invoice_id = ii.invoice_id"
+                    + " JOIN purchase_return r ON r.return_no = h.source_bill_no"
+                    + " JOIN purchase_return_item ri ON ri.return_id = r.return_id AND ri.line_no = ii.source_row_no"
+                    + " JOIN purchase_receipt i ON i.receipt_id = COALESCE(ri.source_id,"
+                    + "   (SELECT pi.receipt_id FROM purchase_receipt pi WHERE pi.receipt_no = ri.source_bill_no LIMIT 1))"
+                    + " JOIN purchase_receipt_item pii ON pii.receipt_id = i.receipt_id"
+                    + "   AND (pii.receipt_item_id = ri.source_item_id OR (ri.source_item_id IS NULL AND pii.line_no = ri.source_row_no))"
+                    + " WHERE h.status = '已生效' AND h.source_bill_type = '采购退货单' AND h.is_red_invoice = 1"
+                    + " AND i.source_bill_no = ? AND pii.source_row_no = ?), 0)",
+                    BigDecimal.class, orderNo, lineNo, orderNo, lineNo, orderNo, lineNo);
+            return v == null ? BigDecimal.ZERO : v;
+        } catch (Exception e) {
+            log.warn("采购订单行已生效开票金额统计失败 orderNo={} line={}: {}", orderNo, lineNo, e.getMessage());
+            return BigDecimal.ZERO;
+        }
     }
 
     private static BigDecimal nvl(BigDecimal v) { return v == null ? BigDecimal.ZERO : v; }
@@ -1029,6 +1078,8 @@ public class PurchaseOrderServiceImpl
             ii.setUnitId(oi.getUnitId());
             ii.setQuantity(remainQty);
             ii.setUnitPrice(oi.getUnitPrice() != null ? oi.getUnitPrice() : BigDecimal.ZERO);
+            // 税率随行带出：此前漏拷导致下推入库行 tax_rate=0、价税合计只剩不含税金额（2026-12-28）
+            ii.setTaxRate(oi.getTaxRate() != null ? oi.getTaxRate() : BigDecimal.ZERO);
             ii.setAmount(scaleByQty(oi.getAmount(), remainQty, orderedQty));
             ii.setTaxAmount(scaleByQty(oi.getTaxAmount(), remainQty, orderedQty));
             ii.setNetAmount(scaleByQty(oi.getNetAmount(), remainQty, orderedQty));

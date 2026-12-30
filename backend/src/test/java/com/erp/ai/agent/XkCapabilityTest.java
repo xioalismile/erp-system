@@ -294,6 +294,27 @@ class XkCapabilityTest {
         assertFalse(ReActAgentService.hasSubcontractDeletion("bill_action",batch));
     }
 
+    @Test void approvalAssignmentHasPriorityAndRequiresSpecificPermissionAndConfirmation() throws Exception {
+        String name = "setting_approval_assign";
+        var assign = Map.<String,Object>of("function",Map.of("name",name));
+        var toggle = Map.<String,Object>of("function",Map.of("name","setting_approval_bill_toggle"));
+        assertEquals(List.of(assign),ReActAgentService.fitTools("销售订单开启审批，审批人设为模拟甲",
+                List.of(toggle,assign),10,item->7));
+        scope.setPermissions(List.of("system:approval:save"));
+        scope.setMenuPaths(List.of("/system/settings?item=other"));
+        assertNotNull(registry.checkPermission(name,scope));
+        scope.setMenuPaths(List.of("/system/settings?item=approval"));
+        assertNull(registry.checkPermission(name,scope));
+        var confirm = new AiConfirmService(new CacheService(null),registry,testEnvironment(),flags,null,null);
+        assertTrue(confirm.isIrreversibleCall(name,Map.of()));
+        String token = confirm.createPending(name,Map.of("billType","SALE_ORDER","approver","模拟甲"),scope,"模拟审批");
+        scope.setPermissions(List.of("system:approval:query"));
+        assertNotNull(registry.checkPermission(name,scope));
+        var result = confirm.confirm(token,scope);
+        assertEquals(false,result.get("success"));
+        assertTrue(result.get("message").toString().contains("权限拒绝"));
+    }
+
     @Test void followUpOnlyUsesPreviousIntentAndFunctionName() {
         var history = List.<Map<String,Object>>of(Map.of("role","user","content","查销售订单"),
                 Map.of("role","assistant","tool_calls",List.of(Map.of("function",Map.of(

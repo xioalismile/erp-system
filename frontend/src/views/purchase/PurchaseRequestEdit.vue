@@ -448,10 +448,6 @@ const detailColumns = [
   ...BILL_STOCK_COLUMNS,
   { prop: 'model', label: '规格', width: 110, type: 'text' },
   { prop: 'unit', label: '单位', width: 90, align: 'center', type: 'text' },
-  { prop: 'turnedContractQuantity', label: '已下推合同数量', width: 100, align: 'right', type: 'text' },
-  { prop: 'remainingContractQuantity', label: '剩余可下推合同', width: 100, align: 'right', type: 'text' },
-  { prop: 'turnedOrderQuantity', label: '已下单数量', width: 100, align: 'right', type: 'text' },
-  { prop: 'remainingOrderQuantity', label: '剩余可下单', width: 100, align: 'right', type: 'text' },
   { prop: 'applyQty', label: '申请数量', width: 100, editor: 'number', precision: 4 },
   { prop: 'approvedQty', label: '审批数量', width: 100, editor: 'number', precision: 4 },
   { prop: 'suggestedSupplierId', label: '建议供应商', width: 180 },
@@ -461,7 +457,11 @@ const detailColumns = [
   { prop: 'productionDate', label: '生产日期', width: 140 },
   { prop: 'expiryDate', label: '有效期至', width: 140 },
   { prop: 'sourceBillNo', label: '来源单号', minWidth: 140, type: 'sourceLink' },
-  { prop: 'sourceRowNo', label: '来源行号', width: 80, align: 'center', type: 'text' }
+  { prop: 'sourceRowNo', label: '来源行号', width: 80, align: 'center', type: 'text' },
+  { prop: 'turnedContractQuantity', label: '已下推合同数量', width: 100, align: 'right', type: 'text' },
+  { prop: 'remainingContractQuantity', label: '剩余可下推合同', width: 100, align: 'right', type: 'text' },
+  { prop: 'turnedOrderQuantity', label: '已下单数量', width: 100, align: 'right', type: 'text' },
+  { prop: 'remainingOrderQuantity', label: '剩余可下单', width: 100, align: 'right', type: 'text' },
 ]
 // 汇总区（通用组件 BillItemsTable 按此渲染；本页原本没有「合计数量」行 → showTotalQty=false，数量口径与迁移前一致）
 const summaryItems = computed(() => [

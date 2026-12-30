@@ -58,8 +58,8 @@
       <div class="action-bar">
         <el-button size="small" v-permission="perm('selectAll')" @click="selectAllRows">{{ $tt("全选") }}</el-button>
         <el-button size="small" v-permission="perm('clear')" @click="clearSelection">{{ $tt("清空") }}</el-button>
-        <el-button size="small" v-permission="perm('fill')" @click="fillRemainQty">{{ $tt("剩余数量全填") }}</el-button>
-        <span class="action-info">{{ $tt("已选") }} <b>{{ pickedRowCount }}</b> {{ $tt("行，共") }} <b>{{ formatWith(pickedTotalQty, scaleFor('qty'), trimZero.value) }}</b> {{ $tt("数量") }}</span>
+        <el-button size="small" v-permission="perm('fill')" @click="fillRemainQty">{{ amountInvoiceTarget ? $tt("剩余可开金额全填") : $tt("剩余数量全填") }}</el-button>
+        <span class="action-info">{{ $tt("已选") }} <b>{{ pickedRowCount }}</b> {{ $tt('行，共') }} <b>{{ amountInvoiceTarget ? pickedTotalAmount.toFixed(2) : formatWith(pickedTotalQty, scaleFor('qty'), trimZero.value) }}</b> {{ amountInvoiceTarget ? $tt('金额') : $tt('数量') }}</span>
       </div>
 
       <!-- 明细表格 -->
@@ -107,14 +107,31 @@
         <el-table-column v-if="turnedField || qtyFieldsAvailable" :label="turnedLabel" width="85" align="right">
           <template #default="{ row }">{{ formatWith(turnedOf(row), scaleFor('qty'), trimZero.value) }}</template>
         </el-table-column>
-        <el-table-column v-if="turnedField || qtyFieldsAvailable" :label="$tf('剩余数量')" width="85" align="right">
+        <el-table-column v-if="amountInvoiceTarget" :label="$tf('剩余可开金额')" width="110" align="right">
+          <template #default="{ row }">
+            <span :class="{ 'zero-qty': remainPickableOf(row) <= 0 }">¥{{ Number(remainPickableOf(row)).toFixed(2) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column v-else-if="turnedField || qtyFieldsAvailable" :label="$tf('剩余数量')" width="85" align="right">
           <template #default="{ row }">
             <span :class="{ 'zero-qty': calcRemain(row) <= 0 }">{{ formatWith(calcRemain(row), scaleFor('qty'), trimZero.value) }}</span>
           </template>
         </el-table-column>
-        <el-table-column :label="$tf('本次数量')" width="110" align="center">
+        <el-table-column :label="amountInvoiceTarget ? $tf('本次开票金额') : $tf('本次数量')" width="110" align="center">
           <template #default="{ row }">
             <el-input-number
+              v-if="amountInvoiceTarget"
+              v-model="row._pickAmount"
+              :min="0"
+              :max="allowOverQty ? undefined : remainPickableOf(row)"
+              :precision="2"
+              :controls="false"
+              size="small"
+              style="width: 100%"
+              :disabled="row._mutexLocked || (!allowOverQty && remainPickableOf(row) <= 0)"
+            />
+            <el-input-number
+              v-else
               v-model="row._pickQty"
               :min="0"
               :max="allowOverQty ? undefined : calcRemain(row)"
@@ -127,15 +144,15 @@
           </template>
         </el-table-column>
         <el-table-column prop="unitPrice" :label="$tf('单价')" width="85" align="right" />
-        <el-table-column :label="$tf('金额')" width="95" align="right">
+        <el-table-column :label="amountInvoiceTarget ? $tf('来源金额') : $tf('金额')" width="95" align="right">
           <template #default="{ row }">
-            {{ Number((row._pickQty || 0) * (row.unitPrice || 0)).toFixed(2) }}
+            {{ amountInvoiceTarget ? Number(row.netAmount || 0).toFixed(2) : Number((row._pickQty || 0) * (row.unitPrice || 0)).toFixed(2) }}
           </template>
         </el-table-column>
         <el-table-column :label="$tf('状态')" width="90" align="center">
           <template #default="{ row }">
             <el-tag v-if="row._mutexLocked" type="danger" size="small" effect="dark">{{ $tt("已互斥") }}</el-tag>
-            <el-tag v-else-if="!allowOverQty && calcRemain(row) <= 0" type="info" size="small">{{ $tt("已完成") }}</el-tag>
+            <el-tag v-else-if="!allowOverQty && remainPickableOf(row) <= 0" type="info" size="small">{{ $tt("已完成") }}</el-tag>
             <el-tag v-else type="success" size="small">{{ $tt("可选") }}</el-tag>
           </template>
         </el-table-column>
@@ -189,12 +206,14 @@ import { listAllUnit } from '@/api/basedata/unit'
 import { getListApi, getGetApi } from '@/utils/pushApiRegistry'
 import { parseScanCode, toRelationKey } from '@/utils/billScan'
 import scanCodeApi from '@/api/system/scanCode'
-import { checkInvoiceMutex } from '@/api/sale/saleInvoice'
+import { checkInvoiceMutex, getSaleInvoiceSourceRemaining } from '@/api/sale/saleInvoice'
+import { getPurchaseInvoiceSourceRemaining } from '@/api/purchase/invoice'
 import { tt } from '@/i18n'
 import { usePagePerm } from '@/utils/pagePerm'
 import { loadCustomFieldDefinitions, batchLoadCustomFieldValues, customFieldsToTableColumns } from '@/composables/useCustomField'
 import { usePrecision } from '@/composables/usePrecision'
 import { expandSubstitutePlans } from '@/utils/substitutePlanExpand'
+import { useSysConfig } from '@/composables/useSysConfig'
 
 // 数量显示/输入的位数统一读设置中心「数量小数位数」（2026-11-10）
 const { scaleFor, formatWith, trimZero } = usePrecision()
@@ -359,10 +378,15 @@ async function scanToPick(sourceTypeKey, docId) {
     page.current = 1
     page.total = 1
 
+    const invoiceRem = amountInvoiceTarget.value
+      ? await loadInvoiceRemaining(sourceTypeKey, docIdVal)
+      : null
     const items = fullDoc[props.itemsField] || []
     const rows = []
     let qf
-    try { qf = await getQuantityFields(DOC_BACKEND_TYPE[sourceTypeKey], docId) } catch (e) { qf = null }
+    if (!amountInvoiceTarget.value) {
+      try { qf = await getQuantityFields(DOC_BACKEND_TYPE[sourceTypeKey], docId) } catch (e) { qf = null }
+    }
     qtyFieldsAvailable.value = !!(qf && Array.isArray(qf.targets)
       && qf.targets.some(t => t.targetType === qtyTargetCode.value))
     items.forEach((item, idx) => {
@@ -371,14 +395,24 @@ async function scanToPick(sourceTypeKey, docId) {
         _quantityFields: qf,
         rowKey: `${docIdVal}-${idx}`,
         _pickQty: 0,
+        _pickAmount: 0,
         _mutexLocked: false,
         _sourceDoc: fullDoc,
         orderDate: fullDoc.orderDate || fullDoc.quoteDate || fullDoc.contractDate || '',
         customerName: fullDoc.customerName || fullDoc.supplierName || '',
         [noField.value]: fullDoc[noField.value]
       }
-      const remain = calcRemain(row)
-      row._pickQty = remain > 0 ? remain : 0
+      if (amountInvoiceTarget.value) {
+        const key = invoiceRemainingKey(sourceTypeKey, item)
+        const rem = invoiceRem && key != null && invoiceRem[key] != null
+          ? Number(invoiceRem[key])
+          : (invoiceRem == null ? Number(item.netAmount || 0) : 0)
+        row._remainingInvoiceAmount = Math.max(0, rem)
+        row._pickAmount = row._remainingInvoiceAmount
+      } else {
+        const remain = calcRemain(row)
+        row._pickQty = remain > 0 ? remain : 0
+      }
       rows.push(row)
     })
     await markMutexLocked(rows)
@@ -499,6 +533,7 @@ async function markMutexLocked(rows) {
       if (lockedSet.has(Number(r[idField]))) {
         r._mutexLocked = true
         r._pickQty = 0
+        r._pickAmount = 0
       }
     })
   } catch (e) {
@@ -515,6 +550,38 @@ const turnedField = computed(() => turnedFieldMeta.value?.field || null)
 const turnedLabel = computed(() => turnedFieldMeta.value?.label || '已转')
 // 明细行「原始数量」的字段名（默认 quantity；工单用料行是 requiredQuantity）
 const qtyField = computed(() => props.qtyField || 'quantity')
+// 2026-12-28：开票默认金额口径（只校验金额、不管数量）——发票选单不再按数量剩余拦截/截断行，
+// 数量不参与开票控制，超额由后端金额校验拦截
+const { getConfig } = useSysConfig()
+const amountInvoiceTarget = computed(() =>
+  (props.targetType === 'SaleInvoice' || props.targetType === 'PurchaseInvoice')
+  && String(getConfig('sys.invoice.entry.mode', 'amount')) !== 'qty_price')
+const INVOICE_SOURCE_TYPE_NAME = {
+  SaleOrder: '销售订单', SaleDelivery: '销售出库单', SaleReturn: '销售退货单',
+  PurchaseOrder: '采购订单', PurchaseInbound: '采购入库单', PurchaseReturn: '采购退货单'
+}
+
+function invoiceRemainingKey(sourceType, item) {
+  if (props.targetType === 'PurchaseInvoice') {
+    return item && item.lineNo != null ? String(item.lineNo) : null
+  }
+  const id = itemIdOf(item)
+  return id != null ? String(id) : null
+}
+
+async function loadInvoiceRemaining(sourceType, sourceId) {
+  const label = INVOICE_SOURCE_TYPE_NAME[sourceType]
+  if (!label || sourceId == null) return null
+  try {
+    const res = props.targetType === 'SaleInvoice'
+      ? await getSaleInvoiceSourceRemaining(label, sourceId)
+      : await getPurchaseInvoiceSourceRemaining(label, sourceId)
+    return res || {}
+  } catch (e) {
+    console.warn('加载发票来源剩余可开金额失败，按源单全额处理:', e)
+    return null
+  }
+}
 
 /** 已转/已下推数量：统一优先读后端公式字段（含草稿占用），缺失时回退旧字段 */
 function turnedOf(row) {
@@ -552,15 +619,27 @@ function calcRemain(row) {
   return Math.max(0, qty - turned)
 }
 
+/** 本次可带出的上限：发票金额口径读剩余可开金额，其余读剩余数量 */
+function remainPickableOf(row) {
+  if (amountInvoiceTarget.value) {
+    return Math.max(0, Number(row?._remainingInvoiceAmount || 0))
+  }
+  return calcRemain(row)
+}
+
 /** 该行是否可勾选：允许超量时，剩余为 0 也能继续转入 */
 function canPick(row) {
-  return !!row && !row._mutexLocked && (props.allowOverQty || calcRemain(row) > 0)
+  return !!row && !row._mutexLocked && (props.allowOverQty || remainPickableOf(row) > 0)
 }
 
 const pickedRowCount = computed(() => selectedRows.value.length)
 
 const pickedTotalQty = computed(() => {
   return selectedRows.value.reduce((sum, r) => sum + Number(r._pickQty || 0), 0)
+})
+
+const pickedTotalAmount = computed(() => {
+  return selectedRows.value.reduce((sum, r) => sum + Number(r._pickAmount || 0), 0)
 })
 
 function onSelectionChange(rows) {
@@ -570,7 +649,10 @@ function onSelectionChange(rows) {
 async function selectAllRows() {
   if (!detailTableRef.value) return
   const selectable = allDetailRows.value.filter(canPick(r))
-  selectable.forEach(r => { r._pickQty = calcRemain(r) })
+  selectable.forEach(r => {
+    if (amountInvoiceTarget.value) r._pickAmount = remainPickableOf(r)
+    else r._pickQty = calcRemain(r)
+  })
   detailTableRef.value.clearSelection()
   await nextTick()
   selectable.forEach(r => detailTableRef.value.toggleRowSelection(r, true))
@@ -579,13 +661,19 @@ async function selectAllRows() {
 function clearSelection() {
   if (!detailTableRef.value) return
   detailTableRef.value.clearSelection()
-  allDetailRows.value.forEach(r => { r._pickQty = 0 })
+  allDetailRows.value.forEach(r => {
+    r._pickQty = 0
+    r._pickAmount = 0
+  })
 }
 
 async function fillRemainQty() {
   if (!detailTableRef.value) return
   const selectable = allDetailRows.value.filter(canPick(r))
-  selectable.forEach(r => { r._pickQty = calcRemain(r) })
+  selectable.forEach(r => {
+    if (amountInvoiceTarget.value) r._pickAmount = remainPickableOf(r)
+    else r._pickQty = calcRemain(r)
+  })
   // 2026-11-07：全填必须同时勾选，否则只填数量不选中，点确定会提示"请至少勾选一行明细"
   detailTableRef.value.clearSelection()
   await nextTick()
@@ -761,14 +849,21 @@ async function loadAllData() {
       total += listRes.total || sourceRecords.length
       sourceRecords.forEach(doc => {
         detailPromises.push(getApi(doc[srcIdField]).then(async fullDoc => {
+          const docIdVal = fullDoc[srcIdField]
           let qf
-          try {
-            qf = await getQuantityFields(DOC_BACKEND_TYPE[currentSourceType.value], fullDoc[srcIdField])
-          } catch (e) { qf = null }
+          let invoiceRem = null
+          if (amountInvoiceTarget.value) {
+            invoiceRem = await loadInvoiceRemaining(currentSourceType.value, docIdVal)
+          } else {
+            try {
+              qf = await getQuantityFields(DOC_BACKEND_TYPE[currentSourceType.value], docIdVal)
+            } catch (e) { qf = null }
+          }
           return {
             fullDoc,
             items: fullDoc[props.itemsField] || [],
-            qf
+            qf,
+            invoiceRem
           }
         }))
       })
@@ -777,7 +872,7 @@ async function loadAllData() {
 
     const results = await Promise.all(detailPromises)
     const allRows = []
-    results.forEach(({ fullDoc, items, qf }) => {
+    results.forEach(({ fullDoc, items, qf, invoiceRem }) => {
       if (qf && Array.isArray(qf.targets) && qf.targets.some(t => t.targetType === qtyTargetCode.value)) {
         qtyFieldsAvailable.value = true
       }
@@ -793,14 +888,24 @@ async function loadAllData() {
           _quantityFields: qf,
           rowKey: `${docId}-${idx}`,
           _pickQty: 0,
+          _pickAmount: 0,
           _mutexLocked: false, // 默认未锁定，后续通过 API 批量标记
           _sourceDoc: fullDoc,
           orderDate: fullDoc.orderDate || fullDoc.quoteDate || fullDoc.contractDate || '',
           customerName: fullDoc.customerName || fullDoc.supplierName || '',
           [noField.value]: fullDoc[noField.value]
         }
-        const remain = calcRemain(row)
-        row._pickQty = remain > 0 ? remain : 0
+        if (amountInvoiceTarget.value) {
+          const key = invoiceRemainingKey(currentSourceType.value, item)
+          const rem = invoiceRem && key != null && invoiceRem[key] != null
+            ? Number(invoiceRem[key])
+            : (invoiceRem == null ? Number(item.netAmount || 0) : 0)
+          row._remainingInvoiceAmount = Math.max(0, rem)
+          row._pickAmount = row._remainingInvoiceAmount
+        } else {
+          const remain = calcRemain(row)
+          row._pickQty = remain > 0 ? remain : 0
+        }
         allRows.push(row)
       })
     })
@@ -832,18 +937,35 @@ function confirmPick() {
   }
 
   const overWarnRows = []
-  for (const r of selectedRows.value) {
-    const qty = Number(r._pickQty || 0)
-    if (qty <= 0) {
-      ElMessage.warning(`${tt("物料 ")}${r.materialName}${tt(" 的本次数量必须大于 0")}`)
-      return
-    }
-    if (qty > calcRemain(r)) {
-      if (!props.allowOverQty) {
-        ElMessage.warning(`${tt("物料 ")}${r.materialName}${tt(" 的本次数量不能超过剩余数量 ")}${calcRemain(r)}`)
+  if (amountInvoiceTarget.value) {
+    for (const r of selectedRows.value) {
+      const amt = Number(r._pickAmount || 0)
+      if (amt <= 0) {
+        ElMessage.warning(`${tt("物料 ")}${r.materialName}${tt(" 的本次开票金额必须大于 0")}`)
         return
       }
-      if (props.overQtyWarn) overWarnRows.push(r.materialName)
+      if (amt > remainPickableOf(r)) {
+        if (!props.allowOverQty) {
+          ElMessage.warning(`${tt("物料 ")}${r.materialName}${tt(" 的本次开票金额不能超过剩余可开金额 ")}${remainPickableOf(r).toFixed(2)}`)
+          return
+        }
+        if (props.overQtyWarn) overWarnRows.push(r.materialName)
+      }
+    }
+  } else {
+    for (const r of selectedRows.value) {
+      const qty = Number(r._pickQty || 0)
+      if (qty <= 0) {
+        ElMessage.warning(`${tt("物料 ")}${r.materialName}${tt(" 的本次数量必须大于 0")}`)
+        return
+      }
+      if (qty > calcRemain(r)) {
+        if (!props.allowOverQty) {
+          ElMessage.warning(`${tt("物料 ")}${r.materialName}${tt(" 的本次数量不能超过剩余数量 ")}${calcRemain(r)}`)
+          return
+        }
+        if (props.overQtyWarn) overWarnRows.push(r.materialName)
+      }
     }
   }
   if (overWarnRows.length) {
@@ -874,7 +996,11 @@ function confirmPick() {
         if (!k.startsWith('_') && k !== 'rowKey') acc[k] = r[k]
         return acc
       }, {})
-    mapped.quantity = r._pickQty
+    if (amountInvoiceTarget.value) {
+      mapped._remainingInvoiceAmount = Number(r._pickAmount || 0)
+    } else {
+      mapped.quantity = r._pickQty
+    }
     // 行备注随带入：映射里没带的，用源明细的备注补上（原来不带 → 带入后备注直接丢失）
     if (mapped.remark == null || mapped.remark === '') {
       const srcRemark = remarkOf(r)

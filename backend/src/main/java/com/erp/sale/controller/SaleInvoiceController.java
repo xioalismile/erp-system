@@ -81,6 +81,13 @@ public class SaleInvoiceController {
         return Result.success(saleInvoiceService.getDetail(id));
     }
 
+    /** 发票选单/下推：来源单各行剩余可开金额（来源明细ID → 剩余金额） */
+    @GetMapping("/invoices/source-remaining")
+    public Result<Map<String, java.math.BigDecimal>> sourceRemaining(@RequestParam String sourceType,
+                                                                     @RequestParam Long sourceId) {
+        return Result.success(saleInvoiceService.getSourceRemainingAmounts(sourceType, sourceId));
+    }
+
     /** 收款选单：按发票 ID 批量取明细行（一次请求替代逐单详情，带数据权限过滤） */
     @GetMapping("/invoices/items-batch")
     public Result<List<SaleInvoiceItem>> itemsBatch(@RequestParam("ids") List<Long> ids, HttpServletRequest request) {

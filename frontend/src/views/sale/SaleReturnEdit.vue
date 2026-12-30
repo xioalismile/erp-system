@@ -574,8 +574,6 @@ const detailColumns = [
   // 行级 BOM（2026-11-06）：按物料主 BOM 自动带出，只读
   ...LINE_BOM_COLUMNS,
   { prop: 'unit', label: '单位', width: 90, align: 'center', type: 'text' },
-  { prop: 'turnedInvoiceQuantity', label: '已开票数量', width: 100, align: 'right', type: 'text' },
-  { prop: 'remainingInvoiceQuantity', label: '剩余可开票', width: 100, align: 'right', type: 'text' },
   { prop: 'quantity', label: '数量', width: 90, editor: 'number', precision: 4 },
   { prop: 'unitPrice', label: '单价', width: 90, editor: 'number', precision: 4 },
   { prop: 'priceWithTax', label: '含税价', width: 95, align: 'right', type: 'amount4' },
@@ -594,7 +592,9 @@ const detailColumns = [
   { prop: 'sourceBillNo', label: '来源单号', minWidth: 140, type: 'sourceLink' },
   { prop: 'productionDate', label: '生产日期', width: 130 },
   { prop: 'expiryDate', label: '有效期至', width: 130 },
-  { prop: 'returnReason', label: '退货原因', width: 140 }
+  { prop: 'returnReason', label: '退货原因', width: 140 },
+  { prop: 'turnedInvoiceQuantity', label: '已开票数量', width: 100, align: 'right', type: 'text' },
+  { prop: 'remainingInvoiceQuantity', label: '剩余可开票', width: 100, align: 'right', type: 'text' },
 ]
 // 汇总区（通用组件按此渲染；「合计数量」行由组件用 totalQty 渲染，口径同迁移前的汇总区）；含税业务关闭时不显示「合计税额」
 const summaryItems = computed(() => {

@@ -668,15 +668,6 @@ const baseDetailColumns = [
   // 行级 BOM（2026-11-06）：按物料主 BOM 自动带出，只读
   ...LINE_BOM_COLUMNS,
   { prop: 'unit', label: '单位', width: 90, align: 'center', type: 'text' },
-  { prop: 'turnedOutputQuantity', label: '已出库数量', width: 100, align: 'right', type: 'text' },
-  { prop: 'remainingOutputQuantity', label: '剩余可出库', width: 100, align: 'right', type: 'text' },
-  { prop: 'turnedInvoiceQuantity', label: '已开票数量', width: 100, align: 'right', type: 'text' },
-  { prop: 'remainingInvoiceQuantity', label: '剩余可开票', width: 100, align: 'right', type: 'text' },
-  { prop: 'turnedReturnQuantity', label: '已退货数量', width: 100, align: 'right', type: 'text' },
-  { prop: 'turnedProduceQuantity', label: '已排产数量', width: 100, align: 'right', type: 'text' },
-  { prop: 'remainingProduceQuantity', label: '剩余可排产', width: 100, align: 'right', type: 'text' },
-  { prop: 'turnedSubcontractQuantity', label: '已委外数量', width: 100, align: 'right', type: 'text' },
-  { prop: 'remainingSubcontractQuantity', label: '剩余可委外', width: 100, align: 'right', type: 'text' },
   { prop: 'warehouseId', label: '仓库', width: 160, editor: 'select', clearable: false,
     options: () => warehouses.value.map(w => ({ value: w.stockId || w.warehouseId, label: w.stockName || w.warehouseName })),
     change: (row) => onRowWarehouseChange(row, row.warehouseId) },
@@ -696,7 +687,16 @@ const baseDetailColumns = [
   { prop: 'batchNo', label: '批次号', width: 120, editor: 'text' },
   { prop: 'sourceBillNo', label: '来源单号', minWidth: 160 },
   { prop: 'sourceLineNo', label: '来源行号', width: 80, align: 'center', type: 'text' },
-  { prop: 'replaceDeliveryInfo', label: '替换发货', minWidth: 240, type: 'text' }
+  { prop: 'replaceDeliveryInfo', label: '替换发货', minWidth: 240, type: 'text' },
+  { prop: 'turnedOutputQuantity', label: '已出库数量', width: 100, align: 'right', type: 'text' },
+  { prop: 'remainingOutputQuantity', label: '剩余可出库', width: 100, align: 'right', type: 'text' },
+  { prop: 'turnedInvoiceQuantity', label: '已开票数量', width: 100, align: 'right', type: 'text' },
+  { prop: 'remainingInvoiceQuantity', label: '剩余可开票', width: 100, align: 'right', type: 'text' },
+  { prop: 'turnedReturnQuantity', label: '已退货数量', width: 100, align: 'right', type: 'text' },
+  { prop: 'turnedProduceQuantity', label: '已排产数量', width: 100, align: 'right', type: 'text' },
+  { prop: 'remainingProduceQuantity', label: '剩余可排产', width: 100, align: 'right', type: 'text' },
+  { prop: 'turnedSubcontractQuantity', label: '已委外数量', width: 100, align: 'right', type: 'text' },
+  { prop: 'remainingSubcontractQuantity', label: '剩余可委外', width: 100, align: 'right', type: 'text' },
 ]
 // 多单位换算 5 列由明细通用组件（BillItemsTable）按「单位列」自动注入，本页不再手写列定义与取值
 // 汇总区（通用组件按此渲染，与库存单据同一套）；含税业务关闭时不显示「合计税额」

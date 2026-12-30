@@ -758,6 +758,11 @@ public class SaleReturnServiceImpl extends AbstractBillService<SaleReturnMapper,
             ii.setDiscountRate(ri.getDiscountRate() != null ? ri.getDiscountRate() : BigDecimal.ZERO);
             ii.setTaxRate(ri.getTaxRate() != null ? ri.getTaxRate() : BigDecimal.ZERO);
             ii.setTaxType(ri.getTaxType() != null ? ri.getTaxType() : 2);
+            // 金额随退货行带入：金额口径下红票按录入金额重算，缺这组值会算成 0 导致提交报“开票金额不能为 0”（2026-12-28）
+            ii.setDiscountAmount(ri.getDiscountAmount() != null ? ri.getDiscountAmount() : BigDecimal.ZERO);
+            ii.setAmount(ri.getAmount());
+            ii.setTaxAmount(ri.getTaxAmount());
+            ii.setNetAmount(ri.getNetAmount());
             // 源单指向退货单
             ii.setSourceBillType("销售退货单");
             ii.setSourceBillNo(saleReturn.getReturnNo());

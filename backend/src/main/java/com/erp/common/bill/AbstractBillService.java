@@ -13,10 +13,12 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.lang.reflect.Field;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 /**
  * 全部单据Service的统一抽象基类。
@@ -154,6 +156,51 @@ public abstract class AbstractBillService<M extends BaseMapper<B>, B>
         } catch (Exception e) {
             log.warn("{}数量台账重算失败: {}", getBillTypeLabel(), e.getMessage());
         }
+    }
+
+    // =============== 统一来源占用校验（2026-12-28，全部单据 Service 继承） ===============
+
+    /** 来源占用校验结果：占用按数量台账实时聚合（含草稿/待审核/已生效、红字冲减，本单已保存明细已计入） */
+    public static class SourceOccupancy {
+        /** 本单以外的占用（其他草稿/待审核/已生效） */
+        public final BigDecimal occupiedByOthers;
+        /** 写后占用合计（含本单本次） */
+        public final BigDecimal totalOccupied;
+        public final BigDecimal sourceQty;
+        public final boolean exceeded;
+
+        SourceOccupancy(BigDecimal occupiedByOthers, BigDecimal totalOccupied, BigDecimal sourceQty) {
+            this.occupiedByOthers = occupiedByOthers;
+            this.totalOccupied = totalOccupied;
+            this.sourceQty = sourceQty != null ? sourceQty : BigDecimal.ZERO;
+            this.exceeded = totalOccupied.compareTo(this.sourceQty) > 0;
+        }
+    }
+
+    /**
+     * 统一来源占用计算（子类继承，禁止各单据再拿回写列 turned_* 自行加“本次”——回写列已含草稿占用会把自己算两次）。
+     * 占用取值 = 数量台账按目标单据状态实时聚合；写后占用 = max(台账占用, 本次)，其他占用 = 写后占用 − 本次。
+     * 台账不可用时退回回写列 fallbackTurned。
+     */
+    protected SourceOccupancy sourceOccupancy(String sourceType, String targetType, Long sourceHeaderId,
+            Long sourceItemId, BigDecimal sourceQty, BigDecimal currentQty, BigDecimal fallbackTurned) {
+        BigDecimal cur = currentQty != null ? currentQty : BigDecimal.ZERO;
+        BigDecimal occupied = (billQuantityService != null && sourceHeaderId != null && sourceItemId != null)
+                ? billQuantityService.pushedQuantity(sourceType, targetType, sourceHeaderId, sourceItemId)
+                : fallbackTurned;
+        if (occupied == null || occupied.signum() < 0) occupied = BigDecimal.ZERO;
+        BigDecimal total = occupied.max(cur);
+        BigDecimal others = total.subtract(cur).max(BigDecimal.ZERO);
+        return new SourceOccupancy(others, total, sourceQty);
+    }
+
+    /** 统一超量校验：超限时按调用方文案模板抛 BusinessException（模板里可用 r.occupiedByOthers / r.totalOccupied） */
+    protected SourceOccupancy assertSourceOccupancy(String sourceType, String targetType, Long sourceHeaderId,
+            Long sourceItemId, BigDecimal sourceQty, BigDecimal currentQty, BigDecimal fallbackTurned,
+            Function<SourceOccupancy, String> messageBuilder) {
+        SourceOccupancy r = sourceOccupancy(sourceType, targetType, sourceHeaderId, sourceItemId, sourceQty, currentQty, fallbackTurned);
+        if (r.exceeded) throw new BusinessException(messageBuilder.apply(r));
+        return r;
     }
 
     /** 当前单据类型是否需要人工审批（全局关 或 单据级关 = 免审批，提交即生效） */

@@ -423,14 +423,36 @@ foreach ($t in $feTargets) {
 if ($StopCommand) { L ('stop: ' + $StopCommand); cmd /c ($StopCommand + ' <nul >nul 2>&1'); Start-Sleep 5 }
 
 # 6. ATOMIC jar switch (same-directory rename, milliseconds)
-try {
-    Move-Item $jarNew $JarTarget -Force
-    L 'jar swapped (rename)'
-} catch {
-    L ('jar rename failed (' + $_.Exception.Message + ') - fallback copy')
-    Copy-Item $stageJar $JarTarget -Force
-    Remove-Item $jarNew -Force -ErrorAction SilentlyContinue
+# 2026-12-29: Move-Item 非终止错误不会被 try/catch 捕获，且目标 jar 句柄偶发未及时释放 →
+#            改为 -ErrorAction Stop + 重试；仍失败则明确报错触发回滚，不再假报 swapped。
+$stageHash = (Get-FileHash $stageJar -Algorithm MD5).Hash.ToLower()
+$swapMethod = ''
+for ($i = 1; $i -le 15; $i++) {
+    try {
+        Move-Item $jarNew $JarTarget -Force -ErrorAction Stop
+        $swapMethod = 'rename'
+        break
+    } catch {
+        L ("jar swap attempt $i/15 failed: " + $_.Exception.Message)
+        Start-Sleep -Seconds 2
+    }
 }
+if (-not $swapMethod) {
+    try {
+        Copy-Item $stageJar $JarTarget -Force -ErrorAction Stop
+        Remove-Item $jarNew -Force -ErrorAction SilentlyContinue
+        $swapMethod = 'fallback copy'
+    } catch {
+        L ('jar fallback copy failed: ' + $_.Exception.Message)
+    }
+}
+if (-not $swapMethod) { throw 'jar swap failed after retries' }
+# 换包后必须校验目标 jar 与本次包一致，防止“日志说换成功、实际还是旧包”再耗 120s 健康检查才发现
+$targetHash = (Get-FileHash $JarTarget -Algorithm MD5).Hash.ToLower()
+if ($targetHash -ne $stageHash) {
+    throw ('jar swap verify failed: target=' + $targetHash + ' stage=' + $stageHash)
+}
+L ('jar swapped (' + $swapMethod + ') verified md5=' + $targetHash)
 
 # 7. ATOMIC frontend switch per target (two renames); fallback = legacy file-level copy
 foreach ($t in $feTargets) {

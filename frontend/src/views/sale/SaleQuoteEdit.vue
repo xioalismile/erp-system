@@ -549,10 +549,6 @@ const detailColumns = [
   // 行级 BOM（2026-11-06）：按物料主 BOM 自动带出，只读
   ...LINE_BOM_COLUMNS,
   { prop: 'unit', label: '单位', width: 90, align: 'center', type: 'text' },
-  { prop: 'turnedOrderQuantity', label: '已下单数量', width: 100, align: 'right', type: 'text' },
-  { prop: 'remainingOrderQuantity', label: '剩余可下单', width: 100, align: 'right', type: 'text' },
-  { prop: 'turnedContractQuantity', label: '已下推合同数量', width: 100, align: 'right', type: 'text' },
-  { prop: 'remainingContractQuantity', label: '剩余可下推合同', width: 100, align: 'right', type: 'text' },
   { prop: 'quantity', label: '数量', width: 90, editor: 'number', precision: 4 },
   { prop: 'unitPrice', label: '单价', width: 90, editor: 'number', precision: 4 },
   { prop: 'priceWithTax', label: '含税价', width: 95, align: 'right', type: 'amount4' },
@@ -565,7 +561,11 @@ const detailColumns = [
   { prop: 'netAmount', label: '价税合计', width: 95, align: 'right', type: 'amount2', cellClass: 'net-amount' },
   { prop: 'batchNo', label: '批次号', width: 120 },
   { prop: 'productionDate', label: '生产日期', width: 130 },
-  { prop: 'expiryDate', label: '有效期至', width: 130 }
+  { prop: 'expiryDate', label: '有效期至', width: 130 },
+  { prop: 'turnedOrderQuantity', label: '已下单数量', width: 100, align: 'right', type: 'text' },
+  { prop: 'remainingOrderQuantity', label: '剩余可下单', width: 100, align: 'right', type: 'text' },
+  { prop: 'turnedContractQuantity', label: '已下推合同数量', width: 100, align: 'right', type: 'text' },
+  { prop: 'remainingContractQuantity', label: '剩余可下推合同', width: 100, align: 'right', type: 'text' },
 ]
 // 汇总区（通用组件按此渲染，与销售订单/库存单据同一套口径）；含税业务关闭时不显示「合计税额」
 const summaryItems = computed(() => {

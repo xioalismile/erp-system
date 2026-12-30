@@ -56,6 +56,13 @@ public class PurchaseInvoiceController {
         return Result.success(purchaseInvoiceService.getDetail(id));
     }
 
+    /** 发票选单/下推：来源单各行剩余可开金额（来源行号 → 剩余金额） */
+    @GetMapping("/source-remaining")
+    public Result<Map<String, java.math.BigDecimal>> sourceRemaining(@RequestParam String sourceType,
+                                                                     @RequestParam Long sourceId) {
+        return Result.success(purchaseInvoiceService.getSourceRemainingAmounts(sourceType, sourceId));
+    }
+
     @PostMapping
     public Result<PurchaseInvoice> create(@RequestBody PurchaseInvoice invoice, HttpServletRequest req) {
         String username = (String) req.getAttribute("currentUsername");

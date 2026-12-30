@@ -414,6 +414,13 @@ public class ToolRegistry {
             return "无法获取用户权限上下文，已拒绝执行";
         }
         if (scope.hasPermission("*") || scope.isAdmin()) return null;
+        if (toolName.startsWith("setting_approval_")) {
+            if (!scope.hasMenuPath("/system/settings?item=approval")) return "需要审批设置页面权限";
+            if (isSettingReadTool(toolName)) return null;
+            String button = toolName.endsWith("_delete") ? "delete" : "save";
+            return scope.hasPermission("system:approval:" + button) ? null : "需要审批设置的" +
+                    ("delete".equals(button) ? "删除" : "保存") + "权限";
+        }
         if (scope.hasMenuPath(SETTING_MENU_PATH)) return null;
         String code = SETTING_PERM_I18N.equals(settingPermissionCode(toolName))
                 ? SETTING_PERM_I18N : SETTING_PERM_VIEW;
@@ -755,6 +762,7 @@ public class ToolRegistry {
                             || !hasTool(child) || "task_plan_execute".equals(child)) return "第 " + index + " 步工具不可用";
                     Map<String,Object> args = step.get("params") instanceof Map<?,?> values
                             ? (Map<String,Object>) values : Map.of();
+                    if ("setting_approval_assign".equals(child)) return "请单独确认审批人设置，无需拆成多个任务";
                     boolean deferred = args.toString().contains("{{");
                     if (deferred && (child.contains("delete") || child.equals("bill_batch_action")
                             || child.equals("bill_action")))

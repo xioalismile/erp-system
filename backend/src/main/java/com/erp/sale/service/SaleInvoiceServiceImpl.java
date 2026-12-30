@@ -340,12 +340,12 @@ public class SaleInvoiceServiceImpl extends AbstractBillService<SaleInvoiceMappe
                 if (invoicedDeliveryCount != null && invoicedDeliveryCount > 0) {
                     throw new BusinessException("销售订单【" + item.getSourceBillNo() + "】已通过销售出库单开过票，不能再从订单直接开票");
                 }
-                // 超量校验：本次开票数量 + 已开票数量 <= 订单数量
-                BigDecimal turnedInvoice = orderItem.getTurnedInvoiceQuantity() != null ? orderItem.getTurnedInvoiceQuantity() : BigDecimal.ZERO;
+                // 超量校验：走基类统一占用组件（数量台账实时占用，含草稿/待审核及本单已保存明细）
                 BigDecimal orderQty = orderItem.getQuantity() != null ? orderItem.getQuantity() : BigDecimal.ZERO;
-                if (turnedInvoice.add(currentQty).compareTo(orderQty) > 0) {
-                    throw new BusinessException("销售订单【" + item.getSourceBillNo() + "】明细开票数量超过订单数量（订单: " + orderQty + "，已开票: " + turnedInvoice + "，本次: " + currentQty + "）");
-                }
+                assertSourceOccupancy("SALE_ORDER", "SALE_INVOICE", orderItem.getOrderId(), orderItem.getOrderItemId(),
+                        orderQty, currentQty, orderItem.getTurnedInvoiceQuantity(),
+                        r -> "销售订单【" + item.getSourceBillNo() + "】明细开票数量超过订单数量（订单: " + orderQty
+                                + "，已开票: " + r.occupiedByOthers + "，本次: " + currentQty + "）");
             } else if ("销售出库单".equals(sourceType) || "销售出库".equals(sourceType)) {
                 SaleDeliveryItem deliveryItem = saleDeliveryItemMapper.selectById(item.getSourceItemId());
                 if (deliveryItem == null) {
@@ -368,22 +368,23 @@ public class SaleInvoiceServiceImpl extends AbstractBillService<SaleInvoiceMappe
                         }
                     }
                 }
-                // 超量校验：出库明细本次开票 + 已开票 <= 出库数量
-                BigDecimal deliveryTurnedInvoice = deliveryItem.getTurnedInvoiceQuantity() != null ? deliveryItem.getTurnedInvoiceQuantity() : BigDecimal.ZERO;
+                // 超量校验：走基类统一占用组件（数量台账实时占用，含本单已保存明细）
                 BigDecimal deliveryQty = deliveryItem.getQuantity() != null ? deliveryItem.getQuantity() : BigDecimal.ZERO;
-                if (deliveryTurnedInvoice.add(currentQty).compareTo(deliveryQty) > 0) {
-                    throw new BusinessException("销售出库单【" + item.getSourceBillNo() + "】明细开票数量超过出库数量（出库: " + deliveryQty + "，已开票: " + deliveryTurnedInvoice + "，本次: " + currentQty + "）");
-                }
+                assertSourceOccupancy("SALE_DELIVERY", "SALE_INVOICE", deliveryItem.getDeliveryId(), deliveryItem.getDeliveryItemId(),
+                        deliveryQty, currentQty, deliveryItem.getTurnedInvoiceQuantity(),
+                        r -> "销售出库单【" + item.getSourceBillNo() + "】明细开票数量超过出库数量（出库: " + deliveryQty
+                                + "，已开票: " + r.occupiedByOthers + "，本次: " + currentQty + "）");
             } else if ("销售退货单".equals(sourceType)) {
                 SaleReturnItem returnItem = saleReturnItemMapper.selectById(item.getSourceItemId());
                 if (returnItem == null) {
                     throw new BusinessException("源销售退货明细不存在: " + item.getSourceItemId());
                 }
-                BigDecimal returnTurnedInvoice = returnItem.getTurnedInvoiceQuantity() != null ? returnItem.getTurnedInvoiceQuantity() : BigDecimal.ZERO;
+                // 超量校验：走基类统一占用组件（数量台账实时占用，含本单已保存明细）
                 BigDecimal returnQty = returnItem.getQuantity() != null ? returnItem.getQuantity() : BigDecimal.ZERO;
-                if (returnTurnedInvoice.add(currentQty).compareTo(returnQty) > 0) {
-                    throw new BusinessException("销售退货单【" + item.getSourceBillNo() + "】明细开票数量超过退货数量（退货: " + returnQty + "，已开票: " + returnTurnedInvoice + "，本次: " + currentQty + "）");
-                }
+                assertSourceOccupancy("SALE_RETURN", "SALE_INVOICE", returnItem.getReturnId(), returnItem.getReturnItemId(),
+                        returnQty, currentQty, returnItem.getTurnedInvoiceQuantity(),
+                        r -> "销售退货单【" + item.getSourceBillNo() + "】明细开票数量超过退货数量（退货: " + returnQty
+                                + "，已开票: " + r.occupiedByOthers + "，本次: " + currentQty + "）");
             }
         }
     }
@@ -410,7 +411,7 @@ public class SaleInvoiceServiceImpl extends AbstractBillService<SaleInvoiceMappe
 
     /**
      * 金额模式来源校验（对齐金蝶「发票只校验金额」）：
-     * 同一来源明细「本次开票金额合计 + 已生效发票已开金额」不得超过来源明细的价税合计。
+     * 同一来源明细「本次开票金额合计 + 其他未作废发票已占金额（含草稿/待审核/已生效）」不得超过来源明细的价税合计。
      * 数量不参与校验；来源订单已完结仍不允许继续开票。
      */
     private void validateSourceAmountMutex(SaleInvoice saleInvoice, List<SaleInvoiceItem> items, Long currentInvoiceId) {
@@ -451,11 +452,44 @@ public class SaleInvoiceServiceImpl extends AbstractBillService<SaleInvoiceMappe
         }
     }
 
-    /** 某来源明细「已生效发票已开金额」合计（红字发票金额为负自动抵扣；排除当前发票自身） */
+    @Override
+    public Map<String, BigDecimal> getSourceRemainingAmounts(String sourceType, Long sourceId) {
+        Map<String, BigDecimal> result = new java.util.LinkedHashMap<>();
+        if (sourceType == null || sourceId == null) return result;
+        if ("销售订单".equals(sourceType)) {
+            List<SaleOrderItem> rows = saleOrderItemMapper.selectList(
+                    new QueryWrapper<SaleOrderItem>().eq("order_id", sourceId));
+            for (SaleOrderItem row : rows) {
+                if (row == null || row.getOrderItemId() == null) continue;
+                BigDecimal sourceTotal = nvlAmount(row.getNetAmount());
+                BigDecimal invoiced = sumInvoicedAmount("销售订单", row.getOrderItemId(), null);
+                result.put(String.valueOf(row.getOrderItemId()), sourceTotal.subtract(invoiced).max(BigDecimal.ZERO));
+            }
+        } else if ("销售出库单".equals(sourceType) || "销售出库".equals(sourceType)) {
+            List<SaleDeliveryItem> rows = saleDeliveryItemMapper.selectList(
+                    new QueryWrapper<SaleDeliveryItem>().eq("delivery_id", sourceId));
+            for (SaleDeliveryItem row : rows) {
+                if (row == null || row.getDeliveryItemId() == null) continue;
+                BigDecimal sourceTotal = nvlAmount(row.getNetAmount());
+                BigDecimal invoiced = sumInvoicedAmount("销售出库单", row.getDeliveryItemId(), null);
+                result.put(String.valueOf(row.getDeliveryItemId()), sourceTotal.subtract(invoiced).max(BigDecimal.ZERO));
+            }
+        } else if ("销售退货单".equals(sourceType)) {
+            List<SaleReturnItem> rows = saleReturnItemMapper.selectList(
+                    new QueryWrapper<SaleReturnItem>().eq("return_id", sourceId));
+            for (SaleReturnItem row : rows) {
+                if (row == null || row.getReturnItemId() == null) continue;
+                result.put(String.valueOf(row.getReturnItemId()), nvlAmount(row.getNetAmount()));
+            }
+        }
+        return result;
+    }
+
+    /** 某来源明细「被其他发票占用金额」合计（含草稿/待审核/已生效，已作废/已取消释放；排除当前发票自身） */
     private BigDecimal sumInvoicedAmount(String sourceType, Long sourceItemId, Long excludeInvoiceId) {
         QueryWrapper<SaleInvoiceItem> qw = new QueryWrapper<>();
         qw.eq("source_bill_type", sourceType).eq("source_item_id", sourceItemId);
-        qw.inSql("invoice_id", "select invoice_id from sale_invoice where status = '已生效'");
+        qw.inSql("invoice_id", "select invoice_id from sale_invoice where status is null or status not in ('已作废','作废','已取消')");
         if (excludeInvoiceId != null) qw.ne("invoice_id", excludeInvoiceId);
         BigDecimal sum = BigDecimal.ZERO;
         for (SaleInvoiceItem it : itemMapper.selectList(qw)) {

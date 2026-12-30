@@ -257,14 +257,13 @@ public class SysParamValidator {
     /**
      * 发票金额录入方式（设置中心 → 系统参数 → 发票录入口径）
      * <p>
-     * qty_price = 按数量单价（默认，升级前行为：开票金额 = 数量 × 单价）；
-     * amount    = 按发票金额（金额说了算：数量单价只读、由金额自动反算，允许分次开票）。
-     * 参照金蝶「发票只校验金额」「单价×数量与不含税金额不一致时自动反算单价」。
+     * amount    = 按发票金额（默认，对齐金蝶「发票只校验金额」：金额说了算，数量单价只读、由金额自动反算，允许分次开票）；
+     * qty_price = 按数量单价（旧口径，可切回：开票金额 = 数量 × 单价，按数量校验）。
      * </p>
      */
     public boolean isInvoiceAmountMode() {
-        String v = sysConfigService.getValue("sys.invoice.entry.mode", "qty_price");
-        return "amount".equalsIgnoreCase(v == null ? "" : v.trim());
+        String v = sysConfigService.getValue("sys.invoice.entry.mode", "amount");
+        return !"qty_price".equalsIgnoreCase(v == null ? "" : v.trim());
     }
 
     /**

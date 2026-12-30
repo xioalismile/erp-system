@@ -529,8 +529,8 @@ function onTaxCalcMethodChange() {
 // 单据编码自动生成
 const { docCodeDisabled, docCodePlaceholder, autoFillDocCodeOnCreate } = useAutoDocCode('SALE_INVOICE')
 
-/** 发票金额录入方式（设置中心 → 系统参数 → 发票录入口径）：qty_price=按数量单价 / amount=按发票金额 */
-const invoiceAmountMode = computed(() => String(getConfig('sys.invoice.entry.mode', 'qty_price')) === 'amount')
+/** 发票金额录入方式（设置中心 → 系统参数 → 发票录入口径）：amount=按发票金额（默认，只校验金额）/ qty_price=按数量单价 */
+const invoiceAmountMode = computed(() => String(getConfig('sys.invoice.entry.mode', 'amount')) !== 'qty_price')
 /** 金额模式下可录入的金额列：含税价→开票价税合计；不含税价/不计税→开票金额 */
 const amountEntryProp = computed(() => {
   const method = taxEnabled.value ? (form.taxCalcMethod || '不含税价') : '不计税'
@@ -917,6 +917,25 @@ function calcRow(row) {
   }
   // 金额模式（设置中心「发票录入口径」=按发票金额）：金额说了算，数量/单价只读并由金额反算
   if (invoiceAmountMode.value) {
+    // 下推/新增行首次进入金额模式时还没有录入金额：按带出的数量×单价预填金额，
+    // 否则会把金额当 0 反算单价 → 下推带过来的单价被覆盖成 0（2026-12-29）
+    if (row._amtInited == null) {
+      const hasEntered = (row.amount != null && row.amount !== '') || (row.netAmount != null && row.netAmount !== '')
+      if (hasEntered) {
+        row._amtInited = true
+      } else if (qty > 0 && price > 0) {
+        const gross = price * qty
+        const disc = gross * discountRate / 100
+        if (inclusive) {
+          row.netAmount = Number((gross - disc).toFixed(2))
+          row.discountAmount = Number(disc.toFixed(2))
+        } else {
+          row.amount = Number((gross - disc).toFixed(2))
+          row.discountAmount = Number(disc.toFixed(2))
+        }
+        row._amtInited = true
+      }
+    }
     if (inclusive) {
       const netV = Number(row.netAmount || 0)
       row.netAmount = netV.toFixed(2)
@@ -959,6 +978,31 @@ function calcRow(row) {
   row.taxAmount = calcTaxAmount({ amount: row.amount, unitPrice: price, quantity: qty, taxRate, discountRate, inclusive, noTax }).toFixed(2)
   row.netAmount = (Number(row.amount) + Number(row.taxAmount)).toFixed(2)
   calcTotal()
+}
+
+function applyRemainingInvoiceAmount(row) {
+  if (!invoiceAmountMode.value) return
+  if (row == null || row._remainingInvoiceAmount == null || row._remainingInvoiceAmount === '') return
+  const remaining = Number(row._remainingInvoiceAmount)
+  delete row._remainingInvoiceAmount
+  if (!Number.isFinite(remaining) || remaining <= 0) return
+  const taxRate = Number(row.taxRate || 0)
+  const method = taxEnabled.value ? (form.taxCalcMethod || '不含税价') : '不计税'
+  const factor = 1 + taxRate / 100
+  row._amtInited = true
+  if (method === '含税价') {
+    row.netAmount = Number(remaining.toFixed(2))
+    row.amount = undefined
+  } else if (method === '不计税') {
+    row.amount = Number(remaining.toFixed(2))
+    row.netAmount = undefined
+  } else {
+    let entered = Math.round((remaining / factor) * 100) / 100
+    const net = entered + Math.round(entered * taxRate) / 100
+    if (net > remaining + 0.000001) entered = Math.round((entered - 0.01) * 100) / 100
+    row.amount = Number(Math.max(0, entered).toFixed(2))
+    row.netAmount = undefined
+  }
 }
 
 /**
@@ -1346,6 +1390,7 @@ function onSourcePicked(formData, items) {
     // 2026-11-23：选单带入追加到现有明细末尾，不再覆盖原有明细
     const newRows = items.map(item => {
       const row = { ...item }
+      applyRemainingInvoiceAmount(row)
       calcRow(row)
       return row
     })
@@ -1472,7 +1517,7 @@ onMounted(async () => {
     const applied = await applyPushSource(route, 'SaleInvoice', form, (items) => {
       form.items = items
       // 对每行重新计算金额/税额/价税合计 (下推只带出数量/单价/税率, 需触发计算)
-      form.items.forEach(row => calcRow(row))
+      form.items.forEach(row => { applyRemainingInvoiceAmount(row); calcRow(row) })
     })
     if (applied) {
       // 下推补齐：客户档案静态信息（税号/开户行/银行账号/地址，仅空补）+ 付款条件名称与折扣/预付展示

@@ -955,7 +955,14 @@ function autoAllocateWriteoff(force = false) {
 }
 
 function onWriteoffAmountChange(row) {
-  row.manual = true
+  if (row.writeoffAmount === null || row.writeoffAmount === undefined || row.writeoffAmount === '') {
+    // 清空手填金额 = 回到未填状态，由系统按顺序重新分配
+    row.manual = false
+  } else {
+    row.manual = true
+  }
+  // 手填行锁定后，剩余金额按顺序重新分给未填行；清空时同理
+  autoAllocateWriteoff(false)
   calcTotal()
 }
 
@@ -989,14 +996,10 @@ function recalcAndAllocate() {
   calcTotal()
 }
 
-/** 提交前校验：收付款明细与核销明细 0 金额行、超来源余额、核销合计超可用资金均拦截 */
+/** 提交前校验：收款明细/核销明细金额不可为空或 0；核销合计超收款明细报“核销金额不对请检查” */
 function validateBeforeSubmit() {
   if (zeroCashReceiptRows.value.length > 0 || zeroPreOffsetRows.value.length > 0) {
-    ElMessage.warning(tt('收款明细存在金额为 0 的行，请填写金额或删除该行后再提交'))
-    return false
-  }
-  if (zeroWriteoffRows.value.length > 0) {
-    ElMessage.warning(tt('核销明细存在本次核销金额为 0 的行，请填写金额或删除该行后再提交'))
+    ElMessage.warning(tt('收款明细金额不能为空或为 0，请填写金额或删除该行后再提交'))
     return false
   }
   if (validReceiptRows.value.length === 0) {
@@ -1007,8 +1010,13 @@ function validateBeforeSubmit() {
     ElMessage.warning(tt('存在本次核销金额超过来源单未收余额的行，请调整后再提交'))
     return false
   }
+  // 核销明细合计 > 收款明细合计：超额（如收款 100 手工填成 101），必须先于 0 行校验拦截
   if (allocationExceededAmount.value > 0) {
-    ElMessage.warning(`${tt('核销合计超过可用收款金额，超出 ')}¥${allocationExceededAmount.value.toFixed(2)}${tt('，请调整后再提交')}`)
+    ElMessage.warning(tt('核销金额不对请检查'))
+    return false
+  }
+  if (zeroWriteoffRows.value.length > 0) {
+    ElMessage.warning(tt('核销明细存在本次核销金额为空或为 0 的行，请填写金额或删除该行后再提交'))
     return false
   }
   return true

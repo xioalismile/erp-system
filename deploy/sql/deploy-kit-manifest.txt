@@ -707,3 +707,9 @@ field_permission_schema.sql
 --      应用启动时 SchemaUpgradeEnsurer.ensureAvgCostPrecision 三库兜底。
 --      同内容文件另存 deploy/sql/205_fix_avg_cost_precision.sql（守则04 编号体系）。
 205_fix_avg_cost_precision.sql
+
+-- 207：发票录入口径默认按发票金额（2026-12-28）：对齐金蝶「发票只校验金额」，
+--      缺行种入 amount、已为旧默认 qty_price 的改为 amount；幂等。
+--      启动兜底 SchemaUpgradeEnsurer.ensureInvoiceEntryModeSetting（缺行补 amount，不动已改值）。
+--      同内容文件另存 deploy/sql/207_invoice_entry_mode_amount.sql（守则04 编号体系）。
+207_invoice_entry_mode_amount.sql

@@ -90,6 +90,7 @@ public class AiConfirmService {
     public boolean isIrreversibleCall(String toolName, Map<String, Object> params) {
         if (toolName == null) return false;
         String t = toolName.toLowerCase(java.util.Locale.ROOT);
+        if (t.startsWith("setting_approval_")) return true;
         if (t.contains("delete") || "task_plan_execute".equals(t) || "bill_batch_action".equals(t)) return true;
         if ("bill_action".equals(t) || "bill_batch_action".equals(t)) {
             Object action = params == null ? null : params.get("action");

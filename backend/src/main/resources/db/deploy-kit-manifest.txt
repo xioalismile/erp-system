@@ -728,3 +728,9 @@ field_permission_schema.sql
 -- 206：移除废弃 account 档案功能遗留（2026-12-18）：清理 sys_menu / sys_role_permission /
 --      sys_config 查重范围 / 数据权限规则中的 account，并删除 account 表；幂等。
 206_drop_account_legacy.sql
+
+-- 207：发票录入口径默认按发票金额（2026-12-28）：对齐金蝶「发票只校验金额」，
+--      缺行种入 amount、已为旧默认 qty_price 的改为 amount；幂等。
+--      启动兜底 SchemaUpgradeEnsurer.ensureInvoiceEntryModeSetting（缺行补 amount，不动已改值）。
+--      同内容文件另存 deploy/sql/207_invoice_entry_mode_amount.sql（守则04 编号体系）。
+207_invoice_entry_mode_amount.sql

@@ -390,6 +390,7 @@ public class ReActAgentService {
             - **打印设置**：setting_print_template_list / _save / _delete / _default / _copy
             - **角色权限**：setting_role_list / _save / _delete（另可用 system_assign_user_roles、
               system_assign_role_permissions 做追加授权）
+            - 用户明确要求为某类单据开启审批并指定一位同事时，直接调用 setting_approval_assign，传单据类型和同事原名，一次确认。禁止拆成开关和保存流程，禁止猜测账号或用旧工具绕过校验。仅审批某张待办仍用 bill_action。
             - **审批设置**：setting_approval_flow_list / _save / _delete / _toggle、setting_approval_bill_toggle
             - **库存预警 / CRM预警 / 价格策略 / 提成率**：对应 setting_inv_warning_* / setting_crm_warning_* /
               setting_price_strategy_* / setting_commission_rate_*
@@ -750,6 +751,14 @@ public class ReActAgentService {
         log.info("[Agent] 已注入待审批上下文 billType={} billId={}", billType, billId);
     }
 
+    boolean handleApprovalCommand(String input, List<Map<String,Object>> history, AiDataScope scope,
+                                  List<AgentStep> steps, Consumer<AgentStep> callback, String sessionId) {
+        ApprovalCommand command = ApprovalCommand.parse(input,history);
+        if (command==null || !toolRegistry.hasTool(ApprovalCommand.TOOL)) return false;
+        Map<String,Object> args = Map.of("billType",command.type(),"approver",command.person());
+        return interceptWriteTool(ApprovalCommand.TOOL,args,scope,steps,callback,sessionId,input);
+    }
+
     // 仅在追问时沿用最近工具名和用户意图。历史参数、单号与授权不复制到新调用。
     static String selectionInput(String input, List<Map<String, Object>> history) {
         if (input == null || history == null || !input.matches("(?s).*(刚才|上面|上一|这些|这批|这几|那批|继续|它们|同样|改成|再加|再查|换成|也查|顺便).*")) return input;
@@ -790,6 +799,7 @@ public class ReActAgentService {
     }
 
     private static int priority(String name, String q) {
+        if (name.equals("setting_approval_assign") && q.matches("(?s).*(审批|审核人|审核流程).*")) return -1;
         if (q.contains(name)) return 0;
         if (name.startsWith("delete_") && q.contains("删除")) return 2;
         if (name.equals("batch_create_records") && q.matches("(?s).*(批量|一次|多个).*")) return 0;
@@ -958,6 +968,10 @@ public class ReActAgentService {
 
             int step = 0;
             String userDisplayInput = request.getUserInput();
+            if ((request.getFiles()==null || request.getFiles().isEmpty())
+                    && (request.getImageUrls()==null || request.getImageUrls().isEmpty())
+                    && handleApprovalCommand(userDisplayInput,cacheHistory,scope,steps,stepCallback,sessionId))
+                return steps;
 
             // @feature FEAT-AIKB-001 检索知识库相关片段注入上下文（失败不阻塞主流程）
             String knowledgeContext = "";
@@ -1468,6 +1482,7 @@ public class ReActAgentService {
      * 新增工具时**必须**在此登记，否则会退化成「正在处理：xxx」——不会报错，但用户看不懂。
      */
     private static final Map<String, String> TOOL_ACTION_LABELS = Map.ofEntries(
+            Map.entry(ApprovalCommand.TOOL,"核对单据审批设置和审批人"),
             Map.entry("bill_action", "处理单据流程"),
             Map.entry("bill_pushdown", "下推生成下游单据"),
             Map.entry("bill_action_list", "读取单据可执行动作"),
@@ -1672,7 +1687,22 @@ public class ReActAgentService {
         }
 
         try {
-            String summary = buildWriteSummary(toolName, toolParams, scope);
+            String summary;
+            if ("setting_approval_assign".equals(toolName)) {
+                try {
+                    var assign = (com.erp.ai.tool.impl.SettingApprovalAssignTool) toolRegistry.getTool(toolName);
+                    toolParams = new LinkedHashMap<>(toolParams);
+                    summary = assign.prepare(toolParams, scope);
+                } catch (RuntimeException ex) {
+                    String reason = ex instanceof com.erp.ai.service.ApprovalAssignmentService.Refusal
+                            ? ex.getMessage() : "暂时无法核实审批配置，请稍后重试";
+                    AgentStep step = AgentStep.finalAnswer("未更改审批设置。" + reason);
+                    steps.add(step);
+                    if (stepCallback != null) stepCallback.accept(step);
+                    saveHistory(sessionId, scope.getUserId(), userInput, "未更改审批设置。" + reason);
+                    return true;
+                }
+            } else summary = buildWriteSummary(toolName, toolParams, scope);
             if (hasSubcontractDeletion(toolName, toolParams))
                 summary = "⚠ 删除已生效委外单据可能冲销库存并清理相关流水，请核对单据。\n" + summary;
             if (hasReceiptSubmit(toolName, toolParams))
@@ -1685,12 +1715,16 @@ public class ReActAgentService {
                 log.warn("[Agent] 工具自定义预览失败，改用通用预览 tool={}: {}", toolName, e.getMessage());
             }
             if (confirmPreview == null) {
-                confirmPreview = writePreviewService.build(toolName, toolParams, scope, summary);
+                // 审批快照只进入服务端待确认记录，卡片仅展示已核实的中文摘要。
+                confirmPreview = writePreviewService.build(toolName,
+                        "setting_approval_assign".equals(toolName) ? Map.of() : toolParams, scope, summary);
             }
             String token = aiConfirmService.createPending(toolName, toolParams, scope, summary, sessionId);
 
             AgentStep confirmStep = AgentStep.confirmNeeded(toolName, "report_create_custom".equals(toolName)
                     ? Map.of("reportName", toolParams.get("reportName"), "operation", toolParams.getOrDefault("operation", "create"))
+                    : "setting_approval_assign".equals(toolName)
+                    ? Map.of("billType",toolParams.get("billType"),"approver",toolParams.get("approver"))
                     : toolParams, token, summary, confirmPreview);
             steps.add(confirmStep);
             if (stepCallback != null) stepCallback.accept(confirmStep);
@@ -1704,7 +1738,7 @@ public class ReActAgentService {
             steps.add(finalStep);
             if (stepCallback != null) stepCallback.accept(finalStep);
             saveHistory(sessionId, scope.getUserId(), userInput, reply);
-            log.info("[Agent] 写操作已转待确认 tool={} token={}", toolName, token);
+            log.info("[Agent] 写操作已转待确认 tool={}", toolName);
             return true;
         } catch (Exception e) {
             // 拦截流程本身出错：宁可失败也不绕过确认直接执行（fail-safe）
