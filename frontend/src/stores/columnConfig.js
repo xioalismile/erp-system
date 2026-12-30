@@ -19,9 +19,43 @@ import { scopedGetJSON, scopedSetJSON, scopedGet, scopedSet, scopedKey } from '@
 // 存储基名；真实 key = `columnConfig::v1::u<用户>@t<公司>`（见 utils/userScopedStorage.js）
 const STORAGE_KEY = 'columnConfig'
 
+// 2026-12-30：14 个单据明细页新增数量/发票列已移到原业务列末尾。
+// 老用户之前打开列设置保存过旧 order 时，本地保存顺序会覆盖新默认顺序；这里按用户+公司做一次性迁移，
+// 只清掉这些明细页保存的 order（保留显隐/固定/列宽），让新默认顺序生效。
+const DETAIL_COLUMN_LAYOUT_VERSION_KEY = 'detailColumnLayoutOrderVersion'
+const DETAIL_COLUMN_LAYOUT_VERSION = '2'
+const DETAIL_COLUMN_PAGE_KEYS = [
+  'WorkOrderEdit_products', 'WorkOrderEdit_materials',
+  'PurchaseContractEdit_items', 'PurchaseInboundEdit_items', 'PurchaseOrderEdit_items',
+  'PurchaseRequestEdit_items', 'PurchaseReturnEdit_items',
+  'SaleContractEdit_items', 'SaleDeliveryEdit_items', 'SaleOrderEdit_items',
+  'SaleQuoteEdit_items', 'SaleReturnEdit_items',
+  'SampleEdit_items', 'SubcontractOrderEdit_items', 'SubcontractPickEdit_items'
+]
+
+function migrateDetailColumnOrders(cfg) {
+  const currentVersion = Number(scopedGet(DETAIL_COLUMN_LAYOUT_VERSION_KEY, '0')) || 0
+  if (currentVersion >= Number(DETAIL_COLUMN_LAYOUT_VERSION)) return cfg
+  let changed = false
+  DETAIL_COLUMN_PAGE_KEYS.forEach(pageKey => {
+    const columns = cfg[pageKey]?.columns
+    if (!columns || typeof columns !== 'object') return
+    Object.keys(columns).forEach(prop => {
+      const item = columns[prop]
+      if (item && typeof item === 'object' && Object.prototype.hasOwnProperty.call(item, 'order')) {
+        delete item.order
+        changed = true
+      }
+    })
+  })
+  scopedSet(DETAIL_COLUMN_LAYOUT_VERSION_KEY, DETAIL_COLUMN_LAYOUT_VERSION)
+  if (changed) scopedSetJSON(STORAGE_KEY, cfg)
+  return cfg
+}
+
 function loadFromStorage() {
   // 按「用户 + 公司」隔离读取：同一台电脑换用户 / 多租户切公司后，不得继承别人的列设置
-  return scopedGetJSON(STORAGE_KEY, {})
+  return migrateDetailColumnOrders(normalizeConfig(scopedGetJSON(STORAGE_KEY, {})))
 }
 
 function normalizeConfig(cfg) {
